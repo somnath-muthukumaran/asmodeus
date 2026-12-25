@@ -4,3 +4,6 @@ dist/
 .env
 .env.*
 !.env.example
+target/
+.turbo/
+apps/desktop/src-tauri/gen/

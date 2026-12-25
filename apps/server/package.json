@@ -1,0 +1,13 @@
+{
+  "name": "@asmodeus/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "go build -o dist/asmodeus-server . && exec dist/asmodeus-server",
+    "build": "go build -o dist/asmodeus-server .",
+    "test": "go test ./...",
+    "lint": "test -z \"$(gofmt -l . | tee /dev/stderr)\" && go vet ./...",
+    "format": "gofmt -w ."
+  }
+}

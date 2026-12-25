@@ -4,6 +4,8 @@ An open-source desktop app for building software with AI agents, from the first 
 
 Asmodeus is in early development. There is no version to install yet. Linux and Mac come first.
 
+To try it now, [run it from source](docs/run-from-source.md).
+
 ## Licence
 
 [Apache-2.0](LICENSE)

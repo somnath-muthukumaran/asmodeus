@@ -1,0 +1,26 @@
+{
+  "name": "asmodeus",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.14.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.24.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "start": "turbo run start",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "biome check . && turbo run lint",
+    "format": "biome check --write . && turbo run format"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "turbo": "catalog:"
+  }
+}
