@@ -56,87 +56,125 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 				return err
 			}
 		}
+		if job.TaskId != nil {
+			if err := st.engine().setTask(*job.TaskId, contracts.TaskStateWorking); err != nil {
+				return err
+			}
+		}
 		token := newToken()
-		delivery = &contracts.JobDelivery{Job: *job, Token: token}
+		delivery = &contracts.JobDelivery{Job: *job, StageRun: run, Token: token}
 		return st.SetJobToken(job.Id, Hash(token))
 	})
 	return delivery, err
 }
 
-// readable lists the documents of the item of a stage run, and for a ticket also
-// those of its idea. When one of them changes, the result is out of date.
-func (s *step) readable(run contracts.StageRun) ([]contracts.DocumentRef, error) {
-	documents, err := store.List[contracts.Document](s, of(run.ItemKind, run.ItemId))
-	if err != nil {
-		return nil, err
+// priority puts work that was started first: merging, review and test, build,
+// plan, then new work.
+func priority(stage contracts.StageKey) int {
+	switch stage {
+	case contracts.StageKeyRelease:
+		return 0
+	case contracts.StageKeyReview, contracts.StageKeyTesting:
+		return 1
+	case contracts.StageKeyBuild, contracts.StageKeyTests:
+		return 2
+	case contracts.StageKeyPlan:
+		return 3
 	}
-	if run.ItemKind == contracts.ItemKindTicket {
-		ticket, err := store.Get[contracts.Ticket](s, run.ItemId)
-		if err != nil {
-			return nil, err
-		}
-		if ticket.IdeaId != nil {
-			above, err := store.List[contracts.Document](s, of(contracts.ItemKindIdea, *ticket.IdeaId))
-			if err != nil {
-				return nil, err
-			}
-			documents = append(documents, above...)
-		}
-	}
-	refs := []contracts.DocumentRef{}
-	for _, d := range documents {
-		refs = append(refs, refOf(d))
-	}
-	return refs, nil
+	return 4
 }
 
-func refOf(d contracts.Document) contracts.DocumentRef {
-	return contracts.DocumentRef{DocumentId: d.Id, Version: d.Version, Fingerprint: d.Fingerprint}
+// waiting is a job with what decides when it is given out.
+type waiting struct {
+	job    contracts.Job
+	run    contracts.StageRun
+	app    string
+	paused bool
 }
 
-// nextJob is one that the computer has but does not work on, or else the oldest
-// that waits for a computer.
+// nextJob is one that the computer has but does not work on, or else the most
+// urgent one that waits for a computer. A job that waits for a card is not given
+// out, and holds no place.
 func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 	jobs, err := store.List[contracts.Job](s, store.Of{})
 	if err != nil {
 		return nil, err
 	}
-	var waiting *contracts.Job
+	places := map[string]int{}
+	var queue []waiting
 	for _, job := range jobs {
-		own := job.Computer != nil && *job.Computer == body.Computer && !slices.Contains(body.Working, job.Id)
-		if job.End != nil || !own && (job.Computer != nil || waiting != nil) {
+		if job.End != nil {
 			continue
 		}
-		paused, err := s.jobPaused(job)
+		run, err := store.Get[contracts.StageRun](s, job.StageRunId)
 		if err != nil {
 			return nil, err
 		}
-		switch {
-		case paused:
-		case own:
-			return &job, nil
-		default:
-			waiting = &job
+		it, err := load(s, run.ItemKind, run.ItemId)
+		if err != nil {
+			return nil, err
+		}
+		app, err := it.appID(s)
+		if err != nil {
+			return nil, err
+		}
+		held, err := s.held(it, job)
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			continue
+		}
+		if job.Computer != nil {
+			places[app]++
+		}
+		paused, err := s.jobPaused(job, it)
+		if err != nil {
+			return nil, err
+		}
+		queue = append(queue, waiting{job, run, app, paused})
+	}
+	slices.SortStableFunc(queue, func(a, b waiting) int { return priority(a.run.Stage) - priority(b.run.Stage) })
+	for _, w := range queue {
+		own := w.job.Computer != nil && *w.job.Computer == body.Computer && !slices.Contains(body.Working, w.job.Id)
+		if own && !w.paused {
+			return &w.job, nil
 		}
 	}
-	return waiting, nil
+	for _, w := range queue {
+		if w.job.Computer == nil && !w.paused && places[w.app] < w.run.Strategy.CopiesAtOnce {
+			return &w.job, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *step) held(it item, job contracts.Job) (bool, error) {
+	cards, err := decisionsOf(s, it.kind, it.id())
+	if err != nil {
+		return false, err
+	}
+	for _, c := range cards {
+		if c.JobId == nil || *c.JobId != job.Id {
+			continue
+		}
+		if wait, err := unsettled(s, c); err != nil || wait {
+			return wait, err
+		}
+	}
+	return false, nil
 }
 
 // jobPaused looks at the task, the item and the idea of a job.
-func (s *step) jobPaused(job contracts.Job) (bool, error) {
+func (s *step) jobPaused(job contracts.Job, it item) (bool, error) {
 	if job.TaskId != nil {
 		task, err := load(s, contracts.ItemKindTask, *job.TaskId)
 		if err != nil || task.paused() {
 			return true, err
 		}
 	}
-	run, err := store.Get[contracts.StageRun](s, job.StageRunId)
-	if err != nil {
-		return false, err
-	}
-	it, err := load(s, run.ItemKind, run.ItemId)
-	if err != nil || it.paused() {
-		return true, err
+	if it.paused() {
+		return true, nil
 	}
 	if it.ticket == nil || it.ticket.IdeaId == nil {
 		return false, nil
@@ -200,8 +238,35 @@ func (s *Service) HandIn(ctx context.Context, person contracts.Person, token str
 	})
 }
 
+// checkHanded refuses a result that leaves out what its stage has to save.
+func checkHanded(run contracts.StageRun, job contracts.Job, cmd contracts.HandInCommand) error {
+	kind, writes := stageDocument[run.Stage]
+	if !writes || run.Stage == contracts.StageKeyTests || job.Copy != nil && *job.Copy == copyReader {
+		return nil
+	}
+	if !slices.ContainsFunc(cmd.Documents, func(d contracts.HandedDocument) bool { return d.Type == kind }) {
+		return invalid("This stage hands in the document “" + string(kind) + "”.")
+	}
+	if run.Stage == contracts.StageKeySlicing && cmd.Tickets == nil {
+		return invalid("A split hands in its tickets.")
+	}
+	if run.Stage == contracts.StageKeyPlan && cmd.Tasks == nil {
+		return invalid("A ticket plan hands in its tasks.")
+	}
+	return nil
+}
+
 // takeResult returns the decisions that are no longer valid.
 func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]string, error) {
+	run, err := store.Get[contracts.StageRun](s, job.StageRunId)
+	if err != nil {
+		return nil, err
+	}
+	if !job.OutOfDate {
+		if err := checkHanded(run, *job, cmd); err != nil {
+			return nil, err
+		}
+	}
 	end := contracts.JobEndHandedIn
 	job.End, job.ResultCommit = &end, cmd.Commit
 	if err := s.save(job); err != nil {
@@ -214,96 +279,109 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 	if err := s.KeepReport(job.Id, cmd.Delivery, report); err != nil {
 		return nil, err
 	}
-	run, err := store.Get[contracts.StageRun](s, job.StageRunId)
-	if err != nil {
-		return nil, err
-	}
-	jobs, err := jobsOf(s, run.Id)
-	if err != nil {
-		return nil, err
-	}
-	var voided []string
-	changed := false
-	if !slices.ContainsFunc(jobs, func(j contracts.Job) bool { return j.End == nil }) && run.State == contracts.StageRunStateRunning {
-		run.State, changed = contracts.StageRunStateChecking, true
-	}
 	// An out of date result stays in the report, so that it never replaces the
 	// text of a person.
+	var voided []string
 	if !job.OutOfDate {
 		for _, handed := range cmd.Documents {
-			ref, err := s.writeHanded(run, handed)
+			ref, err := s.writeDocument(run.ItemKind, run.ItemId, handed)
 			if err != nil {
 				return nil, err
 			}
-			ids, err := s.outdate(ref, run.Id)
+			document, err := store.Get[contracts.Document](s, ref.DocumentId)
+			if err != nil {
+				return nil, err
+			}
+			ids, err := s.outdate(document, run.Id)
 			if err != nil {
 				return nil, err
 			}
 			voided = append(voided, ids...)
 			run.Wrote = slices.DeleteFunc(run.Wrote, func(r contracts.DocumentRef) bool { return r.DocumentId == ref.DocumentId })
-			run.Wrote, changed = append(run.Wrote, ref), true
+			run.Wrote = append(run.Wrote, ref)
 		}
+		if len(cmd.Documents) > 0 {
+			if err := s.save(&run); err != nil {
+				return nil, err
+			}
+		}
+		ids, err := s.engine().record(run, *job, cmd)
+		if err != nil {
+			return nil, err
+		}
+		voided = append(voided, ids...)
 	}
-	if !changed {
+	return voided, s.advance(run.ItemKind, run.ItemId)
+}
+
+// record keeps what a result says about the item: code, risks and screens.
+func (s *step) record(run contracts.StageRun, job contracts.Job, cmd contracts.HandInCommand) ([]string, error) {
+	it, err := load(s, run.ItemKind, run.ItemId)
+	if err != nil {
+		return nil, err
+	}
+	if it.idea != nil {
+		if cmd.ScreensChange != nil {
+			it.idea.ScreensChange = cmd.ScreensChange
+			return nil, s.save(it.idea)
+		}
 		return nil, nil
 	}
-	return voided, s.save(&run)
-}
-
-func (s *step) writeHanded(run contracts.StageRun, handed contracts.HandedDocument) (contracts.DocumentRef, error) {
-	var none contracts.DocumentRef
-	documents, err := store.List[contracts.Document](s, of(run.ItemKind, run.ItemId))
-	if err != nil {
-		return none, err
-	}
-	var document contracts.Document
-	if i := slices.IndexFunc(documents, func(d contracts.Document) bool { return d.Type == handed.Type }); i >= 0 {
-		document = documents[i]
-		version, err := contracts.CheckChangeDocument(document, document.Revision)
-		if err != nil {
-			return none, err
+	if job.TaskId != nil && len(problems([]report{{HandInCommand: cmd}})) == 0 {
+		if err := s.setTask(*job.TaskId, contracts.TaskStateDone); err != nil {
+			return nil, err
 		}
-		write(&document, version, handed.Content)
-	} else {
-		number, err := s.numberOf(run.ItemKind, run.ItemId)
-		if err != nil {
-			return none, err
+	}
+	var voided []string
+	changed := false
+	if cmd.Commit != nil && job.RepositoryId != nil && run.Stage != contracts.StageKeyRelease {
+		for i, r := range it.ticket.Repositories {
+			if r.RepositoryId != *job.RepositoryId || r.Commit != nil && *r.Commit == *cmd.Commit {
+				continue
+			}
+			it.ticket.Repositories[i].Commit, changed = cmd.Commit, true
+			cards, err := decisionsOf(s, it.kind, it.id())
+			if err != nil {
+				return nil, err
+			}
+			ids, err := s.void(contracts.VoidedByCommit(cards, contracts.RepositoryCommit{RepositoryId: r.RepositoryId, Commit: *cmd.Commit}))
+			if err != nil {
+				return nil, err
+			}
+			voided = append(voided, ids...)
 		}
-		document = contracts.Document{
-			ItemKind: run.ItemKind, ItemId: run.ItemId, Type: handed.Type, Version: 1,
-			File: number + "/" + string(handed.Type) + ".md", State: contracts.DocumentStateWriting,
+	}
+	bigger := false
+	if cmd.Risks != nil {
+		for _, risk := range *cmd.Risks {
+			bigger = true
+			if !slices.Contains(it.ticket.Risks, risk) {
+				it.ticket.Risks, changed = append(it.ticket.Risks, risk), true
+			}
 		}
-		write(&document, 1, handed.Content)
 	}
-	document.Facts = handed.Facts
-	if document.Facts == nil {
-		document.Facts = []contracts.Fact{}
+	if changed {
+		if err := s.save(it.ticket); err != nil {
+			return nil, err
+		}
 	}
-	if err := s.save(&document); err != nil {
-		return none, err
+	if bigger && it.ticket.Path != nil && *it.ticket.Path == contracts.TicketPathQuickFix {
+		cards, err := decisionsOf(s, it.kind, it.id())
+		if err != nil || slices.ContainsFunc(cards, func(c contracts.Decision) bool { return c.Kind == contracts.DecisionKindIdea }) {
+			return voided, err
+		}
+		if _, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindIdea}, biggerText); err != nil {
+			return nil, err
+		}
 	}
-	return refOf(document), nil
-}
-
-func (s *step) numberOf(kind contracts.ItemKind, id string) (string, error) {
-	it, err := load(s, kind, id)
-	if err != nil {
-		return "", err
-	}
-	switch kind {
-	case contracts.ItemKindIdea:
-		return it.idea.Number, nil
-	case contracts.ItemKindTicket:
-		return it.ticket.Number, nil
-	}
-	return it.task.Number, nil
+	return voided, nil
 }
 
 // Ask opens a card with a question of an agent.
 func (s *Service) Ask(ctx context.Context, person contracts.Person, token string, cmd contracts.AskCommand) (contracts.CommandAnswer, error) {
 	return s.run(ctx, person, contracts.CommandNameAsk, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
-		return st.openCard(cmd.JobId, cmd.Delivery, token, contracts.Decision{
-			Kind: contracts.DecisionKindQuestions, Question: cmd.Question, Reason: cmd.Reason, Facts: []string{},
+		return st.jobCard(cmd.JobId, cmd.Delivery, token, contracts.TaskStateWaiting, questionText, contracts.Decision{
+			Kind: contracts.DecisionKindQuestions, Question: cmd.Question, Reason: cmd.Reason,
 		})
 	})
 }
@@ -311,13 +389,14 @@ func (s *Service) Ask(ctx context.Context, person contracts.Person, token string
 // Blocked opens a card that says an agent cannot go on.
 func (s *Service) Blocked(ctx context.Context, person contracts.Person, token string, cmd contracts.BlockedCommand) (contracts.CommandAnswer, error) {
 	return s.run(ctx, person, contracts.CommandNameBlocked, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
-		return st.openCard(cmd.JobId, cmd.Delivery, token, contracts.Decision{
-			Kind: contracts.DecisionKindStuck, Question: "The agent cannot go on. What now?", Reason: cmd.Reason, Facts: cmd.Tried,
+		return st.jobCard(cmd.JobId, cmd.Delivery, token, contracts.TaskStateStuck, blockedText, contracts.Decision{
+			Kind: contracts.DecisionKindStuck, Reason: cmd.Reason, Facts: cmd.Tried, Options: &stuckOptions,
 		})
 	})
 }
 
-func (s *step) openCard(jobID string, number int, token string, card contracts.Decision) (contracts.CommandAnswer, error) {
+func (s *step) jobCard(jobID string, number int, token string, task contracts.TaskState, texts cardText,
+	card contracts.Decision) (contracts.CommandAnswer, error) {
 	var none contracts.CommandAnswer
 	job, delivery, err := s.delivery(jobID, number, token)
 	if err != nil {
@@ -338,23 +417,18 @@ func (s *step) openCard(jobID string, number int, token string, card contracts.D
 	if existing != nil {
 		return cardAnswer(contracts.EffectNothing, *existing), nil
 	}
-	i := slices.IndexFunc(s.defaults.Decisions.Decisions, func(d contracts.DecisionDefault) bool { return d.Key == card.Kind })
 	it, err := load(s, run.ItemKind, run.ItemId)
 	if err != nil {
 		return none, err
 	}
-	appID, err := it.appID(s)
-	if err != nil {
+	card.JobId = &job.Id
+	if card, err = s.openCard(it, card, texts); err != nil {
 		return none, err
 	}
-	rule := s.defaults.Decisions.Decisions[i]
-	card.Rule, card.MayDecide = rule.Rule, rule.Roles
-	card.ItemKind, card.ItemId, card.AppId, card.JobId = contracts.ObjectKind(run.ItemKind), run.ItemId, &appID, &job.Id
-	card.Versions, card.Commits, card.Signatures = []contracts.DocumentRef{}, []contracts.RepositoryCommit{}, []contracts.Signature{}
-	card.AfterYes, card.AfterNo = "The agent goes on with your answer.", "The work stays as it is."
-	card.State = contracts.DecisionStateWaiting
-	if err := s.save(&card); err != nil {
-		return none, err
+	if job.TaskId != nil {
+		if err := s.engine().setTask(*job.TaskId, task); err != nil {
+			return none, err
+		}
 	}
 	return cardAnswer(contracts.EffectDone, card), nil
 }

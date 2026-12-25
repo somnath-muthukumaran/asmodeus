@@ -108,7 +108,22 @@ func TestAskAndBlocked(t *testing.T) {
 		t.Fatalf("card %+v", stuck)
 	}
 
-	e.take("mac")
+	// The job waits for both answers, and holds no place.
+	if r := e.send("POST", "/jobs/take", takeCommand("mac")); r.status != 204 {
+		t.Fatalf("a job that waits was given out: %d %s", r.status, r.body)
+	}
+	for _, answered := range []struct {
+		card   contracts.Decision
+		answer string
+	}{{*card, "The second one"}, {*stuck, "try_again"}} {
+		decide := seen(answered.card)
+		decide.Answer = answered.answer
+		want[contracts.CommandAnswer](t, e.send("POST", "/commands/decide", decide), 200)
+		e.startNow(answered.card.Id)
+	}
+	if again := e.take("mac"); again.Job.Id != taken.Job.Id || again.Job.Delivery != 2 {
+		t.Fatalf("%+v", again.Job)
+	}
 	blocked.CommandId = id()
 	refused(t, e.send("POST", "/commands/blocked", blocked, "Job-Token", taken.Token), 409, contracts.ErrorCodeOldDelivery)
 	cancel := contracts.CancelCommand{CommandId: id(), ItemKind: contracts.ItemKindIdea, ItemId: idea.Id}
@@ -141,6 +156,8 @@ func TestHandInVoidsWhatCoversTheOldText(t *testing.T) {
 	idea := e.idea("Pay later")
 	e.begin(contracts.ItemKindIdea, idea.Id)
 	document := testkit.Document(t, e.store, contracts.ItemKindIdea, idea.Id, "old")
+	document.Type = contracts.DocumentTypeBrief
+	testkit.Save(t, e.store, &document)
 	card := testkit.Card(t, e.store, contracts.DecisionKindWhat, contracts.ItemKindIdea, idea.Id, []contracts.Role{contracts.RoleProduct}, document)
 	taken := e.take("mac")
 	cmd := handInCommand(taken)

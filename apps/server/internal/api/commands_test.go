@@ -80,7 +80,12 @@ func TestStartStages(t *testing.T) {
 	if got := testkit.Get[contracts.Ticket](t, e.store, quick.Id); got.State != contracts.TicketStateInDev {
 		t.Fatalf("state %s", got.State)
 	}
-	refused(t, e.send("POST", "/commands/start", startCommand(contracts.ItemKindIdea, e.idea("No stages").Id)), 409, contracts.ErrorCodeWrongStep)
+	// Without documents, an idea becomes a note and one ticket at once.
+	idea := e.idea("No stages")
+	e.begin(contracts.ItemKindIdea, idea.Id)
+	if got := testkit.Get[contracts.Idea](t, e.store, idea.Id); got.State != contracts.IdeaStateInBuild {
+		t.Fatalf("state %s", got.State)
+	}
 }
 
 func TestStartOnAfterPartOfTheWay(t *testing.T) {
@@ -108,6 +113,11 @@ func TestStartOnAfterPartOfTheWay(t *testing.T) {
 		stored.State = state
 		testkit.Save(t, e.store, &stored)
 	}
+
+	screens := true
+	stored = testkit.Get[contracts.Idea](t, e.store, idea.Id)
+	stored.ScreensChange = &screens
+	testkit.Save(t, e.store, &stored)
 
 	same := startCommand(contracts.ItemKindIdea, idea.Id)
 	same.Until = &until
@@ -215,6 +225,12 @@ func TestStartAgainFromAnotherState(t *testing.T) {
 	}
 }
 
+func (e *env) startNow(cardID string) contracts.CommandAnswer {
+	e.t.Helper()
+	cmd := contracts.StartNowCommand{CommandId: id(), DecisionId: cardID}
+	return want[contracts.CommandAnswer](e.t, e.send("POST", "/commands/start-now", cmd), 200)
+}
+
 func seen(card contracts.Decision) contracts.DecideCommand {
 	return contracts.DecideCommand{
 		CommandId: id(), DecisionId: card.Id, Answer: "yes", Versions: card.Versions, Commits: card.Commits,
@@ -280,9 +296,13 @@ func TestSendBack(t *testing.T) {
 	if answer.Decision.State != contracts.DecisionStateSentBack || len(answer.Decision.Signatures) != 1 {
 		t.Fatalf("answer %+v", answer)
 	}
-	if len(answer.VoidedDecisionIds) != 1 || answer.VoidedDecisionIds[0] != plan.Id ||
-		testkit.Get[contracts.Decision](t, e.store, plan.Id).State != contracts.DecisionStateVoid {
-		t.Fatalf("voided %v", answer.VoidedDecisionIds)
+	// Nothing follows until the time to take it back is over.
+	if testkit.Get[contracts.Decision](t, e.store, plan.Id).State != contracts.DecisionStateWaiting {
+		t.Fatal("voided too early")
+	}
+	e.startNow(what.Id)
+	if testkit.Get[contracts.Decision](t, e.store, plan.Id).State != contracts.DecisionStateVoid {
+		t.Fatal("not voided")
 	}
 	cmd.CommandId, cmd.DecisionId = id(), plan.Id
 	refused(t, e.send("POST", "/commands/send-back", cmd), 409, contracts.ErrorCodeOutOfDate)
@@ -374,6 +394,8 @@ func TestChangeDocument(t *testing.T) {
 	idea := e.idea("Pay later")
 	e.begin(contracts.ItemKindIdea, idea.Id)
 	document := testkit.Document(t, e.store, contracts.ItemKindIdea, idea.Id, "old")
+	document.Type = contracts.DocumentTypeBrief
+	testkit.Save(t, e.store, &document)
 	for _, state := range []contracts.DocumentState{contracts.DocumentStateInReview, contracts.DocumentStateSigned} {
 		document.State = state
 		testkit.Save(t, e.store, &document)
@@ -416,7 +438,7 @@ func TestChangeDocument(t *testing.T) {
 	}
 	// The result of the old reading does not replace the text of the person.
 	handed := handInCommand(taken)
-	handed.Documents[0].Type = contracts.DocumentTypeRequirements
+	handed.Documents[0].Type = contracts.DocumentTypeBrief
 	result := want[contracts.CommandAnswer](t, e.send("POST", "/commands/hand-in", handed, "Job-Token", taken.Token), 200)
 	if !*result.OutOfDate || *testkit.Get[contracts.Document](t, e.store, document.Id).Content != "new" {
 		t.Fatalf("result %+v", result)

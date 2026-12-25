@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -22,6 +23,131 @@ func write(document *contracts.Document, version int, content string) {
 		document.State = contracts.DocumentStateWriting
 	}
 	document.Version, document.Content, document.Fingerprint = version, &content, fingerprint(content)
+}
+
+// writeDocument saves the text of an agent or of the engine as the document of
+// its type.
+func (s *step) writeDocument(kind contracts.ItemKind, id string, handed contracts.HandedDocument) (contracts.DocumentRef, error) {
+	var none contracts.DocumentRef
+	documents, err := store.List[contracts.Document](s, of(kind, id))
+	if err != nil {
+		return none, err
+	}
+	var document contracts.Document
+	if i := slices.IndexFunc(documents, func(d contracts.Document) bool { return d.Type == handed.Type }); i >= 0 {
+		document = documents[i]
+		version, err := contracts.CheckChangeDocument(document, document.Revision)
+		if err != nil {
+			return none, err
+		}
+		write(&document, version, handed.Content)
+		document.AuthorId = nil
+	} else {
+		number, err := s.numberOf(kind, id)
+		if err != nil {
+			return none, err
+		}
+		document = contracts.Document{
+			ItemKind: kind, ItemId: id, Type: handed.Type, Version: 1, Facts: []contracts.Fact{},
+			File: number + "/" + string(handed.Type) + ".md", State: contracts.DocumentStateWriting,
+		}
+		write(&document, 1, handed.Content)
+	}
+	if handed.Facts != nil {
+		document.Facts = handed.Facts
+	}
+	if handed.Points != nil {
+		if err := setPoints(&document, *handed.Points); err != nil {
+			return none, err
+		}
+	}
+	if err := s.save(&document); err != nil {
+		return none, err
+	}
+	return refOf(document), nil
+}
+
+// setPoints keeps the numbering of the points of a document.
+func setPoints(document *contracts.Document, points []contracts.Point) error {
+	before := contracts.PointList{}
+	if document.Points != nil {
+		before.Points = *document.Points
+	}
+	if document.LastPoint != nil {
+		before.LastPoint = *document.LastPoint
+	}
+	after := contracts.PointList{Points: points, LastPoint: before.LastPoint}
+	for _, p := range points {
+		after.LastPoint = max(after.LastPoint, p.Number)
+	}
+	if err := contracts.CheckPoints(before, after); err != nil {
+		return invalid(err.Error())
+	}
+	document.Points, document.LastPoint = &after.Points, &after.LastPoint
+	return nil
+}
+
+func (s *step) numberOf(kind contracts.ItemKind, id string) (string, error) {
+	it, err := load(s, kind, id)
+	if err != nil {
+		return "", err
+	}
+	switch kind {
+	case contracts.ItemKindIdea:
+		return it.idea.Number, nil
+	case contracts.ItemKindTicket:
+		return it.ticket.Number, nil
+	}
+	return it.task.Number, nil
+}
+
+func refOf(d contracts.Document) contracts.DocumentRef {
+	return contracts.DocumentRef{DocumentId: d.Id, Version: d.Version, Fingerprint: d.Fingerprint}
+}
+
+// reading is what each stage works from. When one of these changes, its result
+// is out of date.
+var reading = map[contracts.StageKey][]contracts.DocumentType{
+	contracts.StageKeyDiscovery: {"brief", "note"},
+	contracts.StageKeyPrd:       {"brief", "requirements", "note"},
+	contracts.StageKeyMap:       {"requirements", "note", "screen_map"},
+	contracts.StageKeyScreens:   {"requirements", "note", "screen_map", "screen"},
+	contracts.StageKeySlicing:   {"requirements", "note", "screen_map", "split"},
+	contracts.StageKeyPlan:      {"note", "requirements", "screen_map", "screen", "split", "ticket_plan"},
+	contracts.StageKeyTests:     {"note", "requirements", "ticket_plan", "tests"},
+	contracts.StageKeyBuild:     {"note", "requirements", "screen", "ticket_plan", "tests"},
+	contracts.StageKeyReview:    {"note", "requirements", "ticket_plan"},
+	contracts.StageKeyTesting:   {"note", "requirements", "ticket_plan"},
+	contracts.StageKeyRelease:   {"note", "requirements", "ticket_plan"},
+}
+
+// readable lists the documents a stage run works from, for a ticket also those
+// of its idea.
+func (s *step) readable(run contracts.StageRun) ([]contracts.DocumentRef, error) {
+	documents, err := store.List[contracts.Document](s, of(run.ItemKind, run.ItemId))
+	if err != nil {
+		return nil, err
+	}
+	if run.ItemKind == contracts.ItemKindTicket {
+		ticket, err := store.Get[contracts.Ticket](s, run.ItemId)
+		if err != nil {
+			return nil, err
+		}
+		if ticket.IdeaId != nil {
+			above, err := store.List[contracts.Document](s, of(contracts.ItemKindIdea, *ticket.IdeaId))
+			if err != nil {
+				return nil, err
+			}
+			documents = append(documents, above...)
+		}
+	}
+	refs := []contracts.DocumentRef{}
+	for _, d := range documents {
+		if slices.Contains(reading[run.Stage], d.Type) {
+			refs = append(refs, refOf(d))
+		}
+	}
+	return refs, nil
 }
 
 // ChangeDocument saves a document that a person changed.
@@ -48,8 +174,11 @@ func (s *Service) ChangeDocument(ctx context.Context, person contracts.Person, c
 		if err := st.save(&document); err != nil {
 			return none, err
 		}
-		voided, err := st.outdate(refOf(document), "")
+		voided, err := st.outdate(document, "")
 		if err != nil {
+			return none, err
+		}
+		if err := st.advance(document.ItemKind, document.ItemId); err != nil {
 			return none, err
 		}
 		return contracts.CommandAnswer{
@@ -61,12 +190,13 @@ func (s *Service) ChangeDocument(ctx context.Context, person contracts.Person, c
 
 // outdate voids every yes that covers the old text, and marks the work that was
 // built on it, except in the stage run that wrote the new text.
-func (s *step) outdate(changed contracts.DocumentRef, writer string) ([]string, error) {
+func (s *step) outdate(changed contracts.Document, writer string) ([]string, error) {
+	ref := refOf(changed)
 	cards, err := store.List[contracts.Decision](s, store.Of{})
 	if err != nil {
 		return nil, err
 	}
-	voided, err := s.void(contracts.VoidedBy(cards, changed))
+	voided, err := s.void(contracts.VoidedBy(cards, ref))
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +204,7 @@ func (s *step) outdate(changed contracts.DocumentRef, writer string) ([]string, 
 	if err != nil {
 		return nil, err
 	}
-	for _, run := range contracts.ReadOld(runs, changed) {
+	for _, run := range contracts.ReadOld(runs, ref) {
 		if run.Id == writer {
 			continue
 		}
@@ -82,7 +212,12 @@ func (s *step) outdate(changed contracts.DocumentRef, writer string) ([]string, 
 		if err != nil {
 			return nil, err
 		}
+		done, _ := jobsDone(jobs)
 		waitingMerge := run.Stage == contracts.StageKeyRelease && run.State == contracts.StageRunStateWaiting
+		// A run that only waits for a yes keeps its own text, with a new card.
+		own := slices.ContainsFunc(run.Wrote, func(r contracts.DocumentRef) bool { return r.DocumentId == ref.DocumentId })
+		settled := done && len(jobs) > 0 && !own && run.Stage != contracts.StageKeyRelease &&
+			(run.State == contracts.StageRunStateChecking || run.State == contracts.StageRunStateDeciding)
 		for _, job := range jobs {
 			switch {
 			case job.End != nil:
@@ -97,8 +232,8 @@ func (s *step) outdate(changed contracts.DocumentRef, writer string) ([]string, 
 				return nil, err
 			}
 		}
-		if waitingMerge {
-			if err := s.sendBackRun(run, "A document it was built on has changed."); err != nil {
+		if waitingMerge || settled {
+			if err := s.sendBackRun(run, changedSince); err != nil {
 				return nil, err
 			}
 		}

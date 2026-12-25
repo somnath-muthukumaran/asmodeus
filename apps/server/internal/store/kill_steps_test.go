@@ -1,0 +1,172 @@
+package store_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/testkit"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// The scenarios in which the engine takes the next step.
+func init() {
+	scenarios["decision_takes_effect"] = scenario{prepare: countingDown, do: due, shows: `"state":"signed"`}
+	scenarios["timer"] = scenario{prepare: aCardForADay, do: due, shows: `"remindedAt"`}
+	scenarios["split"] = scenario{prepare: splitAboutToCome, do: handIn, shows: `"title":"b"`}
+	scenarios["second_of_three_merges"] = scenario{
+		prepare: secondMergeAboutToCome, do: handIn, shows: `"merged":true[^]]*"merged":true`}
+}
+
+func due(ctx context.Context, service *work.Service, _ input) error { return service.Due(ctx) }
+
+func handIn(ctx context.Context, service *work.Service, in input) error {
+	_, err := service.HandIn(ctx, in.Person, in.Token, in.HandIn)
+	return err
+}
+
+// result is what an agent would hand in for a job.
+func result(d contracts.JobDelivery, repositoryID string) contracts.HandInCommand {
+	kinds := map[contracts.StageKey]contracts.DocumentType{
+		"discovery": "brief", "prd": "requirements", "map": "screen_map", "slicing": "split", "build": "handover",
+		"review": "findings", "release": "handover",
+	}
+	cmd := contracts.HandInCommand{
+		CommandId: "job-" + d.Job.Id, JobId: d.Job.Id, Delivery: d.Job.Delivery, Versions: d.Job.Versions,
+		Documents: []contracts.HandedDocument{{Type: kinds[d.StageRun.Stage], Content: "Text"}},
+	}
+	if d.Job.Copy != nil && *d.Job.Copy == "Second reader" {
+		cmd.Documents[0].Type = contracts.DocumentTypeFindings
+		return cmd
+	}
+	if d.Job.RepositoryId != nil {
+		commit := "commit-" + d.Job.Id
+		cmd.Commit = &commit
+	}
+	switch d.StageRun.Stage {
+	case contracts.StageKeyPrd:
+		cmd.Documents[0].Points = &[]contracts.Point{{Number: 1, Text: "Pay in parts"}}
+		no := false
+		cmd.ScreensChange = &no
+	case contracts.StageKeySlicing:
+		ticket := func(key string, needs ...string) contracts.HandedTicket {
+			return contracts.HandedTicket{
+				Key: key, Title: key, Kind: contracts.TicketKindFeature, Points: []int{1}, Needs: append([]string{}, needs...),
+				ScreenIds: []string{}, RepositoryIds: []string{repositoryID}, Size: contracts.ModelSizeStandard,
+				SizeReason: "usual", Risks: []contracts.RiskKind{},
+			}
+		}
+		cmd.Tickets = &[]contracts.HandedTicket{ticket("a"), ticket("b", "a")}
+	}
+	return cmd
+}
+
+// until hands in every job until one of a stage is taken.
+func until(t *testing.T, service *work.Service, in *input, stage contracts.StageKey, repositoryID string) contracts.JobDelivery {
+	t.Helper()
+	for range 50 {
+		d := take(t, service, in.Person)
+		if d.StageRun.Stage == stage {
+			return d
+		}
+		if _, err := service.HandIn(context.Background(), in.Person, d.Token, result(d, repositoryID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Fatal("no job of " + string(stage))
+	return contracts.JobDelivery{}
+}
+
+// decide says yes to the open card of a kind, without waiting when now.
+func decide(t *testing.T, s store.Store, service *work.Service, in *input, kind contracts.DecisionKind, now bool) {
+	t.Helper()
+	for _, card := range testkit.List[contracts.Decision](t, s) {
+		if card.Kind != kind || card.State != contracts.DecisionStateWaiting {
+			continue
+		}
+		_, err := service.Decide(context.Background(), in.Person, contracts.DecideCommand{
+			CommandId: "decide-" + card.Id, DecisionId: card.Id, Answer: "yes", Versions: card.Versions, Commits: card.Commits,
+		})
+		if err == nil && now {
+			_, err = service.StartNow(context.Background(), in.Person,
+				contracts.StartNowCommand{CommandId: "now-" + card.Id, DecisionId: card.Id})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Fatal("no open card " + string(kind))
+}
+
+// atWhat takes a new idea to the gate What.
+func atWhat(t *testing.T, s store.Store, service *work.Service, in *input) {
+	t.Helper()
+	idea := newIdea(t, s, service, in.Person)
+	start(t, service, in.Person, contracts.ItemKindIdea, idea.Id)
+	for range 4 {
+		d := take(t, service, in.Person)
+		if _, err := service.HandIn(context.Background(), in.Person, d.Token, result(d, "")); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func countingDown(t *testing.T, s store.Store, service *work.Service, in *input) {
+	atWhat(t, s, service, in)
+	decide(t, s, service, in, contracts.DecisionKindWhat, false)
+	in.At = time.Now().Add(time.Minute)
+}
+
+func aCardForADay(t *testing.T, s store.Store, service *work.Service, in *input) {
+	atWhat(t, s, service, in)
+	in.At = time.Now().Add(25 * time.Hour)
+}
+
+func splitAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	atWhat(t, s, service, in)
+	decide(t, s, service, in, contracts.DecisionKindWhat, true)
+	repository := testkit.List[contracts.Repository](t, s)[0].Id
+	d := until(t, service, in, contracts.StageKeySlicing, repository)
+	in.Token, in.HandIn = d.Token, result(d, repository)
+}
+
+func secondMergeAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	t.Helper()
+	app, first := testkit.App(t, s, "PAY", "production")
+	ids := []string{first.Id}
+	for i := range 2 {
+		commit := "abc123"
+		repository := contracts.Repository{
+			AppId: app.Id, Name: fmt.Sprint("more", i), Place: "/more", MainBranch: "main", Languages: []string{},
+			ProtectedFiles: []string{}, LastGoodCommit: &commit,
+		}
+		testkit.Save(t, s, &repository)
+		ids = append(ids, repository.Id)
+	}
+	path := contracts.TicketPathExact
+	ticket, err := service.CreateTicket(context.Background(), in.Person, contracts.TicketNew{
+		AppId: app.Id, Title: "A fix", Kind: contracts.TicketKindBug, Path: &path, RepositoryIds: &ids,
+		Note: &contracts.NoteText{Text: "Wrong", Where: "Here", HowToCheck: "Look"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start(t, service, in.Person, contracts.ItemKindTicket, ticket.Id)
+	for range 6 {
+		d := take(t, service, in.Person)
+		if _, err := service.HandIn(context.Background(), in.Person, d.Token, result(d, "")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide(t, s, service, in, contracts.DecisionKindAccept, true)
+	d := until(t, service, in, contracts.StageKeyRelease, "")
+	if _, err := service.HandIn(context.Background(), in.Person, d.Token, result(d, "")); err != nil {
+		t.Fatal(err)
+	}
+	d = take(t, service, in.Person)
+	in.Token, in.HandIn = d.Token, result(d, "")
+}

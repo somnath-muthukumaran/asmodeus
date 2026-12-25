@@ -1,0 +1,224 @@
+package work
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// mergeStep says where the jobs of a merge or a take back stand. next is empty
+// when every repository is done, and failed when the last job did not work.
+type mergeStep struct {
+	open   bool
+	done   []string
+	failed []string
+}
+
+func (s *step) mergeJobs(run contracts.StageRun) (mergeStep, error) {
+	var m mergeStep
+	jobs, err := jobsOf(s, run.Id)
+	if err != nil {
+		return m, err
+	}
+	reports, err := s.reports(jobs)
+	if err != nil {
+		return m, err
+	}
+	m.open = slices.ContainsFunc(jobs, func(j contracts.Job) bool { return j.End == nil })
+	for i, r := range reports {
+		switch found := problems(reports[i : i+1]); {
+		case len(found) == 0:
+			m.done = append(m.done, *r.job.RepositoryId)
+			m.failed = nil
+		default:
+			m.failed = found
+		}
+	}
+	// A job that was added after the failure is the next try.
+	if m.open {
+		m.failed = nil
+	}
+	return m, nil
+}
+
+// mergeRun merges one repository after another, in the order of the ticket.
+func (s *step) mergeRun(w ticketWork, run contracts.StageRun) error {
+	m, err := s.mergeJobs(run)
+	if err != nil {
+		return err
+	}
+	ticket := w.ticket
+	changed := false
+	for i, r := range ticket.Repositories {
+		if !r.Merged && slices.Contains(m.done, r.RepositoryId) {
+			ticket.Repositories[i].Merged, changed = true, true
+		}
+	}
+	if changed {
+		if err := s.save(ticket); err != nil {
+			return err
+		}
+	}
+	if m.open {
+		return nil
+	}
+	count := 0
+	for _, r := range ticket.Repositories {
+		if r.Merged {
+			count++
+		}
+	}
+	switch {
+	case m.failed != nil && count == 0:
+		return s.retry(w.item, contracts.StageKeyBuild, m.failed,
+			contracts.StageKeyReview, contracts.StageKeyTesting, contracts.StageKeyRelease)
+	case m.failed != nil:
+		fact := strconv.Itoa(count) + " of " + strconv.Itoa(len(ticket.Repositories)) + " merged"
+		return s.stuck(w.item, mergeText, mergeOptions, append([]string{fact}, m.failed...))
+	}
+	for _, r := range ticket.Repositories {
+		if !r.Merged {
+			return s.newJob(w.item, run, contracts.Job{RepositoryId: &r.RepositoryId})
+		}
+	}
+	if err := s.toChecking(&run); err != nil {
+		return err
+	}
+	if err := s.advanceRun(&run, contracts.StageRunStateDone); err != nil {
+		return err
+	}
+	return s.afterMerge(*ticket, run)
+}
+
+// afterMerge keeps the last commit that works, and opens Try and accept again for
+// tickets that change the same files.
+func (s *step) afterMerge(ticket contracts.Ticket, run contracts.StageRun) error {
+	jobs, err := jobsOf(s, run.Id)
+	if err != nil {
+		return err
+	}
+	// The commit that main got, for each repository.
+	merged := map[string]string{}
+	for _, job := range jobs {
+		if job.RepositoryId != nil && job.ResultCommit != nil {
+			merged[*job.RepositoryId] = *job.ResultCommit
+		}
+	}
+	for _, r := range ticket.Repositories {
+		commit, ok := merged[r.RepositoryId]
+		if !ok {
+			continue
+		}
+		repository, err := store.Get[contracts.Repository](s, r.RepositoryId)
+		if err != nil {
+			return err
+		}
+		repository.LastGoodCommit = &commit
+		if err := s.save(&repository); err != nil {
+			return err
+		}
+	}
+	mine, err := s.tasksOf(ticket.Id)
+	if err != nil {
+		return err
+	}
+	tickets, err := store.List[contracts.Ticket](s, store.Of{})
+	if err != nil {
+		return err
+	}
+	for _, other := range tickets {
+		if other.Id == ticket.Id || other.AppId != ticket.AppId || over(other) {
+			continue
+		}
+		theirs, err := s.tasksOf(other.Id)
+		if err != nil {
+			return err
+		}
+		for _, r := range ticket.Repositories {
+			commit, ok := merged[r.RepositoryId]
+			if !ok || !sharedFile(mine, theirs, r.RepositoryId) {
+				continue
+			}
+			cards, err := decisionsOf(s, contracts.ItemKindTicket, other.Id)
+			if err != nil {
+				return err
+			}
+			voided, err := s.void(contracts.VoidedByCommit(cards, contracts.RepositoryCommit{RepositoryId: r.RepositoryId, Commit: commit}))
+			if err != nil {
+				return err
+			}
+			if len(voided) > 0 {
+				if err := s.move(contracts.ItemKindTicket, other.Id, false); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func sharedFile(a, b []contracts.Task, repositoryID string) bool {
+	return slices.ContainsFunc(a, func(x contracts.Task) bool {
+		return x.RepositoryId == repositoryID && slices.ContainsFunc(b, func(y contracts.Task) bool {
+			return y.RepositoryId == repositoryID && slices.ContainsFunc(x.Files, func(f string) bool { return slices.Contains(y.Files, f) })
+		})
+	})
+}
+
+// beginTakeBack starts the run that takes a merged ticket out of main.
+func (s *step) beginTakeBack(it item) error {
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return err
+	}
+	key, strategy, err := s.strategyFor(it, runs, contracts.StageKeyRelease)
+	if err != nil {
+		return err
+	}
+	_, err = s.newRun(it, contracts.StageKeyRelease, key, strategy, takingBack)
+	return err
+}
+
+// takeBackRun makes the opposite change in the opposite order, then a person
+// tries it, and then the ticket is out of main.
+func (s *step) takeBackRun(w ticketWork, run contracts.StageRun) error {
+	m, err := s.mergeJobs(run)
+	if err != nil || m.open {
+		return err
+	}
+	if m.failed != nil {
+		return s.stuck(w.item, mergeText, mergeOptions[:1], m.failed)
+	}
+	for _, r := range slices.Backward(w.ticket.Repositories) {
+		if r.Merged && !slices.Contains(m.done, r.RepositoryId) {
+			label := copyTakeBack
+			return s.newJob(w.item, run, contracts.Job{RepositoryId: &r.RepositoryId, Copy: &label})
+		}
+	}
+	if err := s.toChecking(&run); err != nil {
+		return err
+	}
+	if err := s.advanceRun(&run, contracts.StageRunStateDeciding); err != nil {
+		return err
+	}
+	_, yes, held, err := s.gateCard(w.item, contracts.DecisionKindAccept, []contracts.RepositoryCommit{})
+	if err != nil || yes || held {
+		return err
+	}
+	_, err = s.openCard(w.item, contracts.Decision{Kind: contracts.DecisionKindAccept}, takeBackText)
+	return err
+}
+
+// finishTakeBack is the yes to a take back: the ticket is in development again.
+func (s *step) finishTakeBack(it item) error {
+	for i := range it.ticket.Repositories {
+		it.ticket.Repositories[i].Merged = false
+	}
+	if err := s.save(it.ticket); err != nil {
+		return err
+	}
+	return s.sendBackStages(it, takenBack, contracts.StageKeyBuild, contracts.StageKeyReview,
+		contracts.StageKeyTesting, contracts.StageKeyRelease)
+}

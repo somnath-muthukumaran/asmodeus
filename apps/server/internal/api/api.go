@@ -314,6 +314,12 @@ func (a *API) routes() {
 	handle("POST /commands/decide", command(s.Decide))
 	handle("POST /commands/send-back", command(s.SendBack))
 	handle("POST /commands/take-back", command(s.TakeBack))
+	handle("POST /commands/start-now", command(s.StartNow))
+	handle("PUT /apps/{id}/decision-rules/{kind}", in(http.StatusOK,
+		func(r *http.Request, body contracts.DecisionRuleChange) (contracts.App, error) {
+			kind := contracts.DecisionKind(r.PathValue("kind"))
+			return s.ChangeDecisionRule(r.Context(), person(r), r.PathValue("id"), kind, body)
+		}))
 	handle("POST /commands/cancel", command(s.Cancel))
 	handle("POST /commands/pause", command(s.Pause))
 	handle("POST /commands/continue", command(s.Continue))

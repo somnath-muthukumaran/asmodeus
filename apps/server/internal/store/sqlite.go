@@ -5,11 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 	_ "modernc.org/sqlite" // the database driver
@@ -200,6 +200,49 @@ func (r reader) JobToken(jobID string) ([]byte, error) {
 	return hash, err
 }
 
+func (r reader) Report(jobID string, delivery int) ([]byte, error) {
+	var body []byte
+	err := r.q.QueryRow(`SELECT body FROM reports WHERE job_id = ? AND delivery = ?`, jobID, delivery).Scan(&body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return body, err
+}
+
+func (r reader) HasTimer(kind, id string) (bool, error) {
+	var count int
+	err := r.q.QueryRow(`SELECT COUNT(*) FROM timers WHERE kind = ? AND id = ?`, kind, id).Scan(&count)
+	return count > 0, err
+}
+
+func (r reader) DueTimers(at time.Time, limit int) ([]Timer, error) {
+	rows, err := r.q.Query(`SELECT kind, id, due FROM timers WHERE due <= ? ORDER BY due, kind, id LIMIT ?`, at.UnixNano(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var timers []Timer
+	for rows.Next() {
+		var timer Timer
+		var due int64
+		if err := rows.Scan(&timer.Kind, &timer.ID, &due); err != nil {
+			return nil, err
+		}
+		timer.Due = time.Unix(0, due).UTC()
+		timers = append(timers, timer)
+	}
+	return timers, rows.Err()
+}
+
+func (t *tx) AddTimer(timer Timer) error {
+	return t.exec(`INSERT INTO timers (kind, id, due) VALUES (?, ?, ?)
+		ON CONFLICT (kind, id) DO UPDATE SET due = excluded.due`, timer.Kind, timer.ID, timer.Due.UnixNano())
+}
+
+func (t *tx) RemoveTimer(kind, id string) error {
+	return t.exec(`DELETE FROM timers WHERE kind = ? AND id = ?`, kind, id)
+}
+
 func (t *tx) exec(query string, args ...any) error {
 	hook()
 	_, err := t.q.Exec(query, args...)
@@ -207,85 +250,31 @@ func (t *tx) exec(query string, args ...any) error {
 }
 
 func (t *tx) Save(change Change) error {
-	d, err := describe(change.Object)
+	s, err := saving(t, change)
 	if err != nil {
 		return err
 	}
-	var old description
-	var oldBody []byte
-	isNew := *d.revision == 0
-	at := now().UTC()
-	if isNew {
-		*d.id, *d.created = newID(), at
-	} else {
-		if oldBody, err = t.Object(d.kind, *d.id); err != nil {
-			return err
-		}
-		// A fresh value of the same type, read from what is stored.
-		stored, err := decodeAs(change.Object, oldBody)
-		if err != nil {
-			return err
-		}
-		if old, err = describe(stored); err != nil {
-			return err
-		}
-		if *old.revision != *d.revision {
-			return fmt.Errorf("%s %s has revision %d, not %d", d.kind, *d.id, *old.revision, *d.revision)
-		}
-	}
-	// A new version of a document starts over.
-	newVersion := !isNew && d.version > old.version
-	from := old.state
-	if newVersion {
-		from = ""
-	}
-	if d.machine != "" && (isNew || newVersion || from != d.state) {
-		step := contracts.Step{Object: d.machine, From: from, To: d.state, Previous: change.Previous, Skipped: change.Skipped}
-		if err := contracts.CheckStep(step); err != nil {
-			return fmt.Errorf("%s %s: %w", d.kind, *d.id, err)
-		}
-	}
-	if newVersion {
-		if err := t.exec(`INSERT INTO old_documents (id, version, body) VALUES (?, ?, ?)`, *d.id, old.version, string(oldBody)); err != nil {
+	d := s.meta
+	if s.old != nil {
+		if err := t.exec(`INSERT INTO old_documents (id, version, body) VALUES (?, ?, ?)`, *d.id, s.oldVersion, string(s.old)); err != nil {
 			return err
 		}
 	}
-
-	*d.revision, *d.updated = *d.revision+1, at
-	body, err := json.Marshal(change.Object)
-	if err != nil {
-		return err
-	}
-	if isNew {
+	if s.isNew {
 		err = t.exec(`INSERT INTO objects (kind, id, revision, item_kind, item_id, body) VALUES (?, ?, ?, ?, ?, ?)`,
-			d.kind, *d.id, *d.revision, d.of.Kind, d.of.ID, string(body))
+			d.kind, *d.id, *d.revision, d.of.Kind, d.of.ID, string(s.body))
 	} else {
 		err = t.exec(`UPDATE objects SET revision = ?, item_kind = ?, item_id = ?, body = ? WHERE kind = ? AND id = ?`,
-			*d.revision, d.of.Kind, d.of.ID, string(body), d.kind, *d.id)
+			*d.revision, d.of.Kind, d.of.ID, string(s.body), d.kind, *d.id)
 	}
 	if err != nil {
 		return err
 	}
-
-	before, after := change.Before, change.After
-	if before == "" && after == "" && old.state != d.state {
-		before, after = old.state, d.state
-	}
-	event := contracts.Event{
-		Actor: change.Actor, At: at, Command: change.Command, Object: d.kind, Id: *d.id, Revision: *d.revision,
-		Before: optional(before), After: optional(after), Note: optional(change.Note), StandingInForId: optional(change.StandingInFor),
-	}
-	if body, err = json.Marshal(event); err != nil {
+	body, err := json.Marshal(s.event)
+	if err != nil {
 		return err
 	}
 	return t.exec(`INSERT INTO events (body) VALUES (?)`, string(body))
-}
-
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 func (t *tx) NextNumber(counter string) (int, error) {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"sync"
 	"syscall"
@@ -30,14 +31,20 @@ type input struct {
 	Token  string
 	HandIn contracts.HandInCommand
 	Change contracts.ChangeDocumentCommand
+	// At is what the clock shows when the scenario is carried out.
+	At time.Time
 }
 
 const commandID = "00000000-0000-0000-0000-000000000001"
 
-var scenarios = map[string]struct {
+type scenario struct {
 	prepare func(t *testing.T, s store.Store, service *work.Service, in *input)
 	do      func(ctx context.Context, service *work.Service, in input) error
-}{
+	// shows is a pattern that only the database after it matches.
+	shows string
+}
+
+var scenarios = map[string]scenario{
 	"start": {
 		prepare: func(t *testing.T, s store.Store, service *work.Service, in *input) {
 			in.ItemID = newIdea(t, s, service, in.Person).Id
@@ -140,7 +147,7 @@ func take(t *testing.T, service *work.Service, person contracts.Person) contract
 // twoMigrations are the built-in files and one more.
 func twoMigrations(t *testing.T) fs.FS {
 	t.Helper()
-	files := fstest.MapFS{"migrations/0002_test.sql": {Data: []byte(
+	files := fstest.MapFS{"migrations/0003_test.sql": {Data: []byte(
 		"CREATE TABLE added (name TEXT); INSERT INTO added VALUES ('one'); INSERT INTO counters VALUES ('test', 1);")}}
 	names, err := fs.Glob(store.Embedded, "migrations/*.sql")
 	if err != nil {
@@ -201,6 +208,9 @@ func TestKillChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	service.Now = func() time.Time { return clock }
+	if !in.At.IsZero() {
+		service.Now = func() time.Time { return in.At }
+	}
 	store.SetHook(kill)
 	if err := scenarios[scenario].do(context.Background(), service, in); err != nil {
 		t.Fatal(err)
@@ -208,7 +218,9 @@ func TestKillChild(t *testing.T) {
 }
 
 func TestKilled(t *testing.T) {
-	for _, name := range []string{"start", "cancel", "change_document", "hand_in", "migrate"} {
+	for _, name := range []string{
+		"start", "cancel", "change_document", "hand_in", "decision_takes_effect", "split", "second_of_three_merges", "timer", "migrate",
+	} {
 		t.Run(name, func(t *testing.T) {
 			base := prepare(t, name)
 			before := picture(t, base)
@@ -220,6 +232,9 @@ func TestKilled(t *testing.T) {
 			after := picture(t, whole)
 			if before == after {
 				t.Fatal("the scenario changes nothing")
+			}
+			if shows := regexp.MustCompile(scenarios[name].shows); shows.String() != "" && (shows.MatchString(before) || !shows.MatchString(after)) {
+				t.Fatalf("expected %q:\n%s", shows, after)
 			}
 
 			var mu sync.Mutex
@@ -251,6 +266,13 @@ func TestKilled(t *testing.T) {
 						}
 						if name == "migrate" {
 							checkCopy(t, folder, before)
+							return
+						}
+						// After the restart the work goes on, with nothing lost and nothing twice.
+						if _, err := child(name, folder, 0); err != nil {
+							t.Errorf("call %d, again: %v", at, err)
+						} else if got := picture(t, folder); got != after {
+							t.Errorf("killed at call %d and done again:\n%s\nwant:\n%s", at, got, after)
 						}
 					})
 				}
@@ -268,7 +290,7 @@ func TestKilled(t *testing.T) {
 
 // checkCopy opens the database again after a kill in a migration.
 func checkCopy(t *testing.T, folder, before string) {
-	copied := filepath.Join(folder, store.FileName+".before-2")
+	copied := filepath.Join(folder, store.FileName+".before-3")
 	if _, err := os.Stat(copied); err != nil {
 		return
 	}
@@ -314,7 +336,10 @@ func prepare(t *testing.T, name string) string {
 
 func child(scenario, folder string, at int) (killed bool, err error) {
 	command := exec.Command(os.Args[0], "-test.run=^TestKillChild$")
-	command.Env = append(os.Environ(), "KILL_SCENARIO="+scenario, "KILL_FOLDER="+folder, "KILL_AT="+strconv.Itoa(at))
+	// A child of a test with the race detector would otherwise wait a second
+	// before it ends.
+	command.Env = append(os.Environ(), "KILL_SCENARIO="+scenario, "KILL_FOLDER="+folder, "KILL_AT="+strconv.Itoa(at),
+		"GORACE=atexit_sleep_ms=0")
 	var output bytes.Buffer
 	command.Stdout, command.Stderr = &output, &output
 	err = command.Run()

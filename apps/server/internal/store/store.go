@@ -37,6 +37,12 @@ type Reader interface {
 	SessionPerson(tokenHash []byte) (string, bool, error)
 	// JobToken returns the hash of the current token of a job, or nothing.
 	JobToken(jobID string) ([]byte, error)
+	// Report returns what was handed in for a delivery of a job, or nothing.
+	Report(jobID string, delivery int) ([]byte, error)
+	// HasTimer says whether a timer is waiting.
+	HasTimer(kind, id string) (bool, error)
+	// DueTimers lists up to limit timers that are due at a time, the earliest first.
+	DueTimers(at time.Time, limit int) ([]Timer, error)
 }
 
 // Tx is one step: all of it is saved, or nothing.
@@ -49,6 +55,9 @@ type Tx interface {
 	SetSession(tokenHash []byte, personID string) error
 	SetJobToken(jobID string, tokenHash []byte) error
 	KeepReport(jobID string, delivery int, body []byte) error
+	// AddTimer replaces a timer of the same kind and id.
+	AddTimer(Timer) error
+	RemoveTimer(kind, id string) error
 }
 
 // Store is the database.
@@ -59,6 +68,12 @@ type Store interface {
 	// Changed is closed after the next step that was saved.
 	Changed() <-chan struct{}
 	Close() error
+}
+
+// Timer is something that has to happen at a time.
+type Timer struct {
+	Kind, ID string
+	Due      time.Time
 }
 
 // Change is a new or changed object, with what its event says.

@@ -1,0 +1,443 @@
+package work
+
+import (
+	"errors"
+	"slices"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+var errEndless = errors.New("the next step does not end")
+
+var ticketOrder = []contracts.StageKey{
+	contracts.StageKeyPlan, contracts.StageKeyTests, contracts.StageKeyBuild,
+	contracts.StageKeyReview, contracts.StageKeyTesting,
+}
+
+var ticketNeeds = map[contracts.StageKey][]contracts.StageKey{
+	contracts.StageKeyTests:   {contracts.StageKeyPlan},
+	contracts.StageKeyBuild:   {contracts.StageKeyTests},
+	contracts.StageKeyReview:  {contracts.StageKeyBuild},
+	contracts.StageKeyTesting: {contracts.StageKeyBuild},
+}
+
+// ticketWork is what the next step of a ticket depends on.
+type ticketWork struct {
+	item
+	idea     *contracts.Idea
+	above    []contracts.StageRun
+	runs     []contracts.StageRun
+	key      string
+	strategy contracts.Strategy
+	rules    contracts.TicketRules
+}
+
+// quickPath marks a ticket with a note and no plan.
+func quickPath(t contracts.Ticket) bool { return t.Path != nil }
+
+func (w ticketWork) stageOn(stage contracts.StageKey) bool {
+	off := contracts.StageDepthOff
+	switch stage {
+	case contracts.StageKeyPlan:
+		return w.strategy.Stages.Plan != off && !quickPath(*w.ticket) && w.rules.Class != contracts.ClassSmall
+	case contracts.StageKeyTests:
+		return !quickPath(*w.ticket) && w.strategy.Lands == contracts.LandsMain &&
+			w.rules.Tests != contracts.TestScopeNone && w.rules.TestsBy == contracts.AgentKeyTester
+	case contracts.StageKeyReview:
+		return w.rules.Reviewers > 0
+	case contracts.StageKeyTesting:
+		return !quickPath(*w.ticket) && w.rules.TesterWalks
+	case contracts.StageKeyRelease:
+		return w.strategy.Stages.Release != off && w.strategy.Lands == contracts.LandsMain
+	}
+	return true
+}
+
+func (w ticketWork) personTries() bool { return quickPath(*w.ticket) || w.rules.PersonTries }
+
+// ticketWork loads a ticket with its idea and works out its rules.
+func (s *step) ticketWork(id string) (ticketWork, error) {
+	var w ticketWork
+	var err error
+	if w.item, err = load(s, contracts.ItemKindTicket, id); err != nil {
+		return w, err
+	}
+	if w.runs, err = runsOf(s, w.kind, id); err != nil {
+		return w, err
+	}
+	var tries contracts.TriesChoice
+	last := true
+	if w.ticket.IdeaId != nil {
+		idea, err := store.Get[contracts.Idea](s, *w.ticket.IdeaId)
+		if err != nil {
+			return w, err
+		}
+		w.idea = &idea
+		if idea.Tries != nil {
+			tries = *idea.Tries
+		}
+		if w.above, err = runsOf(s, contracts.ItemKindIdea, idea.Id); err != nil {
+			return w, err
+		}
+		others, err := ticketsOf(s, idea.Id)
+		if err != nil {
+			return w, err
+		}
+		last = !slices.ContainsFunc(others, func(t contracts.Ticket) bool { return t.Id != id && !over(t) })
+	}
+	split, splitDone := latestRun(w.above, contracts.StageKeySlicing)
+	switch {
+	case len(w.runs) > 0:
+		w.key, w.strategy = w.runs[0].StrategyKey, w.runs[0].Strategy
+	case splitDone && finishedRun(split):
+		w.key, w.strategy = split.StrategyKey, split.Strategy
+	default:
+		if w.key, w.strategy, err = s.strategyOf(w.ticket.AppId); err != nil {
+			return w, err
+		}
+	}
+	w.rules = contracts.RulesFor(w.strategy, *w.ticket, tries, last)
+	return w, nil
+}
+
+// over marks a ticket that nothing more happens to.
+func over(t contracts.Ticket) bool {
+	return t.State == contracts.TicketStateReadyToRelease || t.State == contracts.TicketStateReleased ||
+		t.State == contracts.TicketStateCancelled
+}
+
+// mayBegin says whether a ticket of an idea starts by itself.
+func (s *step) mayBegin(w ticketWork) (bool, error) {
+	if w.idea == nil || w.idea.Until != nil || !finished(w.above, contracts.StageKeySlicing) ||
+		w.ticket.State != contracts.TicketStateReadyForPlan {
+		return false, nil
+	}
+	for _, id := range w.ticket.NeedsIds {
+		needed, err := store.Get[contracts.Ticket](s, id)
+		if err != nil || !over(needed) {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (s *step) moveTicketOn(id string, starting bool) error {
+	return s.untilFixed(func() error {
+		if err := s.ticketPass(id, starting); err != nil {
+			return err
+		}
+		return s.settle(contracts.ItemKindTicket, id)
+	})
+}
+
+func (s *step) ticketPass(id string, starting bool) error {
+	w, err := s.ticketWork(id)
+	if err != nil || closedState(w.state()) || w.paused() || w.idea != nil && (item{kind: contracts.ItemKindIdea, idea: w.idea}).paused() {
+		return err
+	}
+	if held, err := s.engineCard(w.item); err != nil || held {
+		return err
+	}
+	if len(w.runs) == 0 {
+		screensDone := len(w.ticket.Covers.ScreenIds) == 0 || finished(w.above, contracts.StageKeyScreens)
+		if w.ticket.State == contracts.TicketStateWaitingForScreens {
+			if !screensDone {
+				return nil
+			}
+			return s.moveTo(w.item, string(contracts.TicketStateReadyForPlan), nil)
+		}
+		if !starting {
+			begin, err := s.mayBegin(w)
+			if err != nil || !begin {
+				return err
+			}
+		}
+	}
+	release, merging := latestRun(w.runs, contracts.StageKeyRelease)
+	if merging && !ended(release) && release.Reason != nil && *release.Reason == takingBack {
+		return s.takeBackRun(w, release)
+	}
+	for _, stage := range ticketOrder {
+		if w.runs, err = runsOf(s, w.kind, id); err != nil {
+			return err
+		}
+		if !finished(w.runs, ticketNeeds[stage]...) {
+			continue
+		}
+		run, ok := latestRun(w.runs, stage)
+		switch {
+		case !ok || run.SentBack && ended(run):
+			err = s.beginTicketStage(w, stage)
+		case !ended(run):
+			err = s.ticketRun(w, run)
+		}
+		if err != nil {
+			return err
+		}
+		if held, err := s.engineCard(w.item); err != nil || held {
+			return err
+		}
+	}
+	if err := s.judgeWork(w.item); err != nil {
+		return err
+	}
+	return s.mergeWhenAccepted(id)
+}
+
+func (s *step) beginTicketStage(w ticketWork, stage contracts.StageKey) error {
+	if !w.stageOn(stage) {
+		return s.skipRun(w.item, stage, w.key, w.strategy)
+	}
+	run, err := s.newRun(w.item, stage, w.key, w.strategy, "")
+	if err != nil {
+		return err
+	}
+	switch stage {
+	case contracts.StageKeyTests:
+		return s.repositoryJobs(w.item, run)
+	case contracts.StageKeyBuild:
+		tasks, err := s.tasksOf(w.ticket.Id)
+		if err != nil || len(tasks) == 0 {
+			if err == nil {
+				err = s.repositoryJobs(w.item, run)
+			}
+			return err
+		}
+		return s.scheduleTasks(w.item, run)
+	case contracts.StageKeyReview:
+		for i := range w.rules.Reviewers {
+			job := contracts.Job{}
+			if w.rules.Reviewers == len(questions) {
+				job.Copy = &questions[i]
+			}
+			if err := s.newJob(w.item, run, job); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return s.newJob(w.item, run, contracts.Job{})
+}
+
+// ticketRun takes an open run of a ticket as far as it goes.
+func (s *step) ticketRun(w ticketWork, run contracts.StageRun) error {
+	jobs, err := jobsOf(s, run.Id)
+	if err != nil {
+		return err
+	}
+	done, stale := jobsDone(jobs)
+	switch {
+	case stale && done:
+		return s.sendBackRun(run, changedSince)
+	case stale:
+		// What was built on the old text is not built on further.
+		return nil
+	case run.Stage == contracts.StageKeyBuild:
+		complete, err := s.buildComplete(w.item, run)
+		if err != nil || !complete {
+			return err
+		}
+		if jobs, err = jobsOf(s, run.Id); err != nil {
+			return err
+		}
+		if done, _ = jobsDone(jobs); !done {
+			return nil
+		}
+	case !done:
+		return nil
+	}
+	if err := s.toChecking(&run); err != nil {
+		return err
+	}
+	reports, err := s.reports(jobs)
+	if err != nil {
+		return err
+	}
+	switch run.Stage {
+	case contracts.StageKeyReview, contracts.StageKeyTesting:
+		// Judged together, when both are through.
+		return nil
+	case contracts.StageKeyPlan:
+		found, err := s.takePlan(w.item, reports)
+		if err != nil {
+			return err
+		}
+		if len(found) > 0 {
+			return s.retry(w.item, run.Stage, found)
+		}
+	case contracts.StageKeyBuild:
+		if found := problems(reports); len(found) > 0 {
+			return s.retry(w.item, run.Stage, found)
+		}
+	}
+	return s.advanceRun(&run, contracts.StageRunStateDone)
+}
+
+// judgeWork joins what review and testing found, when both have ended.
+func (s *step) judgeWork(it item) error {
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return err
+	}
+	var open []contracts.StageRun
+	var all []report
+	for _, stage := range []contracts.StageKey{contracts.StageKeyReview, contracts.StageKeyTesting} {
+		run, ok := latestRun(runs, stage)
+		switch {
+		case !ok || run.SentBack || !ended(run) && run.State != contracts.StageRunStateChecking:
+			return nil
+		case ended(run) && run.State == contracts.StageRunStateSkipped:
+			continue
+		case !ended(run):
+			open = append(open, run)
+		}
+		jobs, err := jobsOf(s, run.Id)
+		if err != nil {
+			return err
+		}
+		if done, _ := jobsDone(jobs); !done {
+			return nil
+		}
+		reports, err := s.reports(jobs)
+		if err != nil {
+			return err
+		}
+		all = append(all, reports...)
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	// A risk that was found on the way asks for more than was begun.
+	if missing, err := s.checksMissing(it, runs); err != nil || len(missing) > 0 {
+		if err != nil {
+			return err
+		}
+		return s.sendBackStages(it, riskFound, missing...)
+	}
+	if found := problems(all); len(found) > 0 {
+		return s.retry(it, contracts.StageKeyBuild, found, contracts.StageKeyReview, contracts.StageKeyTesting)
+	}
+	for _, run := range open {
+		if err := s.advanceRun(&run, contracts.StageRunStateDone); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checksMissing are the stages that checked less than the rules now ask for.
+func (s *step) checksMissing(it item, runs []contracts.StageRun) ([]contracts.StageKey, error) {
+	w, err := s.ticketWork(it.id())
+	if err != nil {
+		return nil, err
+	}
+	var missing []contracts.StageKey
+	if review, ok := latestRun(runs, contracts.StageKeyReview); ok {
+		jobs, err := jobsOf(s, review.Id)
+		if err != nil {
+			return nil, err
+		}
+		if len(jobs) < w.rules.Reviewers {
+			missing = append(missing, contracts.StageKeyReview)
+		}
+	}
+	testing, ok := latestRun(runs, contracts.StageKeyTesting)
+	if ok && testing.State == contracts.StageRunStateSkipped && w.stageOn(contracts.StageKeyTesting) {
+		missing = append(missing, contracts.StageKeyTesting)
+	}
+	return missing, nil
+}
+
+func commitsOf(t contracts.Ticket) []contracts.RepositoryCommit {
+	commits := []contracts.RepositoryCommit{}
+	for _, r := range t.Repositories {
+		if r.Commit != nil {
+			commits = append(commits, contracts.RepositoryCommit{RepositoryId: r.RepositoryId, Commit: *r.Commit})
+		}
+	}
+	return commits
+}
+
+// mergeWhenAccepted asks for Try and accept where the rules say so, and then
+// merges.
+func (s *step) mergeWhenAccepted(id string) error {
+	w, err := s.ticketWork(id)
+	if err != nil || !finished(w.runs, ticketOrder...) {
+		return err
+	}
+	release, ok := latestRun(w.runs, contracts.StageKeyRelease)
+	if ok && !ended(release) {
+		return s.mergeRun(w, release)
+	}
+	if ok && !release.SentBack {
+		return nil
+	}
+	if w.personTries() {
+		yes, err := s.accepted(w.item, gateTexts[contracts.DecisionKindAccept])
+		if err != nil || !yes {
+			return err
+		}
+	}
+	if !w.stageOn(contracts.StageKeyRelease) {
+		return s.skipRun(w.item, contracts.StageKeyRelease, w.key, w.strategy)
+	}
+	// A merge waits while something above it needs a new yes.
+	if w.idea != nil {
+		above := item{kind: contracts.ItemKindIdea, idea: w.idea}
+		for stage, gate := range gateAfter {
+			passed, ran := latestRun(w.above, stage)
+			if !ran || passed.State == contracts.StageRunStateSkipped || !waitsAt(w.strategy, gate) {
+				continue
+			}
+			documents, err := s.coveredBy(above, gate)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(documents, func(d contracts.Document) bool { return d.State != contracts.DocumentStateSigned }) {
+				return nil
+			}
+		}
+	}
+	run, err := s.newRun(w.item, contracts.StageKeyRelease, w.key, w.strategy, "")
+	if err != nil {
+		return err
+	}
+	return s.mergeRun(w, run)
+}
+
+// accepted says whether there is a yes for the code as it is, and asks if not.
+func (s *step) accepted(it item, texts cardText) (bool, error) {
+	commits := commitsOf(*it.ticket)
+	_, yes, held, err := s.gateCard(it, contracts.DecisionKindAccept, commits)
+	if err != nil || yes || held {
+		return yes && !held, err
+	}
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return false, err
+	}
+	// What a person sent back is not asked again for the same code.
+	var reports []report
+	for _, stage := range ticketOrder {
+		run, ok := latestRun(runs, stage)
+		if !ok {
+			continue
+		}
+		jobs, err := jobsOf(s, run.Id)
+		if err != nil {
+			return false, err
+		}
+		found, err := s.reports(jobs)
+		if err != nil {
+			return false, err
+		}
+		reports = append(reports, found...)
+	}
+	card := contracts.Decision{Kind: contracts.DecisionKindAccept, Commits: commits}
+	if missing := notRun(reports); missing != "" {
+		card.NotReadyBecause = &missing
+	}
+	_, err = s.openCard(it, card, texts)
+	return false, err
+}

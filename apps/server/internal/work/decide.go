@@ -3,6 +3,7 @@ package work
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -38,11 +39,18 @@ func (s *step) judge(card contracts.Decision, seen contracts.Seen, note string) 
 	return contracts.CheckDecide(card, seen, note, s.person, people, contracts.Authors(documents, tickets))
 }
 
-func (s *step) sign(card *contracts.Decision, signatures []contracts.Signature) {
+func (s *step) signCard(card *contracts.Decision, signatures []contracts.Signature) {
 	for _, signature := range signatures {
 		signature.At = s.Now().UTC()
 		card.Signatures = append(card.Signatures, signature)
 	}
+}
+
+// countDown lets the answer take effect after the time to take it back.
+func (s *step) countDown(card *contracts.Decision) error {
+	at := s.Now().UTC().Add(contracts.TakeBackFor)
+	card.EffectiveAt = &at
+	return s.AddTimer(store.Timer{Kind: timerEffect, ID: card.Id, Due: at})
 }
 
 func cardAnswer(effect contracts.Effect, card contracts.Decision) contracts.CommandAnswer {
@@ -59,24 +67,59 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 		if err != nil {
 			return none, err
 		}
-		note := ""
-		if cmd.Note != nil {
-			note = *cmd.Note
-		}
+		note := text(cmd.Note)
 		decided, err := st.judge(card, contracts.Seen{Versions: cmd.Versions, Commits: cmd.Commits}, note)
 		if err != nil || decided.Effect != contracts.EffectDone {
 			return cardAnswer(decided.Effect, card), err
 		}
-		st.sign(&card, decided.Signatures)
-		card.State = contracts.DecisionStateSignedByOne
+		if card.Options != nil && !slices.ContainsFunc(*card.Options, func(o contracts.DecisionOption) bool { return o.Key == cmd.Answer }) {
+			return none, invalid("Choose one of the answers on the card.")
+		}
+		if card.NotReadyBecause != nil && strings.TrimSpace(note) == "" {
+			return none, invalid("This is not ready. A yes needs a note that says why it is right.")
+		}
+		st.signCard(&card, decided.Signatures)
+		card.State, card.Answer = contracts.DecisionStateSignedByOne, &cmd.Answer
 		if decided.Complete {
-			card.State, card.Answer = contracts.DecisionStateDone, &cmd.Answer
+			card.State = contracts.DecisionStateDone
+			if err := st.countDown(&card); err != nil {
+				return none, err
+			}
 		}
 		if err := st.change(store.Change{Object: &card, Note: note}); err != nil {
 			return none, err
 		}
 		return cardAnswer(contracts.EffectDone, card), nil
 	})
+}
+
+// sendBackTo checks the stage a card is sent back to.
+func (s *step) sendBackTo(card contracts.Decision, stage *contracts.StageKey) (*string, error) {
+	switch card.Kind {
+	case contracts.DecisionKindQuestions:
+		return nil, refuse(contracts.ErrorCodeWrongStep, "A question is answered, not sent back.")
+	case contracts.DecisionKindStuck:
+		return nil, refuse(contracts.ErrorCodeWrongStep, "Choose one of the answers on the card.")
+	}
+	stages, gate := gateStages[card.Kind]
+	if !gate {
+		return nil, nil
+	}
+	runs, err := runsOf(s, contracts.ItemKind(card.ItemKind), card.ItemId)
+	if err != nil {
+		return nil, err
+	}
+	target := stages[len(stages)-1]
+	if stage != nil {
+		target = *stage
+	}
+	run, ran := latestRun(runs, target)
+	// A card that no engine work led to has no stages to choose from.
+	if len(runs) > 0 && (!slices.Contains(stages, target) || !ran || run.State == contracts.StageRunStateSkipped) {
+		return nil, refuse(contracts.ErrorCodeWrongStep, "Work cannot be sent back to that stage from here.")
+	}
+	answer := string(target)
+	return &answer, nil
 }
 
 // SendBack sends the work of a card back.
@@ -91,71 +134,48 @@ func (s *Service) SendBack(ctx context.Context, person contracts.Person, cmd con
 		if err != nil || decided.Effect != contracts.EffectDone {
 			return cardAnswer(decided.Effect, card), err
 		}
-		related, err := st.related(card)
-		if err != nil {
+		if card.Answer, err = st.sendBackTo(card, cmd.Stage); err != nil {
 			return none, err
 		}
-		st.sign(&card, decided.Signatures[:1])
+		st.signCard(&card, decided.Signatures[:1])
 		card.State = contracts.DecisionStateSentBack
+		if err := st.countDown(&card); err != nil {
+			return none, err
+		}
 		if err := st.change(store.Change{Object: &card, Note: cmd.Note}); err != nil {
 			return none, err
 		}
-		voided, err := st.void(contracts.VoidedBySendBack(related, card))
-		if err != nil {
-			return none, err
-		}
-		answer := cardAnswer(contracts.EffectDone, card)
-		answer.VoidedDecisionIds = voided
-		return answer, nil
+		return cardAnswer(contracts.EffectDone, card), nil
 	})
 }
 
-// related lists the cards of the idea of a card and of its tickets.
-func (s *step) related(card contracts.Decision) ([]contracts.Decision, error) {
-	ideaID := ""
-	switch card.ItemKind {
-	case contracts.ObjectKindIdea:
-		ideaID = card.ItemId
-	case contracts.ObjectKindTicket:
-		ticket, err := store.Get[contracts.Ticket](s, card.ItemId)
+// StartNow lets a decision take effect without waiting.
+func (s *Service) StartNow(ctx context.Context, person contracts.Person, cmd contracts.StartNowCommand) (contracts.CommandAnswer, error) {
+	return s.run(ctx, person, contracts.CommandNameStartNow, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
+		var none contracts.CommandAnswer
+		card, err := store.Get[contracts.Decision](st, cmd.DecisionId)
 		if err != nil {
-			return nil, err
+			return none, err
 		}
-		if ticket.IdeaId != nil {
-			ideaID = *ticket.IdeaId
-		}
-	}
-	if ideaID == "" {
-		return store.List[contracts.Decision](s, store.Of{Kind: string(card.ItemKind), ID: card.ItemId})
-	}
-	all, err := decisionsOf(s, contracts.ItemKindIdea, ideaID)
-	if err != nil {
-		return nil, err
-	}
-	tickets, err := ticketsOf(s, ideaID)
-	if err != nil {
-		return nil, err
-	}
-	for _, ticket := range tickets {
-		cards, err := decisionsOf(s, contracts.ItemKindTicket, ticket.Id)
+		effect, err := contracts.CheckStartNow(card, person.Id, st.Now())
 		if err != nil {
-			return nil, err
+			return none, err
 		}
-		all = slices.Concat(all, cards)
-	}
-	return all, nil
-}
-
-func (s *step) void(cards []contracts.Decision) ([]string, error) {
-	ids := []string{}
-	for _, card := range cards {
-		card.State = contracts.DecisionStateVoid
-		if err := s.save(&card); err != nil {
-			return nil, err
+		waits, err := pending(st, card)
+		if err != nil || !waits || effect != contracts.EffectDone {
+			return cardAnswer(contracts.EffectNothing, card), err
 		}
-		ids = append(ids, card.Id)
-	}
-	return ids, nil
+		if err := st.RemoveTimer(timerEffect, card.Id); err != nil {
+			return none, err
+		}
+		if err := st.engine().apply(card); err != nil {
+			return none, err
+		}
+		if card, err = store.Get[contracts.Decision](st, card.Id); err != nil {
+			return none, err
+		}
+		return cardAnswer(effect, card), nil
+	})
 }
 
 // TakeBack takes back a decision or a merged ticket.
@@ -163,10 +183,7 @@ func (s *Service) TakeBack(ctx context.Context, person contracts.Person, cmd con
 	if (cmd.DecisionId == nil) == (cmd.TicketId == nil) {
 		return contracts.CommandAnswer{}, invalid("Name either a decision or a ticket.")
 	}
-	reason := ""
-	if cmd.Reason != nil {
-		reason = *cmd.Reason
-	}
+	reason := text(cmd.Reason)
 	return s.run(ctx, person, contracts.CommandNameTakeBack, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
 		if cmd.DecisionId != nil {
 			return st.takeBackDecision(*cmd.DecisionId, reason)
@@ -189,11 +206,19 @@ func (s *step) takeBackDecision(id, reason string) (contracts.CommandAnswer, err
 	if err := s.change(store.Change{Object: &card, Note: reason}); err != nil {
 		return none, err
 	}
-	card.State, card.Signatures, card.Answer = contracts.DecisionStateWaiting, []contracts.Signature{}, nil
+	// The card is open again, with what others had signed.
+	card.State, card.Answer, card.EffectiveAt = contracts.DecisionStateWaiting, nil, nil
+	card.Signatures = slices.DeleteFunc(card.Signatures, func(g contracts.Signature) bool { return g.PersonId == s.person.Id })
 	if err := s.save(&card); err != nil {
 		return none, err
 	}
-	return cardAnswer(effect, card), nil
+	if len(card.Signatures) > 0 {
+		card.State = contracts.DecisionStateSignedByOne
+		if err := s.save(&card); err != nil {
+			return none, err
+		}
+	}
+	return cardAnswer(effect, card), s.RemoveTimer(timerEffect, card.Id)
 }
 
 func (s *step) takeBackTicket(id, reason string) (contracts.CommandAnswer, error) {
@@ -211,27 +236,16 @@ func (s *step) takeBackTicket(id, reason string) (contracts.CommandAnswer, error
 		return none, err
 	}
 	if effect == contracts.EffectDone {
-		runs, err := runsOf(s, it.kind, id)
-		if err != nil {
-			return none, err
-		}
-		key, strategy, err := s.strategyOf(it.ticket.AppId)
-		if err != nil {
-			return none, err
-		}
-		run, ok := latestRun(runs, contracts.StageKeyRelease)
-		if ok {
-			key, strategy = run.StrategyKey, run.Strategy
-		}
-		if err := s.newRun(it, contracts.StageKeyRelease, run.Attempt+1, key, strategy); err != nil {
-			return none, err
-		}
-		state, err := stateNow(s, it)
-		if err != nil {
-			return none, err
-		}
-		it.setState(state)
 		if err := s.change(store.Change{Object: it.ticket, Note: reason}); err != nil {
+			return none, err
+		}
+		if err := s.engine().beginTakeBack(it); err != nil {
+			return none, err
+		}
+		if err := s.advance(it.kind, id); err != nil {
+			return none, err
+		}
+		if it, err = load(s, it.kind, id); err != nil {
 			return none, err
 		}
 	}

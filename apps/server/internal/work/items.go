@@ -28,14 +28,25 @@ func (s *Service) CreateIdea(ctx context.Context, person contracts.Person, body 
 		idea = contracts.Idea{
 			Number: number, AppId: body.AppId, OwnerId: person.Id, Title: body.Title,
 			Problem: body.Problem, WhoFor: body.WhoFor, Horizon: body.Horizon, Goal: body.Goal,
+			Path: body.Path, ScreensChange: body.ScreensChange,
 			WantedByIds: []string{}, Flags: []contracts.Flag{}, State: contracts.IdeaStateDraft,
 		}
-		return st.save(&idea)
+		if body.Path != nil && *body.Path == contracts.IdeaPathClearChange {
+			if err := checkNote(body.Note); err != nil {
+				return err
+			}
+		}
+		if err := st.save(&idea); err != nil || body.Note == nil {
+			return err
+		}
+		_, err = st.writeDocument(contracts.ItemKindIdea, idea.Id, noteDocument(*body.Note))
+		return err
 	})
 	return idea, err
 }
 
-// CreateTicket writes a new ticket that is ready for its plan.
+// CreateTicket writes a new ticket that is ready for its plan. A quick fix and
+// an exact change come with their note and belong to no idea.
 func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, body contracts.TicketNew) (ticket contracts.Ticket, err error) {
 	err = s.do(ctx, person, contracts.EventCommandCreate, func(st *step) error {
 		app, err := store.Get[contracts.App](st, body.AppId)
@@ -51,23 +62,64 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 				return invalid("The idea belongs to another app.")
 			}
 		}
-		n, err := st.NextNumber("ticket:" + app.Id)
-		if err != nil {
-			return err
-		}
-		number, err := contracts.NewTicketNumber(app.Key, n)
+		repositories, err := st.repositoriesFor(app.Id, body)
 		if err != nil {
 			return err
 		}
 		ticket = contracts.Ticket{
-			Number: number, AppId: app.Id, IdeaId: body.IdeaId, OwnerId: person.Id, Title: body.Title, Kind: body.Kind,
-			State: contracts.TicketStateReadyForPlan, Parts: []contracts.PartName{}, CodeAuthorIds: []string{},
-			Covers: contracts.TicketCovers{Points: []int{}, ScreenIds: []string{}}, NeedsIds: []string{},
-			Repositories: []contracts.TicketRepository{}, Risks: []contracts.RiskKind{}, Links: []string{}, Flags: []contracts.Flag{},
+			AppId: app.Id, IdeaId: body.IdeaId, OwnerId: person.Id, Title: body.Title, Kind: body.Kind, Path: body.Path,
 		}
-		return st.save(&ticket)
+		if err := st.newTicket(&ticket, repositories); err != nil {
+			return err
+		}
+		if body.Note != nil {
+			if _, err := st.writeDocument(contracts.ItemKindTicket, ticket.Id, noteDocument(*body.Note)); err != nil {
+				return err
+			}
+		}
+		if body.IdeaId == nil {
+			return nil
+		}
+		if err := st.advance(contracts.ItemKindIdea, *body.IdeaId); err != nil {
+			return err
+		}
+		ticket, err = store.Get[contracts.Ticket](st, ticket.Id)
+		return err
 	})
 	return ticket, err
+}
+
+// repositoriesFor are those that a new ticket changes: the ones named, or the
+// only one of the app.
+func (s *step) repositoriesFor(appID string, body contracts.TicketNew) ([]string, error) {
+	all, err := s.repositoriesOf(appID)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if body.RepositoryIds != nil {
+		ids = *body.RepositoryIds
+	}
+	for i, id := range ids {
+		if !slices.ContainsFunc(all, func(r contracts.Repository) bool { return r.Id == id }) || slices.Contains(ids[:i], id) {
+			return nil, invalid("Name repositories of this app, each once.")
+		}
+	}
+	if len(ids) == 0 && len(all) == 1 {
+		ids = []string{all[0].Id}
+	}
+	if body.Path == nil {
+		return ids, nil
+	}
+	switch {
+	case body.IdeaId != nil:
+		return nil, invalid("A quick fix and an exact change belong to no idea.")
+	case len(ids) == 0:
+		return nil, invalid("Name the repositories it changes.")
+	case *body.Path == contracts.TicketPathQuickFix && len(ids) > 1:
+		return nil, invalid("A quick fix changes one repository.")
+	}
+	return ids, checkNote(body.Note)
 }
 
 // CreateRelease writes a new release.
@@ -130,6 +182,15 @@ func setOptional[T any](value **T, change *T) {
 	}
 }
 
+// saveOwned saves an idea, a ticket or a release, and names a new owner in the
+// event.
+func (s *step) saveOwned(object any, before, after string) error {
+	if before == after {
+		return s.save(object)
+	}
+	return s.change(store.Change{Object: object, Before: before, After: after})
+}
+
 func (s *step) setOwner(value *string, change *string) error {
 	if change == nil {
 		return nil
@@ -156,10 +217,11 @@ func (s *Service) ChangeIdea(ctx context.Context, person contracts.Person, id st
 		setOptional(&idea.WhoFor, c.WhoFor)
 		setOptional(&idea.Horizon, c.Horizon)
 		setOptional(&idea.Goal, c.Goal)
+		owner := idea.OwnerId
 		if err := st.setOwner(&idea.OwnerId, c.OwnerId); err != nil {
 			return err
 		}
-		return st.save(&idea)
+		return st.saveOwned(&idea, owner, idea.OwnerId)
 	})
 	return idea, err
 }
@@ -224,6 +286,7 @@ func (s *Service) ChangeTicket(ctx context.Context, person contracts.Person, id 
 		}
 		set(&ticket.Title, c.Title)
 		set(&ticket.Kind, c.Kind)
+		owner := ticket.OwnerId
 		if err := st.setOwner(&ticket.OwnerId, c.OwnerId); err != nil {
 			return err
 		}
@@ -232,7 +295,7 @@ func (s *Service) ChangeTicket(ctx context.Context, person contracts.Person, id 
 				return err
 			}
 		}
-		return st.save(&ticket)
+		return st.saveOwned(&ticket, owner, ticket.OwnerId)
 	})
 	return ticket, err
 }
@@ -282,6 +345,7 @@ func (s *Service) ChangeRelease(ctx context.Context, person contracts.Person, id
 		set(&release.Name, c.Name)
 		setOptional(&release.Date, c.Date)
 		setOptional(&release.Note, c.Note)
+		owner := release.OwnerId
 		if err := st.setOwner(&release.OwnerId, c.OwnerId); err != nil {
 			return err
 		}
@@ -290,7 +354,7 @@ func (s *Service) ChangeRelease(ctx context.Context, person contracts.Person, id
 				return err
 			}
 		}
-		return st.save(&release)
+		return st.saveOwned(&release, owner, release.OwnerId)
 	})
 	return release, err
 }

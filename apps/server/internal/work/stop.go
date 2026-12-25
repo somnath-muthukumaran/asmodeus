@@ -56,17 +56,11 @@ func (s *Service) Cancel(ctx context.Context, person contracts.Person, cmd contr
 			if err := st.cancel(it, text(cmd.Reason), &all); err != nil {
 				return nil, err
 			}
-			open, running := contracts.VoidedByCancel(all.cards, all.jobs)
-			voided, err := st.void(open)
+			voided, err := st.endCancelled(all)
 			if err != nil {
 				return nil, err
 			}
-			for _, job := range running {
-				if err := st.endJob(job, contracts.JobEndCancelled); err != nil {
-					return nil, err
-				}
-			}
-			return voided, nil
+			return voided, st.advance(it.kind, it.id())
 		})
 }
 
@@ -74,6 +68,21 @@ func (s *Service) Cancel(ctx context.Context, person contracts.Person, cmd contr
 type cancelled struct {
 	cards []contracts.Decision
 	jobs  []contracts.Job
+}
+
+// endCancelled voids the open cards and ends the jobs of what was cancelled.
+func (s *step) endCancelled(all cancelled) ([]string, error) {
+	open, running := contracts.VoidedByCancel(all.cards, all.jobs)
+	voided, err := s.void(open)
+	if err != nil {
+		return nil, err
+	}
+	for _, job := range running {
+		if err := s.endJob(job, contracts.JobEndCancelled); err != nil {
+			return nil, err
+		}
+	}
+	return voided, nil
 }
 
 func (s *step) endJob(job contracts.Job, end contracts.JobEnd) error {
@@ -153,12 +162,6 @@ func (s *step) cancel(it item, reason string, all *cancelled) error {
 	return s.change(store.Change{Object: it.object(), Note: reason})
 }
 
-// sendBackRun ends a stage run without a result that counts.
-func (s *step) sendBackRun(run contracts.StageRun, reason string) error {
-	run.State, run.SentBack, run.Reason = contracts.StageRunStateDone, true, &reason
-	return s.save(&run)
-}
-
 // Pause pauses work.
 func (s *Service) Pause(ctx context.Context, person contracts.Person, cmd contracts.PauseCommand) (contracts.CommandAnswer, error) {
 	return s.onItem(ctx, person, contracts.CommandNamePause, cmd.CommandId, cmd, cmd.ItemKind, cmd.ItemId,
@@ -179,9 +182,13 @@ func (s *Service) Continue(ctx context.Context, person contracts.Person, cmd con
 		contracts.CheckContinue, func(st *step, it item) ([]string, error) {
 			*it.flags() = slices.DeleteFunc(*it.flags(), isPaused)
 			if it.kind == contracts.ItemKindTask && it.task.State == contracts.TaskStateStopped {
-				return nil, st.restart(it)
+				if err := st.restart(it); err != nil {
+					return nil, err
+				}
+			} else if err := st.save(it.object()); err != nil {
+				return nil, err
 			}
-			return nil, st.save(it.object())
+			return nil, st.advance(it.kind, it.id())
 		})
 }
 
@@ -199,7 +206,9 @@ func (s *step) restart(it item) error {
 	if !ok || ended(build) {
 		return refuse(contracts.ErrorCodeWrongStep, "The build of this ticket is not open.")
 	}
-	return s.newJob(it, contracts.Job{
-		StageRunId: build.Id, Attempt: build.Attempt, TaskId: &it.task.Id, RepositoryId: &it.task.RepositoryId,
-	})
+	ticket, err := load(s, contracts.ItemKindTicket, it.task.TicketId)
+	if err != nil {
+		return err
+	}
+	return s.newJob(ticket, build, contracts.Job{TaskId: &it.task.Id, RepositoryId: &it.task.RepositoryId})
 }

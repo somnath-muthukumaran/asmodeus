@@ -1,0 +1,189 @@
+package work
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// pointsOf are the numbered points that the tickets of an idea have to cover.
+func (s *step) pointsOf(ideaID string) ([]contracts.Point, error) {
+	documents, err := store.List[contracts.Document](s, of(contracts.ItemKindIdea, ideaID))
+	for _, kind := range []contracts.DocumentType{contracts.DocumentTypeRequirements, contracts.DocumentTypeNote} {
+		for _, d := range documents {
+			if d.Type == kind && d.Points != nil && len(*d.Points) > 0 {
+				return *d.Points, err
+			}
+		}
+	}
+	return nil, err
+}
+
+func (s *step) repositoriesOf(appID string) ([]contracts.Repository, error) {
+	all, err := store.List[contracts.Repository](s, store.Of{})
+	return slices.DeleteFunc(all, func(r contracts.Repository) bool { return r.AppId != appID }), err
+}
+
+// checkSplit names what is wrong with the tickets of a split.
+func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repositories []contracts.Repository) []string {
+	needs := map[string][]string{}
+	var drafts []contracts.Ticket
+	var found []string
+	for _, t := range tickets {
+		if _, twice := needs[t.Key]; twice || t.Key == "" {
+			return []string{"Every ticket needs a key of its own."}
+		}
+		needs[t.Key] = t.Needs
+		drafts = append(drafts, contracts.Ticket{Number: t.Key, Covers: contracts.TicketCovers{Points: t.Points}})
+		for _, id := range t.RepositoryIds {
+			if !slices.ContainsFunc(repositories, func(r contracts.Repository) bool { return r.Id == id }) {
+				found = append(found, "Ticket “"+t.Key+"” names a repository that the app does not have.")
+			}
+		}
+		if len(t.RepositoryIds) == 0 {
+			found = append(found, "Ticket “"+t.Key+"” names no repository.")
+		}
+	}
+	if len(tickets) == 0 {
+		return []string{"The split has no ticket."}
+	}
+	if err := contracts.CheckSplit(points, drafts); err != nil {
+		found = append(found, strings.Split(err.Error(), "\n")...)
+	}
+	if problem, bad := circle(needs); bad {
+		found = append(found, problem)
+	}
+	return found
+}
+
+// takeSplit creates the tickets of a split, or says what is wrong with it.
+// Tickets of an earlier split that have not started are cancelled.
+func (s *step) takeSplit(it item, reports []report) ([]string, error) {
+	i := slices.IndexFunc(reports, func(r report) bool { return r.Tickets != nil })
+	if i < 0 {
+		return nil, nil
+	}
+	handed := *reports[i].Tickets
+	points, err := s.pointsOf(it.idea.Id)
+	if err != nil {
+		return nil, err
+	}
+	repositories, err := s.repositoriesOf(it.idea.AppId)
+	if err != nil {
+		return nil, err
+	}
+	if found := checkSplit(handed, points, repositories); len(found) > 0 {
+		return found, nil
+	}
+	old, err := ticketsOf(s, it.idea.Id)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range old {
+		runs, err := runsOf(s, contracts.ItemKindTicket, t.Id)
+		if err != nil {
+			return nil, err
+		}
+		if len(runs) == 0 && len(t.Covers.Points) > 0 && t.State != contracts.TicketStateCancelled {
+			var all cancelled
+			if err := s.cancel(item{kind: contracts.ItemKindTicket, ticket: &t}, "Split again", &all); err != nil {
+				return nil, err
+			}
+			open, _ := contracts.VoidedByCancel(all.cards, all.jobs)
+			if _, err := s.void(open); err != nil {
+				return nil, err
+			}
+		}
+	}
+	ids := map[string]string{}
+	made := make([]contracts.Ticket, len(handed))
+	for i, h := range handed {
+		made[i] = contracts.Ticket{
+			Title: h.Title, Kind: h.Kind, Size: &h.Size, SizeReason: &h.SizeReason, Range: h.Range,
+			Risks:  append([]contracts.RiskKind{}, h.Risks...),
+			Covers: contracts.TicketCovers{Points: append([]int{}, h.Points...), ScreenIds: append([]string{}, h.ScreenIds...)},
+		}
+		if len(h.ScreenIds) > 0 {
+			made[i].State = contracts.TicketStateWaitingForScreens
+		}
+		if err := s.addTicket(&made[i], *it.idea, h.RepositoryIds); err != nil {
+			return nil, err
+		}
+		ids[h.Key] = made[i].Id
+	}
+	for i, h := range handed {
+		for _, key := range h.Needs {
+			made[i].NeedsIds = append(made[i].NeedsIds, ids[key])
+		}
+		if len(h.Needs) > 0 {
+			if err := s.save(&made[i]); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return nil, nil
+}
+
+// addTicket numbers and saves a ticket of an idea.
+func (s *step) addTicket(t *contracts.Ticket, idea contracts.Idea, repositoryIDs []string) error {
+	t.AppId, t.IdeaId, t.OwnerId = idea.AppId, &idea.Id, idea.OwnerId
+	return s.newTicket(t, repositoryIDs)
+}
+
+// newTicket fills what every new ticket has and saves it.
+func (s *step) newTicket(t *contracts.Ticket, repositoryIDs []string) error {
+	app, err := store.Get[contracts.App](s, t.AppId)
+	if err != nil {
+		return err
+	}
+	n, err := s.NextNumber("ticket:" + app.Id)
+	if err != nil {
+		return err
+	}
+	if t.Number, err = contracts.NewTicketNumber(app.Key, n); err != nil {
+		return err
+	}
+	if t.State == "" {
+		t.State = contracts.TicketStateReadyForPlan
+	}
+	t.Parts, t.CodeAuthorIds, t.NeedsIds = []contracts.PartName{}, []string{}, []string{}
+	t.Links, t.Flags, t.Repositories = []string{}, []contracts.Flag{}, []contracts.TicketRepository{}
+	if t.Risks == nil {
+		t.Risks = []contracts.RiskKind{}
+	}
+	if t.Covers.Points == nil {
+		t.Covers = contracts.TicketCovers{Points: []int{}, ScreenIds: []string{}}
+	}
+	for _, id := range repositoryIDs {
+		t.Repositories = append(t.Repositories, contracts.TicketRepository{RepositoryId: id, Branch: t.Number})
+	}
+	return s.save(t)
+}
+
+// oneTicket is the split of an idea that needs no Planner for it.
+func (s *step) oneTicket(it item) error {
+	tickets, err := ticketsOf(s, it.idea.Id)
+	if err != nil || slices.ContainsFunc(tickets, func(t contracts.Ticket) bool { return t.State != contracts.TicketStateCancelled }) {
+		return err
+	}
+	points, err := s.pointsOf(it.idea.Id)
+	if err != nil {
+		return err
+	}
+	repositories, err := s.repositoriesOf(it.idea.AppId)
+	if err != nil {
+		return err
+	}
+	t := contracts.Ticket{Title: it.idea.Title, Kind: contracts.TicketKindFeature,
+		Covers: contracts.TicketCovers{Points: []int{}, ScreenIds: []string{}}}
+	for _, p := range points {
+		t.Covers.Points = append(t.Covers.Points, p.Number)
+	}
+	var ids []string
+	if len(repositories) == 1 {
+		ids = []string{repositories[0].Id}
+	}
+	return s.addTicket(&t, *it.idea, ids)
+}

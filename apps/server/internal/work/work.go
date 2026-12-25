@@ -56,6 +56,7 @@ type step struct {
 	store.Tx
 	*Service
 	person  contracts.Person
+	actor   contracts.Actor
 	command contracts.EventCommand
 }
 
@@ -64,13 +65,13 @@ func (s *step) save(object any) error {
 }
 
 func (s *step) change(c store.Change) error {
-	c.Actor, c.Command = actor(s.person), s.command
+	c.Actor, c.Command = s.actor, s.command
 	return s.Tx.Save(c)
 }
 
 func (s *Service) do(ctx context.Context, person contracts.Person, command contracts.EventCommand, do func(*step) error) error {
 	return s.Store.Step(ctx, func(tx store.Tx) error {
-		return do(&step{Tx: tx, Service: s, person: person, command: command})
+		return do(&step{Tx: tx, Service: s, person: person, actor: actor(person), command: command})
 	})
 }
 
@@ -286,3 +287,6 @@ func workOf(r store.Reader, it item) (contracts.Work, error) {
 }
 
 func notFound(err error) bool { return errors.Is(err, store.ErrNotFound) }
+
+// Defaults are the built-in rules that the service works with.
+func (s *Service) Defaults() contracts.Defaults { return s.defaults }

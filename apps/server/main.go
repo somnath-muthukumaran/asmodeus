@@ -40,6 +40,17 @@ func run(ctx context.Context, s settings, started func(address string)) (err err
 	if err != nil {
 		return err
 	}
+	timers, stopTimers := context.WithCancel(ctx)
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		service.Run(timers)
+	}()
+	// The database is closed after the timers have stopped.
+	defer func() {
+		stopTimers()
+		<-stopped
+	}()
 	handler := api.New(service)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
 	started(listener.Addr().String())

@@ -67,7 +67,7 @@ func picture(t *testing.T, folder string) string {
 		}
 	}
 	dump(`PRAGMA user_version`)
-	for _, table := range []string{"objects", "events", "commands", "counters", "sessions", "job_tokens", "old_documents", "reports"} {
+	for _, table := range []string{"objects", "events", "commands", "counters", "sessions", "job_tokens", "old_documents", "reports", "timers"} {
 		all.WriteString(table + "\n")
 		dump(`SELECT * FROM ` + table + ` ORDER BY rowid`)
 	}
@@ -188,7 +188,7 @@ func TestMigrations(t *testing.T) {
 	store.SetMigrations(twoMigrations(t))
 	defer store.SetMigrations(store.Embedded)
 	second := open(t, folder)
-	copied := filepath.Join(folder, store.FileName+".before-2")
+	copied := filepath.Join(folder, store.FileName+".before-3")
 	for _, path := range []string{copied, filepath.Join(folder, store.FileName), filepath.Join(folder, store.FileName+"-wal")} {
 		if got := rights(t, path); got != 0o600 {
 			t.Errorf("%s has %o", path, got)
