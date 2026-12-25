@@ -14,5 +14,9 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@getpaseo/client": "0.22.4",
+    "@getpaseo/server": "0.22.4"
   }
 }

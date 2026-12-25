@@ -36,3 +36,9 @@ catalog:
 peerDependencyRules:
   allowedVersions:
     openapi-typescript>typescript: "7"
+
+# These come with finished programs and need no build of their own.
+allowBuilds:
+  esbuild: false
+  msgpackr-extract: false
+  node-pty: false

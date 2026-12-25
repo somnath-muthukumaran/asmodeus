@@ -1,0 +1,257 @@
+// One run: a tool, one chat, turn after turn until it is closed.
+import { randomUUID } from "node:crypto";
+import { mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { type Daemon, startDaemon } from "./daemon.ts";
+import { below, childrenOf, kill } from "./processes.ts";
+import { connectService, type Service, type ServiceEvent } from "./service.ts";
+import { prepareHome, rewriteArgs, toolEnv } from "./settings.ts";
+import { createStartProgram, type StartProgram } from "./start-program.ts";
+import type {
+  Ended,
+  Launch,
+  Run,
+  RunPlace,
+  StartOptions,
+  Step,
+  StepBody,
+  ToolKey,
+} from "./types.ts";
+import { createMeter } from "./usage.ts";
+
+export interface Surroundings {
+  /** The runner's data folder. */
+  data: string;
+  launch: Launch;
+  /** Called when nothing of a run is needed any more, before its home goes. */
+  ended?: (run: RunPlace) => Promise<void>;
+  env: NodeJS.ProcessEnv;
+}
+
+const reasonOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+export interface Connection {
+  service: Service;
+  daemon: Daemon;
+  program: StartProgram;
+  close(): Promise<void>;
+}
+
+/** The service for one run, ready to take a chat. */
+export async function connectRun(
+  around: Surroundings,
+  tool: ToolKey,
+  asked: RunPlace,
+  emit: (event: ServiceEvent) => void,
+): Promise<Connection> {
+  await prepareHome(tool, asked.home, asked.folder);
+  const dir = join(around.data, "runs", asked.id);
+  const place: RunPlace =
+    tool === "opencode"
+      ? { ...asked, plugin: join(dir, "service", "runtime", "opencode") }
+      : asked;
+  let program: StartProgram | undefined;
+  let daemon: Daemon | undefined;
+  const close = async () => {
+    try {
+      await daemon?.stop();
+      program?.close();
+      await rm(dir, { recursive: true, force: true });
+    } finally {
+      await around.ended?.(place);
+    }
+  };
+  try {
+    if (place.plugin)
+      await mkdir(place.plugin, { recursive: true, mode: 0o700 });
+    // A start that would be refused starts nothing at all.
+    await around.launch(
+      tool,
+      place,
+      rewriteArgs(tool, ["--version"]),
+      toolEnv(tool, around.env, place.home),
+    );
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    program = await createStartProgram({
+      dir,
+      tool,
+      run: place,
+      launch: around.launch,
+    });
+    daemon = await startDaemon({
+      tool,
+      dir,
+      startProgram: program.path,
+      env: around.env,
+    });
+    const started = daemon;
+    const service = await connectService(started, tool, emit);
+    return {
+      service,
+      daemon: started,
+      program,
+      async close() {
+        await service.close().catch(() => {});
+        await close();
+      },
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+export async function startRun(
+  around: Surroundings,
+  options: StartOptions,
+): Promise<Run> {
+  const { tool, folder, home } = options;
+  const id = randomUUID();
+  const steps: Step[] = [];
+  const listeners = new Set<(step: Step) => void>();
+  const meter = createMeter({
+    tool,
+    model: options.model,
+    size: options.size,
+    coveredByPlan: options.coveredByPlan ?? false,
+  });
+  let connection: Connection | undefined;
+  let finished: Promise<Ended>;
+  let resolve: (ended: Ended) => void;
+  let running = false;
+  let closed = false;
+  // Processes that were there before the turn: they are not its commands.
+  let before: number[] = [];
+
+  const newTurn = () => {
+    running = true;
+    finished = new Promise((done) => {
+      resolve = done;
+    });
+  };
+  const push = (body: StepBody) => {
+    const step = { ...body, cursor: steps.length + 1 };
+    steps.push(step);
+    for (const listener of listeners) listener(step);
+  };
+  const end = (ended: Ended) => {
+    if (!running) return;
+    running = false;
+    if (ended.reason) push({ type: "error", message: ended.reason });
+    push({ type: "end", outcome: ended.outcome });
+    resolve(ended);
+  };
+
+  // One thing after the other, so that steps keep their order.
+  let queue: Promise<unknown> = Promise.resolve();
+  const next = <T>(work: () => Promise<T>): Promise<T> => {
+    const done = queue.then(work);
+    queue = done.catch(() => {});
+    return done;
+  };
+  const pull = async () => {
+    for (const body of (await connection?.service.news()) ?? []) push(body);
+  };
+  const emit = (event: ServiceEvent) => {
+    next(async () => {
+      if (event.type === "usage") meter.update(event.counts);
+      else if (event.type === "question") {
+        await pull();
+        push({ type: "question", text: event.text });
+      } else if (event.type === "moved") await pull();
+      else {
+        if (event.counts) meter.turnEnd(event.counts);
+        await pull();
+        const reason = connection?.program.failure() ?? event.reason;
+        end({
+          outcome: event.outcome,
+          ...(reason && event.outcome === "failed" ? { reason } : {}),
+        });
+      }
+    }).catch(() => {});
+  };
+
+  // What the tool itself has started. The tool is below its start program.
+  const commands = () => {
+    if (!connection) return [];
+    let tools = childrenOf(connection.program.pids());
+    for (let i = 0; i < connection.program.levels(); i++)
+      tools = childrenOf(tools);
+    return below(tools);
+  };
+
+  const fail = (error: unknown) =>
+    end({
+      outcome: "failed",
+      reason: connection?.program.failure() ?? reasonOf(error),
+    });
+
+  const send = async (text: string) => {
+    if (closed || !connection) throw new Error("This run has ended.");
+    if (running) throw new Error("A turn is still running.");
+    newTurn();
+    before = commands();
+    await connection.service.send(text).catch(fail);
+  };
+
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await connection?.close();
+    end({ outcome: "stopped" });
+  };
+
+  newTurn();
+  try {
+    connection = await connectRun(around, tool, { id, folder, home }, emit);
+    connection.daemon.exited.then(() => {
+      if (!closed) end({ outcome: "failed", reason: "The service ended." });
+    });
+    await connection.service.open({
+      folder,
+      model: options.model,
+      ...(options.effort ? { effort: options.effort } : {}),
+    });
+    running = false;
+    await send(options.text);
+  } catch (error) {
+    running = true;
+    fail(error);
+    await connection?.close();
+    connection = undefined;
+  }
+
+  return {
+    id,
+    send,
+    close,
+    async stop() {
+      if (!running || !connection) return;
+      // Looked up before the stop: a command whose parent ends is lost sight of.
+      const own = commands().filter((pid) => !before.includes(pid));
+      await connection.service.cancel();
+      await finished;
+      // Some tools leave a program they put in the background.
+      kill(own);
+    },
+    async steps(after = 0) {
+      if (running) await next(pull);
+      return steps.slice(after);
+    },
+    onStep(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    usage: () => meter.result(),
+    get finished() {
+      return finished;
+    },
+    async reconnect() {
+      await next(async () => {
+        await connection?.service.reconnect();
+        await pull();
+      });
+    },
+  };
+}

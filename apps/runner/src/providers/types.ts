@@ -1,0 +1,128 @@
+// What the rest of the runner sees. Nothing of the library underneath shows here.
+// The first four are shaped as in the agreement between the apps (openapi.yaml).
+export type ToolKey = "claude" | "codex" | "opencode";
+export type ModelSize = "small" | "standard" | "strong";
+export type HowKnown = "reported" | "worked_out" | "estimated" | "not_known";
+
+export interface Usage {
+  provider: string;
+  /** The model that was asked for. The tools do not say when another one answered. */
+  model: string;
+  size: ModelSize;
+  /** Tokens of the input without the cache. */
+  input: number;
+  cacheWrite?: number;
+  cacheRead?: number;
+  output: number;
+  usd?: number;
+  howKnown: HowKnown;
+  coveredByPlan: boolean;
+}
+
+export interface Model {
+  key: string;
+  name: string;
+  about: string;
+}
+
+export type ToolState =
+  | { state: "works"; version: string; models: Model[] }
+  | { state: "not_installed"; steps: string[] }
+  | { state: "needs_sign_in"; version: string; command: string }
+  | { state: "failed"; version?: string; reason: string };
+
+export interface Abilities {
+  asksBeforeActing: boolean;
+  reportsDollars: boolean;
+  reportsCacheWrite: boolean;
+  showsAnsweringModel: boolean;
+  /** "other": the plan counts in other periods than five hours and a week. */
+  planWindows: "five_hours_and_week" | "other";
+  ownServerPerRun: boolean;
+}
+
+export interface RunPlace {
+  id: string;
+  folder: string;
+  home: string;
+  /** A folder of the library that the tool has to read, but not write. */
+  plugin?: string;
+}
+
+export interface Launched {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  /** Programs of the space between the start program and the tool. */
+  levels?: number;
+}
+
+/**
+ * Says how a tool is started for a run, for example inside a closed space.
+ * A tool is never started for a run in any other way.
+ */
+export type Launch = (
+  tool: ToolKey,
+  run: RunPlace,
+  args: string[],
+  env: Record<string, string>,
+) => Launched | Promise<Launched>;
+
+export type Outcome = "done" | "stopped" | "failed";
+type Progress = "running" | "done" | "failed" | "stopped";
+
+export type StepBody =
+  | { type: "text"; text: string }
+  | { type: "thinking"; text: string }
+  | {
+      type: "command";
+      id: string;
+      command: string;
+      status: Progress;
+      output?: string;
+      exitCode?: number;
+    }
+  | { type: "file"; id: string; path: string; status: Progress }
+  | { type: "question"; text: string }
+  | { type: "error"; message: string }
+  | { type: "end"; outcome: Outcome };
+
+/** `cursor` counts up by one from 1 within a run. */
+export type Step = StepBody & { cursor: number };
+
+export type Effort = "low" | "medium" | "high";
+
+export interface StartOptions {
+  tool: ToolKey;
+  model: string;
+  size: ModelSize;
+  /** The folder the tool works in. */
+  folder: string;
+  /** A new, empty home for this run. */
+  home: string;
+  text: string;
+  effort?: Effort;
+  coveredByPlan?: boolean;
+}
+
+export interface Ended {
+  outcome: Outcome;
+  reason?: string;
+}
+
+export interface Run {
+  id: string;
+  /** Ends the step that is running. The chat is kept. */
+  stop(): Promise<void>;
+  send(text: string): Promise<void>;
+  steps(after?: number): Promise<Step[]>;
+  onStep(listener: (step: Step) => void): () => void;
+  /** Undefined while the tool has not named any numbers. */
+  usage(): Usage | undefined;
+  /** The end of the turn that runs now, or of the last one. */
+  readonly finished: Promise<Ended>;
+  /** Drops the connection to the tool's service and opens a new one. */
+  reconnect(): Promise<void>;
+  /** Ends the run and every program it started. */
+  close(): Promise<void>;
+}
