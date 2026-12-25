@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { requireVersion } from "./daemon.ts";
 import { defaultSizes, type ListedModel, pickModel } from "./models.ts";
-import { newText, toStep } from "./service.ts";
+import { toStep, wholeRows } from "./service.ts";
 import { rewriteArgs, toolEnv } from "./settings.ts";
 import { abilities, toolInfo } from "./tools.ts";
 import { createMeter } from "./usage.ts";
@@ -265,14 +265,11 @@ describe("the sizes", () => {
   });
 });
 
-it("a growing row of text is given on piece by piece", () => {
-  const fresh = newText();
-  const say = (start: number, text: string) =>
-    fresh(start, { type: "text", text });
-  expect(say(4, "Te")).toEqual({ type: "text", text: "Te" });
-  expect(say(4, "Tests: 1")).toEqual({ type: "text", text: "sts: 1" });
-  expect(say(4, "Tests: 1")).toBeUndefined();
-  expect(say(9, "Tests: 2")).toEqual({ type: "text", text: "Tests: 2" });
-  const command = { type: "error", message: "x" } as const;
-  expect(fresh(9, command)).toBe(command);
+it("gives text on only when it is whole", () => {
+  const text = { item: { type: "assistant_message" } };
+  const command = { item: { type: "tool_call" } };
+  expect(wholeRows([command, text], false)).toEqual([command]);
+  expect(wholeRows([command, text], true)).toEqual([command, text]);
+  expect(wholeRows([text, command], false)).toEqual([text, command]);
+  expect(wholeRows([], false)).toEqual([]);
 });

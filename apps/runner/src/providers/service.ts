@@ -2,6 +2,7 @@
 // here is in our own shapes.
 import { randomUUID } from "node:crypto";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { cover, coverAll } from "../sandbox/secrets.ts";
 import type { Effort, Model, Outcome, StepBody, ToolKey } from "./types.ts";
 import type { Counts } from "./usage.ts";
 
@@ -22,7 +23,7 @@ export interface Service {
   send(text: string): Promise<void>;
   cancel(): Promise<void>;
   /** The steps the service has recorded since the last call. */
-  news(): Promise<StepBody[]>;
+  news(turnEnded: boolean): Promise<StepBody[]>;
   reconnect(): Promise<void>;
   close(): Promise<void>;
 }
@@ -58,7 +59,10 @@ export function toStep(item: any): StepBody | undefined {
       id,
       command: detail.command,
       status,
-      ...(detail.output ? { output: detail.output } : {}),
+      // What is still being written could end in half a key.
+      ...(detail.output && status !== "running"
+        ? { output: detail.output }
+        : {}),
       ...(typeof detail.exitCode === "number"
         ? { exitCode: detail.exitCode }
         : {}),
@@ -73,20 +77,16 @@ export function toStep(item: any): StepBody | undefined {
 }
 
 /**
- * The library lets a row of text grow while the tool writes. This gives only
- * what is new in a row since it was last seen.
+ * The library lets a row of text grow while the tool writes. Text is given on
+ * only when it is whole: half a key could not be told from other text.
  */
-export function newText() {
-  let seen: { start: number; text: string } | undefined;
-  return (start: number, step: StepBody): StepBody | undefined => {
-    if (step.type !== "text" && step.type !== "thinking") return step;
-    const { text } = step;
-    const known =
-      seen?.start === start && text.startsWith(seen.text) ? seen.text : "";
-    seen = { start, text };
-    const rest = text.slice(known.length);
-    return rest ? { ...step, text: rest } : undefined;
-  };
+export function wholeRows<R extends { item: { type: string } }>(
+  rows: R[],
+  turnEnded: boolean,
+): R[] {
+  const type = rows.at(-1)?.item.type;
+  const grows = type === "assistant_message" || type === "reasoning";
+  return grows && !turnEnded ? rows.slice(0, -1) : rows;
 }
 
 export async function connectService(
@@ -97,7 +97,6 @@ export async function connectService(
   let agentId: string | undefined;
   let after: { epoch: string; seq: number } | undefined;
   let client: DaemonClient;
-  const fresh = newText();
 
   const connect = async () => {
     client = new DaemonClient({
@@ -113,7 +112,7 @@ export async function connectService(
       else if (event.type === "permission_requested")
         emit({
           type: "question",
-          text: event.request.title ?? event.request.name,
+          text: cover(event.request.title ?? event.request.name),
         });
       else if (event.type === "turn_completed")
         emit({
@@ -124,7 +123,11 @@ export async function connectService(
       else if (event.type === "turn_canceled")
         emit({ type: "turnEnd", outcome: "stopped" });
       else if (event.type === "turn_failed")
-        emit({ type: "turnEnd", outcome: "failed", reason: event.error });
+        emit({
+          type: "turnEnd",
+          outcome: "failed",
+          reason: cover(event.error),
+        });
     });
     client.on("agent_update", ({ payload }) => {
       if (payload.kind !== "upsert" || payload.agent.id !== agentId) return;
@@ -163,12 +166,12 @@ export async function connectService(
       await client.subscribeAgentTimeline(agent.id, () => {}).ready;
     },
     async send(text) {
-      await client.sendAgentMessage(agentId as string, text);
+      await client.sendAgentMessage(agentId as string, cover(text));
     },
     async cancel() {
       await client.cancelAgent(agentId as string);
     },
-    async news() {
+    async news(turnEnded) {
       if (!agentId) return [];
       const page = await client.fetchAgentTimeline(agentId, {
         // Every single row with its own number, so that none comes twice.
@@ -179,15 +182,13 @@ export async function connectService(
           : { direction: "tail" }),
       });
       if (page.error) throw new Error(page.error);
-      const rows = page.entries.filter(
-        (row) => !after || row.seqEnd > after.seq,
+      const rows = wholeRows(
+        page.entries.filter((row) => !after || row.seqEnd > after.seq),
+        turnEnded,
       );
       const last = rows.at(-1);
       if (last) after = { epoch: page.epoch, seq: last.seqEnd };
-      return rows.flatMap((row) => {
-        const step = toStep(row.item);
-        return (step && fresh(row.seqStart, step)) ?? [];
-      });
+      return rows.flatMap((row) => coverAll(toStep(row.item)) ?? []);
     },
     async reconnect() {
       await client.close();

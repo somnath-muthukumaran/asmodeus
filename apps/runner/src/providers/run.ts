@@ -150,8 +150,9 @@ export async function startRun(
     queue = done.catch(() => {});
     return done;
   };
-  const pull = async () => {
-    for (const body of (await connection?.service.news()) ?? []) push(body);
+  const pull = async (turnEnded = false) => {
+    const news = (await connection?.service.news(turnEnded)) ?? [];
+    for (const body of news) push(body);
   };
   const emit = (event: ServiceEvent) => {
     next(async () => {
@@ -162,7 +163,7 @@ export async function startRun(
       } else if (event.type === "moved") await pull();
       else {
         if (event.counts) meter.turnEnd(event.counts);
-        await pull();
+        await pull(true);
         const reason = connection?.program.failure() ?? event.reason;
         end({
           outcome: event.outcome,
@@ -236,7 +237,7 @@ export async function startRun(
       kill(own);
     },
     async steps(after = 0) {
-      if (running) await next(pull);
+      if (running) await next(() => pull());
       return steps.slice(after);
     },
     onStep(listener) {
