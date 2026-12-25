@@ -3600,6 +3600,9 @@ type TakeJob struct {
 
 	// Versions The versions of the texts and rules a run works with
 	Versions RuleVersions `json:"versions"`
+
+	// Working Ids of the jobs this computer is working on
+	Working []string `json:"working"`
 }
 
 // Task defines model for Task.

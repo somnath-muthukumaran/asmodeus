@@ -408,7 +408,8 @@ export interface paths {
      * Hands in the result of a job
      * @description Allowed when: the job runs, and token and delivery number are right. The
      *     runner needs the current rules.
-     *     Voids: nothing.
+     *     Voids: nothing, unless it changes a document. Then the same as for change
+     *     document. A result that is out of date changes no document.
      *     Sent twice: the first answer again.
      */
     post: operations["handIn"];
@@ -475,8 +476,9 @@ export interface paths {
      * Takes the next job for a computer
      * @description Each answer starts a new delivery with a new token. Whatever an older
      *     delivery sends afterwards is refused. A job stays with its computer:
-     *     when the runner asks again, it first gets the job it already has. So it
-     *     can simply ask again when an answer was lost.
+     *     the runner first gets a job that it already has but does not name as
+     *     working. So it can simply ask again when an answer was lost, and it can
+     *     have several jobs at once. Jobs of paused work are not given out.
      *     A runner whose rules, base instructions or skills are not those of the
      *     server is refused, and the answer names both versions.
      */
@@ -1456,6 +1458,8 @@ export interface components {
     };
     TakeJob: {
       computer: string;
+      /** @description Ids of the jobs this computer is working on */
+      working: string[];
       versions: components["schemas"]["RuleVersions"];
     };
     RenewJob: {
