@@ -4,57 +4,76 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/api"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 )
 
-const address = "127.0.0.1:4700"
-
-func newHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = io.WriteString(w, "Asmodeus server is running.")
-	})
-	return mux
-}
-
-func run() error {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	listener, err := net.Listen("tcp", address)
+// run serves until the context ends. started gets the address it listens on.
+func run(ctx context.Context, s settings, started func(address string)) (err error) {
+	if err := os.MkdirAll(s.Data, 0o700); err != nil {
+		return err
+	}
+	database, err := store.Open(s.Data)
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
-	fmt.Printf("Server listening on http://%s\n", address)
+	defer func() { err = errors.Join(err, database.Close()) }()
+	service, err := work.New(database)
+	if err != nil {
+		return err
+	}
+	if err := service.SetUp(ctx, s.Data); err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", s.Address)
+	if err != nil {
+		return err
+	}
+	handler := api.New(service)
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
+	started(listener.Addr().String())
 
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
 
 	select {
 	case err := <-served:
+		handler.Close()
 		return err
 	case <-ctx.Done():
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		return err
+	err = server.Shutdown(shutdownCtx)
+	handler.Close()
+	if errors.Is(err, context.DeadlineExceeded) {
+		return server.Close()
 	}
-	return nil
+	return err
 }
 
 func main() {
-	if err := run(); err != nil {
+	path := flag.String("settings", "", "settings file")
+	flag.Parse()
+	s, err := loadSettings(*path, os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, s, func(address string) { fmt.Printf("Server listening on http://%s\n", address) }); err != nil {
 		log.Fatal(err)
 	}
 }

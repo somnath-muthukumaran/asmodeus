@@ -1,0 +1,14 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "../../packages/contracts/**"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "../../packages/contracts/**"]
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "../../packages/contracts/**"]
+    }
+  }
+}

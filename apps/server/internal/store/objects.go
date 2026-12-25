@@ -1,0 +1,69 @@
+package store
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"time"
+
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// description is what the store needs to know about an object.
+type description struct {
+	kind     contracts.ObjectKind
+	id       *string
+	revision *int
+	created  *time.Time
+	updated  *time.Time
+	// state is empty for objects without a state.
+	state   string
+	machine contracts.StateObject
+	version int
+	of      Of
+}
+
+func describe(object any) (description, error) {
+	var d description
+	switch o := object.(type) {
+	case *contracts.Person:
+		d = description{kind: contracts.ObjectKindPerson, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt}
+	case *contracts.App:
+		d = description{kind: contracts.ObjectKindApp, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt}
+	case *contracts.Repository:
+		d = description{kind: contracts.ObjectKindRepository, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt}
+	case *contracts.Idea:
+		d = description{kind: contracts.ObjectKindIdea, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectIdea}
+	case *contracts.Ticket:
+		d = description{kind: contracts.ObjectKindTicket, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectTicket}
+	case *contracts.Task:
+		d = description{kind: contracts.ObjectKindTask, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectTask, of: Of{string(contracts.ItemKindTicket), o.TicketId}}
+	case *contracts.Release:
+		d = description{kind: contracts.ObjectKindRelease, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectRelease}
+	case *contracts.Document:
+		d = description{kind: contracts.ObjectKindDocument, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectDocument, version: o.Version, of: Of{string(o.ItemKind), o.ItemId}}
+	case *contracts.Decision:
+		d = description{kind: contracts.ObjectKindDecision, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectDecision, of: Of{string(o.ItemKind), o.ItemId}}
+	case *contracts.StageRun:
+		d = description{kind: contracts.ObjectKindStageRun, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectStageRun, of: Of{string(o.ItemKind), o.ItemId}}
+	case *contracts.Job:
+		d = description{kind: contracts.ObjectKindJob, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			of: Of{string(contracts.ObjectKindStageRun), o.StageRunId}}
+	default:
+		return d, fmt.Errorf("the store does not keep %T", object)
+	}
+	return d, nil
+}
+
+// decodeAs reads JSON into a new value of the type that like points to.
+func decodeAs(like any, body []byte) (any, error) {
+	object := reflect.New(reflect.TypeOf(like).Elem()).Interface()
+	return object, json.Unmarshal(body, object)
+}

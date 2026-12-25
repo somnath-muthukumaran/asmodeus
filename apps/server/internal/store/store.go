@@ -1,0 +1,119 @@
+// Package store keeps all objects and the events about them.
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// ErrNotFound says that there is no such object.
+var ErrNotFound = errors.New("there is no such object")
+
+// Of narrows a list to what belongs to one item. The zero value lists all.
+type Of struct {
+	Kind string
+	ID   string
+}
+
+// Reader reads what is stored.
+type Reader interface {
+	// Object returns the JSON of one object, or ErrNotFound.
+	Object(kind contracts.ObjectKind, id string) ([]byte, error)
+	// Objects lists them, the oldest first.
+	Objects(kind contracts.ObjectKind, of Of) ([][]byte, error)
+	// Events lists up to limit events after a number.
+	Events(after int64, limit int) ([]contracts.Event, error)
+	// Latest is the number of the last event.
+	Latest() (int64, error)
+	// History lists the events about one object.
+	History(kind contracts.ObjectKind, id string) ([]contracts.Event, error)
+	Command(actorID, commandID string) (contracts.Received, bool, error)
+	SessionPerson(tokenHash []byte) (string, bool, error)
+	// JobToken returns the hash of the current token of a job, or nothing.
+	JobToken(jobID string) ([]byte, error)
+}
+
+// Tx is one step: all of it is saved, or nothing.
+type Tx interface {
+	Reader
+	Save(Change) error
+	NextNumber(counter string) (int, error)
+	KeepCommand(commandID string, received contracts.Received) error
+	// SetSession makes this the only session of the person.
+	SetSession(tokenHash []byte, personID string) error
+	SetJobToken(jobID string, tokenHash []byte) error
+	KeepReport(jobID string, delivery int, body []byte) error
+}
+
+// Store is the database.
+type Store interface {
+	Reader
+	// Step is the only way to write. An error of the function rolls everything back.
+	Step(ctx context.Context, do func(Tx) error) error
+	// Changed is closed after the next step that was saved.
+	Changed() <-chan struct{}
+	Close() error
+}
+
+// Change is a new or changed object, with what its event says.
+type Change struct {
+	// Object is a pointer to a type of the contracts.
+	Object  any
+	Actor   contracts.Actor
+	Command contracts.EventCommand
+	// Before and After are taken from the state when left empty.
+	Before, After string
+	Note          string
+	StandingInFor string
+	// Skipped and Previous are needed to judge some changes of state.
+	Skipped  []string
+	Previous string
+}
+
+var (
+	now   = time.Now
+	newID = func() string {
+		b := make([]byte, 16)
+		_, _ = rand.Read(b)
+		return hex.EncodeToString(b)
+	}
+)
+
+// Get reads one object.
+func Get[T any](r Reader, id string) (T, error) {
+	var object T
+	meta, err := describe(&object)
+	if err != nil {
+		return object, err
+	}
+	body, err := r.Object(meta.kind, id)
+	if err != nil {
+		return object, err
+	}
+	return object, json.Unmarshal(body, &object)
+}
+
+// List reads all objects of one type.
+func List[T any](r Reader, of Of) ([]T, error) {
+	meta, err := describe(new(T))
+	if err != nil {
+		return nil, err
+	}
+	bodies, err := r.Objects(meta.kind, of)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]T, len(bodies))
+	for i, body := range bodies {
+		if err := json.Unmarshal(body, &list[i]); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
+}
