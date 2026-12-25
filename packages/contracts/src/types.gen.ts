@@ -1094,17 +1094,38 @@ export interface components {
       version: number;
       tests: string[];
     };
+    /** @description How one repository of an app runs. {port} in start, address, ready when and tests stands for the port that this run was given. It is also in PORT */
     RunPart: {
       repositoryId: string;
       kind: components["schemas"]["RunKind"];
       install?: string;
       start?: string;
+      /** @description Where it answers, such as http://localhost:{port} */
       address?: string;
+      /** @description A path that has to answer, such as /health, or a text that it writes. Left out, its port has to answer */
       readyWhen?: string;
       tests?: string;
       /** @description Names of the settings it needs, never their values */
       settings: string[];
-      database?: string;
+      /** @description Other parts that it calls */
+      needs?: components["schemas"]["RunNeed"][];
+      database?: components["schemas"]["RunDatabase"];
+    };
+    RunNeed: {
+      repositoryId: string;
+      /** @description The setting that gets the address of that part */
+      setting: string;
+    };
+    /** @description A database that is made for one run and thrown away with it. Its address takes the place of whatever the setting holds */
+    RunDatabase: {
+      /** @enum {string} */
+      kind: "postgres" | "sqlite";
+      /** @description The setting that gets its address, for sqlite its file */
+      setting: string;
+      /** @description Parts with the same name share it. Left out, it is app */
+      name?: string;
+      /** @description The command that brings it up to date */
+      migrate?: string;
     };
     RunRecipe: {
       /** @description In the order they start */

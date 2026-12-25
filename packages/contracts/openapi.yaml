@@ -1477,20 +1477,58 @@ components:
             [fromRepositoryId, toRepositoryId, kind, file, version, tests]
     RunPart:
       type: object
+      description: >-
+        How one repository of an app runs. {port} in start, address, ready when and
+        tests stands for the port that this run was given. It is also in PORT
       properties:
         repositoryId: { type: string }
         kind: { "$ref": "#/components/schemas/RunKind" }
         install: { type: string }
         start: { type: string }
-        address: { type: string }
-        readyWhen: { type: string }
+        address:
+          type: string
+          description: Where it answers, such as http://localhost:{port}
+        readyWhen:
+          type: string
+          description: >-
+            A path that has to answer, such as /health, or a text that it writes.
+            Left out, its port has to answer
         tests: { type: string }
         settings:
           type: array
           items: { type: string }
           description: Names of the settings it needs, never their values
-        database: { type: string }
+        needs:
+          type: array
+          items: { "$ref": "#/components/schemas/RunNeed" }
+          description: Other parts that it calls
+        database: { "$ref": "#/components/schemas/RunDatabase" }
       required: [repositoryId, kind, settings]
+    RunNeed:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        setting:
+          type: string
+          description: The setting that gets the address of that part
+      required: [repositoryId, setting]
+    RunDatabase:
+      type: object
+      description: >-
+        A database that is made for one run and thrown away with it. Its address
+        takes the place of whatever the setting holds
+      properties:
+        kind: { type: string, enum: [postgres, sqlite] }
+        setting:
+          type: string
+          description: The setting that gets its address, for sqlite its file
+        name:
+          type: string
+          description: Parts with the same name share it. Left out, it is app
+        migrate:
+          type: string
+          description: The command that brings it up to date
+      required: [kind, setting]
     RunRecipe:
       type: object
       properties:

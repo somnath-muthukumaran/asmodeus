@@ -1399,6 +1399,24 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RunDatabaseKind.
+const (
+	RunDatabaseKindPostgres RunDatabaseKind = "postgres"
+	RunDatabaseKindSqlite   RunDatabaseKind = "sqlite"
+)
+
+// Valid indicates whether the value is a known member of the RunDatabaseKind enum.
+func (e RunDatabaseKind) Valid() bool {
+	switch e {
+	case RunDatabaseKindPostgres:
+		return true
+	case RunDatabaseKindSqlite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunKind.
 const (
 	RunKindCommand   RunKind = "command"
@@ -3533,15 +3551,48 @@ type Run struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// RunDatabase A database that is made for one run and thrown away with it. Its address takes the place of whatever the setting holds
+type RunDatabase struct {
+	Kind RunDatabaseKind `json:"kind"`
+
+	// Migrate The command that brings it up to date
+	Migrate *string `json:"migrate,omitempty"`
+
+	// Name Parts with the same name share it. Left out, it is app
+	Name *string `json:"name,omitempty"`
+
+	// Setting The setting that gets its address, for sqlite its file
+	Setting string `json:"setting"`
+}
+
+// RunDatabaseKind defines model for RunDatabase.Kind.
+type RunDatabaseKind string
+
 // RunKind defines model for RunKind.
 type RunKind string
 
-// RunPart defines model for RunPart.
+// RunNeed defines model for RunNeed.
+type RunNeed struct {
+	RepositoryId string `json:"repositoryId"`
+
+	// Setting The setting that gets the address of that part
+	Setting string `json:"setting"`
+}
+
+// RunPart How one repository of an app runs. {port} in start, address, ready when and tests stands for the port that this run was given. It is also in PORT
 type RunPart struct {
-	Address      *string `json:"address,omitempty"`
-	Database     *string `json:"database,omitempty"`
-	Install      *string `json:"install,omitempty"`
-	Kind         RunKind `json:"kind"`
+	// Address Where it answers, such as http://localhost:{port}
+	Address *string `json:"address,omitempty"`
+
+	// Database A database that is made for one run and thrown away with it. Its address takes the place of whatever the setting holds
+	Database *RunDatabase `json:"database,omitempty"`
+	Install  *string      `json:"install,omitempty"`
+	Kind     RunKind      `json:"kind"`
+
+	// Needs Other parts that it calls
+	Needs *[]RunNeed `json:"needs,omitempty"`
+
+	// ReadyWhen A path that has to answer, such as /health, or a text that it writes. Left out, its port has to answer
 	ReadyWhen    *string `json:"readyWhen,omitempty"`
 	RepositoryId string  `json:"repositoryId"`
 
