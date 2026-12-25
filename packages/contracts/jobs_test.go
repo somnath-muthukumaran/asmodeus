@@ -182,6 +182,34 @@ func TestCheckAsk(t *testing.T) {
 	}
 }
 
+func TestCheckBrokeOff(t *testing.T) {
+	right := Delivery{2, true}
+	crashed := BrokeOffCommand{Why: BreakReasonCrashed}
+	for name, c := range deliveries {
+		if _, err := CheckBrokeOff(job(nil), c.delivery, crashed); message(err) != c.says || code(err) != c.code {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	why := BreakReasonPaused
+	for name, c := range map[string]struct {
+		job  Job
+		want Effect
+	}{
+		"runs":              {job(nil), EffectDone},
+		"cancelled":         {ended(JobEndCancelled), EffectDone},
+		"handed in":         {ended(JobEndHandedIn), EffectNothing},
+		"already broke off": {job(func(j *Job) { j.BrokeOff = &why }), EffectNothing},
+	} {
+		if effect, err := CheckBrokeOff(c.job, right, crashed); effect != c.want || err != nil {
+			t.Errorf("%s: %s %v", name, effect, err)
+		}
+	}
+	wrong := BrokeOffCommand{Usage: []Usage{{Input: -1, HowKnown: HowKnownNotKnown}}}
+	if _, err := CheckBrokeOff(job(nil), right, wrong); code(err) != ErrorCodeInvalid {
+		t.Error(err)
+	}
+}
+
 func TestCheckUsage(t *testing.T) {
 	usage := func(known HowKnown, usd *float64) Usage {
 		return Usage{Input: 10, Output: 5, HowKnown: known, Usd: usd}

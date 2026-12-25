@@ -715,6 +715,38 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/broke-off":
+    post:
+      operationId: brokeOff
+      summary: Says that a delivery ended without a result
+      description: |
+        Allowed when: token and delivery number are right. Also for a job that was
+        cancelled, because what it used still counts.
+        Voids: nothing. The job stays with its computer, which gets it again as a
+        new delivery. Only crashes are counted. After more than three, a card asks
+        a person.
+        Sent twice: the first answer again.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/BrokeOffCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/apps/{id}/decision-rules/{kind}":
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -785,7 +817,9 @@ paths:
       summary: Keeps a job for longer
       description: |
         The answer is the job as it is now. If it has an end, the runner stops
-        the work and keeps the branch.
+        the work and keeps the branch. If the work is paused, the runner saves it
+        and lets the job go. It can ask often: the lease is only written when half
+        of it is over.
         When the lease runs out, the job waits for its computer.
       security: [{ bearer: [], jobToken: [] }]
       requestBody:
@@ -797,11 +831,11 @@ paths:
           }
       responses:
         "200":
-          description: The job
+          description: The job, and whether it is paused
           content:
             {
               application/json:
-                { schema: { "$ref": "#/components/schemas/Job" } },
+                { schema: { "$ref": "#/components/schemas/JobKept" } },
             }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
@@ -2250,6 +2284,17 @@ components:
               type: integer
               minimum: 1
               description: Goes up by one when the work is tried again
+            crashes:
+              type: integer
+              minimum: 0
+              description: >-
+                Deliveries that broke off by a crash since a person last looked.
+                Sleep, a pause and closing the app do not count
+            brokeOff:
+              allOf: [{ "$ref": "#/components/schemas/BreakReason" }]
+              description: >-
+                Why the last delivery ended without a result. Left out while one
+                is running
             repositoryId:
               type: string
               description: >-
@@ -2276,10 +2321,26 @@ components:
             - size
             - delivery
             - attempt
+            - crashes
             - startCommits
             - versions
             - failures
             - outOfDate
+    BreakReason:
+      type: string
+      enum: [crashed, paused, stopped, asked, too_many_requests]
+      description: |
+        crashed: the agent or the app broke off, or took too long.
+        paused: the work was paused, the computer slept, or the app was closed.
+        stopped: the job had ended, for example because it was cancelled.
+        asked: a card was opened, and the job waits for its answer.
+        too_many_requests: the plan does not take more work at the moment.
+    JobKept:
+      type: object
+      properties:
+        job: { "$ref": "#/components/schemas/Job" }
+        paused: { type: boolean }
+      required: [job, paused]
     JobDelivery:
       type: object
       properties:
@@ -2787,6 +2848,23 @@ components:
           type: string
           description: The person or the agent. Left out for the engine
       required: [kind]
+    BrokeOffCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        delivery: { type: integer, minimum: 1 }
+        why: { "$ref": "#/components/schemas/BreakReason" }
+        reason:
+          type: string
+          minLength: 1
+          description: What happened, in plain words
+        usage:
+          type: array
+          items: { "$ref": "#/components/schemas/Usage" }
+          description: What this delivery used until then
+      required: [commandId, jobId, delivery, why, reason, usage]
+      additionalProperties: false
     CommandName:
       type: string
       enum:
@@ -2802,6 +2880,7 @@ components:
         - hand_in
         - ask
         - blocked
+        - broke_off
     EventCommand:
       type: string
       description: |
@@ -2823,6 +2902,7 @@ components:
         - hand_in
         - ask
         - blocked
+        - broke_off
         - create
         - change
         - take_job

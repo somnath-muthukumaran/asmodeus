@@ -131,6 +131,26 @@ func CheckAsk(job Job, d Delivery, kind DecisionKind, cards []Decision) (*Decisi
 	return &cards[i], nil
 }
 
+// CrashesAllowed is how often a job may break off by a crash before a person is asked.
+const CrashesAllowed = 3
+
+// CheckBrokeOff judges the message that a delivery ended without a result. A job
+// that has ended may still say what it used.
+func CheckBrokeOff(job Job, d Delivery, cmd BrokeOffCommand) (Effect, error) {
+	if err := checkDelivery(job, d); err != nil {
+		return "", err
+	}
+	if job.BrokeOff != nil || job.End != nil && *job.End == JobEndHandedIn {
+		return EffectNothing, nil
+	}
+	for _, usage := range cmd.Usage {
+		if err := CheckUsage(usage); err != nil {
+			return "", err
+		}
+	}
+	return EffectDone, nil
+}
+
 // CheckUsage refuses an amount that does not say what it is. Some tools report 0
 // when they do not know a price.
 func CheckUsage(u Usage) error {

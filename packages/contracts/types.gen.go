@@ -172,6 +172,33 @@ func (e AgreementKind) Valid() bool {
 	}
 }
 
+// Defines values for BreakReason.
+const (
+	BreakReasonAsked           BreakReason = "asked"
+	BreakReasonCrashed         BreakReason = "crashed"
+	BreakReasonPaused          BreakReason = "paused"
+	BreakReasonStopped         BreakReason = "stopped"
+	BreakReasonTooManyRequests BreakReason = "too_many_requests"
+)
+
+// Valid indicates whether the value is a known member of the BreakReason enum.
+func (e BreakReason) Valid() bool {
+	switch e {
+	case BreakReasonAsked:
+		return true
+	case BreakReasonCrashed:
+		return true
+	case BreakReasonPaused:
+		return true
+	case BreakReasonStopped:
+		return true
+	case BreakReasonTooManyRequests:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckOutcome.
 const (
 	CheckOutcomeFailed CheckOutcome = "failed"
@@ -224,6 +251,7 @@ func (e CheckState) Valid() bool {
 const (
 	CommandNameAsk            CommandName = "ask"
 	CommandNameBlocked        CommandName = "blocked"
+	CommandNameBrokeOff       CommandName = "broke_off"
 	CommandNameCancel         CommandName = "cancel"
 	CommandNameChangeDocument CommandName = "change_document"
 	CommandNameContinue       CommandName = "continue"
@@ -242,6 +270,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameAsk:
 		return true
 	case CommandNameBlocked:
+		return true
+	case CommandNameBrokeOff:
 		return true
 	case CommandNameCancel:
 		return true
@@ -551,6 +581,7 @@ func (e ErrorCode) Valid() bool {
 const (
 	EventCommandAsk            EventCommand = "ask"
 	EventCommandBlocked        EventCommand = "blocked"
+	EventCommandBrokeOff       EventCommand = "broke_off"
 	EventCommandCancel         EventCommand = "cancel"
 	EventCommandChange         EventCommand = "change"
 	EventCommandChangeDocument EventCommand = "change_document"
@@ -573,6 +604,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandAsk:
 		return true
 	case EventCommandBlocked:
+		return true
+	case EventCommandBrokeOff:
 		return true
 	case EventCommandCancel:
 		return true
@@ -2189,6 +2222,13 @@ type BlockedCommand struct {
 	Tried []string `json:"tried"`
 }
 
+// BreakReason crashed: the agent or the app broke off, or took too long.
+// paused: the work was paused, the computer slept, or the app was closed.
+// stopped: the job had ended, for example because it was cancelled.
+// asked: a card was opened, and the job waits for its answer.
+// too_many_requests: the plan does not take more work at the moment.
+type BreakReason string
+
 // Brief defines model for Brief.
 type Brief struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
@@ -2222,6 +2262,29 @@ type Brief struct {
 
 	// WhoFor Who it is for
 	WhoFor string `json:"whoFor"`
+}
+
+// BrokeOffCommand defines model for BrokeOffCommand.
+type BrokeOffCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	Delivery  int       `json:"delivery"`
+	JobId     string    `json:"jobId"`
+
+	// Reason What happened, in plain words
+	Reason string `json:"reason"`
+
+	// Usage What this delivery used until then
+	Usage []Usage `json:"usage"`
+
+	// Why crashed: the agent or the app broke off, or took too long.
+	// paused: the work was paused, the computer slept, or the app was closed.
+	// stopped: the job had ended, for example because it was cancelled.
+	// asked: a card was opened, and the job waits for its answer.
+	// too_many_requests: the plan does not take more work at the moment.
+	Why BreakReason `json:"why"`
 }
 
 // BuiltInAgent defines model for BuiltInAgent.
@@ -2943,11 +3006,17 @@ type Job struct {
 	// Attempt Goes up by one when the work is tried again
 	Attempt int `json:"attempt"`
 
+	// BrokeOff Why the last delivery ended without a result. Left out while one is running
+	BrokeOff *BreakReason `json:"brokeOff,omitempty"`
+
 	// Computer The computer that has the job. Only a person moves it to another
 	Computer *string `json:"computer,omitempty"`
 
 	// Copy The group or the question of this copy. Second reader for one that checks a document
-	Copy      *string   `json:"copy,omitempty"`
+	Copy *string `json:"copy,omitempty"`
+
+	// Crashes Deliveries that broke off by a crash since a person last looked. Sleep, a pause and closing the app do not count
+	Crashes   int       `json:"crashes"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Delivery Goes up by one each time a runner takes the job
@@ -3003,6 +3072,12 @@ type JobDelivery struct {
 // cancelled: the work was cancelled. The branch is kept.
 // failed: it broke off too often, and a person was asked.
 type JobEnd string
+
+// JobKept defines model for JobKept.
+type JobKept struct {
+	Job    Job  `json:"job"`
+	Paused bool `json:"paused"`
+}
 
 // Lands defines model for Lands.
 type Lands string
@@ -4089,6 +4164,9 @@ type AskJSONRequestBody = AskCommand
 
 // BlockedJSONRequestBody defines body for Blocked for application/json ContentType.
 type BlockedJSONRequestBody = BlockedCommand
+
+// BrokeOffJSONRequestBody defines body for BrokeOff for application/json ContentType.
+type BrokeOffJSONRequestBody = BrokeOffCommand
 
 // CancelJSONRequestBody defines body for Cancel for application/json ContentType.
 type CancelJSONRequestBody = CancelCommand

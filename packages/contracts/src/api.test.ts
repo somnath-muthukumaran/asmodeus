@@ -108,6 +108,7 @@ describe("requests that need a person or a job", () => {
       "/commands/hand-in": job,
       "/commands/ask": job,
       "/commands/blocked": job,
+      "/commands/broke-off": job,
       "/jobs/{id}/renew": job,
     });
   });

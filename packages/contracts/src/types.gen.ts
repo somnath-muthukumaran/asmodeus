@@ -485,6 +485,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/broke-off": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says that a delivery ended without a result
+     * @description Allowed when: token and delivery number are right. Also for a job that was
+     *     cancelled, because what it used still counts.
+     *     Voids: nothing. The job stays with its computer, which gets it again as a
+     *     new delivery. Only crashes are counted. After more than three, a card asks
+     *     a person.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["brokeOff"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/decision-rules/{kind}": {
     parameters: {
       query?: never;
@@ -548,7 +573,9 @@ export interface paths {
     /**
      * Keeps a job for longer
      * @description The answer is the job as it is now. If it has an end, the runner stops
-     *     the work and keeps the branch.
+     *     the work and keeps the branch. If the work is paused, the runner saves it
+     *     and lets the job go. It can ask often: the lease is only written when half
+     *     of it is over.
      *     When the lease runs out, the job waits for its computer.
      */
     post: operations["renewJob"];
@@ -1534,6 +1561,10 @@ export interface components {
       delivery: number;
       /** @description Goes up by one when the work is tried again */
       attempt: number;
+      /** @description Deliveries that broke off by a crash since a person last looked. Sleep, a pause and closing the app do not count */
+      crashes: number;
+      /** @description Why the last delivery ended without a result. Left out while one is running */
+      brokeOff?: components["schemas"]["BreakReason"];
       /** @description The only repository the job may change. Left out when it writes only documents */
       repositoryId?: string;
       /** @description Where each repository of the app starts */
@@ -1545,6 +1576,24 @@ export interface components {
       /** @description A document that the job read has changed. The job finishes, and its result is held */
       outOfDate: boolean;
       end?: components["schemas"]["JobEnd"];
+    };
+    /**
+     * @description crashed: the agent or the app broke off, or took too long.
+     *     paused: the work was paused, the computer slept, or the app was closed.
+     *     stopped: the job had ended, for example because it was cancelled.
+     *     asked: a card was opened, and the job waits for its answer.
+     *     too_many_requests: the plan does not take more work at the moment.
+     * @enum {string}
+     */
+    BreakReason:
+      | "crashed"
+      | "paused"
+      | "stopped"
+      | "asked"
+      | "too_many_requests";
+    JobKept: {
+      job: components["schemas"]["Job"];
+      paused: boolean;
     };
     JobDelivery: {
       job: components["schemas"]["Job"];
@@ -1868,6 +1917,16 @@ export interface components {
       /** @description The person or the agent. Left out for the engine */
       id?: string;
     };
+    BrokeOffCommand: {
+      commandId: components["schemas"]["CommandId"];
+      jobId: string;
+      delivery: number;
+      why: components["schemas"]["BreakReason"];
+      /** @description What happened, in plain words */
+      reason: string;
+      /** @description What this delivery used until then */
+      usage: components["schemas"]["Usage"][];
+    };
     /** @enum {string} */
     CommandName:
       | "start"
@@ -1881,7 +1940,8 @@ export interface components {
       | "change_document"
       | "hand_in"
       | "ask"
-      | "blocked";
+      | "blocked"
+      | "broke_off";
     /**
      * @description The command that led to the event. Besides the commands:
      *     create: a new object was written.
@@ -1903,6 +1963,7 @@ export interface components {
       | "hand_in"
       | "ask"
       | "blocked"
+      | "broke_off"
       | "create"
       | "change"
       | "take_job"
@@ -3170,6 +3231,35 @@ export interface operations {
       409: components["responses"]["Refused"];
     };
   };
+  brokeOff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BrokeOffCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   changeDecisionRule: {
     parameters: {
       query?: never;
@@ -3252,13 +3342,13 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The job */
+      /** @description The job, and whether it is paused */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Job"];
+          "application/json": components["schemas"]["JobKept"];
         };
       };
       400: components["responses"]["Invalid"];
