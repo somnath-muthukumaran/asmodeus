@@ -1,0 +1,93 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.legend {
+  color: var(--ink2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.option:has([data-state="checked"]) {
+  border-color: var(--ink);
+}
+
+.option:has(:disabled) {
+  cursor: default;
+}
+
+.radio {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 1px solid var(--field);
+  border-radius: 50%;
+  background: var(--input);
+  cursor: pointer;
+}
+
+.radio:disabled {
+  border-color: var(--chip);
+  background: var(--chip);
+  cursor: default;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.option:has(:disabled) .label {
+  color: var(--ink3);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink3);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.error {
+  color: var(--reT);
+  font-size: 0.75rem;
+  font-weight: 500;
+}

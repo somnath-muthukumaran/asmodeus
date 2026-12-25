@@ -1,0 +1,92 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(15, 15, 14, 0.34);
+}
+
+.box {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 1.125rem 1.125rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.centre {
+  top: 50%;
+  left: 50%;
+  width: 27.5rem;
+  max-width: calc(100% - 3rem);
+  max-height: calc(100% - 3rem);
+  border-radius: var(--radius-12);
+  transform: translate(-50%, -50%);
+}
+
+.side {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 27.5rem;
+  max-width: 100%;
+  border-width: 0 0 0 1px;
+}
+
+.close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3125rem;
+}
+
+/* Room for the close button. */
+.title:has(~ .close) {
+  padding-right: 2rem;
+}
+
+.description {
+  margin: 0;
+  color: var(--ink2);
+  line-height: 1.1875rem;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.body:empty {
+  display: none;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.125rem;
+}
+
+.side .footer {
+  margin-top: auto;
+}
+
+.footer .confirmDanger {
+  border-color: var(--reT);
+  background: var(--reT);
+  color: var(--panel);
+}

@@ -1,0 +1,12 @@
+.link {
+  display: inline-block;
+  min-height: var(--target);
+  line-height: var(--target);
+  color: var(--ink2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:hover {
+  color: var(--ink);
+}

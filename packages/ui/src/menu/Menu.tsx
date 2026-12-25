@@ -1,0 +1,52 @@
+import { DropdownMenu } from "radix-ui";
+import type { ReactElement } from "react";
+import { cx } from "../cx.ts";
+import { Icon, type IconName } from "../icon/Icon.tsx";
+import styles from "./Menu.module.css";
+
+export type MenuItem = {
+  label: string;
+  note?: string;
+  icon?: IconName;
+  danger?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+};
+
+export type MenuProps = {
+  /** A button. It opens the menu and gets the focus back. */
+  trigger: ReactElement;
+  items: MenuItem[];
+  align?: "start" | "end";
+};
+
+export function Menu({ trigger, items, align = "start" }: MenuProps) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          className={styles.menu}
+          align={align}
+          sideOffset={6}
+          collisionPadding={8}
+        >
+          {items.map((item) => (
+            <DropdownMenu.Item
+              key={item.label}
+              className={cx(styles.item, item.danger && styles.danger)}
+              disabled={item.disabled ?? false}
+              onSelect={item.onSelect}
+            >
+              {item.icon && <Icon name={item.icon} />}
+              <span className={styles.text}>
+                {item.label}
+                {item.note && <span className={styles.note}>{item.note}</span>}
+              </span>
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}

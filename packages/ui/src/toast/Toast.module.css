@@ -1,0 +1,51 @@
+.viewport {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  z-index: 45;
+  width: max-content;
+  max-width: min(35rem, calc(100% - 2rem));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateX(-50%);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+  border-radius: var(--radius-10);
+  background: var(--primBg);
+  color: var(--primFg);
+  font-weight: 500;
+  box-shadow: var(--shadow);
+}
+
+.message {
+  flex: 1;
+}
+
+.undo {
+  min-height: var(--target);
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--primFg);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Twice the class, to win over the colours of the icon button. */
+.toast .close,
+.toast .close:hover {
+  background: transparent;
+  color: var(--primFg);
+}

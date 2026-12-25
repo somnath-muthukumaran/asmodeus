@@ -1,0 +1,50 @@
+.frame {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.caption {
+  padding: 0.625rem 0.875rem;
+  color: var(--ink2);
+  font-weight: 600;
+  text-align: start;
+}
+
+.header {
+  padding: 0.625rem 0.875rem;
+  color: var(--ink3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 0.875rem;
+  text-transform: uppercase;
+}
+
+.row {
+  border-top: 1px solid var(--line);
+}
+
+.cell {
+  padding: var(--row-pad) 0.875rem;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.start {
+  text-align: start;
+}
+
+.end {
+  text-align: end;
+}
+
+.center {
+  text-align: center;
+}

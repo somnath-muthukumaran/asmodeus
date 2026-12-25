@@ -1,0 +1,30 @@
+/** 24 x 24, stroke 1.6, round caps and joins, no fill. */
+export const iconPaths = {
+  designs: "M4 5h16v11H4zM8 20h8M12 16v4",
+  knowledge: "M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h6",
+  home: "M4 11l8-7 8 7v9H4zM10 20v-6h4v6",
+  arsenal: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+  inbox: "M4 13h4l2 3h4l2-3h4M6 5h12l2 8v6H4v-6z",
+  shaping: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3",
+  tickets: "M4 6h16M4 12h16M4 18h10",
+  running: "M7 5l12 7-12 7z",
+  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  sun: "M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+  approve: "M5 12l5 5L20 7",
+  merge:
+    "M7 4v10M7 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM17 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 10c0 4-10 2-10 6",
+  stale: "M4 4v6h6M20 20v-6h-6M5 15a8 8 0 0 0 14 2M19 9A8 8 0 0 0 5 7",
+  req: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM12 9v4M12 16h.01",
+  limit: "M12 21a9 9 0 1 1 9-9M12 12l4-4",
+  design: "M4 5h16v11H4zM8 20h8M12 16v4",
+} as const;
+
+/** Small signs that the controls themselves need, drawn the same way. */
+export const controlPaths = {
+  close: "M6 6l12 12M18 6L6 18",
+  chevron: "M6 9l6 6 6-6",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+} as const;

@@ -1,0 +1,30 @@
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.label {
+  color: var(--ink2);
+}
+
+.track {
+  flex: 1;
+  min-width: 5rem;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--line);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  background: var(--ink2);
+}
+
+.value {
+  color: var(--ink2);
+}

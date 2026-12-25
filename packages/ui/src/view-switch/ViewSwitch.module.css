@@ -1,0 +1,36 @@
+.views {
+  display: inline-flex;
+  flex: none;
+  padding: 0.125rem;
+  border-radius: var(--radius-full);
+  background: var(--chip);
+}
+
+.view {
+  min-height: var(--target);
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view[data-state="checked"] {
+  background: var(--sel);
+  box-shadow: var(--selSh);
+  font-weight: 600;
+}
+
+.view[data-state="checked"]:focus-visible {
+  box-shadow: var(--selSh);
+}
+
+.view:disabled {
+  color: var(--ink3);
+  cursor: default;
+}

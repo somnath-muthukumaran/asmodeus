@@ -1,0 +1,97 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-width: 0;
+}
+
+.label {
+  color: var(--ink2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+.hint {
+  color: var(--ink3);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.error {
+  color: var(--reT);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+/* The box around a text input. Also used by the other fields. */
+.box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-height: 2.125rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--field);
+  border-radius: var(--radius-10);
+  background: var(--input);
+  color: var(--ink3);
+}
+
+.box:has([aria-invalid="true"]) {
+  border-color: var(--reT);
+}
+
+/* The box carries the ring, so that it goes around icon and buttons too. */
+.box:has(.input:focus-visible) {
+  outline: 2px solid var(--emD);
+  outline-offset: 2px;
+}
+
+.box:has(.input:read-only) {
+  border-style: dashed;
+  background: transparent;
+}
+
+.box:has(.input:disabled) {
+  border-color: var(--chip);
+  background: var(--chip);
+}
+
+.input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.input:focus-visible {
+  outline: 0;
+}
+
+.input::placeholder {
+  color: var(--ink3);
+  opacity: 1;
+}
+
+.input:disabled {
+  color: var(--ink3);
+}
+
+.area {
+  padding: 0.5rem 0.625rem;
+}
+
+.area .input {
+  min-height: 3rem;
+  line-height: 1.1875rem;
+  resize: vertical;
+}

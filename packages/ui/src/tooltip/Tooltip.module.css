@@ -1,0 +1,11 @@
+.tooltip {
+  z-index: 60;
+  max-width: 18rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-6);
+  background: var(--primBg);
+  color: var(--primFg);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  box-shadow: var(--shadow);
+}

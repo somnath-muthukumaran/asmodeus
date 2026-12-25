@@ -1,0 +1,13 @@
+.number {
+  align-self: flex-start;
+  gap: 0.25rem;
+  padding: 0 0.25rem;
+}
+
+.input {
+  width: 3.5rem;
+  flex: none;
+  font-family: var(--mono);
+  font-weight: 600;
+  text-align: center;
+}

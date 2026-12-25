@@ -1,0 +1,183 @@
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafaf8;
+  --side: #f2f1ed;
+  --sideLine: #e2e0da;
+  --panel: #ffffff;
+  --line: #e6e4df;
+  --ink: #1c1c1a;
+  --ink2: #45453f;
+  --ink3: #5e5e58;
+  --field: #8a8982;
+  --emFg: #ffffff;
+  --hover: #e9e8e3;
+  --sel: #ffffff;
+  --selSh: 0 1px 3px rgba(28, 28, 26, 0.12);
+  --chip: #ecebe6;
+  --primBg: #1c1c1a;
+  --primFg: #fafaf8;
+  --primTint: #ecebe6;
+  --primText: #1c1c1a;
+  --ctaBg: #9a4527;
+  --ctaFg: #ffffff;
+  --emD: #c05424;
+  --emT: #a4461c;
+  --emTint: #fbeee7;
+  --emLine: #ebcdbe;
+  --grD: #1e7f4f;
+  --grT: #1e6b44;
+  --grTint: #e7f3ec;
+  --reT: #9a2e1e;
+  --reTint: #fbe6e2;
+  --amT: #7a5300;
+  --amTint: #fbf0dc;
+  --blT: #2f4f8a;
+  --blTint: #e8eef8;
+  --input: #ffffff;
+  --inputLine: #b3b0a7;
+  --shadow: 0 12px 32px rgba(28, 28, 26, 0.14);
+  --grey: #a9a8a2;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17181b;
+  --side: #1b1c20;
+  --sideLine: #26272c;
+  --panel: #1f2024;
+  --line: #2c2d33;
+  --ink: #e4e2dc;
+  --ink2: #b4b2ab;
+  --ink3: #9c9a94;
+  --field: #70727b;
+  --emFg: #17181b;
+  --hover: #2a2b31;
+  --sel: #2f3036;
+  --selSh: inset 0 0 0 1px #3a3c42;
+  --chip: #2a2b31;
+  --primBg: #3a3c42;
+  --primFg: #e4e2dc;
+  --primTint: #2a2b31;
+  --primText: #e4e2dc;
+  --ctaBg: #a9583a;
+  --ctaFg: #fff4ee;
+  --emD: #e8956b;
+  --emT: #e8956b;
+  --emTint: #2e2019;
+  --emLine: #5a3424;
+  --grD: #6dba8c;
+  --grT: #7fc79b;
+  --grTint: #1c2a22;
+  --reT: #ef9a8c;
+  --reTint: #2e1d1c;
+  --amT: #e2be72;
+  --amTint: #2b2518;
+  --blT: #9db4e4;
+  --blTint: #1d2431;
+  --input: #1b1c20;
+  --inputLine: #54565e;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --grey: #6a6963;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]),
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --bg: #17181b;
+    --side: #1b1c20;
+    --sideLine: #26272c;
+    --panel: #1f2024;
+    --line: #2c2d33;
+    --ink: #e4e2dc;
+    --ink2: #b4b2ab;
+    --ink3: #9c9a94;
+    --field: #70727b;
+    --emFg: #17181b;
+    --hover: #2a2b31;
+    --sel: #2f3036;
+    --selSh: inset 0 0 0 1px #3a3c42;
+    --chip: #2a2b31;
+    --primBg: #3a3c42;
+    --primFg: #e4e2dc;
+    --primTint: #2a2b31;
+    --primText: #e4e2dc;
+    --ctaBg: #a9583a;
+    --ctaFg: #fff4ee;
+    --emD: #e8956b;
+    --emT: #e8956b;
+    --emTint: #2e2019;
+    --emLine: #5a3424;
+    --grD: #6dba8c;
+    --grT: #7fc79b;
+    --grTint: #1c2a22;
+    --reT: #ef9a8c;
+    --reTint: #2e1d1c;
+    --amT: #e2be72;
+    --amTint: #2b2518;
+    --blT: #9db4e4;
+    --blTint: #1d2431;
+    --input: #1b1c20;
+    --inputLine: #54565e;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --grey: #6a6963;
+  }
+}
+
+/* Not colours of a theme: the same in light and dark. */
+:root {
+  --radius-6: 0.375rem;
+  --radius-10: 0.625rem;
+  --radius-12: 0.75rem;
+  --radius-full: 999px;
+  --font:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  --mono:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --target: max(24px, 1.5rem);
+  --row-pad: 0.625rem;
+}
+
+[data-density="compact"] {
+  --row-pad: 0.25rem;
+}
+
+[data-density="comfortable"] {
+  --row-pad: 0.625rem;
+}
+
+/* Every size in the kit is in rem, so this scales all of it. */
+:root[data-text-size="small"] {
+  font-size: 92%;
+}
+
+:root[data-text-size="default"] {
+  font-size: 100%;
+}
+
+:root[data-text-size="large"] {
+  font-size: 112%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over every control */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over every control */
+    transition: none !important;
+  }
+}
+
+[data-motion="reduced"],
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: has to win over every control */
+  animation: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: has to win over every control */
+  transition: none !important;
+}
