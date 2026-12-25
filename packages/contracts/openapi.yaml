@@ -47,6 +47,8 @@ paths:
     get:
       operationId: listEvents
       summary: Lists the events after a number, the oldest first
+      description: >-
+        At most 1000 at a time. Ask again until the last number is the latest.
       parameters: [{ "$ref": "#/components/parameters/after" }]
       responses:
         "200":
@@ -65,6 +67,9 @@ paths:
       description: >-
         WebSocket. Each message is an Event. With after, the missed events come
         first, then the new ones, without a gap and each once.
+        A browser cannot set headers here. It offers two protocols instead:
+        asmodeus, and bearer. followed by the session. The server chooses
+        asmodeus.
       parameters: [{ "$ref": "#/components/parameters/after" }]
       responses:
         "101": { description: Switching to WebSocket }

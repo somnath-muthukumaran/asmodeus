@@ -155,7 +155,7 @@
       "ready_to_release": {
         "name": "Ready to release",
         "nameOnOwnBranch": "Finished, on its own branch",
-        "next": ["released", "in_dev", "cancelled"]
+        "next": ["released", "in_test", "in_dev", "cancelled"]
       },
       "released": {
         "name": "Released",

@@ -606,7 +606,7 @@
     "object": "ticket",
     "from": "ready_to_release",
     "to": "in_review",
-    "error": "A ticket cannot go from “Ready to release” to “In review”. Allowed: Released, In dev, Cancelled."
+    "error": "A ticket cannot go from “Ready to release” to “In review”. Allowed: Released, In test, In dev, Cancelled."
   },
   {
     "object": "constructor",
@@ -625,5 +625,6 @@
     "from": "done",
     "to": "requirements",
     "error": "An idea cannot go from “Done” to “Requirements”. Allowed: In build, Screen map, Screens, Split into tickets, Archived."
-  }
+  },
+  { "object": "ticket", "from": "ready_to_release", "to": "in_test" }
 ]

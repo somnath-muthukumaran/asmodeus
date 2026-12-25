@@ -25,7 +25,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Lists the events after a number, the oldest first */
+    /**
+     * Lists the events after a number, the oldest first
+     * @description At most 1000 at a time. Ask again until the last number is the latest.
+     */
     get: operations["listEvents"];
     put?: never;
     post?: never;
@@ -44,7 +47,7 @@ export interface paths {
     };
     /**
      * Sends new events as they happen
-     * @description WebSocket. Each message is an Event. With after, the missed events come first, then the new ones, without a gap and each once.
+     * @description WebSocket. Each message is an Event. With after, the missed events come first, then the new ones, without a gap and each once. A browser cannot set headers here. It offers two protocols instead: asmodeus, and bearer. followed by the session. The server chooses asmodeus.
      */
     get: operations["watchEvents"];
     put?: never;
