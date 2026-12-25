@@ -7,6 +7,27 @@ import (
 	"time"
 )
 
+// Defines values for ActorKind.
+const (
+	ActorKindAgent  ActorKind = "agent"
+	ActorKindEngine ActorKind = "engine"
+	ActorKindPerson ActorKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the ActorKind enum.
+func (e ActorKind) Valid() bool {
+	switch e {
+	case ActorKindAgent:
+		return true
+	case ActorKindEngine:
+		return true
+	case ActorKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentKey.
 const (
 	AgentKeyBuilder  AgentKey = "builder"
@@ -151,6 +172,27 @@ func (e AgreementKind) Valid() bool {
 	}
 }
 
+// Defines values for CheckOutcome.
+const (
+	CheckOutcomeFailed CheckOutcome = "failed"
+	CheckOutcomeNotRun CheckOutcome = "not_run"
+	CheckOutcomePassed CheckOutcome = "passed"
+)
+
+// Valid indicates whether the value is a known member of the CheckOutcome enum.
+func (e CheckOutcome) Valid() bool {
+	switch e {
+	case CheckOutcomeFailed:
+		return true
+	case CheckOutcomeNotRun:
+		return true
+	case CheckOutcomePassed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckState.
 const (
 	CheckStateFailing      CheckState = "failing"
@@ -172,6 +214,51 @@ func (e CheckState) Valid() bool {
 	case CheckStatePassedByHand:
 		return true
 	case CheckStateWritten:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommandName.
+const (
+	CommandNameAsk            CommandName = "ask"
+	CommandNameBlocked        CommandName = "blocked"
+	CommandNameCancel         CommandName = "cancel"
+	CommandNameChangeDocument CommandName = "change_document"
+	CommandNameContinue       CommandName = "continue"
+	CommandNameDecide         CommandName = "decide"
+	CommandNameHandIn         CommandName = "hand_in"
+	CommandNamePause          CommandName = "pause"
+	CommandNameSendBack       CommandName = "send_back"
+	CommandNameStart          CommandName = "start"
+	CommandNameTakeBack       CommandName = "take_back"
+)
+
+// Valid indicates whether the value is a known member of the CommandName enum.
+func (e CommandName) Valid() bool {
+	switch e {
+	case CommandNameAsk:
+		return true
+	case CommandNameBlocked:
+		return true
+	case CommandNameCancel:
+		return true
+	case CommandNameChangeDocument:
+		return true
+	case CommandNameContinue:
+		return true
+	case CommandNameDecide:
+		return true
+	case CommandNameHandIn:
+		return true
+	case CommandNamePause:
+		return true
+	case CommandNameSendBack:
+		return true
+	case CommandNameStart:
+		return true
+	case CommandNameTakeBack:
 		return true
 	default:
 		return false
@@ -373,6 +460,27 @@ func (e DocumentType) Valid() bool {
 	}
 }
 
+// Defines values for Effect.
+const (
+	EffectDone    Effect = "done"
+	EffectLater   Effect = "later"
+	EffectNothing Effect = "nothing"
+)
+
+// Valid indicates whether the value is a known member of the Effect enum.
+func (e Effect) Valid() bool {
+	switch e {
+	case EffectDone:
+		return true
+	case EffectLater:
+		return true
+	case EffectNothing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Effort.
 const (
 	EffortHigh   Effort = "high"
@@ -396,13 +504,16 @@ func (e Effort) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeConflict    ErrorCode = "conflict"
-	ErrorCodeInternal    ErrorCode = "internal"
-	ErrorCodeInvalid     ErrorCode = "invalid"
-	ErrorCodeNotAllowed  ErrorCode = "not_allowed"
-	ErrorCodeNotFound    ErrorCode = "not_found"
-	ErrorCodeNotSignedIn ErrorCode = "not_signed_in"
-	ErrorCodeWrongStep   ErrorCode = "wrong_step"
+	ErrorCodeConflict        ErrorCode = "conflict"
+	ErrorCodeInternal        ErrorCode = "internal"
+	ErrorCodeInvalid         ErrorCode = "invalid"
+	ErrorCodeNotAllowed      ErrorCode = "not_allowed"
+	ErrorCodeNotFound        ErrorCode = "not_found"
+	ErrorCodeNotSignedIn     ErrorCode = "not_signed_in"
+	ErrorCodeOldDelivery     ErrorCode = "old_delivery"
+	ErrorCodeOutOfDate       ErrorCode = "out_of_date"
+	ErrorCodeRunnerOutOfDate ErrorCode = "runner_out_of_date"
+	ErrorCodeWrongStep       ErrorCode = "wrong_step"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -420,6 +531,12 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeNotSignedIn:
 		return true
+	case ErrorCodeOldDelivery:
+		return true
+	case ErrorCodeOutOfDate:
+		return true
+	case ErrorCodeRunnerOutOfDate:
+		return true
 	case ErrorCodeWrongStep:
 		return true
 	default:
@@ -427,24 +544,57 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
-// Defines values for EventChange.
+// Defines values for EventCommand.
 const (
-	EventChangeCreated      EventChange = "created"
-	EventChangeRemoved      EventChange = "removed"
-	EventChangeSaved        EventChange = "saved"
-	EventChangeStateChanged EventChange = "state_changed"
+	EventCommandAsk            EventCommand = "ask"
+	EventCommandBlocked        EventCommand = "blocked"
+	EventCommandCancel         EventCommand = "cancel"
+	EventCommandChange         EventCommand = "change"
+	EventCommandChangeDocument EventCommand = "change_document"
+	EventCommandContinue       EventCommand = "continue"
+	EventCommandCreate         EventCommand = "create"
+	EventCommandDecide         EventCommand = "decide"
+	EventCommandHandIn         EventCommand = "hand_in"
+	EventCommandNextStep       EventCommand = "next_step"
+	EventCommandPause          EventCommand = "pause"
+	EventCommandSendBack       EventCommand = "send_back"
+	EventCommandStart          EventCommand = "start"
+	EventCommandTakeBack       EventCommand = "take_back"
+	EventCommandTakeJob        EventCommand = "take_job"
 )
 
-// Valid indicates whether the value is a known member of the EventChange enum.
-func (e EventChange) Valid() bool {
+// Valid indicates whether the value is a known member of the EventCommand enum.
+func (e EventCommand) Valid() bool {
 	switch e {
-	case EventChangeCreated:
+	case EventCommandAsk:
 		return true
-	case EventChangeRemoved:
+	case EventCommandBlocked:
 		return true
-	case EventChangeSaved:
+	case EventCommandCancel:
 		return true
-	case EventChangeStateChanged:
+	case EventCommandChange:
+		return true
+	case EventCommandChangeDocument:
+		return true
+	case EventCommandContinue:
+		return true
+	case EventCommandCreate:
+		return true
+	case EventCommandDecide:
+		return true
+	case EventCommandHandIn:
+		return true
+	case EventCommandNextStep:
+		return true
+	case EventCommandPause:
+		return true
+	case EventCommandSendBack:
+		return true
+	case EventCommandStart:
+		return true
+	case EventCommandTakeBack:
+		return true
+	case EventCommandTakeJob:
 		return true
 	default:
 		return false
@@ -646,6 +796,30 @@ func (e Horizon) Valid() bool {
 	}
 }
 
+// Defines values for HowKnown.
+const (
+	HowKnownEstimated HowKnown = "estimated"
+	HowKnownNotKnown  HowKnown = "not_known"
+	HowKnownReported  HowKnown = "reported"
+	HowKnownWorkedOut HowKnown = "worked_out"
+)
+
+// Valid indicates whether the value is a known member of the HowKnown enum.
+func (e HowKnown) Valid() bool {
+	switch e {
+	case HowKnownEstimated:
+		return true
+	case HowKnownNotKnown:
+		return true
+	case HowKnownReported:
+		return true
+	case HowKnownWorkedOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IdeaState.
 const (
 	IdeaStateArchived     IdeaState = "archived"
@@ -694,6 +868,27 @@ func (e IdeaState) Valid() bool {
 	}
 }
 
+// Defines values for IdeaUntil.
+const (
+	IdeaUntilLook      IdeaUntil = "look"
+	IdeaUntilPlanPrice IdeaUntil = "plan_price"
+	IdeaUntilWhat      IdeaUntil = "what"
+)
+
+// Valid indicates whether the value is a known member of the IdeaUntil enum.
+func (e IdeaUntil) Valid() bool {
+	switch e {
+	case IdeaUntilLook:
+		return true
+	case IdeaUntilPlanPrice:
+		return true
+	case IdeaUntilWhat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InternetAccess.
 const (
 	InternetAccessAny      InternetAccess = "any"
@@ -730,6 +925,27 @@ func (e ItemKind) Valid() bool {
 	case ItemKindTask:
 		return true
 	case ItemKindTicket:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobEnd.
+const (
+	JobEndCancelled JobEnd = "cancelled"
+	JobEndFailed    JobEnd = "failed"
+	JobEndHandedIn  JobEnd = "handed_in"
+)
+
+// Valid indicates whether the value is a known member of the JobEnd enum.
+func (e JobEnd) Valid() bool {
+	switch e {
+	case JobEndCancelled:
+		return true
+	case JobEndFailed:
+		return true
+	case JobEndHandedIn:
 		return true
 	default:
 		return false
@@ -847,6 +1063,7 @@ const (
 	ObjectKindDecision      ObjectKind = "decision"
 	ObjectKindDocument      ObjectKind = "document"
 	ObjectKindIdea          ObjectKind = "idea"
+	ObjectKindJob           ObjectKind = "job"
 	ObjectKindMessage       ObjectKind = "message"
 	ObjectKindOrganisation  ObjectKind = "organisation"
 	ObjectKindPage          ObjectKind = "page"
@@ -883,6 +1100,8 @@ func (e ObjectKind) Valid() bool {
 	case ObjectKindDocument:
 		return true
 	case ObjectKindIdea:
+		return true
+	case ObjectKindJob:
 		return true
 	case ObjectKindMessage:
 		return true
@@ -1746,6 +1965,7 @@ type AccessFeature struct {
 // ActivityEntry defines model for ActivityEntry.
 type ActivityEntry struct {
 	Action    string     `json:"action"`
+	Actor     Actor      `json:"actor"`
 	After     *string    `json:"after,omitempty"`
 	Before    *string    `json:"before,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
@@ -1753,7 +1973,6 @@ type ActivityEntry struct {
 	ItemId    string     `json:"itemId"`
 	ItemKind  ObjectKind `json:"itemKind"`
 	Note      *string    `json:"note,omitempty"`
-	PersonId  string     `json:"personId"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision        int       `json:"revision"`
@@ -1761,6 +1980,16 @@ type ActivityEntry struct {
 	Time            time.Time `json:"time"`
 	UpdatedAt       time.Time `json:"updatedAt"`
 }
+
+// Actor defines model for Actor.
+type Actor struct {
+	// Id The person or the agent. Left out for the engine
+	Id   *string   `json:"id,omitempty"`
+	Kind ActorKind `json:"kind"`
+}
+
+// ActorKind defines model for ActorKind.
+type ActorKind string
 
 // Agent defines model for Agent.
 type Agent struct {
@@ -1888,10 +2117,43 @@ type App struct {
 // Example: PAY
 type AppKey = string
 
+// AskCommand defines model for AskCommand.
+type AskCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	Delivery  int       `json:"delivery"`
+	JobId     string    `json:"jobId"`
+	Question  string    `json:"question"`
+
+	// Reason Why the agent cannot go on without an answer
+	Reason string `json:"reason"`
+}
+
+// BlockedCommand defines model for BlockedCommand.
+type BlockedCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	Delivery  int       `json:"delivery"`
+	JobId     string    `json:"jobId"`
+
+	// Reason What stops the agent
+	Reason string `json:"reason"`
+
+	// Tried What was tried before
+	Tried []string `json:"tried"`
+}
+
 // Brief defines model for Brief.
 type Brief struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
-	AuthorId      *string   `json:"authorId,omitempty"`
+	AuthorId *string `json:"authorId,omitempty"`
+
+	// Content The text of the file. Left out in lists
+	Content       *string   `json:"content,omitempty"`
 	CreatedAt     time.Time `json:"createdAt"`
 	Facts         []Fact    `json:"facts"`
 	File          string    `json:"file"`
@@ -1921,6 +2183,33 @@ type BuiltInAgent struct {
 	Name           string    `json:"name"`
 	Size           ModelSize `json:"size"`
 	SizeForAnswers ModelSize `json:"sizeForAnswers"`
+}
+
+// CancelCommand defines model for CancelCommand.
+type CancelCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	ItemId    string    `json:"itemId"`
+	ItemKind  ItemKind  `json:"itemKind"`
+	Reason    *string   `json:"reason,omitempty"`
+}
+
+// ChangeDocumentCommand defines model for ChangeDocumentCommand.
+type ChangeDocumentCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	Content    string    `json:"content"`
+	DocumentId string    `json:"documentId"`
+
+	// Facts Left out when they stay the same
+	Facts *[]Fact `json:"facts,omitempty"`
+
+	// Revision The revision the person started from
+	Revision int `json:"revision"`
 }
 
 // Chat defines model for Chat.
@@ -1962,11 +2251,70 @@ type Check struct {
 // CheckNumber Example: AC3
 type CheckNumber = string
 
+// CheckOutcome defines model for CheckOutcome.
+type CheckOutcome string
+
+// CheckResult defines model for CheckResult.
+type CheckResult struct {
+	// Check What was checked
+	Check string `json:"check"`
+
+	// Failure Set when it failed
+	Failure *Failure     `json:"failure,omitempty"`
+	Outcome CheckOutcome `json:"outcome"`
+
+	// Reason Set when it was not run
+	Reason *string `json:"reason,omitempty"`
+}
+
 // CheckState defines model for CheckState.
 type CheckState string
 
+// CommandAnswer defines model for CommandAnswer.
+type CommandAnswer struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Decision The card, for decide, send back, ask and blocked. It shows who was first
+	Decision *Decision `json:"decision,omitempty"`
+
+	// Effect done: it was carried out.
+	// nothing: it was already so. The answer says how it is.
+	// later: it is carried out when the running merge has ended.
+	Effect Effect `json:"effect"`
+
+	// Id What the command was about, or the card it opened
+	Id string `json:"id"`
+
+	// LastEvent Number of the last event the command wrote
+	LastEvent *int64     `json:"lastEvent,omitempty"`
+	Object    ObjectKind `json:"object"`
+
+	// OutOfDate The work was taken, but is held, because a document changed
+	OutOfDate *bool `json:"outOfDate,omitempty"`
+	Revision  int   `json:"revision"`
+
+	// VoidedDecisionIds Decisions that are no longer valid
+	VoidedDecisionIds []string `json:"voidedDecisionIds"`
+}
+
+// CommandId A UUID that the sender makes up, once for each command
+//
+// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+type CommandId = string
+
+// CommandName defines model for CommandName.
+type CommandName string
+
 // Conflict defines model for Conflict.
 type Conflict struct {
+	// Code wrong_step: the work is not at a point where this is possible.
+	// conflict: somebody else saved first.
+	// out_of_date: the versions are not those of the card.
+	// old_delivery: a newer delivery of the job has started.
+	// runner_out_of_date: the runner has other rules than the server.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 
@@ -1977,28 +2325,76 @@ type Conflict struct {
 	Sent map[string]any `json:"sent"`
 }
 
+// ContinueCommand defines model for ContinueCommand.
+type ContinueCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	ItemId    string    `json:"itemId"`
+	ItemKind  ItemKind  `json:"itemKind"`
+}
+
 // CostLine defines model for CostLine.
 type CostLine struct {
-	AppId     string    `json:"appId"`
-	CreatedAt time.Time `json:"createdAt"`
-	Id        string    `json:"id"`
+	AppId string `json:"appId"`
 
-	// Known Whether the cost is known
-	Known    bool   `json:"known"`
+	// CacheRead Left out when the tool does not say
+	CacheRead *int64 `json:"cacheRead,omitempty"`
+
+	// CacheWrite Left out when the tool does not say
+	CacheWrite *int64 `json:"cacheWrite,omitempty"`
+
+	// CoveredByPlan A plan pays for it. The amount is then the list price
+	CoveredByPlan bool      `json:"coveredByPlan"`
+	CreatedAt     time.Time `json:"createdAt"`
+
+	// HowKnown reported: the tool named the amount.
+	// worked_out: from the tokens and the price list.
+	// estimated: from similar work, because the tokens are not known either.
+	// not_known: there is no amount. Limits count it with a careful estimate.
+	HowKnown HowKnown `json:"howKnown"`
+	Id       string   `json:"id"`
+
+	// Input Tokens of the input without the cache. The runner takes the cache off when a tool counts it in
+	Input int64 `json:"input"`
+
+	// Model The model that was asked for. The tools do not say when another one answered
 	Model    string `json:"model"`
+	Output   int64  `json:"output"`
 	PersonId string `json:"personId"`
 	Provider string `json:"provider"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int       `json:"revision"`
 	RunId     string    `json:"runId"`
+	Size      ModelSize `json:"size"`
 	TicketId  *string   `json:"ticketId,omitempty"`
 	Time      time.Time `json:"time"`
-	Tokens    int64     `json:"tokens"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
-	// Usd Left out for people who may not see costs
+	// Usd Left out when it is not known, and for people who may not see costs. Some tools report 0 when they do not know the price. That is not_known, never 0
 	Usd *float64 `json:"usd,omitempty"`
+}
+
+// DecideCommand defines model for DecideCommand.
+type DecideCommand struct {
+	Answer string `json:"answer"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commits The commits the person has seen
+	Commits    []RepositoryCommit `json:"commits"`
+	DecisionId string             `json:"decisionId"`
+
+	// Note Needed when the person decides about their own work
+	Note *string `json:"note,omitempty"`
+
+	// Versions The versions the person has seen
+	Versions []DocumentRef `json:"versions"`
 }
 
 // Decision defines model for Decision.
@@ -2012,17 +2408,20 @@ type Decision struct {
 	AppId    *string `json:"appId,omitempty"`
 
 	// Commits The commits the answer covers
-	Commits         []RepositoryCommit `json:"commits"`
-	CreatedAt       time.Time          `json:"createdAt"`
-	Facts           []string           `json:"facts"`
-	Id              string             `json:"id"`
-	ItemId          string             `json:"itemId"`
-	ItemKind        ObjectKind         `json:"itemKind"`
-	Kind            DecisionKind       `json:"kind"`
-	MayDecide       []Role             `json:"mayDecide"`
-	NotReadyBecause *string            `json:"notReadyBecause,omitempty"`
-	Question        string             `json:"question"`
-	Reason          string             `json:"reason"`
+	Commits   []RepositoryCommit `json:"commits"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Facts     []string           `json:"facts"`
+	Id        string             `json:"id"`
+	ItemId    string             `json:"itemId"`
+	ItemKind  ObjectKind         `json:"itemKind"`
+
+	// JobId The job that waits for the answer
+	JobId           *string      `json:"jobId,omitempty"`
+	Kind            DecisionKind `json:"kind"`
+	MayDecide       []Role       `json:"mayDecide"`
+	NotReadyBecause *string      `json:"notReadyBecause,omitempty"`
+	Question        string       `json:"question"`
+	Reason          string       `json:"reason"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision   int           `json:"revision"`
@@ -2063,7 +2462,10 @@ type DecisionState string
 // Document defines model for Document.
 type Document struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
-	AuthorId    *string   `json:"authorId,omitempty"`
+	AuthorId *string `json:"authorId,omitempty"`
+
+	// Content The text of the file. Left out in lists
+	Content     *string   `json:"content,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	Facts       []Fact    `json:"facts"`
 	File        string    `json:"file"`
@@ -2097,31 +2499,65 @@ type DocumentState string
 // DocumentType defines model for DocumentType.
 type DocumentType string
 
+// Effect done: it was carried out.
+// nothing: it was already so. The answer says how it is.
+// later: it is carried out when the running merge has ended.
+type Effect string
+
 // Effort defines model for Effort.
 type Effort string
 
 // Error defines model for Error.
 type Error struct {
+	// Code wrong_step: the work is not at a point where this is possible.
+	// conflict: somebody else saved first.
+	// out_of_date: the versions are not those of the card.
+	// old_delivery: a newer delivery of the job has started.
+	// runner_out_of_date: the runner has other rules than the server.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
 
-// ErrorCode defines model for ErrorCode.
+// ErrorCode wrong_step: the work is not at a point where this is possible.
+// conflict: somebody else saved first.
+// out_of_date: the versions are not those of the card.
+// old_delivery: a newer delivery of the job has started.
+// runner_out_of_date: the runner has other rules than the server.
 type ErrorCode string
 
-// Event defines model for Event.
+// Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
 type Event struct {
-	At       time.Time   `json:"at"`
-	Change   EventChange `json:"change"`
-	Id       string      `json:"id"`
-	Number   int64       `json:"number"`
-	Object   ObjectKind  `json:"object"`
-	PersonId *string     `json:"personId,omitempty"`
-	Revision int         `json:"revision"`
+	Actor Actor `json:"actor"`
+
+	// After What it is now, in short. Never an amount of money
+	After *string   `json:"after,omitempty"`
+	At    time.Time `json:"at"`
+
+	// Before What it was before, in short. Never an amount of money
+	Before *string `json:"before,omitempty"`
+
+	// Command The command that led to the event. Besides the commands:
+	// create: a new object was written.
+	// change: fields were changed.
+	// take_job: a runner took a job.
+	// next_step: the engine went on by itself.
+	Command EventCommand `json:"command"`
+	Id      string       `json:"id"`
+	Note    *string      `json:"note,omitempty"`
+	Number  int64        `json:"number"`
+	Object  ObjectKind   `json:"object"`
+
+	// Revision The revision of the object after the change
+	Revision        int     `json:"revision"`
+	StandingInForId *string `json:"standingInForId,omitempty"`
 }
 
-// EventChange defines model for Event.Change.
-type EventChange string
+// EventCommand The command that led to the event. Besides the commands:
+// create: a new object was written.
+// change: fields were changed.
+// take_job: a runner took a job.
+// next_step: the engine went on by itself.
+type EventCommand string
 
 // EventList defines model for EventList.
 type EventList struct {
@@ -2138,6 +2574,20 @@ type Fact struct {
 
 // FactTrust defines model for FactTrust.
 type FactTrust string
+
+// Failure What an agent gets when its work comes back
+type Failure struct {
+	// Check What was checked
+	Check    string `json:"check"`
+	Expected string `json:"expected"`
+	Happened string `json:"happened"`
+
+	// Log The part of the log that matters
+	Log string `json:"log"`
+
+	// Tried What was tried before
+	Tried []string `json:"tried"`
+}
 
 // Feature defines model for Feature.
 type Feature string
@@ -2188,6 +2638,47 @@ type GrantLevels struct {
 	Qa        Level `json:"qa"`
 }
 
+// HandInCommand defines model for HandInCommand.
+type HandInCommand struct {
+	Checks []CheckResult `json:"checks"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commit Left out when the job writes only documents
+	Commit    *string          `json:"commit,omitempty"`
+	Delivery  int              `json:"delivery"`
+	Documents []HandedDocument `json:"documents"`
+	Handover  Handover         `json:"handover"`
+	JobId     string           `json:"jobId"`
+
+	// Usage One for each model, also for the search helper
+	Usage []Usage `json:"usage"`
+
+	// Versions The versions of the texts and rules a run works with
+	Versions RuleVersions `json:"versions"`
+}
+
+// HandedDocument defines model for HandedDocument.
+type HandedDocument struct {
+	Content string       `json:"content"`
+	Facts   []Fact       `json:"facts"`
+	Type    DocumentType `json:"type"`
+}
+
+// Handover defines model for Handover.
+type Handover struct {
+	Done []string `json:"done"`
+
+	// Needs What the next agent needs to know
+	Needs []string `json:"needs"`
+
+	// Open What is not done or not tested
+	Open []string `json:"open"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -2207,6 +2698,12 @@ type HelperDefault struct {
 
 // Horizon defines model for Horizon.
 type Horizon string
+
+// HowKnown reported: the tool named the amount.
+// worked_out: from the tokens and the price list.
+// estimated: from similar work, because the tokens are not known either.
+// not_known: there is no amount. Limits count it with a careful estimate.
+type HowKnown string
 
 // Idea defines model for Idea.
 type Idea struct {
@@ -2228,11 +2725,14 @@ type Idea struct {
 	Problem *string    `json:"problem,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int          `json:"revision"`
-	State     IdeaState    `json:"state"`
-	Title     string       `json:"title"`
-	Tries     *TriesChoice `json:"tries,omitempty"`
-	UpdatedAt time.Time    `json:"updatedAt"`
+	Revision int          `json:"revision"`
+	State    IdeaState    `json:"state"`
+	Title    string       `json:"title"`
+	Tries    *TriesChoice `json:"tries,omitempty"`
+
+	// Until Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
+	Until     *IdeaUntil `json:"until,omitempty"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 
 	// WantedByIds People who want this too
 	WantedByIds []string `json:"wantedByIds"`
@@ -2270,11 +2770,77 @@ type IdeaNumber = string
 // IdeaState defines model for IdeaState.
 type IdeaState string
 
+// IdeaUntil Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
+type IdeaUntil string
+
 // InternetAccess defines model for InternetAccess.
 type InternetAccess string
 
 // ItemKind defines model for ItemKind.
 type ItemKind string
+
+// Job defines model for Job.
+type Job struct {
+	// Attempt Goes up by one when the work is tried again
+	Attempt int `json:"attempt"`
+
+	// Computer The computer that has the job. Only a person moves it to another
+	Computer *string `json:"computer,omitempty"`
+
+	// Copy The group or the question of this copy
+	Copy      *string   `json:"copy,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Delivery Goes up by one each time a runner takes the job
+	Delivery int `json:"delivery"`
+
+	// End handed_in: the result was taken.
+	// cancelled: the work was cancelled. The branch is kept.
+	// failed: it broke off too often, and a person was asked.
+	End *JobEnd `json:"end,omitempty"`
+
+	// Failures What went wrong in the attempt before
+	Failures []Failure `json:"failures"`
+	Id       string    `json:"id"`
+
+	// LeaseUntil After this the job waits for its computer
+	LeaseUntil *time.Time `json:"leaseUntil,omitempty"`
+
+	// OutOfDate A document that the job read has changed. The job finishes, and its result is held
+	OutOfDate bool `json:"outOfDate"`
+
+	// RepositoryId The only repository the job may change. Left out when it writes only documents
+	RepositoryId *string `json:"repositoryId,omitempty"`
+	ResultCommit *string `json:"resultCommit,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision   int       `json:"revision"`
+	Size       ModelSize `json:"size"`
+	StageRunId string    `json:"stageRunId"`
+
+	// StartCommits Where each repository of the app starts
+	StartCommits []RepositoryCommit `json:"startCommits"`
+
+	// TaskId Left out when the job is not about a task
+	TaskId    *string   `json:"taskId,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Versions The versions of the texts and rules a run works with
+	Versions RuleVersions `json:"versions"`
+}
+
+// JobDelivery defines model for JobDelivery.
+type JobDelivery struct {
+	Job Job `json:"job"`
+
+	// Token Given out once. The server does not keep it in plain text
+	Token string `json:"token"`
+}
+
+// JobEnd handed_in: the result was taken.
+// cancelled: the work was cancelled. The branch is kept.
+// failed: it broke off too often, and a person was asked.
+type JobEnd string
 
 // Lands defines model for Lands.
 type Lands string
@@ -2316,7 +2882,10 @@ type ModelSize string
 // Note defines model for Note.
 type Note struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
-	AuthorId    *string   `json:"authorId,omitempty"`
+	AuthorId *string `json:"authorId,omitempty"`
+
+	// Content The text of the file. Left out in lists
+	Content     *string   `json:"content,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	Facts       []Fact    `json:"facts"`
 	File        string    `json:"file"`
@@ -2421,6 +2990,17 @@ type PageState string
 //
 // Example: BE
 type PartName = string
+
+// PauseCommand defines model for PauseCommand.
+type PauseCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	ItemId    string    `json:"itemId"`
+	ItemKind  ItemKind  `json:"itemKind"`
+	Reason    *string   `json:"reason,omitempty"`
+}
 
 // Permission defines model for Permission.
 type Permission struct {
@@ -2565,6 +3145,14 @@ type ReleaseNumber = string
 // ReleaseState defines model for ReleaseState.
 type ReleaseState string
 
+// RenewJob defines model for RenewJob.
+type RenewJob struct {
+	Delivery int `json:"delivery"`
+
+	// Versions The versions of the texts and rules a run works with
+	Versions RuleVersions `json:"versions"`
+}
+
 // Repository defines model for Repository.
 type Repository struct {
 	AppId    string `json:"appId"`
@@ -2601,15 +3189,18 @@ type RepositoryCommit struct {
 // Requirements defines model for Requirements.
 type Requirements struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
-	AuthorId    *string          `json:"authorId,omitempty"`
-	Comments    []map[string]any `json:"comments"`
-	CreatedAt   time.Time        `json:"createdAt"`
-	Facts       []Fact           `json:"facts"`
-	File        string           `json:"file"`
-	Fingerprint string           `json:"fingerprint"`
-	Id          string           `json:"id"`
-	ItemId      string           `json:"itemId"`
-	ItemKind    ItemKind         `json:"itemKind"`
+	AuthorId *string          `json:"authorId,omitempty"`
+	Comments []map[string]any `json:"comments"`
+
+	// Content The text of the file. Left out in lists
+	Content     *string   `json:"content,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Facts       []Fact    `json:"facts"`
+	File        string    `json:"file"`
+	Fingerprint string    `json:"fingerprint"`
+	Id          string    `json:"id"`
+	ItemId      string    `json:"itemId"`
+	ItemKind    ItemKind  `json:"itemKind"`
 
 	// LastPoint Highest point number ever given
 	LastPoint int     `json:"lastPoint"`
@@ -2639,6 +3230,18 @@ type RiskKind string
 // Role defines model for Role.
 type Role string
 
+// RuleVersions The versions of the texts and rules a run works with
+type RuleVersions struct {
+	// Base Base instructions
+	Base string `json:"base"`
+
+	// Rules Safety rules
+	Rules string `json:"rules"`
+
+	// Skills Skills
+	Skills string `json:"skills"`
+}
+
 // Run defines model for Run.
 type Run struct {
 	AgentId     string           `json:"agentId"`
@@ -2656,6 +3259,7 @@ type Run struct {
 
 	// IdeaId Used when there is no task
 	IdeaId   *string `json:"ideaId,omitempty"`
+	JobId    *string `json:"jobId,omitempty"`
 	Model    string  `json:"model"`
 	PersonId string  `json:"personId"`
 	Provider string  `json:"provider"`
@@ -2735,13 +3339,37 @@ type Screen struct {
 // ScreenState defines model for ScreenState.
 type ScreenState string
 
+// SendBackCommand defines model for SendBackCommand.
+type SendBackCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commits The commits the person has seen
+	Commits    []RepositoryCommit `json:"commits"`
+	DecisionId string             `json:"decisionId"`
+
+	// Note What has to change
+	Note string `json:"note"`
+
+	// Stage Where the work goes on. Left out, the engine chooses
+	Stage *StageKey `json:"stage,omitempty"`
+
+	// Versions The versions the person has seen
+	Versions []DocumentRef `json:"versions"`
+}
+
 // Signature defines model for Signature.
 type Signature struct {
-	At            time.Time `json:"at"`
-	Note          *string   `json:"note,omitempty"`
-	PersonId      string    `json:"personId"`
-	Role          Role      `json:"role"`
-	StandingInFor *string   `json:"standingInFor,omitempty"`
+	At   time.Time `json:"at"`
+	Note *string   `json:"note,omitempty"`
+
+	// OwnWork The person decided about their own work, because nobody else could. The note says why. People see “Own work, nobody else could decide”
+	OwnWork       *bool   `json:"ownWork,omitempty"`
+	PersonId      string  `json:"personId"`
+	Role          Role    `json:"role"`
+	StandingInFor *string `json:"standingInFor,omitempty"`
 }
 
 // SizeDefault defines model for SizeDefault.
@@ -2857,6 +3485,19 @@ type StageRun struct {
 // StageRunState defines model for StageRunState.
 type StageRunState string
 
+// StartCommand defines model for StartCommand.
+type StartCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	ItemId    string    `json:"itemId"`
+	ItemKind  ItemKind  `json:"itemKind"`
+
+	// Until Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
+	Until *IdeaUntil `json:"until,omitempty"`
+}
+
 // StateObject defines model for StateObject.
 type StateObject string
 
@@ -2940,6 +3581,25 @@ type StrategyStages struct {
 	Release   StageDepth `json:"release"`
 	Slicing   StageDepth `json:"slicing"`
 	Ux        StageDepth `json:"ux"`
+}
+
+// TakeBackCommand Names either a decision or a ticket
+type TakeBackCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DecisionId *string   `json:"decisionId,omitempty"`
+	Reason     *string   `json:"reason,omitempty"`
+	TicketId   *string   `json:"ticketId,omitempty"`
+}
+
+// TakeJob defines model for TakeJob.
+type TakeJob struct {
+	Computer string `json:"computer"`
+
+	// Versions The versions of the texts and rules a run works with
+	Versions RuleVersions `json:"versions"`
 }
 
 // Task defines model for Task.
@@ -3117,6 +3777,36 @@ type TriesChoice string
 // TriesValue defines model for TriesValue.
 type TriesValue string
 
+// Usage What one model used in a run
+type Usage struct {
+	// CacheRead Left out when the tool does not say
+	CacheRead *int64 `json:"cacheRead,omitempty"`
+
+	// CacheWrite Left out when the tool does not say
+	CacheWrite *int64 `json:"cacheWrite,omitempty"`
+
+	// CoveredByPlan A plan pays for it. The amount is then the list price
+	CoveredByPlan bool `json:"coveredByPlan"`
+
+	// HowKnown reported: the tool named the amount.
+	// worked_out: from the tokens and the price list.
+	// estimated: from similar work, because the tokens are not known either.
+	// not_known: there is no amount. Limits count it with a careful estimate.
+	HowKnown HowKnown `json:"howKnown"`
+
+	// Input Tokens of the input without the cache. The runner takes the cache off when a tool counts it in
+	Input int64 `json:"input"`
+
+	// Model The model that was asked for. The tools do not say when another one answered
+	Model    string    `json:"model"`
+	Output   int64     `json:"output"`
+	Provider string    `json:"provider"`
+	Size     ModelSize `json:"size"`
+
+	// Usd Left out when it is not known, and for people who may not see costs. Some tools report 0 when they do not know the price. That is not_known, never 0
+	Usd *float64 `json:"usd,omitempty"`
+}
+
 // WalkScope defines model for WalkScope.
 type WalkScope string
 
@@ -3125,6 +3815,9 @@ type After = int64
 
 // Id defines model for id.
 type Id = string
+
+// ItemId defines model for itemId.
+type ItemId = string
 
 // TicketId defines model for ticketId.
 type TicketId = string
@@ -3141,6 +3834,21 @@ type NotFound = Error
 // NotSignedIn defines model for NotSignedIn.
 type NotSignedIn = Error
 
+// Refused defines model for Refused.
+type Refused = Error
+
+// ListDecisionsParams defines parameters for ListDecisions.
+type ListDecisionsParams struct {
+	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
+	ItemId   ItemId   `form:"itemId" json:"itemId"`
+}
+
+// ListDocumentsParams defines parameters for ListDocuments.
+type ListDocumentsParams struct {
+	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
+	ItemId   ItemId   `form:"itemId" json:"itemId"`
+}
+
 // ListEventsParams defines parameters for ListEvents.
 type ListEventsParams struct {
 	// After Number of the last event already seen
@@ -3153,16 +3861,61 @@ type WatchEventsParams struct {
 	After *After `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListStageRunsParams defines parameters for ListStageRuns.
+type ListStageRunsParams struct {
+	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
+	ItemId   ItemId   `form:"itemId" json:"itemId"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	TicketId TicketId `form:"ticketId" json:"ticketId"`
 }
+
+// AskJSONRequestBody defines body for Ask for application/json ContentType.
+type AskJSONRequestBody = AskCommand
+
+// BlockedJSONRequestBody defines body for Blocked for application/json ContentType.
+type BlockedJSONRequestBody = BlockedCommand
+
+// CancelJSONRequestBody defines body for Cancel for application/json ContentType.
+type CancelJSONRequestBody = CancelCommand
+
+// ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
+type ChangeDocumentJSONRequestBody = ChangeDocumentCommand
+
+// ContinueWorkJSONRequestBody defines body for ContinueWork for application/json ContentType.
+type ContinueWorkJSONRequestBody = ContinueCommand
+
+// DecideJSONRequestBody defines body for Decide for application/json ContentType.
+type DecideJSONRequestBody = DecideCommand
+
+// HandInJSONRequestBody defines body for HandIn for application/json ContentType.
+type HandInJSONRequestBody = HandInCommand
+
+// PauseJSONRequestBody defines body for Pause for application/json ContentType.
+type PauseJSONRequestBody = PauseCommand
+
+// SendBackJSONRequestBody defines body for SendBack for application/json ContentType.
+type SendBackJSONRequestBody = SendBackCommand
+
+// StartJSONRequestBody defines body for Start for application/json ContentType.
+type StartJSONRequestBody = StartCommand
+
+// TakeBackJSONRequestBody defines body for TakeBack for application/json ContentType.
+type TakeBackJSONRequestBody = TakeBackCommand
 
 // CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
 type CreateIdeaJSONRequestBody = IdeaNew
 
 // ChangeIdeaJSONRequestBody defines body for ChangeIdea for application/json ContentType.
 type ChangeIdeaJSONRequestBody = IdeaChange
+
+// TakeJobJSONRequestBody defines body for TakeJob for application/json ContentType.
+type TakeJobJSONRequestBody = TakeJob
+
+// RenewJobJSONRequestBody defines body for RenewJob for application/json ContentType.
+type RenewJobJSONRequestBody = RenewJob
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew

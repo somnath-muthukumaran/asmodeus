@@ -17,6 +17,15 @@ type ItemFacts struct {
 	Stuck bool
 	// Tickets holds the states of the tickets of an idea.
 	Tickets []TicketState
+	// Until is the last gate of an idea that goes only a part of the way.
+	Until IdeaUntil
+}
+
+// untilStages holds the stage that ends with each gate.
+var untilStages = map[IdeaUntil]StageKey{
+	IdeaUntilWhat:      StageKeyPrd,
+	IdeaUntilLook:      StageKeyScreens,
+	IdeaUntilPlanPrice: StageKeySlicing,
 }
 
 var stageOrder = []StageKey{
@@ -86,12 +95,34 @@ func current[S any](latest map[StageKey]StageRun, states map[StageKey]S) (state 
 	return state, found
 }
 
+// finishedUpTo says whether a stage and all stages with runs before it count as
+// ended.
+func finishedUpTo(latest map[StageKey]StageRun, last StageKey) bool {
+	for _, stage := range stageOrder {
+		if _, ran := latest[stage]; (ran || stage == last) && !finished(latest, stage) {
+			return false
+		}
+		if stage == last {
+			break
+		}
+	}
+	return true
+}
+
+// AllCancelled says whether an idea has tickets and all are cancelled. Then a
+// person is asked: split again, or cancel the idea.
+func AllCancelled(tickets []TicketState) bool {
+	return len(tickets) > 0 && !slices.ContainsFunc(tickets, func(t TicketState) bool { return t != TicketStateCancelled })
+}
+
 func ideaState(item ItemFacts, latest map[StageKey]StageRun) IdeaState {
+	if item.Until != "" && finishedUpTo(latest, untilStages[item.Until]) {
+		return IdeaStateDone
+	}
 	if finished(latest, StageKeySlicing) {
 		over := []TicketState{TicketStateReadyToRelease, TicketStateReleased, TicketStateCancelled}
 		open := slices.ContainsFunc(item.Tickets, func(t TicketState) bool { return !slices.Contains(over, t) })
-		built := slices.ContainsFunc(item.Tickets, func(t TicketState) bool { return t != TicketStateCancelled })
-		if built && !open {
+		if len(item.Tickets) > 0 && !AllCancelled(item.Tickets) && !open {
 			return IdeaStateDone
 		}
 		return IdeaStateInBuild

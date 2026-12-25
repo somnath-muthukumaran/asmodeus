@@ -62,7 +62,7 @@
       },
       "done": {
         "name": "Done",
-        "next": ["archived"]
+        "next": ["in_build", "screen_map", "screens", "split", "archived"]
       },
       "declined": {
         "name": "Declined",

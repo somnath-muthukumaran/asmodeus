@@ -1,8 +1,6 @@
 package contracts
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 )
@@ -24,6 +22,50 @@ func VoidedByCommit(decisions []Decision, changed RepositoryCommit) []Decision {
 			return c.RepositoryId == changed.RepositoryId && c.Commit != changed.Commit
 		})
 	})
+}
+
+// VoidedBySendBack lists the decisions that no longer hold after a card was sent
+// back: the yes of its gate, and those of later gates that cover the same
+// documents. Cards that are no gate void nothing.
+func VoidedBySendBack(decisions []Decision, card Decision) []Decision {
+	gate := gateOrder(card)
+	if gate < 0 {
+		return nil
+	}
+	return voided(decisions, func(d Decision) bool {
+		if d.Id == card.Id || gateOrder(d) < gate {
+			return false
+		}
+		if gateOrder(d) == gate && d.ItemKind == card.ItemKind && d.ItemId == card.ItemId {
+			return true
+		}
+		return slices.ContainsFunc(d.Versions, func(v DocumentRef) bool {
+			return slices.ContainsFunc(card.Versions, func(c DocumentRef) bool { return c.DocumentId == v.DocumentId })
+		})
+	})
+}
+
+// gateOrder is the place of a gate, or -1 for a card that is no gate.
+func gateOrder(d Decision) int {
+	order := []DecisionKind{DecisionKindWhat, DecisionKindLook, DecisionKindPlanPrice, DecisionKindAccept}
+	return slices.Index(order, d.Kind)
+}
+
+// VoidedByCancel lists the cards that are still open and the jobs that have not
+// ended. Pass those of the cancelled item and of everything below it.
+func VoidedByCancel(decisions []Decision, jobs []Job) ([]Decision, []Job) {
+	open := voided(decisions, isOpen)
+	var running []Job
+	for _, job := range jobs {
+		if job.End == nil {
+			running = append(running, job)
+		}
+	}
+	return open, running
+}
+
+func isOpen(d Decision) bool {
+	return d.State == DecisionStateWaiting || d.State == DecisionStateSignedByOne
 }
 
 func voided(decisions []Decision, outdated func(Decision) bool) []Decision {
@@ -59,34 +101,43 @@ func Authors(documents []Document, tickets []Ticket) []string {
 	return authors
 }
 
-// MayDecide says in which role a person may take a decision that is open to
-// roles. When each role signs, pass the roles that have not signed yet. people
-// are all people of the organisation. standingIn marks an Owner, or somebody
-// working alone, who decides without holding the role.
-func MayDecide(roles []Role, person Person, people []Person, authors []string) (as Role, standingIn bool, err error) {
+// May says how a person may take a decision.
+type May struct {
+	As Role
+	// StandingIn marks an Owner, or somebody working alone, who decides without
+	// holding the role.
+	StandingIn bool
+	// OwnWork marks an Owner who decides about their own work, because nobody
+	// else may. It needs a reason.
+	OwnWork bool
+}
+
+// OwnWorkText is what the record says about a decision with OwnWork.
+const OwnWorkText = "Own work, nobody else could decide"
+
+// MayDecide says in which role a person may take a decision that is open to any
+// one of the roles. people are all people of the organisation.
+func MayDecide(roles []Role, person Person, people []Person, authors []string) (May, error) {
 	if person.Status != PersonStatusActive {
-		return "", false, errors.New("Only an active person can decide.")
+		return May{}, refuse(ErrorCodeNotAllowed, "Only an active person can decide.")
 	}
-	active := 0
-	for _, p := range people {
-		if p.Status == PersonStatusActive {
-			active++
-		}
-	}
-	alone := active == 1
-	if !alone && slices.Contains(authors, person.Id) {
-		return "", false, errors.New("You changed this by hand, so someone else has to decide.")
+	alone := worksAlone(people)
+	own := !alone && slices.Contains(authors, person.Id)
+	owner := slices.Contains(person.Roles, RoleOwner)
+	if own && (!owner || somebodyElseMay(roles, person, people, authors)) {
+		return May{}, refuse(ErrorCodeNotAllowed, "You changed this by hand, so someone else has to decide.")
 	}
 	for _, role := range roles {
 		if slices.Contains(person.Roles, role) {
-			return role, false, nil
+			return May{As: role, OwnWork: own}, nil
 		}
 	}
-	if alone || slices.Contains(person.Roles, RoleOwner) {
-		if len(roles) == 0 {
-			return RoleOwner, true, nil
+	if alone || owner {
+		as := RoleOwner
+		if len(roles) > 0 {
+			as = roles[0]
 		}
-		return roles[0], true, nil
+		return May{As: as, StandingIn: true, OwnWork: own}, nil
 	}
 	if len(roles) == 0 {
 		roles = []Role{RoleOwner}
@@ -95,7 +146,27 @@ func MayDecide(roles []Role, person Person, people []Person, authors []string) (
 	for i, role := range roles {
 		names[i] = roleName(role)
 	}
-	return "", false, fmt.Errorf("Only %s can decide this.", strings.Join(names, " or "))
+	return May{}, refuse(ErrorCodeNotAllowed, "Only %s can decide this.", strings.Join(names, " or "))
+}
+
+// worksAlone says whether there is only one active person.
+func worksAlone(people []Person) bool {
+	active := 0
+	for _, p := range people {
+		if p.Status == PersonStatusActive {
+			active++
+		}
+	}
+	return active == 1
+}
+
+// somebodyElseMay says whether an active person who is not an author has one of
+// the roles or is an Owner.
+func somebodyElseMay(roles []Role, person Person, people []Person, authors []string) bool {
+	return slices.ContainsFunc(people, func(p Person) bool {
+		return p.Id != person.Id && p.Status == PersonStatusActive && !slices.Contains(authors, p.Id) &&
+			slices.ContainsFunc(p.Roles, func(r Role) bool { return r == RoleOwner || slices.Contains(roles, r) })
+	})
 }
 
 // roleName is the word people see for a role.

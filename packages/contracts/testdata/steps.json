@@ -612,5 +612,18 @@
     "object": "constructor",
     "to": "draft",
     "error": "Unknown object “constructor”."
+  },
+  { "object": "idea", "from": "done", "to": "in_build" },
+  {
+    "object": "idea",
+    "from": "done",
+    "to": "split",
+    "skipped": ["screen_map", "screens"]
+  },
+  {
+    "object": "idea",
+    "from": "done",
+    "to": "requirements",
+    "error": "An idea cannot go from “Done” to “Requirements”. Allowed: In build, Screen map, Screens, Split into tickets, Archived."
   }
 ]

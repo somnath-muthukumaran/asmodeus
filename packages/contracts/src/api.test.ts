@@ -50,3 +50,65 @@ describe("requests", () => {
     }
   });
 });
+
+describe("the file explains itself", () => {
+  type Operation = { summary?: string; description?: string };
+  const operations = Object.entries<Record<string, Operation>>(
+    api.paths,
+  ).flatMap(([path, item]) =>
+    Object.entries(item)
+      .filter(([method]) => method !== "parameters")
+      .map(([method, operation]) => [`${method} ${path}`, operation] as const),
+  );
+  const commands = operations.filter(([name]) => name.includes("/commands/"));
+
+  it.each(operations)("%s has a summary", (_, operation) => {
+    expect(operation.summary).toBeTruthy();
+  });
+
+  it.each(commands)(
+    "%s says when, what it voids and what twice does",
+    (_, { description }) => {
+      expect(description).toMatch(/^Allowed when: /);
+      expect(description).toMatch(/\nVoids: /);
+      expect(description).toMatch(/\nSent twice: /);
+    },
+  );
+
+  it("has a path for every command", () => {
+    const names = commands.map(([name]) =>
+      name.replace("post /commands/", "").replaceAll("-", "_"),
+    );
+    const { CommandName, EventCommand } = api.components.schemas;
+    expect(names.sort()).toEqual([...CommandName.enum].sort());
+    expect(EventCommand.enum).toEqual(expect.arrayContaining(names));
+  });
+
+  it("explains every code of a refusal that is not about the request", () => {
+    const { enum: codes, description } = api.components.schemas.ErrorCode;
+    for (const code of codes.slice(codes.indexOf("wrong_step"), -1)) {
+      expect(description).toContain(`${code}:`);
+    }
+  });
+});
+
+describe("requests that need a person or a job", () => {
+  it("are all of them, except the health check", () => {
+    expect(api.security).toEqual([{ bearer: [] }]);
+    const own = Object.entries<Record<string, { security?: unknown }>>(
+      api.paths,
+    ).flatMap(([path, item]) =>
+      Object.values(item)
+        .filter((operation) => operation.security)
+        .map((operation) => [path, operation.security]),
+    );
+    const job = [{ bearer: [], jobToken: [] }];
+    expect(Object.fromEntries(own)).toEqual({
+      "/health": [],
+      "/commands/hand-in": job,
+      "/commands/ask": job,
+      "/commands/blocked": job,
+      "/jobs/{id}/renew": job,
+    });
+  });
+});

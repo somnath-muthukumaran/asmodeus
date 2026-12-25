@@ -68,47 +68,104 @@ func TestAuthors(t *testing.T) {
 	}
 }
 
+func active(id string, roles ...Role) Person {
+	return Person{Id: id, Roles: roles, Status: PersonStatusActive}
+}
+
 func TestMayDecide(t *testing.T) {
-	person := func(id string, roles ...Role) Person {
-		return Person{Id: id, Roles: roles, Status: PersonStatusActive}
-	}
-	owner := person("owner", RoleOwner)
-	lead := person("lead", RoleDeveloper, RoleLead)
-	designer := person("designer", RoleDesign)
-	gone := Person{Id: "gone", Roles: []Role{RoleLead}, Status: PersonStatusDeactivated}
+	owner := active("owner", RoleOwner)
+	second := active("second", RoleOwner)
+	lead := active("lead", RoleDeveloper, RoleLead)
+	designer := active("designer", RoleDesign)
+	gone := Person{Id: "gone", Roles: []Role{RoleLead, RoleOwner}, Status: PersonStatusDeactivated}
 	invited := Person{Id: "new", Roles: []Role{RoleLead}, Status: PersonStatusInvited}
 	team := []Person{owner, lead, designer, gone, invited}
+	owners := []Person{owner, second, designer}
+	noLead := []Person{owner, designer, gone, invited}
 	alone := []Person{owner, gone, invited}
 
 	roles := []Role{RoleProduct, RoleLead}
 	const own = "You changed this by hand, so someone else has to decide."
 
 	for name, c := range map[string]struct {
-		roles      []Role
-		person     Person
-		people     []Person
-		authors    []string
-		as         Role
-		standingIn bool
-		err        string
+		roles   []Role
+		person  Person
+		people  []Person
+		authors []string
+		want    May
+		err     string
 	}{
-		"has a role":              {roles, lead, team, nil, RoleLead, false, ""},
-		"author":                  {roles, lead, team, []string{"lead"}, "", false, own},
-		"owner is an author":      {roles, owner, team, []string{"owner"}, "", false, own},
-		"owner stands in":         {roles, owner, team, []string{"lead"}, RoleProduct, true, ""},
-		"owner of an empty role":  {[]Role{RoleQa}, owner, team, nil, RoleQa, true, ""},
-		"owner has the role":      {[]Role{RoleOwner, RoleAdmin}, owner, team, nil, RoleOwner, false, ""},
-		"without the role":        {roles, designer, team, nil, "", false, "Only Product or Lead can decide this."},
-		"names a role in capital": {[]Role{RoleQa}, designer, team, nil, "", false, "Only QA can decide this."},
-		"no role is named":        {nil, designer, team, nil, "", false, "Only Owner can decide this."},
-		"alone, own work":         {roles, owner, alone, []string{"owner"}, RoleProduct, true, ""},
-		"deactivated":             {roles, gone, team, nil, "", false, "Only an active person can decide."},
-		"invited":                 {roles, invited, alone, nil, "", false, "Only an active person can decide."},
+		"has a role":              {roles, lead, team, nil, May{As: RoleLead}, ""},
+		"author":                  {roles, lead, team, []string{"lead"}, May{}, own},
+		"owner stands in":         {roles, owner, team, []string{"lead"}, May{As: RoleProduct, StandingIn: true}, ""},
+		"owner of an empty role":  {[]Role{RoleQa}, owner, team, nil, May{As: RoleQa, StandingIn: true}, ""},
+		"owner has the role":      {[]Role{RoleOwner, RoleAdmin}, owner, team, nil, May{As: RoleOwner}, ""},
+		"without the role":        {roles, designer, team, nil, May{}, "Only Product or Lead can decide this."},
+		"names a role in capital": {[]Role{RoleQa}, designer, team, nil, May{}, "Only QA can decide this."},
+		"no role is named":        {nil, designer, team, nil, May{}, "Only Owner can decide this."},
+		"alone, own work":         {roles, owner, alone, []string{"owner"}, May{As: RoleProduct, StandingIn: true}, ""},
+		"deactivated":             {roles, gone, team, nil, May{}, "Only an active person can decide."},
+		"invited":                 {roles, invited, alone, nil, May{}, "Only an active person can decide."},
+
+		"owner's own work, another person has the role": {roles, owner, team, []string{"owner"}, May{}, own},
+		"owner's own work, another owner":               {roles, owner, owners, []string{"owner"}, May{}, own},
+		"owner's own work, nobody else":                 {roles, owner, noLead, []string{"owner"}, May{As: RoleProduct, StandingIn: true, OwnWork: true}, ""},
+		"owner's own work, the other is an author too":  {roles, owner, team, []string{"owner", "lead"}, May{As: RoleProduct, StandingIn: true, OwnWork: true}, ""},
+		"both are authors, no owner":                    {roles, lead, team, []string{"owner", "lead"}, May{}, own},
 	} {
-		as, standingIn, err := MayDecide(c.roles, c.person, c.people, c.authors)
-		if as != c.as || standingIn != c.standingIn || message(err) != c.err {
-			t.Errorf("%s: %q, %t, %v", name, as, standingIn, err)
+		got, err := MayDecide(c.roles, c.person, c.people, c.authors)
+		if got != c.want || message(err) != c.err {
+			t.Errorf("%s: %+v, %v", name, got, err)
 		}
+	}
+}
+
+func TestVoidedBySendBack(t *testing.T) {
+	gate := func(id string, kind DecisionKind, item string, documents ...string) Decision {
+		d := Decision{Id: id, Kind: kind, ItemKind: ObjectKindIdea, ItemId: item, State: DecisionStateDone}
+		for _, document := range documents {
+			d.Versions = append(d.Versions, DocumentRef{DocumentId: document, Version: 1, Fingerprint: "a"})
+		}
+		return d
+	}
+	decisions := []Decision{
+		gate("earlier what", DecisionKindWhat, "i1", "brief"),
+		gate("look", DecisionKindLook, "i1", "map", "requirements"),
+		gate("plan", DecisionKindPlanPrice, "i1", "split"),
+		gate("other idea", DecisionKindWhat, "i2", "other"),
+		gate("budget", DecisionKindBudget, "i1", "brief"),
+	}
+	card := gate("card", DecisionKindWhat, "i1", "brief", "requirements")
+	if got, want := ids(VoidedBySendBack(append(decisions, card), card)), []string{"earlier what", "look"}; !slices.Equal(got, want) {
+		t.Errorf("What: %v, want %v", got, want)
+	}
+	card = gate("card", DecisionKindLook, "i1", "map", "requirements")
+	if got, want := ids(VoidedBySendBack(decisions, card)), []string{"look"}; !slices.Equal(got, want) {
+		t.Errorf("Look leaves What: %v, want %v", got, want)
+	}
+	card = gate("card", DecisionKindBudget, "i1", "brief")
+	if got := ids(VoidedBySendBack(decisions, card)); got != nil {
+		t.Errorf("no gate: %v", got)
+	}
+}
+
+func TestVoidedByCancel(t *testing.T) {
+	handedIn := JobEndHandedIn
+	cards, jobs := VoidedByCancel(
+		[]Decision{{Id: "open", State: DecisionStateWaiting}, {Id: "one", State: DecisionStateSignedByOne}, {Id: "yes", State: DecisionStateDone}},
+		[]Job{{Id: "runs"}, {Id: "ended", End: &handedIn}},
+	)
+	if got := ids(cards); !slices.Equal(got, []string{"open", "one"}) {
+		t.Errorf("cards: %v", got)
+	}
+	if len(jobs) != 1 || jobs[0].Id != "runs" {
+		t.Errorf("jobs: %v", jobs)
+	}
+}
+
+func TestAVoidDecisionIsNoLongerValid(t *testing.T) {
+	if got := machines[StateObjectDecision].States[string(DecisionStateVoid)].Name; got != "No longer valid" {
+		t.Error(got)
 	}
 }
 
@@ -118,7 +175,7 @@ func TestStartingAnIdeaDoesNotMakeAnAuthor(t *testing.T) {
 	idea := Idea{Id: "i1", OwnerId: starter.Id}
 	brief := Document{ItemKind: ItemKindIdea, ItemId: idea.Id}
 
-	if _, _, err := MayDecide([]Role{RoleProduct}, starter, people, Authors([]Document{brief}, nil)); err != nil {
+	if _, err := MayDecide([]Role{RoleProduct}, starter, people, Authors([]Document{brief}, nil)); err != nil {
 		t.Error(err)
 	}
 }

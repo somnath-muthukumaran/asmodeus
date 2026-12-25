@@ -1,11 +1,39 @@
 openapi: "3.0.3"
-info: { title: Asmodeus API, version: "0.0.0", license: { name: Apache-2.0 } }
+info:
+  title: Asmodeus API
+  version: "0.0.0"
+  license: { name: Apache-2.0 }
+  description: |
+    How the app and the runner talk to the server.
+
+    **Reading.** Every object has an id and a revision. The revision goes up by
+    one with each save.
+
+    **Changing.** Plain fields, such as a title, are changed with PATCH. Work is
+    moved only with commands, under /commands. No request sets a state: the
+    server works it out.
+
+    **Sending twice.** The sender makes up a commandId for each command. The
+    same command with the same commandId has one effect and gets the first
+    answer again, also after a restart. The same commandId with other content is
+    refused. A refused command is not remembered: it can be sent again with the
+    same commandId and is judged again.
+
+    **Live changes.** Every change is an event with a number that goes up by
+    one. After a break, an app asks for the events after the last number it has
+    seen.
+
+    **The runner.** It runs on the computer of a person and is signed in as this
+    person. It takes a job, keeps it with renew, and hands in the result. Each
+    of these requests also carries the token of the job, which works for this
+    job only.
 security: [{ bearer: [] }]
 
 paths:
   "/health":
     get:
       operationId: getHealth
+      summary: Says that the server runs
       security: []
       responses:
         "200":
@@ -18,6 +46,7 @@ paths:
   "/events":
     get:
       operationId: listEvents
+      summary: Lists the events after a number, the oldest first
       parameters: [{ "$ref": "#/components/parameters/after" }]
       responses:
         "200":
@@ -32,7 +61,10 @@ paths:
   "/live":
     get:
       operationId: watchEvents
-      description: WebSocket. Each message is an Event.
+      summary: Sends new events as they happen
+      description: >-
+        WebSocket. Each message is an Event. With after, the missed events come
+        first, then the new ones, without a gap and each once.
       parameters: [{ "$ref": "#/components/parameters/after" }]
       responses:
         "101": { description: Switching to WebSocket }
@@ -41,6 +73,7 @@ paths:
   "/ideas":
     get:
       operationId: listIdeas
+      summary: Lists the ideas
       responses:
         "200":
           description: The ideas
@@ -53,6 +86,7 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
     post:
       operationId: createIdea
+      summary: Writes a new idea. Work begins with the command start
       requestBody:
         required: true
         content:
@@ -76,6 +110,7 @@ paths:
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
       operationId: getIdea
+      summary: Reads an idea
       responses:
         "200":
           description: The idea
@@ -89,6 +124,7 @@ paths:
         "404": { "$ref": "#/components/responses/NotFound" }
     patch:
       operationId: changeIdea
+      summary: Changes fields of an idea
       requestBody:
         required: true
         content:
@@ -112,6 +148,7 @@ paths:
   "/tickets":
     get:
       operationId: listTickets
+      summary: Lists the tickets
       responses:
         "200":
           description: The tickets
@@ -127,6 +164,7 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
     post:
       operationId: createTicket
+      summary: Writes a new ticket. Work begins with the command start
       requestBody:
         required: true
         content:
@@ -150,6 +188,7 @@ paths:
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
       operationId: getTicket
+      summary: Reads a ticket
       responses:
         "200":
           description: The ticket
@@ -163,6 +202,7 @@ paths:
         "404": { "$ref": "#/components/responses/NotFound" }
     patch:
       operationId: changeTicket
+      summary: Changes fields of a ticket
       requestBody:
         required: true
         content:
@@ -186,6 +226,7 @@ paths:
   "/releases":
     get:
       operationId: listReleases
+      summary: Lists the releases
       responses:
         "200":
           description: The releases
@@ -201,6 +242,7 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
     post:
       operationId: createRelease
+      summary: Writes a new release
       requestBody:
         required: true
         content:
@@ -224,6 +266,7 @@ paths:
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
       operationId: getRelease
+      summary: Reads a release
       responses:
         "200":
           description: The release
@@ -237,6 +280,7 @@ paths:
         "404": { "$ref": "#/components/responses/NotFound" }
     patch:
       operationId: changeRelease
+      summary: Changes fields of a release
       requestBody:
         required: true
         content:
@@ -260,6 +304,7 @@ paths:
   "/tasks":
     get:
       operationId: listTasks
+      summary: Lists the tasks of a ticket
       responses:
         "200":
           description: The tasks
@@ -276,6 +321,7 @@ paths:
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
       operationId: getTask
+      summary: Reads a task
       responses:
         "200":
           description: The task
@@ -289,6 +335,7 @@ paths:
         "404": { "$ref": "#/components/responses/NotFound" }
     patch:
       operationId: changeTask
+      summary: Changes fields of a task
       requestBody:
         required: true
         content:
@@ -309,8 +356,495 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/commands/start":
+    post:
+      operationId: start
+      summary: Starts an idea or a ticket, or goes on with it
+      description: |
+        Allowed when: the idea is a draft, new, declined or cancelled, or it is done
+        because only a part of the way was wanted. A ticket is ready for its plan or
+        cancelled.
+        Voids: nothing.
+        Sent twice: nothing happens when the work already runs.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/StartCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/decide":
+    post:
+      operationId: decide
+      summary: Answers a decision
+      description: |
+        Allowed when: the card is open, the person has one of its roles or stands in
+        as Owner, and the versions are those of the card. Nobody decides about their
+        own work as long as somebody else may. If nobody else may, the Owner decides
+        with a note that says why.
+        Voids: nothing.
+        Sent twice: the first answer again, also when somebody else was faster.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/DecideCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/send-back":
+    post:
+      operationId: sendBack
+      summary: Sends work back with what has to change
+      description: |
+        Allowed when: the same as for decide.
+        Voids: the yes of this gate, and of later gates that cover the same versions.
+        Sent twice: the first answer again, also when somebody else was faster.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/SendBackCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/take-back":
+    post:
+      operationId: takeBack
+      summary: Takes back a decision or a merged ticket
+      description: |
+        Allowed when: a decision was signed by this person less than 10 seconds ago,
+        or a ticket is in main and not released.
+        Voids: nothing. For a ticket, the opposite change is made, tested and tried.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/TakeBackCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/cancel":
+    post:
+      operationId: cancel
+      summary: Cancels an idea or a ticket, or stops a task
+      description: |
+        Allowed when: any time before the merge starts. An idea that has not
+        started is declined instead.
+        Voids: open cards and jobs. The branch is kept. Tickets of an idea that are
+        in main stay there.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/CancelCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/pause":
+    post:
+      operationId: pause
+      summary: Pauses work
+      description: |
+        Allowed when: the work is open. During a merge it waits for the end.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/PauseCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/continue":
+    post:
+      operationId: continueWork
+      summary: Goes on with paused or stopped work from its last commit
+      description: |
+        Allowed when: the work is open, or a task is stopped.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/ContinueCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/change-document":
+    post:
+      operationId: changeDocument
+      summary: Saves a document that a person changed
+      description: |
+        Allowed when: any time. A change to a signed version starts the next version.
+        Voids: every yes that covers the old text. Running jobs finish, and their
+        result is held as out of date. Waiting merges stop.
+        Sent twice: the first answer again.
+        When somebody else saved first, nothing is saved and both versions come back.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              {
+                schema:
+                  { "$ref": "#/components/schemas/ChangeDocumentCommand" },
+              },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+  "/commands/hand-in":
+    post:
+      operationId: handIn
+      summary: Hands in the result of a job
+      description: |
+        Allowed when: the job runs, and token and delivery number are right. The
+        runner needs the current rules.
+        Voids: nothing.
+        Sent twice: the first answer again.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/HandInCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/ask":
+    post:
+      operationId: ask
+      summary: Asks a person, and waits for the answer
+      description: |
+        Allowed when: the job runs, and token and delivery number are right.
+        Voids: nothing.
+        Sent twice: the same card.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/AskCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/blocked":
+    post:
+      operationId: blocked
+      summary: Says that the agent cannot go on
+      description: |
+        Allowed when: the job runs, and token and delivery number are right.
+        Voids: nothing.
+        Sent twice: the same card.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/BlockedCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/take":
+    post:
+      operationId: takeJob
+      summary: Takes the next job for a computer
+      description: |
+        Each answer starts a new delivery with a new token. Whatever an older
+        delivery sends afterwards is refused. A job stays with its computer:
+        when the runner asks again, it first gets the job it already has. So it
+        can simply ask again when an answer was lost.
+        A runner whose rules, base instructions or skills are not those of the
+        server is refused, and the answer names both versions.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/TakeJob" } },
+          }
+      responses:
+        "200":
+          description: The job, with its token
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/JobDelivery" } },
+            }
+        "204": { description: There is no job now }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/renew":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: renewJob
+      summary: Keeps a job for longer
+      description: |
+        The answer is the job as it is now. If it has an end, the runner stops
+        the work and keeps the branch.
+        When the lease runs out, the job waits for its computer.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/RenewJob" } },
+          }
+      responses:
+        "200":
+          description: The job
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Job" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/documents":
+    get:
+      operationId: listDocuments
+      summary: Lists the documents of an item, without their text
+      parameters:
+        - { "$ref": "#/components/parameters/itemKind" }
+        - { "$ref": "#/components/parameters/itemId" }
+      responses:
+        "200":
+          description: The documents
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Document" },
+                }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/documents/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getDocument
+      summary: Reads a document with its text
+      responses:
+        "200":
+          description: The document
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Document" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/decisions":
+    get:
+      operationId: listDecisions
+      summary: Lists the decisions about an item
+      parameters:
+        - { "$ref": "#/components/parameters/itemKind" }
+        - { "$ref": "#/components/parameters/itemId" }
+      responses:
+        "200":
+          description: The decisions
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Decision" },
+                }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/decisions/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getDecision
+      summary: Reads a decision
+      responses:
+        "200":
+          description: The decision
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Decision" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/stage-runs":
+    get:
+      operationId: listStageRuns
+      summary: Lists the stage runs of an item
+      parameters:
+        - { "$ref": "#/components/parameters/itemKind" }
+        - { "$ref": "#/components/parameters/itemId" }
+      responses:
+        "200":
+          description: The stage runs
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/StageRun" },
+                }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
 components:
-  securitySchemes: { bearer: { type: http, scheme: bearer } }
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, description: The session of a person }
+    jobToken:
+      type: apiKey
+      in: header
+      name: Job-Token
+      description: The token of one job. It works for this job only
   parameters:
     id: { name: id, in: path, required: true, schema: { type: string } }
     after:
@@ -320,6 +854,13 @@ components:
       description: Number of the last event already seen
     ticketId:
       { name: ticketId, in: query, required: true, schema: { type: string } }
+    itemKind:
+      name: itemKind
+      in: query
+      required: true
+      schema: { "$ref": "#/components/schemas/ItemKind" }
+    itemId:
+      { name: itemId, in: query, required: true, schema: { type: string } }
   responses:
     Invalid:
       description: The request is not valid
@@ -349,8 +890,15 @@ components:
           application/json:
             { schema: { "$ref": "#/components/schemas/Error" } },
         }
+    Refused:
+      description: Not possible now. The code and the message say why
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Error" } },
+        }
     Conflict:
-      description: The revision is old
+      description: Somebody else saved first. Both versions come back
       content:
         {
           application/json:
@@ -599,6 +1147,12 @@ components:
     RunKind: { type: string, enum: [opens, command, tests_only] }
     TicketKind: { type: string, enum: [feature, bug, small_change] }
     Horizon: { type: string, enum: [now, next, later] }
+    IdeaUntil:
+      type: string
+      enum: [what, look, plan_price]
+      description: >-
+        Set when a person wants only a part of the way. The idea is done after
+        this gate, and can go on later
     Effort: { type: string, enum: [low, medium, high] }
     FlagKind: { type: string, enum: [paused, late, stuck, out_of_date] }
     Flag:
@@ -620,6 +1174,11 @@ components:
         standingInFor: { type: string }
         at: { type: string, format: date-time }
         note: { type: string }
+        ownWork:
+          type: boolean
+          description: >-
+            The person decided about their own work, because nobody else could.
+            The note says why. People see “Own work, nobody else could decide”
       required: [personId, role, at]
     Stored:
       type: object
@@ -827,6 +1386,7 @@ components:
             horizon: { "$ref": "#/components/schemas/Horizon" }
             goal: { type: string }
             tries: { "$ref": "#/components/schemas/TriesChoice" }
+            until: { "$ref": "#/components/schemas/IdeaUntil" }
             wantedByIds:
               type: array
               items: { type: string }
@@ -912,6 +1472,9 @@ components:
             authorId:
               type: string
               description: Who last changed it by hand. Left out when no person did
+            content:
+              type: string
+              description: The text of the file. Left out in lists
           required:
             - itemKind
             - itemId
@@ -965,7 +1528,7 @@ components:
               items:
                 type: object
                 additionalProperties: true
-                description: One of the seven sections
+                description: One of the eight sections
             points:
               { type: array, items: { "$ref": "#/components/schemas/Point" } }
             lastPoint:
@@ -1150,6 +1713,7 @@ components:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
           properties:
+            jobId: { type: string }
             taskId:
               type: string
               description: Left out when the agent works on an idea
@@ -1274,6 +1838,9 @@ components:
                 items: { "$ref": "#/components/schemas/Signature" },
               }
             answer: { type: string }
+            jobId:
+              type: string
+              description: The job that waits for the answer
             afterYes: { type: string, description: What happens after a yes }
             afterNo: { type: string, description: What happens after a no }
             state: { "$ref": "#/components/schemas/DecisionState" }
@@ -1414,7 +1981,7 @@ components:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
           properties:
-            personId: { type: string }
+            actor: { "$ref": "#/components/schemas/Actor" }
             action: { type: string }
             itemKind: { "$ref": "#/components/schemas/ObjectKind" }
             itemId: { type: string }
@@ -1423,27 +1990,413 @@ components:
             note: { type: string }
             time: { type: string, format: date-time }
             standingInForId: { type: string }
-          required: [personId, action, itemKind, itemId, time]
+          required: [actor, action, itemKind, itemId, time]
+    HowKnown:
+      type: string
+      enum: [reported, worked_out, estimated, not_known]
+      description: |
+        reported: the tool named the amount.
+        worked_out: from the tokens and the price list.
+        estimated: from similar work, because the tokens are not known either.
+        not_known: there is no amount. Limits count it with a careful estimate.
+    Usage:
+      type: object
+      description: What one model used in a run
+      properties:
+        provider: { type: string }
+        model:
+          type: string
+          description: >-
+            The model that was asked for. The tools do not say when another one
+            answered
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        input:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Tokens of the input without the cache. The runner takes the cache
+            off when a tool counts it in
+        cacheWrite:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Left out when the tool does not say
+        cacheRead:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Left out when the tool does not say
+        output: { type: integer, format: int64, minimum: 0 }
+        usd:
+          type: number
+          format: double
+          minimum: 0
+          description: >-
+            Left out when it is not known, and for people who may not see costs.
+            Some tools report 0 when they do not know the price. That is
+            not_known, never 0
+        howKnown: { "$ref": "#/components/schemas/HowKnown" }
+        coveredByPlan:
+          type: boolean
+          description: A plan pays for it. The amount is then the list price
+      required: [provider, model, size, input, output, howKnown, coveredByPlan]
     CostLine:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
+        - { "$ref": "#/components/schemas/Usage" }
         - type: object
           properties:
             runId: { type: string }
-            provider: { type: string }
-            model: { type: string }
-            tokens: { type: integer, format: int64 }
-            usd:
-              type: number
-              format: double
-              description: Left out for people who may not see costs
-            known: { type: boolean, description: Whether the cost is known }
             appId: { type: string }
             ticketId: { type: string }
             personId: { type: string }
             time: { type: string, format: date-time }
+          required: [runId, appId, personId, time]
+    RuleVersions:
+      type: object
+      description: The versions of the texts and rules a run works with
+      properties:
+        base: { type: string, description: Base instructions }
+        skills: { type: string, description: Skills }
+        rules: { type: string, description: Safety rules }
+      required: [base, skills, rules]
+    JobEnd:
+      type: string
+      enum: [handed_in, cancelled, failed]
+      description: |
+        handed_in: the result was taken.
+        cancelled: the work was cancelled. The branch is kept.
+        failed: it broke off too often, and a person was asked.
+    Job:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          description: >-
+            One piece of work for a runner. It waits until it has a delivery, and
+            runs until it has an end
+          properties:
+            stageRunId: { type: string }
+            taskId:
+              type: string
+              description: Left out when the job is not about a task
+            copy:
+              type: string
+              description: The group or the question of this copy
+            size: { "$ref": "#/components/schemas/ModelSize" }
+            computer:
+              type: string
+              description: >-
+                The computer that has the job. Only a person moves it to another
+            leaseUntil:
+              type: string
+              format: date-time
+              description: After this the job waits for its computer
+            delivery:
+              type: integer
+              minimum: 0
+              description: Goes up by one each time a runner takes the job
+            attempt:
+              type: integer
+              minimum: 1
+              description: Goes up by one when the work is tried again
+            repositoryId:
+              type: string
+              description: >-
+                The only repository the job may change. Left out when it writes
+                only documents
+            startCommits:
+              type: array
+              items: { "$ref": "#/components/schemas/RepositoryCommit" }
+              description: Where each repository of the app starts
+            resultCommit: { type: string }
+            versions: { "$ref": "#/components/schemas/RuleVersions" }
+            failures:
+              type: array
+              items: { "$ref": "#/components/schemas/Failure" }
+              description: What went wrong in the attempt before
+            outOfDate:
+              type: boolean
+              description: >-
+                A document that the job read has changed. The job finishes, and
+                its result is held
+            end: { "$ref": "#/components/schemas/JobEnd" }
           required:
-            [runId, provider, model, tokens, known, appId, personId, time]
+            - stageRunId
+            - size
+            - delivery
+            - attempt
+            - startCommits
+            - versions
+            - failures
+            - outOfDate
+    JobDelivery:
+      type: object
+      properties:
+        job: { "$ref": "#/components/schemas/Job" }
+        token:
+          type: string
+          description: Given out once. The server does not keep it in plain text
+      required: [job, token]
+    TakeJob:
+      type: object
+      properties:
+        computer: { type: string }
+        versions: { "$ref": "#/components/schemas/RuleVersions" }
+      required: [computer, versions]
+      additionalProperties: false
+    RenewJob:
+      type: object
+      properties:
+        delivery: { type: integer, minimum: 1 }
+        versions: { "$ref": "#/components/schemas/RuleVersions" }
+      required: [delivery, versions]
+      additionalProperties: false
+    Failure:
+      type: object
+      description: What an agent gets when its work comes back
+      properties:
+        check: { type: string, description: What was checked }
+        expected: { type: string }
+        happened: { type: string }
+        log: { type: string, description: The part of the log that matters }
+        tried:
+          type: array
+          items: { type: string }
+          description: What was tried before
+      required: [check, expected, happened, log, tried]
+    CheckOutcome: { type: string, enum: [passed, failed, not_run] }
+    CheckResult:
+      type: object
+      properties:
+        check: { type: string, description: What was checked }
+        outcome: { "$ref": "#/components/schemas/CheckOutcome" }
+        failure:
+          allOf: [{ "$ref": "#/components/schemas/Failure" }]
+          description: Set when it failed
+        reason:
+          type: string
+          description: Set when it was not run
+      required: [check, outcome]
+    Handover:
+      type: object
+      properties:
+        done: { type: array, items: { type: string } }
+        open:
+          type: array
+          items: { type: string }
+          description: What is not done or not tested
+        needs:
+          type: array
+          items: { type: string }
+          description: What the next agent needs to know
+      required: [done, open, needs]
+    HandedDocument:
+      type: object
+      properties:
+        type: { "$ref": "#/components/schemas/DocumentType" }
+        content: { type: string }
+        facts: { type: array, items: { "$ref": "#/components/schemas/Fact" } }
+      required: [type, content, facts]
+    CommandId:
+      type: string
+      pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+      description: A UUID that the sender makes up, once for each command
+    StartCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        until: { "$ref": "#/components/schemas/IdeaUntil" }
+      required: [commandId, itemKind, itemId]
+      additionalProperties: false
+    DecideCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        decisionId: { type: string }
+        answer: { type: string }
+        note:
+          type: string
+          description: Needed when the person decides about their own work
+        versions:
+          type: array
+          items: { "$ref": "#/components/schemas/DocumentRef" }
+          description: The versions the person has seen
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The commits the person has seen
+      required: [commandId, decisionId, answer, versions, commits]
+      additionalProperties: false
+    SendBackCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        decisionId: { type: string }
+        note: { type: string, minLength: 1, description: What has to change }
+        stage:
+          allOf: [{ "$ref": "#/components/schemas/StageKey" }]
+          description: Where the work goes on. Left out, the engine chooses
+        versions:
+          type: array
+          items: { "$ref": "#/components/schemas/DocumentRef" }
+          description: The versions the person has seen
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The commits the person has seen
+      required: [commandId, decisionId, note, versions, commits]
+      additionalProperties: false
+    TakeBackCommand:
+      type: object
+      description: Names either a decision or a ticket
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        decisionId: { type: string }
+        ticketId: { type: string }
+        reason: { type: string }
+      required: [commandId]
+      additionalProperties: false
+    CancelCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        reason: { type: string }
+      required: [commandId, itemKind, itemId]
+      additionalProperties: false
+    PauseCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        reason: { type: string }
+      required: [commandId, itemKind, itemId]
+      additionalProperties: false
+    ContinueCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+      required: [commandId, itemKind, itemId]
+      additionalProperties: false
+    ChangeDocumentCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        documentId: { type: string }
+        revision:
+          type: integer
+          description: The revision the person started from
+        content: { type: string }
+        facts:
+          type: array
+          items: { "$ref": "#/components/schemas/Fact" }
+          description: Left out when they stay the same
+      required: [commandId, documentId, revision, content]
+      additionalProperties: false
+    HandInCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        delivery: { type: integer, minimum: 1 }
+        versions: { "$ref": "#/components/schemas/RuleVersions" }
+        commit:
+          type: string
+          description: Left out when the job writes only documents
+        documents:
+          type: array
+          items: { "$ref": "#/components/schemas/HandedDocument" }
+        handover: { "$ref": "#/components/schemas/Handover" }
+        checks:
+          type: array
+          items: { "$ref": "#/components/schemas/CheckResult" }
+        usage:
+          type: array
+          items: { "$ref": "#/components/schemas/Usage" }
+          description: One for each model, also for the search helper
+      required:
+        [
+          commandId,
+          jobId,
+          delivery,
+          versions,
+          documents,
+          handover,
+          checks,
+          usage,
+        ]
+      additionalProperties: false
+    AskCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        delivery: { type: integer, minimum: 1 }
+        question: { type: string, minLength: 1 }
+        reason:
+          type: string
+          minLength: 1
+          description: Why the agent cannot go on without an answer
+      required: [commandId, jobId, delivery, question, reason]
+      additionalProperties: false
+    BlockedCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        delivery: { type: integer, minimum: 1 }
+        reason:
+          type: string
+          minLength: 1
+          description: What stops the agent
+        tried:
+          type: array
+          items: { type: string }
+          description: What was tried before
+      required: [commandId, jobId, delivery, reason, tried]
+      additionalProperties: false
+    Effect:
+      type: string
+      enum: [done, nothing, later]
+      description: |
+        done: it was carried out.
+        nothing: it was already so. The answer says how it is.
+        later: it is carried out when the running merge has ended.
+    CommandAnswer:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        effect: { "$ref": "#/components/schemas/Effect" }
+        lastEvent:
+          type: integer
+          format: int64
+          description: Number of the last event the command wrote
+        object: { "$ref": "#/components/schemas/ObjectKind" }
+        id:
+          type: string
+          description: What the command was about, or the card it opened
+        revision: { type: integer }
+        decision:
+          allOf: [{ "$ref": "#/components/schemas/Decision" }]
+          description: >-
+            The card, for decide, send back, ask and blocked. It shows who was
+            first
+        voidedDecisionIds:
+          type: array
+          items: { type: string }
+          description: Decisions that are no longer valid
+        outOfDate:
+          type: boolean
+          description: The work was taken, but is held, because a document changed
+      required: [commandId, effect, object, id, revision, voidedDecisionIds]
     IdeaNew:
       type: object
       properties:
@@ -1547,17 +2500,78 @@ components:
         - stage_run
         - repository
         - agreement
+        - job
+    ActorKind: { type: string, enum: [person, agent, engine] }
+    Actor:
+      type: object
+      properties:
+        kind: { "$ref": "#/components/schemas/ActorKind" }
+        id:
+          type: string
+          description: The person or the agent. Left out for the engine
+      required: [kind]
+    CommandName:
+      type: string
+      enum:
+        - start
+        - decide
+        - send_back
+        - take_back
+        - cancel
+        - pause
+        - continue
+        - change_document
+        - hand_in
+        - ask
+        - blocked
+    EventCommand:
+      type: string
+      description: |
+        The command that led to the event. Besides the commands:
+        create: a new object was written.
+        change: fields were changed.
+        take_job: a runner took a job.
+        next_step: the engine went on by itself.
+      enum:
+        - start
+        - decide
+        - send_back
+        - take_back
+        - cancel
+        - pause
+        - continue
+        - change_document
+        - hand_in
+        - ask
+        - blocked
+        - create
+        - change
+        - take_job
+        - next_step
     Event:
       type: object
+      description: >-
+        One change of one object. An event is never changed or removed. A command
+        that changes several objects writes one event for each
       properties:
         number: { type: integer, format: int64 }
         at: { type: string, format: date-time }
-        change: { type: string, enum: [created, saved, state_changed, removed] }
+        actor: { "$ref": "#/components/schemas/Actor" }
+        command: { "$ref": "#/components/schemas/EventCommand" }
         object: { "$ref": "#/components/schemas/ObjectKind" }
         id: { type: string }
-        revision: { type: integer }
-        personId: { type: string }
-      required: [number, at, change, object, id, revision]
+        revision:
+          type: integer
+          description: The revision of the object after the change
+        before:
+          type: string
+          description: What it was before, in short. Never an amount of money
+        after:
+          type: string
+          description: What it is now, in short. Never an amount of money
+        note: { type: string }
+        standingInForId: { type: string }
+      required: [number, at, actor, command, object, id, revision]
     EventList:
       type: object
       properties:
@@ -1574,8 +2588,17 @@ components:
           invalid,
           wrong_step,
           conflict,
+          out_of_date,
+          old_delivery,
+          runner_out_of_date,
           internal,
         ]
+      description: |
+        wrong_step: the work is not at a point where this is possible.
+        conflict: somebody else saved first.
+        out_of_date: the versions are not those of the card.
+        old_delivery: a newer delivery of the job has started.
+        runner_out_of_date: the runner has other rules than the server.
     Error:
       type: object
       properties:

@@ -61,23 +61,38 @@ func TestStateOfAnIdea(t *testing.T) {
 		item ItemFacts
 		want IdeaState
 	}{
-		"draft":             {ItemFacts{}, IdeaStateDraft},
-		"sent":              {ItemFacts{Sent: true}, IdeaStateNew},
-		"discovery":         {ItemFacts{Runs: []StageRun{stageRun(discovery, running)}}, IdeaStateDiscovery},
-		"requirements":      {ItemFacts{Runs: with(done(discovery), stageRun(prd, deciding))}, IdeaStateRequirements},
-		"screen map":        {ItemFacts{Runs: with(done(discovery, prd), stageRun(screenMap, checking))}, IdeaStateScreenMap},
-		"screens":           {ItemFacts{Runs: with(done(discovery, prd, screenMap), stageRun(screens, waiting))}, IdeaStateScreens},
-		"split":             {ItemFacts{Runs: with(done(discovery, prd, screenMap, screens), stageRun(slicing, running))}, IdeaStateSplit},
-		"between stages":    {ItemFacts{Runs: done(discovery)}, IdeaStateDiscovery},
-		"split signed":      {ItemFacts{Runs: done(everything...)}, IdeaStateInBuild},
-		"tickets open":      {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReleased, TicketStateInDev}}, IdeaStateInBuild},
-		"tickets over":      {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReadyToRelease, TicketStateReleased, TicketStateCancelled}}, IdeaStateDone},
-		"all cancelled":     {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateCancelled}}, IdeaStateInBuild},
-		"discovery back":    {ItemFacts{Runs: []StageRun{sentBack(discovery)}}, IdeaStateDiscovery},
-		"requirements back": {ItemFacts{Runs: with(done(discovery), sentBack(prd))}, IdeaStateRequirements},
-		"screen map back":   {ItemFacts{Runs: with(done(discovery, prd), sentBack(screenMap))}, IdeaStateScreenMap},
-		"screens back":      {ItemFacts{Runs: with(done(discovery, prd, screenMap), sentBack(screens))}, IdeaStateScreens},
-		"split back":        {ItemFacts{Runs: with(done(discovery, prd, screenMap, screens), sentBack(slicing))}, IdeaStateSplit},
+		"draft":          {ItemFacts{}, IdeaStateDraft},
+		"sent":           {ItemFacts{Sent: true}, IdeaStateNew},
+		"discovery":      {ItemFacts{Runs: []StageRun{stageRun(discovery, running)}}, IdeaStateDiscovery},
+		"requirements":   {ItemFacts{Runs: with(done(discovery), stageRun(prd, deciding))}, IdeaStateRequirements},
+		"screen map":     {ItemFacts{Runs: with(done(discovery, prd), stageRun(screenMap, checking))}, IdeaStateScreenMap},
+		"screens":        {ItemFacts{Runs: with(done(discovery, prd, screenMap), stageRun(screens, waiting))}, IdeaStateScreens},
+		"split":          {ItemFacts{Runs: with(done(discovery, prd, screenMap, screens), stageRun(slicing, running))}, IdeaStateSplit},
+		"between stages": {ItemFacts{Runs: done(discovery)}, IdeaStateDiscovery},
+		"split signed":   {ItemFacts{Runs: done(everything...)}, IdeaStateInBuild},
+		"tickets open":   {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReleased, TicketStateInDev}}, IdeaStateInBuild},
+		"tickets over":   {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReadyToRelease, TicketStateReleased, TicketStateCancelled}}, IdeaStateDone},
+		"all cancelled":  {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateCancelled}}, IdeaStateInBuild},
+		"one released":   {ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReleased}}, IdeaStateDone},
+		"a ticket is taken back": {
+			ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReadyToRelease, TicketStateInTest}},
+			IdeaStateInBuild,
+		},
+		"a ticket is added": {
+			ItemFacts{Runs: done(everything...), Tickets: []TicketState{TicketStateReleased, TicketStateReadyForPlan}},
+			IdeaStateInBuild,
+		},
+		"only the requirements":           {ItemFacts{Until: IdeaUntilWhat, Runs: done(discovery, prd)}, IdeaStateDone},
+		"only the requirements, not yet":  {ItemFacts{Until: IdeaUntilWhat, Runs: with(done(discovery), stageRun(prd, deciding))}, IdeaStateRequirements},
+		"only the screens":                {ItemFacts{Until: IdeaUntilLook, Runs: done(discovery, prd, screenMap, screens)}, IdeaStateDone},
+		"only the screens, again":         {ItemFacts{Until: IdeaUntilLook, Runs: with(done(discovery, prd, screenMap, screens), again(prd, running))}, IdeaStateRequirements},
+		"up to the split":                 {ItemFacts{Until: IdeaUntilPlanPrice, Runs: done(everything...)}, IdeaStateDone},
+		"goes on after a part of the way": {ItemFacts{Runs: with(done(discovery, prd), stageRun(screenMap, waiting))}, IdeaStateScreenMap},
+		"discovery back":                  {ItemFacts{Runs: []StageRun{sentBack(discovery)}}, IdeaStateDiscovery},
+		"requirements back":               {ItemFacts{Runs: with(done(discovery), sentBack(prd))}, IdeaStateRequirements},
+		"screen map back":                 {ItemFacts{Runs: with(done(discovery, prd), sentBack(screenMap))}, IdeaStateScreenMap},
+		"screens back":                    {ItemFacts{Runs: with(done(discovery, prd, screenMap), sentBack(screens))}, IdeaStateScreens},
+		"split back":                      {ItemFacts{Runs: with(done(discovery, prd, screenMap, screens), sentBack(slicing))}, IdeaStateSplit},
 		"split back to requirements": {
 			ItemFacts{Runs: with(done(discovery, prd, screenMap, screens), sentBack(slicing), again(prd, running))},
 			IdeaStateRequirements,
@@ -179,5 +194,21 @@ func TestStateOfATask(t *testing.T) {
 	} {
 		c.item.Kind = ItemKindTask
 		checkState(t, name, c.item, string(c.want))
+	}
+}
+
+func TestAllCancelled(t *testing.T) {
+	const cancelled, open = TicketStateCancelled, TicketStateInDev
+	for name, c := range map[string]struct {
+		tickets []TicketState
+		want    bool
+	}{
+		"none": {nil, false},
+		"all":  {[]TicketState{cancelled, cancelled}, true},
+		"some": {[]TicketState{cancelled, open}, false},
+	} {
+		if got := AllCancelled(c.tickets); got != c.want {
+			t.Errorf("%s: %t", name, got)
+		}
 	}
 }

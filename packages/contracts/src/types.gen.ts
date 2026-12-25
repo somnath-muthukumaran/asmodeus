@@ -8,6 +8,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Says that the server runs */
     get: operations["getHealth"];
     put?: never;
     post?: never;
@@ -24,6 +25,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Lists the events after a number, the oldest first */
     get: operations["listEvents"];
     put?: never;
     post?: never;
@@ -40,7 +42,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** @description WebSocket. Each message is an Event. */
+    /**
+     * Sends new events as they happen
+     * @description WebSocket. Each message is an Event. With after, the missed events come first, then the new ones, without a gap and each once.
+     */
     get: operations["watchEvents"];
     put?: never;
     post?: never;
@@ -57,8 +62,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Lists the ideas */
     get: operations["listIdeas"];
     put?: never;
+    /** Writes a new idea. Work begins with the command start */
     post: operations["createIdea"];
     delete?: never;
     options?: never;
@@ -75,12 +82,14 @@ export interface paths {
       };
       cookie?: never;
     };
+    /** Reads an idea */
     get: operations["getIdea"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
+    /** Changes fields of an idea */
     patch: operations["changeIdea"];
     trace?: never;
   };
@@ -91,8 +100,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Lists the tickets */
     get: operations["listTickets"];
     put?: never;
+    /** Writes a new ticket. Work begins with the command start */
     post: operations["createTicket"];
     delete?: never;
     options?: never;
@@ -109,12 +120,14 @@ export interface paths {
       };
       cookie?: never;
     };
+    /** Reads a ticket */
     get: operations["getTicket"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
+    /** Changes fields of a ticket */
     patch: operations["changeTicket"];
     trace?: never;
   };
@@ -125,8 +138,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Lists the releases */
     get: operations["listReleases"];
     put?: never;
+    /** Writes a new release */
     post: operations["createRelease"];
     delete?: never;
     options?: never;
@@ -143,12 +158,14 @@ export interface paths {
       };
       cookie?: never;
     };
+    /** Reads a release */
     get: operations["getRelease"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
+    /** Changes fields of a release */
     patch: operations["changeRelease"];
     trace?: never;
   };
@@ -159,6 +176,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Lists the tasks of a ticket */
     get: operations["listTasks"];
     put?: never;
     post?: never;
@@ -177,13 +195,406 @@ export interface paths {
       };
       cookie?: never;
     };
+    /** Reads a task */
     get: operations["getTask"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
+    /** Changes fields of a task */
     patch: operations["changeTask"];
+    trace?: never;
+  };
+  "/commands/start": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Starts an idea or a ticket, or goes on with it
+     * @description Allowed when: the idea is a draft, new, declined or cancelled, or it is done
+     *     because only a part of the way was wanted. A ticket is ready for its plan or
+     *     cancelled.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens when the work already runs.
+     */
+    post: operations["start"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/decide": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answers a decision
+     * @description Allowed when: the card is open, the person has one of its roles or stands in
+     *     as Owner, and the versions are those of the card. Nobody decides about their
+     *     own work as long as somebody else may. If nobody else may, the Owner decides
+     *     with a note that says why.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again, also when somebody else was faster.
+     */
+    post: operations["decide"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/send-back": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sends work back with what has to change
+     * @description Allowed when: the same as for decide.
+     *     Voids: the yes of this gate, and of later gates that cover the same versions.
+     *     Sent twice: the first answer again, also when somebody else was faster.
+     */
+    post: operations["sendBack"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/take-back": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes back a decision or a merged ticket
+     * @description Allowed when: a decision was signed by this person less than 10 seconds ago,
+     *     or a ticket is in main and not released.
+     *     Voids: nothing. For a ticket, the opposite change is made, tested and tried.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["takeBack"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancels an idea or a ticket, or stops a task
+     * @description Allowed when: any time before the merge starts. An idea that has not
+     *     started is declined instead.
+     *     Voids: open cards and jobs. The branch is kept. Tickets of an idea that are
+     *     in main stay there.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["cancel"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/pause": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pauses work
+     * @description Allowed when: the work is open. During a merge it waits for the end.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["pause"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/continue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Goes on with paused or stopped work from its last commit
+     * @description Allowed when: the work is open, or a task is stopped.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["continueWork"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/change-document": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Saves a document that a person changed
+     * @description Allowed when: any time. A change to a signed version starts the next version.
+     *     Voids: every yes that covers the old text. Running jobs finish, and their
+     *     result is held as out of date. Waiting merges stop.
+     *     Sent twice: the first answer again.
+     *     When somebody else saved first, nothing is saved and both versions come back.
+     */
+    post: operations["changeDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/hand-in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hands in the result of a job
+     * @description Allowed when: the job runs, and token and delivery number are right. The
+     *     runner needs the current rules.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["handIn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/ask": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks a person, and waits for the answer
+     * @description Allowed when: the job runs, and token and delivery number are right.
+     *     Voids: nothing.
+     *     Sent twice: the same card.
+     */
+    post: operations["ask"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/blocked": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says that the agent cannot go on
+     * @description Allowed when: the job runs, and token and delivery number are right.
+     *     Voids: nothing.
+     *     Sent twice: the same card.
+     */
+    post: operations["blocked"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/take": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes the next job for a computer
+     * @description Each answer starts a new delivery with a new token. Whatever an older
+     *     delivery sends afterwards is refused. A job stays with its computer:
+     *     when the runner asks again, it first gets the job it already has. So it
+     *     can simply ask again when an answer was lost.
+     *     A runner whose rules, base instructions or skills are not those of the
+     *     server is refused, and the answer names both versions.
+     */
+    post: operations["takeJob"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/{id}/renew": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Keeps a job for longer
+     * @description The answer is the job as it is now. If it has an end, the runner stops
+     *     the work and keeps the branch.
+     *     When the lease runs out, the job waits for its computer.
+     */
+    post: operations["renewJob"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the documents of an item, without their text */
+    get: operations["listDocuments"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Reads a document with its text */
+    get: operations["getDocument"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/decisions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the decisions about an item */
+    get: operations["listDecisions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/decisions/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Reads a decision */
+    get: operations["getDecision"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/stage-runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the stage runs of an item */
+    get: operations["listStageRuns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
 }
@@ -450,6 +861,11 @@ export interface components {
     TicketKind: "feature" | "bug" | "small_change";
     /** @enum {string} */
     Horizon: "now" | "next" | "later";
+    /**
+     * @description Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
+     * @enum {string}
+     */
+    IdeaUntil: "what" | "look" | "plan_price";
     /** @enum {string} */
     Effort: "low" | "medium" | "high";
     /** @enum {string} */
@@ -470,6 +886,8 @@ export interface components {
       /** Format: date-time */
       at: string;
       note?: string;
+      /** @description The person decided about their own work, because nobody else could. The note says why. People see “Own work, nobody else could decide” */
+      ownWork?: boolean;
     };
     Stored: {
       id: string;
@@ -607,6 +1025,7 @@ export interface components {
       horizon?: components["schemas"]["Horizon"];
       goal?: string;
       tries?: components["schemas"]["TriesChoice"];
+      until?: components["schemas"]["IdeaUntil"];
       /** @description People who want this too */
       wantedByIds: string[];
       /**
@@ -659,6 +1078,8 @@ export interface components {
       facts: components["schemas"]["Fact"][];
       /** @description Who last changed it by hand. Left out when no person did */
       authorId?: string;
+      /** @description The text of the file. Left out in lists */
+      content?: string;
     };
     Brief: components["schemas"]["Document"] & {
       problem: string;
@@ -785,6 +1206,7 @@ export interface components {
       flags: components["schemas"]["Flag"][];
     };
     Run: components["schemas"]["Stored"] & {
+      jobId?: string;
       /** @description Left out when the agent works on an idea */
       taskId?: string;
       agentId: string;
@@ -856,6 +1278,8 @@ export interface components {
       mayDecide: components["schemas"]["Role"][];
       signatures: components["schemas"]["Signature"][];
       answer?: string;
+      /** @description The job that waits for the answer */
+      jobId?: string;
       /** @description What happens after a yes */
       afterYes: string;
       /** @description What happens after a no */
@@ -916,7 +1340,7 @@ export interface components {
       state: components["schemas"]["AgentState"];
     };
     ActivityEntry: components["schemas"]["Stored"] & {
-      personId: string;
+      actor: components["schemas"]["Actor"];
       action: string;
       itemKind: components["schemas"]["ObjectKind"];
       itemId: string;
@@ -927,24 +1351,270 @@ export interface components {
       time: string;
       standingInForId?: string;
     };
-    CostLine: components["schemas"]["Stored"] & {
-      runId: string;
+    /**
+     * @description reported: the tool named the amount.
+     *     worked_out: from the tokens and the price list.
+     *     estimated: from similar work, because the tokens are not known either.
+     *     not_known: there is no amount. Limits count it with a careful estimate.
+     * @enum {string}
+     */
+    HowKnown: "reported" | "worked_out" | "estimated" | "not_known";
+    /** @description What one model used in a run */
+    Usage: {
       provider: string;
+      /** @description The model that was asked for. The tools do not say when another one answered */
       model: string;
+      size: components["schemas"]["ModelSize"];
+      /**
+       * Format: int64
+       * @description Tokens of the input without the cache. The runner takes the cache off when a tool counts it in
+       */
+      input: number;
+      /**
+       * Format: int64
+       * @description Left out when the tool does not say
+       */
+      cacheWrite?: number;
+      /**
+       * Format: int64
+       * @description Left out when the tool does not say
+       */
+      cacheRead?: number;
       /** Format: int64 */
-      tokens: number;
+      output: number;
       /**
        * Format: double
-       * @description Left out for people who may not see costs
+       * @description Left out when it is not known, and for people who may not see costs. Some tools report 0 when they do not know the price. That is not_known, never 0
        */
       usd?: number;
-      /** @description Whether the cost is known */
-      known: boolean;
-      appId: string;
+      howKnown: components["schemas"]["HowKnown"];
+      /** @description A plan pays for it. The amount is then the list price */
+      coveredByPlan: boolean;
+    };
+    CostLine: components["schemas"]["Stored"] &
+      components["schemas"]["Usage"] & {
+        runId: string;
+        appId: string;
+        ticketId?: string;
+        personId: string;
+        /** Format: date-time */
+        time: string;
+      };
+    /** @description The versions of the texts and rules a run works with */
+    RuleVersions: {
+      /** @description Base instructions */
+      base: string;
+      /** @description Skills */
+      skills: string;
+      /** @description Safety rules */
+      rules: string;
+    };
+    /**
+     * @description handed_in: the result was taken.
+     *     cancelled: the work was cancelled. The branch is kept.
+     *     failed: it broke off too often, and a person was asked.
+     * @enum {string}
+     */
+    JobEnd: "handed_in" | "cancelled" | "failed";
+    Job: components["schemas"]["Stored"] & {
+      stageRunId: string;
+      /** @description Left out when the job is not about a task */
+      taskId?: string;
+      /** @description The group or the question of this copy */
+      copy?: string;
+      size: components["schemas"]["ModelSize"];
+      /** @description The computer that has the job. Only a person moves it to another */
+      computer?: string;
+      /**
+       * Format: date-time
+       * @description After this the job waits for its computer
+       */
+      leaseUntil?: string;
+      /** @description Goes up by one each time a runner takes the job */
+      delivery: number;
+      /** @description Goes up by one when the work is tried again */
+      attempt: number;
+      /** @description The only repository the job may change. Left out when it writes only documents */
+      repositoryId?: string;
+      /** @description Where each repository of the app starts */
+      startCommits: components["schemas"]["RepositoryCommit"][];
+      resultCommit?: string;
+      versions: components["schemas"]["RuleVersions"];
+      /** @description What went wrong in the attempt before */
+      failures: components["schemas"]["Failure"][];
+      /** @description A document that the job read has changed. The job finishes, and its result is held */
+      outOfDate: boolean;
+      end?: components["schemas"]["JobEnd"];
+    };
+    JobDelivery: {
+      job: components["schemas"]["Job"];
+      /** @description Given out once. The server does not keep it in plain text */
+      token: string;
+    };
+    TakeJob: {
+      computer: string;
+      versions: components["schemas"]["RuleVersions"];
+    };
+    RenewJob: {
+      delivery: number;
+      versions: components["schemas"]["RuleVersions"];
+    };
+    /** @description What an agent gets when its work comes back */
+    Failure: {
+      /** @description What was checked */
+      check: string;
+      expected: string;
+      happened: string;
+      /** @description The part of the log that matters */
+      log: string;
+      /** @description What was tried before */
+      tried: string[];
+    };
+    /** @enum {string} */
+    CheckOutcome: "passed" | "failed" | "not_run";
+    CheckResult: {
+      /** @description What was checked */
+      check: string;
+      outcome: components["schemas"]["CheckOutcome"];
+      /** @description Set when it failed */
+      failure?: components["schemas"]["Failure"];
+      /** @description Set when it was not run */
+      reason?: string;
+    };
+    Handover: {
+      done: string[];
+      /** @description What is not done or not tested */
+      open: string[];
+      /** @description What the next agent needs to know */
+      needs: string[];
+    };
+    HandedDocument: {
+      type: components["schemas"]["DocumentType"];
+      content: string;
+      facts: components["schemas"]["Fact"][];
+    };
+    /**
+     * @description A UUID that the sender makes up, once for each command
+     * @example 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+     */
+    CommandId: string;
+    StartCommand: {
+      commandId: components["schemas"]["CommandId"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+      until?: components["schemas"]["IdeaUntil"];
+    };
+    DecideCommand: {
+      commandId: components["schemas"]["CommandId"];
+      decisionId: string;
+      answer: string;
+      /** @description Needed when the person decides about their own work */
+      note?: string;
+      /** @description The versions the person has seen */
+      versions: components["schemas"]["DocumentRef"][];
+      /** @description The commits the person has seen */
+      commits: components["schemas"]["RepositoryCommit"][];
+    };
+    SendBackCommand: {
+      commandId: components["schemas"]["CommandId"];
+      decisionId: string;
+      /** @description What has to change */
+      note: string;
+      /** @description Where the work goes on. Left out, the engine chooses */
+      stage?: components["schemas"]["StageKey"];
+      /** @description The versions the person has seen */
+      versions: components["schemas"]["DocumentRef"][];
+      /** @description The commits the person has seen */
+      commits: components["schemas"]["RepositoryCommit"][];
+    };
+    /** @description Names either a decision or a ticket */
+    TakeBackCommand: {
+      commandId: components["schemas"]["CommandId"];
+      decisionId?: string;
       ticketId?: string;
-      personId: string;
-      /** Format: date-time */
-      time: string;
+      reason?: string;
+    };
+    CancelCommand: {
+      commandId: components["schemas"]["CommandId"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+      reason?: string;
+    };
+    PauseCommand: {
+      commandId: components["schemas"]["CommandId"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+      reason?: string;
+    };
+    ContinueCommand: {
+      commandId: components["schemas"]["CommandId"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+    };
+    ChangeDocumentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      documentId: string;
+      /** @description The revision the person started from */
+      revision: number;
+      content: string;
+      /** @description Left out when they stay the same */
+      facts?: components["schemas"]["Fact"][];
+    };
+    HandInCommand: {
+      commandId: components["schemas"]["CommandId"];
+      jobId: string;
+      delivery: number;
+      versions: components["schemas"]["RuleVersions"];
+      /** @description Left out when the job writes only documents */
+      commit?: string;
+      documents: components["schemas"]["HandedDocument"][];
+      handover: components["schemas"]["Handover"];
+      checks: components["schemas"]["CheckResult"][];
+      /** @description One for each model, also for the search helper */
+      usage: components["schemas"]["Usage"][];
+    };
+    AskCommand: {
+      commandId: components["schemas"]["CommandId"];
+      jobId: string;
+      delivery: number;
+      question: string;
+      /** @description Why the agent cannot go on without an answer */
+      reason: string;
+    };
+    BlockedCommand: {
+      commandId: components["schemas"]["CommandId"];
+      jobId: string;
+      delivery: number;
+      /** @description What stops the agent */
+      reason: string;
+      /** @description What was tried before */
+      tried: string[];
+    };
+    /**
+     * @description done: it was carried out.
+     *     nothing: it was already so. The answer says how it is.
+     *     later: it is carried out when the running merge has ended.
+     * @enum {string}
+     */
+    Effect: "done" | "nothing" | "later";
+    CommandAnswer: {
+      commandId: components["schemas"]["CommandId"];
+      effect: components["schemas"]["Effect"];
+      /**
+       * Format: int64
+       * @description Number of the last event the command wrote
+       */
+      lastEvent?: number;
+      object: components["schemas"]["ObjectKind"];
+      /** @description What the command was about, or the card it opened */
+      id: string;
+      revision: number;
+      /** @description The card, for decide, send back, ask and blocked. It shows who was first */
+      decision?: components["schemas"]["Decision"];
+      /** @description Decisions that are no longer valid */
+      voidedDecisionIds: string[];
+      /** @description The work was taken, but is held, because a document changed */
+      outOfDate?: boolean;
     };
     IdeaNew: {
       appId: string;
@@ -1020,25 +1690,84 @@ export interface components {
       | "cost_line"
       | "stage_run"
       | "repository"
-      | "agreement";
+      | "agreement"
+      | "job";
+    /** @enum {string} */
+    ActorKind: "person" | "agent" | "engine";
+    Actor: {
+      kind: components["schemas"]["ActorKind"];
+      /** @description The person or the agent. Left out for the engine */
+      id?: string;
+    };
+    /** @enum {string} */
+    CommandName:
+      | "start"
+      | "decide"
+      | "send_back"
+      | "take_back"
+      | "cancel"
+      | "pause"
+      | "continue"
+      | "change_document"
+      | "hand_in"
+      | "ask"
+      | "blocked";
+    /**
+     * @description The command that led to the event. Besides the commands:
+     *     create: a new object was written.
+     *     change: fields were changed.
+     *     take_job: a runner took a job.
+     *     next_step: the engine went on by itself.
+     * @enum {string}
+     */
+    EventCommand:
+      | "start"
+      | "decide"
+      | "send_back"
+      | "take_back"
+      | "cancel"
+      | "pause"
+      | "continue"
+      | "change_document"
+      | "hand_in"
+      | "ask"
+      | "blocked"
+      | "create"
+      | "change"
+      | "take_job"
+      | "next_step";
+    /** @description One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each */
     Event: {
       /** Format: int64 */
       number: number;
       /** Format: date-time */
       at: string;
-      /** @enum {string} */
-      change: "created" | "saved" | "state_changed" | "removed";
+      actor: components["schemas"]["Actor"];
+      command: components["schemas"]["EventCommand"];
       object: components["schemas"]["ObjectKind"];
       id: string;
+      /** @description The revision of the object after the change */
       revision: number;
-      personId?: string;
+      /** @description What it was before, in short. Never an amount of money */
+      before?: string;
+      /** @description What it is now, in short. Never an amount of money */
+      after?: string;
+      note?: string;
+      standingInForId?: string;
     };
     EventList: {
       events: components["schemas"]["Event"][];
       /** Format: int64 */
       latest: number;
     };
-    /** @enum {string} */
+    /**
+     * @description wrong_step: the work is not at a point where this is possible.
+     *     conflict: somebody else saved first.
+     *     out_of_date: the versions are not those of the card.
+     *     old_delivery: a newer delivery of the job has started.
+     *     runner_out_of_date: the runner has other rules than the server.
+     * @enum {string}
+     */
     ErrorCode:
       | "not_signed_in"
       | "not_allowed"
@@ -1046,6 +1775,9 @@ export interface components {
       | "invalid"
       | "wrong_step"
       | "conflict"
+      | "out_of_date"
+      | "old_delivery"
+      | "runner_out_of_date"
       | "internal";
     Error: {
       code: components["schemas"]["ErrorCode"];
@@ -1415,7 +2147,16 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The revision is old */
+    /** @description Not possible now. The code and the message say why */
+    Refused: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["Error"];
+      };
+    };
+    /** @description Somebody else saved first. Both versions come back */
     Conflict: {
       headers: {
         [name: string]: unknown;
@@ -1430,6 +2171,8 @@ export interface components {
     /** @description Number of the last event already seen */
     after: number;
     ticketId: string;
+    itemKind: components["schemas"]["ItemKind"];
+    itemId: string;
   };
   requestBodies: never;
   headers: never;
@@ -1906,6 +2649,522 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
+    };
+  };
+  start: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  decide: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DecideCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  sendBack: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SendBackCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  takeBack: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TakeBackCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  cancel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CancelCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  pause: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PauseCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  continueWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ContinueCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeDocumentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+    };
+  };
+  handIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HandInCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  ask: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AskCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  blocked: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BlockedCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  takeJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TakeJob"];
+      };
+    };
+    responses: {
+      /** @description The job, with its token */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobDelivery"];
+        };
+      };
+      /** @description There is no job now */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  renewJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RenewJob"];
+      };
+    };
+    responses: {
+      /** @description The job */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Job"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  listDocuments: {
+    parameters: {
+      query: {
+        itemKind: components["parameters"]["itemKind"];
+        itemId: components["parameters"]["itemId"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The documents */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Document"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The document */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Document"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listDecisions: {
+    parameters: {
+      query: {
+        itemKind: components["parameters"]["itemKind"];
+        itemId: components["parameters"]["itemId"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The decisions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Decision"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getDecision: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The decision */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Decision"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listStageRuns: {
+    parameters: {
+      query: {
+        itemKind: components["parameters"]["itemKind"];
+        itemId: components["parameters"]["itemId"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The stage runs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StageRun"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
 }
