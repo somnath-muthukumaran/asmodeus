@@ -1,0 +1,1671 @@
+openapi: "3.0.3"
+info: { title: Asmodeus API, version: "0.0.0", license: { name: Apache-2.0 } }
+security: [{ bearer: [] }]
+
+paths:
+  "/health":
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: The server is running
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Health" } },
+            }
+  "/events":
+    get:
+      operationId: listEvents
+      parameters: [{ "$ref": "#/components/parameters/after" }]
+      responses:
+        "200":
+          description: Events after the given number
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/EventList" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/live":
+    get:
+      operationId: watchEvents
+      description: WebSocket. Each message is an Event.
+      parameters: [{ "$ref": "#/components/parameters/after" }]
+      responses:
+        "101": { description: Switching to WebSocket }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/ideas":
+    get:
+      operationId: listIdeas
+      responses:
+        "200":
+          description: The ideas
+          content:
+            application/json:
+              schema:
+                { type: array, items: { "$ref": "#/components/schemas/Idea" } }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+    post:
+      operationId: createIdea
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/IdeaNew" } },
+          }
+      responses:
+        "201":
+          description: The new idea
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Idea" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/ideas/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getIdea
+      responses:
+        "200":
+          description: The idea
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Idea" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    patch:
+      operationId: changeIdea
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/IdeaChange" } },
+          }
+      responses:
+        "200":
+          description: The saved idea
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Idea" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+  "/ideas/{id}/state":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: changeIdeaState
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/StateChange" } },
+          }
+      responses:
+        "200":
+          description: The saved idea
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Idea" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+        "422": { "$ref": "#/components/responses/WrongStep" }
+  "/tickets":
+    get:
+      operationId: listTickets
+      responses:
+        "200":
+          description: The tickets
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Ticket" },
+                }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+    post:
+      operationId: createTicket
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/TicketNew" } },
+          }
+      responses:
+        "201":
+          description: The new ticket
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Ticket" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getTicket
+      responses:
+        "200":
+          description: The ticket
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Ticket" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    patch:
+      operationId: changeTicket
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/TicketChange" } },
+          }
+      responses:
+        "200":
+          description: The saved ticket
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Ticket" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+  "/tickets/{id}/state":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: changeTicketState
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/StateChange" } },
+          }
+      responses:
+        "200":
+          description: The saved ticket
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Ticket" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+        "422": { "$ref": "#/components/responses/WrongStep" }
+  "/releases":
+    get:
+      operationId: listReleases
+      responses:
+        "200":
+          description: The releases
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Release" },
+                }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+    post:
+      operationId: createRelease
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/ReleaseNew" } },
+          }
+      responses:
+        "201":
+          description: The new release
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Release" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/releases/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getRelease
+      responses:
+        "200":
+          description: The release
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Release" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    patch:
+      operationId: changeRelease
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/ReleaseChange" } },
+          }
+      responses:
+        "200":
+          description: The saved release
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Release" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+  "/releases/{id}/state":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: changeReleaseState
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/StateChange" } },
+          }
+      responses:
+        "200":
+          description: The saved release
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Release" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+        "422": { "$ref": "#/components/responses/WrongStep" }
+  "/tasks":
+    get:
+      operationId: listTasks
+      responses:
+        "200":
+          description: The tasks
+          content:
+            application/json:
+              schema:
+                { type: array, items: { "$ref": "#/components/schemas/Task" } }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+      parameters: [{ "$ref": "#/components/parameters/ticketId" }]
+  "/tasks/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getTask
+      responses:
+        "200":
+          description: The task
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Task" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    patch:
+      operationId: changeTask
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/TaskChange" } },
+          }
+      responses:
+        "200":
+          description: The saved task
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Task" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+  "/tasks/{id}/state":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: changeTaskState
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/StateChange" } },
+          }
+      responses:
+        "200":
+          description: The saved task
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Task" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+        "422": { "$ref": "#/components/responses/WrongStep" }
+
+components:
+  securitySchemes: { bearer: { type: http, scheme: bearer } }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string } }
+    after:
+      name: after
+      in: query
+      schema: { type: integer, format: int64, minimum: 0 }
+      description: Number of the last event already seen
+    ticketId:
+      { name: ticketId, in: query, required: true, schema: { type: string } }
+  responses:
+    Invalid:
+      description: The request is not valid
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Error" } },
+        }
+    NotSignedIn:
+      description: Not signed in
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Error" } },
+        }
+    NotAllowed:
+      description: Not allowed
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Error" } },
+        }
+    NotFound:
+      description: Not found
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Error" } },
+        }
+    Conflict:
+      description: The revision is old
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Conflict" } },
+        }
+    WrongStep:
+      description: This step is not possible
+      content:
+        {
+          application/json:
+            { schema: { "$ref": "#/components/schemas/Error" } },
+        }
+  schemas:
+    AppKey:
+      type: string
+      pattern: "^(?!IDEA$)[A-Z]{2,4}$"
+      example: PAY
+      description: "IDEA is reserved, so that ticket and idea numbers never match"
+    IdeaNumber: { type: string, pattern: "^IDEA-[1-9][0-9]*$", example: IDEA-7 }
+    TicketNumber:
+      {
+        type: string,
+        pattern: "^(?!IDEA-)[A-Z]{2,4}-[1-9][0-9]*$",
+        example: PAY-131,
+      }
+    ReleaseNumber:
+      {
+        type: string,
+        pattern: "^(?!IDEA-)[A-Z]{2,4}-R[1-9][0-9]*$",
+        example: PAY-R4,
+      }
+    TaskNumber:
+      type: string
+      pattern: "^(?!IDEA-)[A-Z]{2,4}-[1-9][0-9]*-(BE|FE|QA)\\.T[1-9][0-9]*$"
+      example: PAY-131-BE.T3
+    CheckNumber: { type: string, pattern: "^AC[1-9][0-9]*$", example: AC3 }
+    IdeaState:
+      type: string
+      enum:
+        - draft
+        - new
+        - discovery
+        - requirements
+        - screen_map
+        - screens
+        - split
+        - in_build
+        - done
+        - declined
+        - cancelled
+        - archived
+    RequirementsState: { type: string, enum: [writing, in_review, signed] }
+    ScreenState:
+      {
+        type: string,
+        enum: [no_file, drawing, in_review, changes_asked, signed],
+      }
+    TicketState:
+      type: string
+      enum:
+        - waiting_for_screens
+        - ready_for_plan
+        - dev_plan
+        - in_dev
+        - in_review
+        - in_test
+        - ready_to_release
+        - released
+        - cancelled
+    TaskState:
+      {
+        type: string,
+        enum: [not_started, working, stuck, waiting, done, stopped],
+      }
+    RunState:
+      type: string
+      enum:
+        - waiting_to_start
+        - working
+        - stuck
+        - waiting
+        - paused
+        - interrupted
+        - stopped
+        - with_person
+        - finished
+    CheckState:
+      {
+        type: string,
+        enum: [not_written, written, failing, passed, passed_by_hand],
+      }
+    ReleaseState:
+      {
+        type: string,
+        enum: [planned, merging, ready_to_release, released, cancelled],
+      }
+    DecisionState:
+      {
+        type: string,
+        enum: [waiting, signed_by_one, done, sent_back, taken_back],
+      }
+    PageState:
+      type: string
+      enum:
+        [
+          draft,
+          in_review,
+          current,
+          out_of_date,
+          imported,
+          fixed,
+          replaced,
+          archived,
+        ]
+    SkillState:
+      {
+        type: string,
+        enum: [draft, waiting_second_person, sent_back, in_use, "off"],
+      }
+    AgentState: { type: string, enum: [draft, in_use, routing_off] }
+    StateObject:
+      type: string
+      enum:
+        - idea
+        - requirements
+        - screen
+        - ticket
+        - task
+        - run
+        - check
+        - release
+        - decision
+        - page
+        - skill
+        - agent
+    Role:
+      {
+        type: string,
+        enum: [owner, admin, lead, product, design, developer, qa],
+      }
+    Level: { type: string, enum: ["off", view, edit, "on"] }
+    Feature:
+      type: string
+      enum:
+        - ideas
+        - early
+        - start
+        - tickets
+        - cancel
+        - releases
+        - knowledge
+        - designs
+        - running
+        - pause
+        - code
+        - models
+        - skills
+        - instr
+        - tools
+        - costs
+        - settings
+        - people
+        - apps
+    DecisionKind:
+      type: string
+      enum:
+        - prd
+        - map
+        - screens
+        - split
+        - plan
+        - review
+        - test
+        - merge
+        - release
+        - budget
+        - access
+        - conflict
+        - stale
+        - questions
+        - idea
+        - bug
+        - app
+        - page
+        - file
+    Part: { type: string, enum: [backend, frontend, testing] }
+    TicketKind: { type: string, enum: [feature, bug, small_change] }
+    Horizon: { type: string, enum: [now, next, later] }
+    Effort: { type: string, enum: [low, medium, high] }
+    FlagKind: { type: string, enum: [paused, late, stuck, out_of_date] }
+    Flag:
+      type: object
+      properties:
+        kind: { "$ref": "#/components/schemas/FlagKind" }
+        reason: { type: string }
+        clearedBy:
+          type: object
+          properties:
+            { personId: { type: string }, decisionId: { type: string } }
+          description: The person or decision that clears the flag
+      required: [kind, reason, clearedBy]
+    Signature:
+      type: object
+      properties:
+        personId: { type: string }
+        role: { "$ref": "#/components/schemas/Role" }
+        standingInFor: { type: string }
+        at: { type: string, format: date-time }
+        note: { type: string }
+      required: [personId, role, at]
+    Stored:
+      type: object
+      properties:
+        id: { type: string }
+        revision:
+          type: integer
+          description: Goes up by one with each save. Not the version people see
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, revision, createdAt, updatedAt]
+    Organisation:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            name: { type: string }
+            shortName: { type: string }
+            ownerIds: { type: array, items: { type: string } }
+            timeZone: { type: string }
+            week: { type: string, description: The working week }
+            currency: { type: string }
+            storage: { type: string, enum: [local, team_server] }
+            logTime: { type: string, description: How long run logs are kept }
+            docsPlace: { type: string, description: Where documents are kept }
+          required:
+            - name
+            - shortName
+            - ownerIds
+            - timeZone
+            - week
+            - currency
+            - storage
+            - logTime
+            - docsPlace
+    Person:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            name: { type: string }
+            email: { type: string }
+            role: { "$ref": "#/components/schemas/Role" }
+            status: { type: string, enum: [active, invited, deactivated] }
+            appIds: { type: array, items: { type: string } }
+            standInUntil:
+              {
+                type: string,
+                pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                example: "2026-03-09",
+              }
+            settings:
+              {
+                type: object,
+                additionalProperties: true,
+                description: Personal settings,
+              }
+          required: [name, email, role, status, appIds]
+    App:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            name: { type: string }
+            key: { "$ref": "#/components/schemas/AppKey" }
+            codePlace: { type: string }
+            strategy: { type: string, description: Key of the strategy }
+            peopleIds: { type: array, items: { type: string } }
+            archived: { type: boolean }
+            decisionRules:
+              type: object
+              additionalProperties: true
+              description: Decision rules that differ for this app
+            limits:
+              {
+                type: object,
+                additionalProperties: true,
+                description: Limits of this app,
+              }
+            toolRules:
+              type: object
+              additionalProperties: true
+              description: Tool rules of this app
+          required: [name, key, strategy, peopleIds, archived]
+    Chat:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            personId: { type: string }
+            appId: { type: string }
+            title: { type: string }
+            private: { type: boolean }
+          required: [personId, title, private]
+    Message:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            chatId: { type: string }
+            personId:
+              {
+                type: string,
+                description: Left out when an agent wrote the message,
+              }
+            text: { type: string }
+          required: [chatId, text]
+    Idea:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            number: { "$ref": "#/components/schemas/IdeaNumber" }
+            appId: { type: string }
+            ownerId: { type: string }
+            title: { type: string }
+            problem: { type: string }
+            whoFor: { type: string, description: Who it is for }
+            horizon: { "$ref": "#/components/schemas/Horizon" }
+            goal: { type: string }
+            wantedByIds:
+              type: array
+              items: { type: string }
+              description: People who want this too
+            cost:
+              type: number
+              format: double
+              description: Left out for people who may not see costs
+            state: { "$ref": "#/components/schemas/IdeaState" }
+            flags:
+              { type: array, items: { "$ref": "#/components/schemas/Flag" } }
+          required: [number, appId, ownerId, title, wantedByIds, state, flags]
+    Requirements:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            ideaId: { type: string }
+            version: { type: integer }
+            state: { "$ref": "#/components/schemas/RequirementsState" }
+            sections:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                description: One of the seven sections
+            signOffPoints:
+              type: array
+              items:
+                type: object
+                properties:
+                  text: { type: string }
+                  signature: { "$ref": "#/components/schemas/Signature" }
+                required: [text]
+            comments:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: A comment,
+                }
+            suggestions:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: A suggested change,
+                }
+          required:
+            [
+              ideaId,
+              version,
+              state,
+              sections,
+              signOffPoints,
+              comments,
+              suggestions,
+            ]
+    Screen:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            ideaId: { type: string }
+            ticketId: { type: string }
+            flow: { type: string }
+            name: { type: string }
+            version: { type: integer }
+            state: { "$ref": "#/components/schemas/ScreenState" }
+            files:
+              type: object
+              properties:
+                main: { type: string }
+                empty: { type: string }
+                loading: { type: string }
+                error: { type: string }
+              description: One file for each state of the screen
+            signature: { "$ref": "#/components/schemas/Signature" }
+            comments:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: A comment,
+                }
+          required: [flow, name, version, state, files, comments]
+    Ticket:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            number: { "$ref": "#/components/schemas/TicketNumber" }
+            appId: { type: string }
+            ideaId: { type: string }
+            releaseId: { type: string }
+            ownerId: { type: string }
+            title: { type: string }
+            kind: { "$ref": "#/components/schemas/TicketKind" }
+            state: { "$ref": "#/components/schemas/TicketState" }
+            parts:
+              { type: array, items: { "$ref": "#/components/schemas/Part" } }
+            limit:
+              type: number
+              format: double
+              description: Left out for people who may not see costs
+            spend:
+              type: number
+              format: double
+              description: Left out for people who may not see costs
+            links: { type: array, items: { type: string } }
+            flags:
+              { type: array, items: { "$ref": "#/components/schemas/Flag" } }
+          required:
+            [number, appId, ownerId, title, kind, state, parts, links, flags]
+    Task:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            number: { "$ref": "#/components/schemas/TaskNumber" }
+            ticketId: { type: string }
+            part: { "$ref": "#/components/schemas/Part" }
+            files:
+              {
+                type: array,
+                items: { type: string },
+                description: Files the task may change,
+              }
+            dependsOnIds: { type: array, items: { type: string } }
+            agreements:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                description: An agreement the parts are built to
+            state: { "$ref": "#/components/schemas/TaskState" }
+            flags:
+              { type: array, items: { "$ref": "#/components/schemas/Flag" } }
+          required:
+            [
+              number,
+              ticketId,
+              part,
+              files,
+              dependsOnIds,
+              agreements,
+              state,
+              flags,
+            ]
+    Run:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            taskId:
+              type: string
+              description: Left out when the agent works on an idea
+            agentId: { type: string }
+            subAgent: { type: string, description: Key of the sub-agent }
+            personId: { type: string }
+            computer: { type: string }
+            provider: { type: string }
+            model: { type: string }
+            effort: { "$ref": "#/components/schemas/Effort" }
+            state: { "$ref": "#/components/schemas/RunState" }
+            checkpoints:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: A saved checkpoint,
+                }
+            cost:
+              type: number
+              format: double
+              description: Left out for people who may not see costs
+            setup:
+              type: object
+              additionalProperties: true
+              description: "Strategy, instructions and skills the run started with"
+          required:
+            - agentId
+            - personId
+            - computer
+            - provider
+            - model
+            - effort
+            - state
+            - checkpoints
+            - setup
+    Check:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            number: { "$ref": "#/components/schemas/CheckNumber" }
+            ticketId: { type: string }
+            text: { type: string }
+            source:
+              {
+                type: string,
+                description: Where in the requirements it comes from,
+              }
+            test: { type: string }
+            evidence: { type: string }
+            codeVersion: { type: string }
+            state: { "$ref": "#/components/schemas/CheckState" }
+          required: [number, ticketId, text, state]
+    Release:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            number: { "$ref": "#/components/schemas/ReleaseNumber" }
+            appId: { type: string }
+            name: { type: string }
+            date:
+              {
+                type: string,
+                pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                example: "2026-03-09",
+              }
+            ownerId: { type: string }
+            ticketIds:
+              {
+                type: array,
+                items: { type: string },
+                description: In merge order,
+              }
+            state: { "$ref": "#/components/schemas/ReleaseState" }
+            note: { type: string }
+            flags:
+              { type: array, items: { "$ref": "#/components/schemas/Flag" } }
+          required: [number, appId, name, ownerId, ticketIds, state, flags]
+    Decision:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            kind: { "$ref": "#/components/schemas/DecisionKind" }
+            appId: { type: string }
+            itemKind: { "$ref": "#/components/schemas/ObjectKind" }
+            itemId: { type: string }
+            question: { type: string }
+            reason: { type: string }
+            facts: { type: array, items: { type: string } }
+            notReadyBecause: { type: string }
+            mayDecide:
+              { type: array, items: { "$ref": "#/components/schemas/Role" } }
+            signatures:
+              {
+                type: array,
+                items: { "$ref": "#/components/schemas/Signature" },
+              }
+            answer: { type: string }
+            afterYes: { type: string, description: What happens after a yes }
+            afterNo: { type: string, description: What happens after a no }
+            state: { "$ref": "#/components/schemas/DecisionState" }
+          required:
+            - kind
+            - itemKind
+            - itemId
+            - question
+            - reason
+            - facts
+            - mayDecide
+            - signatures
+            - afterYes
+            - afterNo
+            - state
+    Page:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            folder: { type: string }
+            title: { type: string }
+            sections:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                description: A section of the page
+            ownerId: { type: string }
+            version: { type: integer }
+            state: { "$ref": "#/components/schemas/PageState" }
+            reviewDate:
+              {
+                type: string,
+                pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                example: "2026-03-09",
+              }
+            usedByAgentIds:
+              type: array
+              items: { type: string }
+              description: Agents that used the page
+            flags:
+              { type: array, items: { "$ref": "#/components/schemas/Flag" } }
+          required:
+            [
+              folder,
+              title,
+              sections,
+              ownerId,
+              version,
+              state,
+              usedByAgentIds,
+              flags,
+            ]
+    Skill:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            name: { type: string }
+            source: { type: string }
+            text: { type: string }
+            tests:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: A test of the skill,
+                }
+            versions:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: An earlier version,
+                }
+            agentIds: { type: array, items: { type: string } }
+            state: { "$ref": "#/components/schemas/SkillState" }
+          required: [name, source, text, tests, versions, agentIds, state]
+    Agent:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            key: { type: string }
+            name: { type: string }
+            group: { type: string }
+            setup:
+              type: object
+              additionalProperties: true
+              description: "Model, fallback, effort and tools"
+            instructions: { type: string }
+            subAgents:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: A sub-agent,
+                }
+            versions:
+              type: array
+              items:
+                {
+                  type: object,
+                  additionalProperties: true,
+                  description: An earlier version,
+                }
+            state: { "$ref": "#/components/schemas/AgentState" }
+          required:
+            [key, name, group, setup, instructions, subAgents, versions, state]
+    ActivityEntry:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            personId: { type: string }
+            action: { type: string }
+            itemKind: { "$ref": "#/components/schemas/ObjectKind" }
+            itemId: { type: string }
+            before: { type: string }
+            after: { type: string }
+            note: { type: string }
+            time: { type: string, format: date-time }
+            standingInForId: { type: string }
+          required: [personId, action, itemKind, itemId, time]
+    CostLine:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            runId: { type: string }
+            provider: { type: string }
+            model: { type: string }
+            tokens: { type: integer, format: int64 }
+            usd:
+              type: number
+              format: double
+              description: Left out for people who may not see costs
+            known: { type: boolean, description: Whether the cost is known }
+            appId: { type: string }
+            ticketId: { type: string }
+            personId: { type: string }
+            time: { type: string, format: date-time }
+          required:
+            [runId, provider, model, tokens, known, appId, personId, time]
+    StateChange:
+      type: object
+      properties:
+        to: { type: string, description: The new state }
+        revision: { type: integer }
+        note: { type: string }
+      required: [to, revision]
+    IdeaNew:
+      type: object
+      properties:
+        appId: { type: string }
+        title: { type: string }
+        problem: { type: string }
+        whoFor: { type: string }
+        horizon: { "$ref": "#/components/schemas/Horizon" }
+        goal: { type: string }
+      required: [appId, title]
+    TicketNew:
+      type: object
+      properties:
+        appId: { type: string }
+        ideaId: { type: string }
+        title: { type: string }
+        kind: { "$ref": "#/components/schemas/TicketKind" }
+      required: [appId, title, kind]
+    ReleaseNew:
+      type: object
+      properties:
+        appId: { type: string }
+        name: { type: string }
+        date:
+          {
+            type: string,
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+            example: "2026-03-09",
+          }
+      required: [appId, name]
+    IdeaChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        ownerId: { type: string }
+        title: { type: string }
+        problem: { type: string }
+        whoFor: { type: string }
+        horizon: { "$ref": "#/components/schemas/Horizon" }
+        goal: { type: string }
+      required: [revision]
+      additionalProperties: false
+    TicketChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        ownerId: { type: string }
+        releaseId:
+          type: string
+          description: An empty text takes the ticket out of its release
+        title: { type: string }
+        kind: { "$ref": "#/components/schemas/TicketKind" }
+      required: [revision]
+      additionalProperties: false
+    ReleaseChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        ownerId: { type: string }
+        name: { type: string }
+        date:
+          {
+            type: string,
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+            example: "2026-03-09",
+          }
+        note: { type: string }
+        ticketIds: { type: array, items: { type: string } }
+      required: [revision]
+      additionalProperties: false
+    TaskChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        files: { type: array, items: { type: string } }
+        dependsOnIds: { type: array, items: { type: string } }
+      required: [revision]
+      additionalProperties: false
+    ObjectKind:
+      type: string
+      enum:
+        - organisation
+        - person
+        - app
+        - chat
+        - message
+        - idea
+        - requirements
+        - screen
+        - ticket
+        - task
+        - run
+        - check
+        - release
+        - decision
+        - page
+        - skill
+        - agent
+        - activity_entry
+        - cost_line
+    Event:
+      type: object
+      properties:
+        number: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        change: { type: string, enum: [created, saved, state_changed, removed] }
+        object: { "$ref": "#/components/schemas/ObjectKind" }
+        id: { type: string }
+        revision: { type: integer }
+        personId: { type: string }
+      required: [number, at, change, object, id, revision]
+    EventList:
+      type: object
+      properties:
+        events: { type: array, items: { "$ref": "#/components/schemas/Event" } }
+        latest: { type: integer, format: int64 }
+      required: [events, latest]
+    ErrorCode:
+      type: string
+      enum:
+        [
+          not_signed_in,
+          not_allowed,
+          not_found,
+          invalid,
+          wrong_step,
+          conflict,
+          internal,
+        ]
+    Error:
+      type: object
+      properties:
+        {
+          code: { "$ref": "#/components/schemas/ErrorCode" },
+          message: { type: string },
+        }
+      required: [code, message]
+    Conflict:
+      type: object
+      properties:
+        code: { "$ref": "#/components/schemas/ErrorCode" }
+        message: { type: string }
+        sent:
+          {
+            type: object,
+            additionalProperties: true,
+            description: What was sent,
+          }
+        saved:
+          {
+            type: object,
+            additionalProperties: true,
+            description: What is saved now,
+          }
+      required: [code, message, sent, saved]
+    Health:
+      type: object
+      properties: { status: { type: string, enum: [ok] } }
+      required: [status]
+    GrantLevels:
+      type: object
+      properties:
+        admin: { "$ref": "#/components/schemas/Level" }
+        lead: { "$ref": "#/components/schemas/Level" }
+        product: { "$ref": "#/components/schemas/Level" }
+        design: { "$ref": "#/components/schemas/Level" }
+        developer: { "$ref": "#/components/schemas/Level" }
+        qa: { "$ref": "#/components/schemas/Level" }
+      required: [admin, lead, product, design, developer, qa]
+      additionalProperties: false
+    AccessFeature:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/Feature" }
+        name: { type: string }
+        group: { type: string }
+        levels: { type: array, items: { "$ref": "#/components/schemas/Level" } }
+        editMeans: { type: string }
+        needs: { "$ref": "#/components/schemas/Feature" }
+        default: { "$ref": "#/components/schemas/GrantLevels" }
+      required: [key, name, group, levels, default]
+      additionalProperties: false
+    AccessDefaults:
+      type: object
+      properties:
+        roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
+        features:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/AccessFeature" },
+          }
+      required: [roles, features]
+      additionalProperties: false
+    StrategyStageKey:
+      type: string
+      enum: [discovery, prd, ux, slicing, plan, build, review, testing, release]
+    DecisionRule: { type: string, enum: [one is enough, each role signs] }
+    DecisionDefault:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/DecisionKind" }
+        name: { type: string }
+        roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
+        rule: { "$ref": "#/components/schemas/DecisionRule" }
+        about: { type: string }
+        strategyStage: { "$ref": "#/components/schemas/StrategyStageKey" }
+      required: [key, name, roles, rule, about]
+      additionalProperties: false
+    DecisionDefaults:
+      type: object
+      properties:
+        decisions:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/DecisionDefault" },
+          }
+      required: [decisions]
+      additionalProperties: false
+    StageDepth: { type: string, enum: [full, light, "off"] }
+    DecidedBy: { type: string, enum: [person, risky, agent, none] }
+    StrategyStages:
+      type: object
+      properties:
+        discovery: { "$ref": "#/components/schemas/StageDepth" }
+        prd: { "$ref": "#/components/schemas/StageDepth" }
+        ux: { "$ref": "#/components/schemas/StageDepth" }
+        slicing: { "$ref": "#/components/schemas/StageDepth" }
+        plan: { "$ref": "#/components/schemas/StageDepth" }
+        build: { "$ref": "#/components/schemas/StageDepth" }
+        release: { "$ref": "#/components/schemas/StageDepth" }
+      required: [discovery, prd, ux, slicing, plan, build, release]
+      additionalProperties: false
+    StrategyDecidedBy:
+      type: object
+      properties:
+        discovery: { "$ref": "#/components/schemas/DecidedBy" }
+        prd: { "$ref": "#/components/schemas/DecidedBy" }
+        ux: { "$ref": "#/components/schemas/DecidedBy" }
+        slicing: { "$ref": "#/components/schemas/DecidedBy" }
+        plan: { "$ref": "#/components/schemas/DecidedBy" }
+        build: { "$ref": "#/components/schemas/DecidedBy" }
+        review: { "$ref": "#/components/schemas/DecidedBy" }
+        testing: { "$ref": "#/components/schemas/DecidedBy" }
+        release: { "$ref": "#/components/schemas/DecidedBy" }
+      additionalProperties: false
+    StrategyStage:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/StrategyStageKey" }
+        name: { type: string }
+        agents: { type: array, items: { type: string } }
+        lightMeans: { type: string }
+      required: [key, name, agents, lightMeans]
+      additionalProperties: false
+    Strategy:
+      type: object
+      properties:
+        name: { type: string }
+        custom: { type: boolean }
+        for: { type: string }
+        about: { type: string }
+        stages: { "$ref": "#/components/schemas/StrategyStages" }
+        decidedBy: { "$ref": "#/components/schemas/StrategyDecidedBy" }
+        agentsOff: { type: array, items: { type: string } }
+        review: { type: string, enum: [full, one, self, none] }
+        testing: { type: string, enum: [all, critical, smoke, none] }
+        lands: { type: string, enum: [main, proto, throw] }
+        models: { type: string, enum: [quality, balanced, cost] }
+        ticketBudgetUSD: { type: number, format: double }
+        tasksAtOnce: { type: integer }
+      required:
+        - name
+        - custom
+        - for
+        - about
+        - stages
+        - decidedBy
+        - agentsOff
+        - review
+        - testing
+        - lands
+        - models
+        - ticketBudgetUSD
+        - tasksAtOnce
+      additionalProperties: false
+    StrategyDefaults:
+      type: object
+      properties:
+        stages:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/StrategyStage" },
+          }
+        decidedByValues:
+          type: object
+          properties:
+            person: { type: string }
+            risky: { type: string }
+            agent: { type: string }
+            none: { type: string }
+          required: [person, risky, agent, none]
+          additionalProperties: false
+        strategies:
+          type: object
+          additionalProperties: { "$ref": "#/components/schemas/Strategy" }
+      required: [stages, decidedByValues, strategies]
+      additionalProperties: false
+    AgentModel:
+      type: object
+      properties: { provider: { type: string }, model: { type: string } }
+      required: [provider, model]
+      additionalProperties: false
+    AgentGroup:
+      type: object
+      properties: { key: { type: string }, name: { type: string } }
+      required: [key, name]
+      additionalProperties: false
+    SubAgentDefault:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        does: { type: string }
+        model:
+          {
+            type: string,
+            nullable: true,
+            description: Empty means the model of the lead,
+          }
+      required: [key, name, does, model]
+      additionalProperties: false
+    AgentDefault:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        group: { type: string }
+        does: { type: string }
+        model: { type: string }
+        fallback: { type: string }
+        effort: { "$ref": "#/components/schemas/Effort" }
+        skills: { type: array, items: { type: string } }
+        subAgents:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/SubAgentDefault" },
+          }
+      required:
+        [key, name, group, does, model, fallback, effort, skills, subAgents]
+      additionalProperties: false
+    SkillDefault:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        about: { type: string }
+        source: { type: string, enum: [Organisation, Project repo] }
+        alwaysFor: { type: array, items: { type: string } }
+      required: [key, name, about, source, alwaysFor]
+      additionalProperties: false
+    ToolDefault:
+      type: object
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [CLI, MCP] }
+        about: { type: string }
+        everyAgent: { type: boolean }
+        agents: { type: array, items: { type: string } }
+        default: { type: string, enum: [always on, "on"] }
+      required: [name, kind, about, everyAgent, agents, default]
+      additionalProperties: false
+    PermissionKey: { type: string, enum: [read, write, run, net, secrets] }
+    Permission:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/PermissionKey" }
+        name: { type: string }
+        about: { type: string }
+      required: [key, name, about]
+      additionalProperties: false
+    PermissionAnswer: { type: string, enum: [allow, ask, never] }
+    AgentPermissions:
+      type: object
+      properties:
+        read: { "$ref": "#/components/schemas/PermissionAnswer" }
+        write: { "$ref": "#/components/schemas/PermissionAnswer" }
+        run: { "$ref": "#/components/schemas/PermissionAnswer" }
+        net: { "$ref": "#/components/schemas/PermissionAnswer" }
+        secrets: { "$ref": "#/components/schemas/PermissionAnswer" }
+      additionalProperties: false
+    AgentDefaults:
+      type: object
+      properties:
+        models:
+          type: object
+          additionalProperties: { "$ref": "#/components/schemas/AgentModel" }
+        groups:
+          { type: array, items: { "$ref": "#/components/schemas/AgentGroup" } }
+        agents:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/AgentDefault" },
+          }
+        skills:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/SkillDefault" },
+          }
+        tools:
+          { type: array, items: { "$ref": "#/components/schemas/ToolDefault" } }
+        permissions:
+          { type: array, items: { "$ref": "#/components/schemas/Permission" } }
+        permissionDefaults:
+          type: object
+          additionalProperties:
+            { "$ref": "#/components/schemas/AgentPermissions" }
+      required:
+        [models, groups, agents, skills, tools, permissions, permissionDefaults]
+      additionalProperties: false
+    InternetAccess: { type: string, enum: [none, registry, any] }
+    ToolDefaults:
+      type: object
+      properties:
+        alwaysOn: { type: array, items: { type: string } }
+        internet:
+          type: object
+          properties:
+            values:
+              type: object
+              properties:
+                none: { type: string }
+                registry: { type: string }
+                any: { type: string }
+              required: [none, registry, any]
+              additionalProperties: false
+            default: { "$ref": "#/components/schemas/InternetAccess" }
+          required: [values, default]
+          additionalProperties: false
+        protectedFiles: { type: array, items: { type: string } }
+        commands:
+          type: object
+          properties:
+            order: { type: string }
+            run: { type: array, items: { type: string } }
+            ask: { type: array, items: { type: string } }
+            never: { type: array, items: { type: string } }
+          required: [order, run, ask, never]
+          additionalProperties: false
+      required: [alwaysOn, internet, protectedFiles, commands]
+      additionalProperties: false
+    NotificationKey:
+      type: string
+      enum: [decision, blocked, done, mention, usage, signin, weekly]
+    NotificationEvent:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/NotificationKey" }
+        name: { type: string }
+        about: { type: string }
+        inbox: { type: boolean }
+        desktop: { type: boolean }
+        email: { type: boolean }
+      required: [key, name, about, inbox, desktop, email]
+      additionalProperties: false
+    NotificationDefaults:
+      type: object
+      properties:
+        events:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/NotificationEvent" },
+          }
+      required: [events]
+      additionalProperties: false

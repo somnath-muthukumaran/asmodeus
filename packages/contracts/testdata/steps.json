@@ -1,0 +1,472 @@
+[
+  {
+    "object": "idea",
+    "to": "draft"
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "declined"
+  },
+  {
+    "object": "idea",
+    "to": "done",
+    "error": "An idea cannot start as “Done”. Allowed: Draft, New, Discovery."
+  },
+  {
+    "object": "idea",
+    "from": "draft",
+    "to": "done",
+    "error": "An idea cannot go from “Draft” to “Done”. Allowed: New, Discovery."
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "new",
+    "error": "An idea is already “New”."
+  },
+  {
+    "object": "idea",
+    "from": "cancelled",
+    "to": "screens",
+    "previous": "screens"
+  },
+  {
+    "object": "idea",
+    "from": "archived",
+    "to": "done",
+    "previous": "done"
+  },
+  {
+    "object": "idea",
+    "from": "cancelled",
+    "to": "new",
+    "previous": "screens",
+    "error": "An idea cannot go from “Cancelled” to “New”. Allowed: Screens."
+  },
+  {
+    "object": "idea",
+    "from": "cancelled",
+    "to": "screens",
+    "error": "Nothing follows “Cancelled”."
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "requirements",
+    "skipped": ["discovery"]
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "discovery",
+    "skipped": ["discovery"],
+    "error": "“Discovery” is switched off for this idea."
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "in_build",
+    "skipped": ["discovery", "requirements", "screen_map", "screens", "split"]
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "screens",
+    "skipped": ["discovery"],
+    "error": "An idea cannot go from “New” to “Screens”. Allowed: Requirements, Declined."
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "cancelled",
+    "skipped": ["discovery"],
+    "error": "An idea cannot go from “New” to “Cancelled”. Allowed: Requirements, Declined."
+  },
+  {
+    "object": "idea",
+    "from": "requirements",
+    "to": "cancelled",
+    "skipped": ["discovery", "screen_map"]
+  },
+  {
+    "object": "idea",
+    "to": "discovery",
+    "skipped": ["discovery"],
+    "error": "“Discovery” is switched off for this idea."
+  },
+  {
+    "object": "idea",
+    "to": "done",
+    "skipped": ["discovery"],
+    "error": "An idea cannot start as “Done”. Allowed: Draft, New."
+  },
+  {
+    "object": "idea",
+    "from": "new",
+    "to": "discovery",
+    "skipped": ["declined"],
+    "error": "“Declined” cannot be switched off."
+  },
+  {
+    "object": "requirements",
+    "to": "writing"
+  },
+  {
+    "object": "requirements",
+    "from": "in_review",
+    "to": "signed"
+  },
+  {
+    "object": "requirements",
+    "to": "signed",
+    "error": "A requirements version cannot start as “Signed”. Allowed: Being written."
+  },
+  {
+    "object": "requirements",
+    "from": "signed",
+    "to": "writing",
+    "error": "Nothing follows “Signed”."
+  },
+  {
+    "object": "requirements",
+    "from": "writing",
+    "to": "signed",
+    "error": "A requirements version cannot go from “Being written” to “Signed”. Allowed: In review."
+  },
+  {
+    "object": "screen",
+    "to": "no_file"
+  },
+  {
+    "object": "screen",
+    "from": "changes_asked",
+    "to": "drawing"
+  },
+  {
+    "object": "screen",
+    "from": "signed",
+    "to": "drawing",
+    "error": "Nothing follows “Signed”."
+  },
+  {
+    "object": "screen",
+    "from": "drawing",
+    "to": "signed",
+    "error": "A screen cannot go from “Drawing” to “Signed”. Allowed: In review."
+  },
+  {
+    "object": "ticket",
+    "to": "ready_for_plan"
+  },
+  {
+    "object": "ticket",
+    "from": "in_test",
+    "to": "in_dev"
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "released",
+    "error": "A ticket cannot go from “In dev” to “Released”. Allowed: In review, Cancelled."
+  },
+  {
+    "object": "ticket",
+    "to": "released",
+    "error": "A ticket cannot start as “Released”. Allowed: Waiting for screens, Ready for plan."
+  },
+  {
+    "object": "ticket",
+    "from": "released",
+    "to": "cancelled",
+    "error": "Nothing follows “Released”."
+  },
+  {
+    "object": "ticket",
+    "from": "cancelled",
+    "to": "in_dev",
+    "previous": "in_dev"
+  },
+  {
+    "object": "ticket",
+    "from": "cancelled",
+    "to": "in_test",
+    "previous": "in_dev",
+    "error": "A ticket cannot go from “Cancelled” to “In test”. Allowed: In dev."
+  },
+  {
+    "object": "ticket",
+    "from": "cancelled",
+    "to": "released",
+    "previous": "released",
+    "error": "Nothing follows “Cancelled”."
+  },
+  {
+    "object": "ticket",
+    "from": "ready_for_plan",
+    "to": "in_dev",
+    "skipped": ["dev_plan"]
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "ready_to_release",
+    "skipped": ["in_review", "in_test"]
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "in_test",
+    "skipped": ["in_review"]
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "in_review",
+    "skipped": ["in_review"],
+    "error": "“In review” is switched off for this ticket."
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "released",
+    "skipped": ["in_review", "in_test"],
+    "error": "A ticket cannot go from “In dev” to “Released”. Allowed: Ready to release, Cancelled."
+  },
+  {
+    "object": "ticket",
+    "from": "ready_for_plan",
+    "to": "in_dev",
+    "error": "A ticket cannot go from “Ready for plan” to “In dev”. Allowed: Dev plan, Cancelled."
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "in_review",
+    "skipped": ["in_dev"],
+    "error": "“In dev” cannot be switched off."
+  },
+  {
+    "object": "task",
+    "to": "not_started"
+  },
+  {
+    "object": "task",
+    "from": "done",
+    "to": "working"
+  },
+  {
+    "object": "task",
+    "from": "not_started",
+    "to": "done",
+    "error": "A task cannot go from “Not started” to “Done”. Allowed: Working, Stopped."
+  },
+  {
+    "object": "task",
+    "to": "working",
+    "error": "A task cannot start as “Working”. Allowed: Not started."
+  },
+  {
+    "object": "run",
+    "to": "waiting_to_start"
+  },
+  {
+    "object": "run",
+    "from": "with_person",
+    "to": "finished"
+  },
+  {
+    "object": "run",
+    "from": "finished",
+    "to": "working",
+    "error": "Nothing follows “Finished”."
+  },
+  {
+    "object": "run",
+    "from": "waiting_to_start",
+    "to": "finished",
+    "error": "A run cannot go from “Waiting to start” to “Finished”. Allowed: Working, Stopped."
+  },
+  {
+    "object": "check",
+    "from": "not_written",
+    "to": "written"
+  },
+  {
+    "object": "check",
+    "from": "passed",
+    "to": "written"
+  },
+  {
+    "object": "check",
+    "from": "passed_by_hand",
+    "to": "failing",
+    "previous": "failing"
+  },
+  {
+    "object": "check",
+    "from": "not_written",
+    "to": "passed",
+    "error": "A check cannot go from “Not written” to “Passed”. Allowed: Written, Passed by hand."
+  },
+  {
+    "object": "check",
+    "to": "passed",
+    "error": "A check cannot start as “Passed”. Allowed: Not written."
+  },
+  {
+    "object": "check",
+    "from": "passed_by_hand",
+    "to": "passed",
+    "error": "A check cannot go from “Passed by hand” to “Passed”. Allowed: Written."
+  },
+  {
+    "object": "release",
+    "to": "planned"
+  },
+  {
+    "object": "release",
+    "from": "cancelled",
+    "to": "planned"
+  },
+  {
+    "object": "release",
+    "from": "planned",
+    "to": "released",
+    "error": "A release cannot go from “Planned” to “Released”. Allowed: Merging, Cancelled."
+  },
+  {
+    "object": "release",
+    "from": "released",
+    "to": "planned",
+    "error": "Nothing follows “Released”."
+  },
+  {
+    "object": "decision",
+    "from": "waiting",
+    "to": "signed_by_one"
+  },
+  {
+    "object": "decision",
+    "from": "taken_back",
+    "to": "waiting"
+  },
+  {
+    "object": "decision",
+    "from": "done",
+    "to": "waiting",
+    "error": "A decision cannot go from “Done” to “Waiting”. Allowed: Taken back."
+  },
+  {
+    "object": "decision",
+    "to": "done",
+    "error": "A decision cannot start as “Done”. Allowed: Waiting."
+  },
+  {
+    "object": "page",
+    "to": "imported"
+  },
+  {
+    "object": "page",
+    "from": "archived",
+    "to": "current",
+    "previous": "current"
+  },
+  {
+    "object": "page",
+    "from": "draft",
+    "to": "current",
+    "error": "A page cannot go from “Draft” to “Current”. Allowed: In review, Fixed."
+  },
+  {
+    "object": "page",
+    "from": "archived",
+    "to": "draft",
+    "previous": "draft",
+    "error": "Nothing follows “Archived”."
+  },
+  {
+    "object": "skill",
+    "from": "waiting_second_person",
+    "to": "in_use"
+  },
+  {
+    "object": "skill",
+    "to": "in_use"
+  },
+  {
+    "object": "skill",
+    "from": "off",
+    "to": "draft",
+    "error": "A skill cannot go from “Off” to “Draft”. Allowed: In use."
+  },
+  {
+    "object": "skill",
+    "to": "off",
+    "error": "A skill cannot start as “Off”. Allowed: Draft, In use."
+  },
+  {
+    "object": "agent",
+    "from": "draft",
+    "to": "in_use"
+  },
+  {
+    "object": "agent",
+    "from": "routing_off",
+    "to": "in_use"
+  },
+  {
+    "object": "agent",
+    "from": "draft",
+    "to": "routing_off",
+    "error": "An agent cannot go from “Draft” to “Routing off”. Allowed: In use."
+  },
+  {
+    "object": "agent",
+    "from": "in_use",
+    "to": "in_use",
+    "error": "An agent is already “In use”."
+  },
+  {
+    "object": "sprint",
+    "to": "draft",
+    "error": "Unknown object “sprint”."
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "shipped",
+    "error": "Unknown state “shipped” of a ticket."
+  },
+  {
+    "object": "idea",
+    "from": "shipped",
+    "to": "new",
+    "error": "Unknown state “shipped” of an idea."
+  },
+  {
+    "object": "ticket",
+    "from": "cancelled",
+    "to": "in_dev",
+    "previous": "shipped",
+    "error": "Unknown state “shipped” of a ticket."
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "in_review",
+    "skipped": ["shipped"],
+    "error": "Unknown state “shipped” of a ticket."
+  },
+  {
+    "object": "ticket",
+    "from": "in_dev",
+    "to": "toString",
+    "error": "Unknown state “toString” of a ticket."
+  },
+  {
+    "object": "constructor",
+    "to": "draft",
+    "error": "Unknown object “constructor”."
+  }
+]

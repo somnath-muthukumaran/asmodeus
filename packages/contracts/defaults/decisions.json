@@ -1,0 +1,146 @@
+{
+  "decisions": [
+    {
+      "key": "prd",
+      "name": "Requirements",
+      "roles": ["product"],
+      "rule": "one is enough",
+      "about": "What to build",
+      "strategyStage": "prd"
+    },
+    {
+      "key": "map",
+      "name": "Screen map",
+      "roles": ["design"],
+      "rule": "one is enough",
+      "about": "New pages and menu changes",
+      "strategyStage": "ux"
+    },
+    {
+      "key": "screens",
+      "name": "Screens",
+      "roles": ["design"],
+      "rule": "one is enough",
+      "about": "How it looks, before it is built",
+      "strategyStage": "ux"
+    },
+    {
+      "key": "split",
+      "name": "Split into tickets",
+      "roles": ["product", "lead"],
+      "rule": "each role signs",
+      "about": "Which tickets are made from an idea",
+      "strategyStage": "slicing"
+    },
+    {
+      "key": "plan",
+      "name": "Dev plan",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "The tasks, before agents start",
+      "strategyStage": "plan"
+    },
+    {
+      "key": "review",
+      "name": "Code review",
+      "roles": ["developer"],
+      "rule": "one is enough",
+      "about": "Never the person who wrote it. If nobody else has the role, it goes to the Lead",
+      "strategyStage": "review"
+    },
+    {
+      "key": "test",
+      "name": "Test pass",
+      "roles": ["qa"],
+      "rule": "one is enough",
+      "about": "The proof for every check",
+      "strategyStage": "testing"
+    },
+    {
+      "key": "merge",
+      "name": "Merge to main",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "Code goes into the main version",
+      "strategyStage": "release"
+    },
+    {
+      "key": "release",
+      "name": "Release",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "The work is ready to go live",
+      "strategyStage": "release"
+    },
+    {
+      "key": "budget",
+      "name": "Budget reached",
+      "roles": ["owner", "admin"],
+      "rule": "one is enough",
+      "about": "The agents stopped at the limit"
+    },
+    {
+      "key": "access",
+      "name": "Access outside the project",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "An agent wants to read another project"
+    },
+    {
+      "key": "conflict",
+      "name": "Two changes collide",
+      "roles": ["developer", "lead"],
+      "rule": "one is enough",
+      "about": "Two tasks changed the same thing"
+    },
+    {
+      "key": "stale",
+      "name": "Out of date work",
+      "roles": ["developer", "lead"],
+      "rule": "one is enough",
+      "about": "The requirements changed after the work"
+    },
+    {
+      "key": "questions",
+      "name": "Questions from an agent",
+      "roles": ["product"],
+      "rule": "one is enough",
+      "about": "The agent cannot go on without an answer"
+    },
+    {
+      "key": "idea",
+      "name": "New ideas",
+      "roles": ["product"],
+      "rule": "one is enough",
+      "about": "Suggested by someone who may not start discovery"
+    },
+    {
+      "key": "bug",
+      "name": "New bugs and small changes",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "Whether an agent plans it now"
+    },
+    {
+      "key": "app",
+      "name": "Requests for an app",
+      "roles": ["owner", "admin"],
+      "rule": "one is enough",
+      "about": "Asked by someone who may not create apps"
+    },
+    {
+      "key": "page",
+      "name": "Changes to a page",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "The owner of the page can always decide too. Nobody reads their own change"
+    },
+    {
+      "key": "file",
+      "name": "Changes to a protected file",
+      "roles": ["lead"],
+      "rule": "one is enough",
+      "about": "Migrations, secrets, pipelines and other files in the protected list."
+    }
+  ]
+}

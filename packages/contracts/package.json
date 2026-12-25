@@ -6,9 +6,18 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "lint": "tsc"
+    "generate": "node generate.mjs",
+    "test": "vitest run && go test ./...",
+    "lint": "tsc && test -z \"$(gofmt -l . | tee /dev/stderr)\" && go vet ./... && node generate.mjs --check",
+    "format": "gofmt -w ."
   },
   "devDependencies": {
-    "typescript": "catalog:"
+    "@types/node": "catalog:",
+    "ajv": "catalog:",
+    "openapi-typescript": "catalog:",
+    "typescript": "catalog:",
+    "typescript5": "catalog:",
+    "vitest": "catalog:",
+    "yaml": "catalog:"
   }
 }

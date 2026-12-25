@@ -1,0 +1,60 @@
+{
+  "events": [
+    {
+      "key": "decision",
+      "name": "A decision waits for you",
+      "about": "Sign-offs and questions from agents",
+      "inbox": true,
+      "desktop": true,
+      "email": true
+    },
+    {
+      "key": "blocked",
+      "name": "A task you own is blocked",
+      "about": "It needs a person to carry on",
+      "inbox": true,
+      "desktop": true,
+      "email": true
+    },
+    {
+      "key": "done",
+      "name": "A run you started finishes",
+      "about": "With its result and what it cost",
+      "inbox": false,
+      "desktop": true,
+      "email": false
+    },
+    {
+      "key": "mention",
+      "name": "Someone mentions you",
+      "about": "In a conversation or a comment",
+      "inbox": false,
+      "desktop": true,
+      "email": true
+    },
+    {
+      "key": "usage",
+      "name": "A usage window nears its limit",
+      "about": "At the warning set in Providers",
+      "inbox": false,
+      "desktop": true,
+      "email": false
+    },
+    {
+      "key": "signin",
+      "name": "A provider sign-in expires",
+      "about": "With Sign in, so agents stop handing off",
+      "inbox": false,
+      "desktop": true,
+      "email": true
+    },
+    {
+      "key": "weekly",
+      "name": "The weekly summary",
+      "about": "What shipped, what waits, what it cost",
+      "inbox": false,
+      "desktop": false,
+      "email": true
+    }
+  ]
+}

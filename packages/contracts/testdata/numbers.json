@@ -1,0 +1,32 @@
+{
+  "AppKey": {
+    "good": ["PAY", "AB", "WXYZ", "IDE"],
+    "bad": ["IDEA", "P", "ABCDE", "pay", "PA1", "", " PAY"]
+  },
+  "IdeaNumber": {
+    "good": ["IDEA-1", "IDEA-7", "IDEA-120"],
+    "bad": ["IDEA-0", "IDEA-07", "idea-7", "IDEA7", "PAY-7"]
+  },
+  "TicketNumber": {
+    "good": ["PAY-1", "PAY-131", "IDE-4"],
+    "bad": ["IDEA-7", "PAY-0", "PAY-007", "P-1", "PAY131", "PAY-R4"]
+  },
+  "ReleaseNumber": {
+    "good": ["PAY-R1", "PAY-R4", "PAY-R12"],
+    "bad": ["IDEA-R4", "PAY-R0", "PAY-4", "PAY-r4"]
+  },
+  "TaskNumber": {
+    "good": ["PAY-131-BE.T3", "PAY-1-FE.T1", "PAY-12-QA.T10"],
+    "bad": [
+      "IDEA-1-BE.T1",
+      "PAY-131-BE.T0",
+      "PAY-131-XX.T1",
+      "PAY-131.T3",
+      "PAY-0-BE.T1"
+    ]
+  },
+  "CheckNumber": {
+    "good": ["AC1", "AC3", "AC40"],
+    "bad": ["AC0", "AC03", "ac3", "AC-3", "AC"]
+  }
+}

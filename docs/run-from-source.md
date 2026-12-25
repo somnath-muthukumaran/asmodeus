@@ -70,10 +70,10 @@ Run them in the project folder.
 
 ## Where the versions are set
 
-| What                | File                                |
-| ------------------- | ----------------------------------- |
-| pnpm and Node.js    | `package.json`                      |
-| JavaScript packages | `pnpm-workspace.yaml`               |
-| Go                  | `apps/server/go.mod`                |
-| Rust                | `rust-toolchain.toml`               |
-| Rust packages       | `apps/desktop/src-tauri/Cargo.toml` |
+| What                | File                                               |
+| ------------------- | -------------------------------------------------- |
+| pnpm and Node.js    | `package.json`                                     |
+| JavaScript packages | `pnpm-workspace.yaml`                              |
+| Go                  | `go.mod` in `apps/server` and `packages/contracts` |
+| Rust                | `rust-toolchain.toml`                              |
+| Rust packages       | `apps/desktop/src-tauri/Cargo.toml`                |

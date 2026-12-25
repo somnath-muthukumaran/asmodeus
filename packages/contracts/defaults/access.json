@@ -1,0 +1,289 @@
+{
+  "roles": ["owner", "admin", "lead", "product", "design", "developer", "qa"],
+  "features": [
+    {
+      "key": "ideas",
+      "name": "Ideas",
+      "group": "Work",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Change ideas of other people",
+      "default": {
+        "admin": "view",
+        "lead": "edit",
+        "product": "edit",
+        "design": "edit",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "early",
+      "name": "Ideas before they are split into tickets",
+      "group": "Work",
+      "levels": ["off", "view"],
+      "needs": "ideas",
+      "default": {
+        "admin": "view",
+        "lead": "view",
+        "product": "view",
+        "design": "view",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "start",
+      "name": "Start an idea",
+      "group": "Work",
+      "levels": ["off", "on"],
+      "needs": "ideas",
+      "default": {
+        "admin": "off",
+        "lead": "on",
+        "product": "on",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "tickets",
+      "name": "Tickets",
+      "group": "Work",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Hand over tickets that others own",
+      "default": {
+        "admin": "view",
+        "lead": "edit",
+        "product": "view",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "cancel",
+      "name": "Cancel an idea or a ticket",
+      "group": "Work",
+      "levels": ["off", "on"],
+      "needs": "tickets",
+      "default": {
+        "admin": "off",
+        "lead": "on",
+        "product": "on",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "releases",
+      "name": "Releases",
+      "group": "Work",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Plan releases and move tickets",
+      "needs": "tickets",
+      "default": {
+        "admin": "view",
+        "lead": "edit",
+        "product": "edit",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "knowledge",
+      "name": "Knowledge",
+      "group": "Work",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Change pages of other people",
+      "default": {
+        "admin": "edit",
+        "lead": "edit",
+        "product": "view",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "designs",
+      "name": "Designs",
+      "group": "Work",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Change screens; View can comment",
+      "default": {
+        "admin": "view",
+        "lead": "edit",
+        "product": "edit",
+        "design": "edit",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "running",
+      "name": "Running agents",
+      "group": "Agents",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Stop or steer agents of other people",
+      "default": {
+        "admin": "view",
+        "lead": "edit",
+        "product": "view",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "pause",
+      "name": "Pause all agents",
+      "group": "Agents",
+      "levels": ["off", "on"],
+      "needs": "running",
+      "default": {
+        "admin": "on",
+        "lead": "on",
+        "product": "off",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "code",
+      "name": "Take over code from an agent",
+      "group": "Agents",
+      "levels": ["off", "on"],
+      "needs": "running",
+      "default": {
+        "admin": "off",
+        "lead": "on",
+        "product": "off",
+        "design": "off",
+        "developer": "on",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "models",
+      "name": "Model routing",
+      "group": "Agents",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Choose the model and effort of each agent",
+      "default": {
+        "admin": "edit",
+        "lead": "edit",
+        "product": "edit",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "skills",
+      "name": "Skills",
+      "group": "Agents",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Add and change skills",
+      "default": {
+        "admin": "edit",
+        "lead": "edit",
+        "product": "edit",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "instr",
+      "name": "Agent instructions",
+      "group": "Agents",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Change what an agent is told",
+      "default": {
+        "admin": "edit",
+        "lead": "edit",
+        "product": "view",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "tools",
+      "name": "Agent tools",
+      "group": "Agents",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Change what an agent may write, run or reach",
+      "default": {
+        "admin": "edit",
+        "lead": "edit",
+        "product": "view",
+        "design": "view",
+        "developer": "view",
+        "qa": "view"
+      }
+    },
+    {
+      "key": "costs",
+      "name": "Costs in money",
+      "group": "Money and settings",
+      "levels": ["off", "view"],
+      "default": {
+        "admin": "view",
+        "lead": "view",
+        "product": "off",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "settings",
+      "name": "Settings",
+      "group": "Money and settings",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Strategies, providers, apps and limits",
+      "default": {
+        "admin": "edit",
+        "lead": "off",
+        "product": "off",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "people",
+      "name": "People and permissions",
+      "group": "Money and settings",
+      "levels": ["off", "view", "edit"],
+      "editMeans": "Invite, change roles and this table",
+      "default": {
+        "admin": "edit",
+        "lead": "off",
+        "product": "off",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    },
+    {
+      "key": "apps",
+      "name": "Create an app",
+      "group": "Money and settings",
+      "levels": ["off", "on"],
+      "default": {
+        "admin": "on",
+        "lead": "off",
+        "product": "off",
+        "design": "off",
+        "developer": "off",
+        "qa": "off"
+      }
+    }
+  ]
+}

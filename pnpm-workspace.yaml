@@ -14,9 +14,19 @@ catalog:
   "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
   "@vitejs/plugin-react": 6.4.0
+  ajv: 8.20.0
+  openapi-typescript: 7.13.0
   react: 19.3.1
   react-dom: 19.3.1
   turbo: 2.11.17
   typescript: 7.1.2
+  # openapi-typescript needs the TypeScript 5 API; the repository compiles with 7.
+  typescript5: npm:typescript@5.9.3
   vite: 8.4.6
   vitest: 5.1.2
+  yaml: 2.9.1
+
+# generate.mjs hands openapi-typescript its own TypeScript 5, so its peer warning does not apply.
+peerDependencyRules:
+  allowedVersions:
+    openapi-typescript>typescript: "7"

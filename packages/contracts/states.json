@@ -1,0 +1,404 @@
+{
+  "idea": {
+    "start": ["draft", "new", "discovery"],
+    "states": {
+      "draft": {
+        "name": "Draft",
+        "next": ["new", "discovery"]
+      },
+      "new": {
+        "name": "New",
+        "next": ["discovery", "declined"]
+      },
+      "discovery": {
+        "name": "Discovery",
+        "next": ["requirements", "cancelled", "archived"],
+        "optional": true
+      },
+      "requirements": {
+        "name": "Requirements",
+        "next": ["screen_map", "discovery", "cancelled", "archived"],
+        "optional": true
+      },
+      "screen_map": {
+        "name": "Screen map",
+        "next": [
+          "screens",
+          "discovery",
+          "requirements",
+          "cancelled",
+          "archived"
+        ],
+        "optional": true
+      },
+      "screens": {
+        "name": "Screens",
+        "next": [
+          "split",
+          "discovery",
+          "requirements",
+          "screen_map",
+          "cancelled",
+          "archived"
+        ],
+        "optional": true
+      },
+      "split": {
+        "name": "Split into tickets",
+        "next": [
+          "in_build",
+          "discovery",
+          "requirements",
+          "screen_map",
+          "screens",
+          "cancelled",
+          "archived"
+        ],
+        "optional": true
+      },
+      "in_build": {
+        "name": "In build",
+        "next": ["done", "cancelled", "archived"]
+      },
+      "done": {
+        "name": "Done",
+        "next": ["archived"]
+      },
+      "declined": {
+        "name": "Declined",
+        "next": ["new"]
+      },
+      "cancelled": {
+        "name": "Cancelled",
+        "next": [],
+        "returns": true
+      },
+      "archived": {
+        "name": "Archived",
+        "next": [],
+        "returns": true
+      }
+    }
+  },
+  "requirements": {
+    "start": ["writing"],
+    "states": {
+      "writing": {
+        "name": "Being written",
+        "next": ["in_review"]
+      },
+      "in_review": {
+        "name": "In review",
+        "next": ["signed", "writing"]
+      },
+      "signed": {
+        "name": "Signed",
+        "next": []
+      }
+    }
+  },
+  "screen": {
+    "start": ["no_file", "drawing"],
+    "states": {
+      "no_file": {
+        "name": "No file",
+        "next": ["drawing"]
+      },
+      "drawing": {
+        "name": "Drawing",
+        "next": ["in_review"]
+      },
+      "in_review": {
+        "name": "In review",
+        "next": ["signed", "changes_asked"]
+      },
+      "changes_asked": {
+        "name": "Changes asked",
+        "next": ["drawing"]
+      },
+      "signed": {
+        "name": "Signed",
+        "next": []
+      }
+    }
+  },
+  "ticket": {
+    "start": ["waiting_for_screens", "ready_for_plan"],
+    "states": {
+      "waiting_for_screens": {
+        "name": "Waiting for screens",
+        "next": ["ready_for_plan", "cancelled"]
+      },
+      "ready_for_plan": {
+        "name": "Ready for plan",
+        "next": ["dev_plan", "cancelled"]
+      },
+      "dev_plan": {
+        "name": "Dev plan",
+        "next": ["in_dev", "cancelled"],
+        "optional": true
+      },
+      "in_dev": {
+        "name": "In dev",
+        "next": ["in_review", "cancelled"]
+      },
+      "in_review": {
+        "name": "In review",
+        "next": ["in_test", "in_dev", "cancelled"],
+        "optional": true
+      },
+      "in_test": {
+        "name": "In test",
+        "next": ["ready_to_release", "in_dev", "in_review", "cancelled"],
+        "optional": true
+      },
+      "ready_to_release": {
+        "name": "Ready to release",
+        "next": ["released", "cancelled"]
+      },
+      "released": {
+        "name": "Released",
+        "next": []
+      },
+      "cancelled": {
+        "name": "Cancelled",
+        "next": [],
+        "returns": true
+      }
+    }
+  },
+  "task": {
+    "start": ["not_started"],
+    "states": {
+      "not_started": {
+        "name": "Not started",
+        "next": ["working", "stopped"]
+      },
+      "working": {
+        "name": "Working",
+        "next": ["done", "stuck", "waiting", "stopped"]
+      },
+      "stuck": {
+        "name": "Stuck",
+        "next": ["working", "stopped"]
+      },
+      "waiting": {
+        "name": "Waiting",
+        "next": ["working", "stopped"]
+      },
+      "done": {
+        "name": "Done",
+        "next": ["working"]
+      },
+      "stopped": {
+        "name": "Stopped",
+        "next": ["working"]
+      }
+    }
+  },
+  "run": {
+    "start": ["waiting_to_start"],
+    "states": {
+      "waiting_to_start": {
+        "name": "Waiting to start",
+        "next": ["working", "stopped"]
+      },
+      "working": {
+        "name": "Working",
+        "next": [
+          "finished",
+          "stuck",
+          "waiting",
+          "paused",
+          "interrupted",
+          "stopped",
+          "with_person"
+        ]
+      },
+      "stuck": {
+        "name": "Stuck",
+        "next": ["working", "paused", "stopped", "with_person"]
+      },
+      "waiting": {
+        "name": "Waiting for someone",
+        "next": ["working", "paused", "stopped", "with_person"]
+      },
+      "paused": {
+        "name": "Paused",
+        "next": ["working", "stopped", "with_person"]
+      },
+      "interrupted": {
+        "name": "Interrupted",
+        "next": ["working", "stopped", "with_person"]
+      },
+      "stopped": {
+        "name": "Stopped",
+        "next": ["working", "with_person"]
+      },
+      "with_person": {
+        "name": "With a person",
+        "next": ["working", "finished"]
+      },
+      "finished": {
+        "name": "Finished",
+        "next": []
+      }
+    }
+  },
+  "check": {
+    "start": ["not_written"],
+    "states": {
+      "not_written": {
+        "name": "Not written",
+        "next": ["written", "passed_by_hand"]
+      },
+      "written": {
+        "name": "Written",
+        "next": ["passed", "failing", "passed_by_hand"]
+      },
+      "failing": {
+        "name": "Failing",
+        "next": ["written", "passed", "passed_by_hand"]
+      },
+      "passed": {
+        "name": "Passed",
+        "next": ["written", "failing"]
+      },
+      "passed_by_hand": {
+        "name": "Passed by hand",
+        "next": ["written"],
+        "returns": true
+      }
+    }
+  },
+  "release": {
+    "start": ["planned"],
+    "states": {
+      "planned": {
+        "name": "Planned",
+        "next": ["merging", "cancelled"]
+      },
+      "merging": {
+        "name": "Merging",
+        "next": ["ready_to_release"]
+      },
+      "ready_to_release": {
+        "name": "Ready to release",
+        "next": ["released", "planned"]
+      },
+      "released": {
+        "name": "Released",
+        "next": []
+      },
+      "cancelled": {
+        "name": "Cancelled",
+        "next": ["planned"]
+      }
+    }
+  },
+  "decision": {
+    "start": ["waiting"],
+    "states": {
+      "waiting": {
+        "name": "Waiting",
+        "next": ["done", "signed_by_one", "sent_back"]
+      },
+      "signed_by_one": {
+        "name": "Signed by one",
+        "next": ["done", "sent_back"]
+      },
+      "done": {
+        "name": "Done",
+        "next": ["taken_back"]
+      },
+      "sent_back": {
+        "name": "Sent back",
+        "next": ["taken_back"]
+      },
+      "taken_back": {
+        "name": "Taken back",
+        "next": ["waiting"]
+      }
+    }
+  },
+  "page": {
+    "start": ["draft", "imported", "fixed"],
+    "states": {
+      "draft": {
+        "name": "Draft",
+        "next": ["in_review", "fixed"]
+      },
+      "in_review": {
+        "name": "In review",
+        "next": ["current", "draft"]
+      },
+      "current": {
+        "name": "Current",
+        "next": ["in_review", "out_of_date", "replaced", "archived"]
+      },
+      "out_of_date": {
+        "name": "Out of date",
+        "next": ["current", "in_review", "replaced", "archived"]
+      },
+      "imported": {
+        "name": "Imported",
+        "next": ["current", "archived"]
+      },
+      "fixed": {
+        "name": "Fixed",
+        "next": ["replaced"]
+      },
+      "replaced": {
+        "name": "Replaced",
+        "next": ["archived"]
+      },
+      "archived": {
+        "name": "Archived",
+        "next": [],
+        "returns": true
+      }
+    }
+  },
+  "skill": {
+    "start": ["draft", "in_use"],
+    "states": {
+      "draft": {
+        "name": "Draft",
+        "next": ["waiting_second_person", "in_use"]
+      },
+      "waiting_second_person": {
+        "name": "Waiting for a second person",
+        "next": ["in_use", "sent_back"]
+      },
+      "sent_back": {
+        "name": "Sent back",
+        "next": ["waiting_second_person"]
+      },
+      "in_use": {
+        "name": "In use",
+        "next": ["waiting_second_person", "off"]
+      },
+      "off": {
+        "name": "Off",
+        "next": ["in_use"]
+      }
+    }
+  },
+  "agent": {
+    "start": ["draft", "in_use"],
+    "states": {
+      "draft": {
+        "name": "Draft",
+        "next": ["in_use"]
+      },
+      "in_use": {
+        "name": "In use",
+        "next": ["routing_off"]
+      },
+      "routing_off": {
+        "name": "Routing off",
+        "next": ["in_use"]
+      }
+    }
+  }
+}

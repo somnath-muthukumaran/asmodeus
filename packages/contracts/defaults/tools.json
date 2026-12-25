@@ -1,0 +1,23 @@
+{
+  "alwaysOn": [
+    "A closed space for every agent",
+    "A separate folder for each task",
+    "Only this repository and its docs",
+    "No secrets"
+  ],
+  "internet": {
+    "values": {
+      "none": "Nothing",
+      "registry": "Only to install software",
+      "any": "Any website. Asks first"
+    },
+    "default": "registry"
+  },
+  "protectedFiles": [".env*", "*.pem", "secrets/**"],
+  "commands": {
+    "order": "never wins over ask, ask wins over run",
+    "run": ["npm test", "npm run lint", "npm run build"],
+    "ask": ["npm install <new package>", "prisma migrate deploy"],
+    "never": ["git push --force", "deploy to production", "rm -rf /"]
+  }
+}
