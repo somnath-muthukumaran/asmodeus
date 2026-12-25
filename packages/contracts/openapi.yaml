@@ -455,8 +455,8 @@ paths:
       operationId: takeBack
       summary: Takes back a decision or a merged ticket
       description: |
-        Allowed when: a decision was signed by this person less than 10 seconds ago,
-        or a ticket is in main and not released.
+        Allowed when: a decision was signed by this person less than 10 seconds ago
+        and has not taken effect, or a ticket is in main and not released.
         Voids: nothing. For a ticket, the opposite change is made, tested and tried.
         Sent twice: nothing happens.
       requestBody:
@@ -465,6 +465,34 @@ paths:
           {
             application/json:
               { schema: { "$ref": "#/components/schemas/TakeBackCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/start-now":
+    post:
+      operationId: startNow
+      summary: Lets a decision take effect before its 10 seconds are over
+      description: |
+        Allowed when: this person decided it, and it has not taken effect yet.
+        Voids: nothing more than the decision itself does.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/StartNowCommand" } },
           }
       responses:
         "200":
@@ -687,6 +715,37 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/decision-rules/{kind}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - name: kind
+        in: path
+        required: true
+        schema: { "$ref": "#/components/schemas/DecisionKind" }
+    put:
+      operationId: changeDecisionRule
+      summary: Changes who may take a kind of decision in an app
+      description: At least one role stays. The open cards of the app follow at once.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/DecisionRuleChange" } },
+          }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/App" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
   "/jobs/take":
     post:
       operationId: takeJob
@@ -1162,6 +1221,31 @@ components:
         this gate, and can go on later
     Effort: { type: string, enum: [low, medium, high] }
     FlagKind: { type: string, enum: [paused, late, stuck, out_of_date] }
+    IdeaPath:
+      type: string
+      enum: [idea, clear_change]
+      description: |
+        idea: starts with a brief. Something is new or not clear yet.
+        clear_change: starts with a note that has numbered points.
+    TicketPath:
+      type: string
+      enum: [quick_fix, exact]
+      description: |
+        quick_fix: a small fix in one known place, with a note.
+        exact: the same change in many places, made by code.
+    NoteText:
+      type: object
+      properties:
+        text: { type: string, description: What is wrong or wanted }
+        where: { type: string }
+        howToCheck: { type: string }
+        points:
+          type: array
+          items: { type: string }
+          description: >-
+            For a clear change. Left out, the text itself is the only point
+      required: [text, where, howToCheck]
+      additionalProperties: false
     Flag:
       type: object
       properties:
@@ -1267,8 +1351,9 @@ components:
             archived: { type: boolean }
             decisionRules:
               type: object
-              additionalProperties: true
-              description: Decision rules that differ for this app
+              additionalProperties: { "$ref": "#/components/schemas/RoleRule" }
+              description: >-
+                Rules that differ for this app, by the kind of decision
             limits:
               {
                 type: object,
@@ -1280,6 +1365,30 @@ components:
               additionalProperties: true
               description: Tool rules of this app
           required: [name, key, strategy, peopleIds, archived]
+    RoleRule:
+      type: object
+      description: Who takes a kind of decision
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          items: { "$ref": "#/components/schemas/Role" }
+        rule: { "$ref": "#/components/schemas/DecisionRule" }
+      required: [roles, rule]
+      additionalProperties: false
+    DecisionRuleChange:
+      type: object
+      properties:
+        revision:
+          type: integer
+          description: The revision of the app the person started from
+        roles:
+          type: array
+          minItems: 1
+          items: { "$ref": "#/components/schemas/Role" }
+        rule: { "$ref": "#/components/schemas/DecisionRule" }
+      required: [revision, roles, rule]
+      additionalProperties: false
     ModelChoice:
       type: object
       properties: { provider: { type: string }, model: { type: string } }
@@ -1394,6 +1503,14 @@ components:
             goal: { type: string }
             tries: { "$ref": "#/components/schemas/TriesChoice" }
             until: { "$ref": "#/components/schemas/IdeaUntil" }
+            path:
+              allOf: [{ "$ref": "#/components/schemas/IdeaPath" }]
+              description: Left out means idea
+            screensChange:
+              type: boolean
+              description: >-
+                A screen is new or redrawn. Without it there is no screen map, no
+                screens and no gate Look. Left out until it is known
             wantedByIds:
               type: array
               items: { type: string }
@@ -1482,6 +1599,14 @@ components:
             content:
               type: string
               description: The text of the file. Left out in lists
+            points:
+              type: array
+              items: { "$ref": "#/components/schemas/Point" }
+              description: The numbered points of requirements or a note
+            lastPoint:
+              type: integer
+              minimum: 0
+              description: Highest point number ever given
           required:
             - itemKind
             - itemId
@@ -1606,6 +1731,9 @@ components:
             title: { type: string }
             kind: { "$ref": "#/components/schemas/TicketKind" }
             state: { "$ref": "#/components/schemas/TicketState" }
+            path:
+              allOf: [{ "$ref": "#/components/schemas/TicketPath" }]
+              description: Left out for a ticket that was split from an idea
             parts:
               {
                 type: array,
@@ -1844,7 +1972,20 @@ components:
                 type: array,
                 items: { "$ref": "#/components/schemas/Signature" },
               }
+            options:
+              type: array
+              items: { "$ref": "#/components/schemas/DecisionOption" }
+              description: >-
+                What can be answered. Left out when it is a yes, or free text for
+                questions
             answer: { type: string }
+            effectiveAt:
+              type: string
+              format: date-time
+              description: >-
+                When the answer takes effect. Until then the person can take it
+                back
+            remindedAt: { type: string, format: date-time }
             jobId:
               type: string
               description: The job that waits for the answer
@@ -2089,7 +2230,9 @@ components:
               description: Left out when the job is not about a task
             copy:
               type: string
-              description: The group or the question of this copy
+              description: >-
+                The group or the question of this copy. Second reader for one that
+                checks a document
             size: { "$ref": "#/components/schemas/ModelSize" }
             computer:
               type: string
@@ -2141,10 +2284,13 @@ components:
       type: object
       properties:
         job: { "$ref": "#/components/schemas/Job" }
+        stageRun:
+          allOf: [{ "$ref": "#/components/schemas/StageRun" }]
+          description: The item, the stage, the strategy and what to read
         token:
           type: string
           description: Given out once. The server does not keep it in plain text
-      required: [job, token]
+      required: [job, stageRun, token]
     TakeJob:
       type: object
       properties:
@@ -2208,7 +2354,93 @@ components:
         type: { "$ref": "#/components/schemas/DocumentType" }
         content: { type: string }
         facts: { type: array, items: { "$ref": "#/components/schemas/Fact" } }
+        points:
+          type: array
+          items: { "$ref": "#/components/schemas/Point" }
+          description: The numbered points of requirements
       required: [type, content, facts]
+    HandedTicket:
+      type: object
+      description: One ticket of a split
+      properties:
+        key:
+          type: string
+          description: Made up by the agent. Other tickets of the split name it
+        title: { type: string }
+        kind: { "$ref": "#/components/schemas/TicketKind" }
+        points: { type: array, items: { type: integer } }
+        screenIds:
+          type: array
+          items: { type: string }
+          description: The ticket waits until these are signed
+        needs:
+          type: array
+          items: { type: string }
+          description: Keys of the tickets that have to be merged first
+        repositoryIds: { type: array, items: { type: string } }
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        sizeReason: { type: string }
+        risks:
+          { type: array, items: { "$ref": "#/components/schemas/RiskKind" } }
+        range: { "$ref": "#/components/schemas/PriceRange" }
+      required:
+        [
+          key,
+          title,
+          kind,
+          points,
+          screenIds,
+          needs,
+          repositoryIds,
+          size,
+          sizeReason,
+          risks,
+        ]
+      additionalProperties: false
+    HandedTask:
+      type: object
+      description: One task of a ticket plan
+      properties:
+        key: { type: string }
+        part: { "$ref": "#/components/schemas/PartName" }
+        repositoryId: { type: string }
+        files:
+          type: array
+          items: { type: string }
+          description: Files the task may change
+        dependsOn:
+          type: array
+          items: { type: string }
+          description: Keys of the tasks that have to be done first
+      required: [key, part, repositoryId, files, dependsOn]
+      additionalProperties: false
+    Finding:
+      type: object
+      properties:
+        text: { type: string }
+        place:
+          type: string
+          description: File and line, or the part of a document
+        howToSee: { type: string }
+        blocks:
+          type: boolean
+          description: Does not count without a place and how to see it
+      required: [text, blocks]
+      additionalProperties: false
+    DecisionOption:
+      type: object
+      properties:
+        key: { type: string, description: What decide sends as the answer }
+        text: { type: string }
+      required: [key, text]
+      additionalProperties: false
+    StartNowCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        decisionId: { type: string }
+      required: [commandId, decisionId]
+      additionalProperties: false
     CommandId:
       type: string
       pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
@@ -2333,6 +2565,25 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Usage" }
           description: One for each model, also for the search helper
+        tickets:
+          type: array
+          items: { "$ref": "#/components/schemas/HandedTicket" }
+          description: Only for a split
+        tasks:
+          type: array
+          items: { "$ref": "#/components/schemas/HandedTask" }
+          description: Only for a ticket plan
+        findings:
+          type: array
+          items: { "$ref": "#/components/schemas/Finding" }
+          description: Only for a review or a second reader
+        screensChange:
+          type: boolean
+          description: Only for requirements
+        risks:
+          type: array
+          items: { "$ref": "#/components/schemas/RiskKind" }
+          description: Seen in the files that were touched
       required:
         [
           commandId,
@@ -2417,6 +2668,11 @@ components:
         whoFor: { type: string }
         horizon: { "$ref": "#/components/schemas/Horizon" }
         goal: { type: string }
+        path: { "$ref": "#/components/schemas/IdeaPath" }
+        note:
+          allOf: [{ "$ref": "#/components/schemas/NoteText" }]
+          description: Needed for a clear change
+        screensChange: { type: boolean }
       required: [appId, title]
     TicketNew:
       type: object
@@ -2425,6 +2681,16 @@ components:
         ideaId: { type: string }
         title: { type: string }
         kind: { "$ref": "#/components/schemas/TicketKind" }
+        path: { "$ref": "#/components/schemas/TicketPath" }
+        note:
+          allOf: [{ "$ref": "#/components/schemas/NoteText" }]
+          description: Needed for a quick fix and an exact change
+        repositoryIds:
+          type: array
+          items: { type: string }
+          description: >-
+            The repositories it changes. A quick fix has one. Left out, it is the
+            only repository of the app
       required: [appId, title, kind]
     ReleaseNew:
       type: object
@@ -2528,6 +2794,7 @@ components:
         - decide
         - send_back
         - take_back
+        - start_now
         - cancel
         - pause
         - continue
@@ -2548,6 +2815,7 @@ components:
         - decide
         - send_back
         - take_back
+        - start_now
         - cancel
         - pause
         - continue

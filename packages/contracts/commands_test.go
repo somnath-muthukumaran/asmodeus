@@ -298,3 +298,37 @@ func TestReadOld(t *testing.T) {
 		t.Errorf("%v, want %v", got, want)
 	}
 }
+
+func TestCheckStartNow(t *testing.T) {
+	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	later, over := now.Add(time.Second), now
+	card := func(state DecisionState, effective *time.Time) Decision {
+		return Decision{State: state, EffectiveAt: effective, Signatures: []Signature{{PersonId: "ann", At: now}}}
+	}
+	for name, c := range map[string]struct {
+		card   Decision
+		person string
+		effect Effect
+		code   ErrorCode
+	}{
+		"counts down":       {card(DecisionStateDone, &later), "ann", EffectDone, ""},
+		"sent back":         {card(DecisionStateSentBack, &later), "ann", EffectDone, ""},
+		"took effect":       {card(DecisionStateDone, &over), "ann", EffectNothing, ""},
+		"somebody else":     {card(DecisionStateDone, &later), "bo", "", ErrorCodeNotAllowed},
+		"not decided":       {card(DecisionStateWaiting, nil), "ann", "", ErrorCodeWrongStep},
+		"half of the roles": {card(DecisionStateSignedByOne, nil), "ann", "", ErrorCodeWrongStep},
+		"no longer valid":   {card(DecisionStateVoid, &later), "ann", "", ErrorCodeWrongStep},
+	} {
+		effect, err := CheckStartNow(c.card, c.person, now)
+		var refusal *Refusal
+		if effect != c.effect || (c.code != "") != errors.As(err, &refusal) || refusal != nil && refusal.Code != c.code {
+			t.Errorf("%s: %q, %v", name, effect, err)
+		}
+	}
+	if _, err := CheckTakeBackDecision(card(DecisionStateDone, &over), "ann", now); err == nil {
+		t.Error("a decision that took effect was taken back")
+	}
+	if effect, err := CheckTakeBackDecision(card(DecisionStateDone, &later), "ann", now); err != nil || effect != EffectDone {
+		t.Errorf("take back: %q, %v", effect, err)
+	}
+}

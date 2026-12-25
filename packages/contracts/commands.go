@@ -170,8 +170,24 @@ func CheckTakeBackDecision(card Decision, personID string, now time.Time) (Effec
 		return EffectNothing, nil
 	case card.State == DecisionStateVoid:
 		return "", refuse(ErrorCodeWrongStep, "This decision is no longer valid.")
+	case card.EffectiveAt != nil && !now.Before(*card.EffectiveAt):
+		return "", refuse(ErrorCodeWrongStep, "This has already taken effect.")
 	case now.Sub(last.At) >= TakeBackFor:
 		return "", refuse(ErrorCodeWrongStep, "A decision can be taken back for 10 seconds only.")
+	}
+	return EffectDone, nil
+}
+
+// CheckStartNow judges the command start now.
+func CheckStartNow(card Decision, personID string, now time.Time) (Effect, error) {
+	if card.State != DecisionStateDone && card.State != DecisionStateSentBack || card.EffectiveAt == nil || len(card.Signatures) == 0 {
+		return "", refuse(ErrorCodeWrongStep, "This is not decided.")
+	}
+	if card.Signatures[len(card.Signatures)-1].PersonId != personID {
+		return "", refuse(ErrorCodeNotAllowed, "Only the person who decided can start this now.")
+	}
+	if !now.Before(*card.EffectiveAt) {
+		return EffectNothing, nil
 	}
 	return EffectDone, nil
 }

@@ -291,12 +291,34 @@ export interface paths {
     put?: never;
     /**
      * Takes back a decision or a merged ticket
-     * @description Allowed when: a decision was signed by this person less than 10 seconds ago,
-     *     or a ticket is in main and not released.
+     * @description Allowed when: a decision was signed by this person less than 10 seconds ago
+     *     and has not taken effect, or a ticket is in main and not released.
      *     Voids: nothing. For a ticket, the opposite change is made, tested and tried.
      *     Sent twice: nothing happens.
      */
     post: operations["takeBack"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/start-now": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets a decision take effect before its 10 seconds are over
+     * @description Allowed when: this person decided it, and it has not taken effect yet.
+     *     Voids: nothing more than the decision itself does.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["startNow"];
     delete?: never;
     options?: never;
     head?: never;
@@ -457,6 +479,29 @@ export interface paths {
      *     Sent twice: the same card.
      */
     post: operations["blocked"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/decision-rules/{kind}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        kind: components["schemas"]["DecisionKind"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Changes who may take a kind of decision in an app
+     * @description At least one role stays. The open cards of the app follow at once.
+     */
+    put: operations["changeDecisionRule"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -875,6 +920,26 @@ export interface components {
     Effort: "low" | "medium" | "high";
     /** @enum {string} */
     FlagKind: "paused" | "late" | "stuck" | "out_of_date";
+    /**
+     * @description idea: starts with a brief. Something is new or not clear yet.
+     *     clear_change: starts with a note that has numbered points.
+     * @enum {string}
+     */
+    IdeaPath: "idea" | "clear_change";
+    /**
+     * @description quick_fix: a small fix in one known place, with a note.
+     *     exact: the same change in many places, made by code.
+     * @enum {string}
+     */
+    TicketPath: "quick_fix" | "exact";
+    NoteText: {
+      /** @description What is wrong or wanted */
+      text: string;
+      where: string;
+      howToCheck: string;
+      /** @description For a clear change. Left out, the text itself is the only point */
+      points?: string[];
+    };
     Flag: {
       kind: components["schemas"]["FlagKind"];
       reason: string;
@@ -944,9 +1009,9 @@ export interface components {
       strategy: string;
       peopleIds: string[];
       archived: boolean;
-      /** @description Decision rules that differ for this app */
+      /** @description Rules that differ for this app, by the kind of decision */
       decisionRules?: {
-        [key: string]: unknown;
+        [key: string]: components["schemas"]["RoleRule"];
       };
       /** @description Limits of this app */
       limits?: {
@@ -956,6 +1021,17 @@ export interface components {
       toolRules?: {
         [key: string]: unknown;
       };
+    };
+    /** @description Who takes a kind of decision */
+    RoleRule: {
+      roles: components["schemas"]["Role"][];
+      rule: components["schemas"]["DecisionRule"];
+    };
+    DecisionRuleChange: {
+      /** @description The revision of the app the person started from */
+      revision: number;
+      roles: components["schemas"]["Role"][];
+      rule: components["schemas"]["DecisionRule"];
     };
     ModelChoice: {
       provider: string;
@@ -1031,6 +1107,10 @@ export interface components {
       goal?: string;
       tries?: components["schemas"]["TriesChoice"];
       until?: components["schemas"]["IdeaUntil"];
+      /** @description Left out means idea */
+      path?: components["schemas"]["IdeaPath"];
+      /** @description A screen is new or redrawn. Without it there is no screen map, no screens and no gate Look. Left out until it is known */
+      screensChange?: boolean;
       /** @description People who want this too */
       wantedByIds: string[];
       /**
@@ -1085,6 +1165,10 @@ export interface components {
       authorId?: string;
       /** @description The text of the file. Left out in lists */
       content?: string;
+      /** @description The numbered points of requirements or a note */
+      points?: components["schemas"]["Point"][];
+      /** @description Highest point number ever given */
+      lastPoint?: number;
     };
     Brief: components["schemas"]["Document"] & {
       problem: string;
@@ -1154,6 +1238,8 @@ export interface components {
       title: string;
       kind: components["schemas"]["TicketKind"];
       state: components["schemas"]["TicketState"];
+      /** @description Left out for a ticket that was split from an idea */
+      path?: components["schemas"]["TicketPath"];
       parts: components["schemas"]["PartName"][];
       /** @description People who changed the code by hand after taking over */
       codeAuthorIds: string[];
@@ -1282,7 +1368,16 @@ export interface components {
       rule: components["schemas"]["DecisionRule"];
       mayDecide: components["schemas"]["Role"][];
       signatures: components["schemas"]["Signature"][];
+      /** @description What can be answered. Left out when it is a yes, or free text for questions */
+      options?: components["schemas"]["DecisionOption"][];
       answer?: string;
+      /**
+       * Format: date-time
+       * @description When the answer takes effect. Until then the person can take it back
+       */
+      effectiveAt?: string;
+      /** Format: date-time */
+      remindedAt?: string;
       /** @description The job that waits for the answer */
       jobId?: string;
       /** @description What happens after a yes */
@@ -1425,7 +1520,7 @@ export interface components {
       stageRunId: string;
       /** @description Left out when the job is not about a task */
       taskId?: string;
-      /** @description The group or the question of this copy */
+      /** @description The group or the question of this copy. Second reader for one that checks a document */
       copy?: string;
       size: components["schemas"]["ModelSize"];
       /** @description The computer that has the job. Only a person moves it to another */
@@ -1453,6 +1548,8 @@ export interface components {
     };
     JobDelivery: {
       job: components["schemas"]["Job"];
+      /** @description The item, the stage, the strategy and what to read */
+      stageRun: components["schemas"]["StageRun"];
       /** @description Given out once. The server does not keep it in plain text */
       token: string;
     };
@@ -1499,6 +1596,52 @@ export interface components {
       type: components["schemas"]["DocumentType"];
       content: string;
       facts: components["schemas"]["Fact"][];
+      /** @description The numbered points of requirements */
+      points?: components["schemas"]["Point"][];
+    };
+    /** @description One ticket of a split */
+    HandedTicket: {
+      /** @description Made up by the agent. Other tickets of the split name it */
+      key: string;
+      title: string;
+      kind: components["schemas"]["TicketKind"];
+      points: number[];
+      /** @description The ticket waits until these are signed */
+      screenIds: string[];
+      /** @description Keys of the tickets that have to be merged first */
+      needs: string[];
+      repositoryIds: string[];
+      size: components["schemas"]["ModelSize"];
+      sizeReason: string;
+      risks: components["schemas"]["RiskKind"][];
+      range?: components["schemas"]["PriceRange"];
+    };
+    /** @description One task of a ticket plan */
+    HandedTask: {
+      key: string;
+      part: components["schemas"]["PartName"];
+      repositoryId: string;
+      /** @description Files the task may change */
+      files: string[];
+      /** @description Keys of the tasks that have to be done first */
+      dependsOn: string[];
+    };
+    Finding: {
+      text: string;
+      /** @description File and line, or the part of a document */
+      place?: string;
+      howToSee?: string;
+      /** @description Does not count without a place and how to see it */
+      blocks: boolean;
+    };
+    DecisionOption: {
+      /** @description What decide sends as the answer */
+      key: string;
+      text: string;
+    };
+    StartNowCommand: {
+      commandId: components["schemas"]["CommandId"];
+      decisionId: string;
     };
     /**
      * @description A UUID that the sender makes up, once for each command
@@ -1579,6 +1722,16 @@ export interface components {
       checks: components["schemas"]["CheckResult"][];
       /** @description One for each model, also for the search helper */
       usage: components["schemas"]["Usage"][];
+      /** @description Only for a split */
+      tickets?: components["schemas"]["HandedTicket"][];
+      /** @description Only for a ticket plan */
+      tasks?: components["schemas"]["HandedTask"][];
+      /** @description Only for a review or a second reader */
+      findings?: components["schemas"]["Finding"][];
+      /** @description Only for requirements */
+      screensChange?: boolean;
+      /** @description Seen in the files that were touched */
+      risks?: components["schemas"]["RiskKind"][];
     };
     AskCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -1630,12 +1783,21 @@ export interface components {
       whoFor?: string;
       horizon?: components["schemas"]["Horizon"];
       goal?: string;
+      path?: components["schemas"]["IdeaPath"];
+      /** @description Needed for a clear change */
+      note?: components["schemas"]["NoteText"];
+      screensChange?: boolean;
     };
     TicketNew: {
       appId: string;
       ideaId?: string;
       title: string;
       kind: components["schemas"]["TicketKind"];
+      path?: components["schemas"]["TicketPath"];
+      /** @description Needed for a quick fix and an exact change */
+      note?: components["schemas"]["NoteText"];
+      /** @description The repositories it changes. A quick fix has one. Left out, it is the only repository of the app */
+      repositoryIds?: string[];
     };
     ReleaseNew: {
       appId: string;
@@ -1712,6 +1874,7 @@ export interface components {
       | "decide"
       | "send_back"
       | "take_back"
+      | "start_now"
       | "cancel"
       | "pause"
       | "continue"
@@ -1732,6 +1895,7 @@ export interface components {
       | "decide"
       | "send_back"
       | "take_back"
+      | "start_now"
       | "cancel"
       | "pause"
       | "continue"
@@ -2774,6 +2938,35 @@ export interface operations {
       409: components["responses"]["Refused"];
     };
   };
+  startNow: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartNowCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   cancel: {
     parameters: {
       query?: never;
@@ -2975,6 +3168,38 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Refused"];
+    };
+  };
+  changeDecisionRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        kind: components["schemas"]["DecisionKind"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DecisionRuleChange"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["App"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
     };
   };
   takeJob: {

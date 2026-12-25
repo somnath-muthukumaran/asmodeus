@@ -232,6 +232,7 @@ const (
 	CommandNamePause          CommandName = "pause"
 	CommandNameSendBack       CommandName = "send_back"
 	CommandNameStart          CommandName = "start"
+	CommandNameStartNow       CommandName = "start_now"
 	CommandNameTakeBack       CommandName = "take_back"
 )
 
@@ -257,6 +258,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameSendBack:
 		return true
 	case CommandNameStart:
+		return true
+	case CommandNameStartNow:
 		return true
 	case CommandNameTakeBack:
 		return true
@@ -559,6 +562,7 @@ const (
 	EventCommandPause          EventCommand = "pause"
 	EventCommandSendBack       EventCommand = "send_back"
 	EventCommandStart          EventCommand = "start"
+	EventCommandStartNow       EventCommand = "start_now"
 	EventCommandTakeBack       EventCommand = "take_back"
 	EventCommandTakeJob        EventCommand = "take_job"
 )
@@ -591,6 +595,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandSendBack:
 		return true
 	case EventCommandStart:
+		return true
+	case EventCommandStartNow:
 		return true
 	case EventCommandTakeBack:
 		return true
@@ -814,6 +820,24 @@ func (e HowKnown) Valid() bool {
 	case HowKnownReported:
 		return true
 	case HowKnownWorkedOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaPath.
+const (
+	IdeaPathClearChange IdeaPath = "clear_change"
+	IdeaPathIdea        IdeaPath = "idea"
+)
+
+// Valid indicates whether the value is a known member of the IdeaPath enum.
+func (e IdeaPath) Valid() bool {
+	switch e {
+	case IdeaPathClearChange:
+		return true
+	case IdeaPathIdea:
 		return true
 	default:
 		return false
@@ -1804,6 +1828,24 @@ func (e TicketKind) Valid() bool {
 	}
 }
 
+// Defines values for TicketPath.
+const (
+	TicketPathExact    TicketPath = "exact"
+	TicketPathQuickFix TicketPath = "quick_fix"
+)
+
+// Valid indicates whether the value is a known member of the TicketPath enum.
+func (e TicketPath) Valid() bool {
+	switch e {
+	case TicketPathExact:
+		return true
+	case TicketPathQuickFix:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TicketState.
 const (
 	TicketStateCancelled         TicketState = "cancelled"
@@ -2082,8 +2124,8 @@ type App struct {
 	Archived  bool      `json:"archived"`
 	CreatedAt time.Time `json:"createdAt"`
 
-	// DecisionRules Decision rules that differ for this app
-	DecisionRules *map[string]any `json:"decisionRules,omitempty"`
+	// DecisionRules Rules that differ for this app, by the kind of decision
+	DecisionRules *map[string]RoleRule `json:"decisionRules,omitempty"`
 
 	// DocsRepositoryId The repository that holds the documents
 	DocsRepositoryId *string `json:"docsRepositoryId,omitempty"`
@@ -2153,16 +2195,22 @@ type Brief struct {
 	AuthorId *string `json:"authorId,omitempty"`
 
 	// Content The text of the file. Left out in lists
-	Content       *string   `json:"content,omitempty"`
-	CreatedAt     time.Time `json:"createdAt"`
-	Facts         []Fact    `json:"facts"`
-	File          string    `json:"file"`
-	Fingerprint   string    `json:"fingerprint"`
-	Id            string    `json:"id"`
-	ItemId        string    `json:"itemId"`
-	ItemKind      ItemKind  `json:"itemKind"`
-	OpenQuestions []string  `json:"openQuestions"`
-	Problem       string    `json:"problem"`
+	Content     *string   `json:"content,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Facts       []Fact    `json:"facts"`
+	File        string    `json:"file"`
+	Fingerprint string    `json:"fingerprint"`
+	Id          string    `json:"id"`
+	ItemId      string    `json:"itemId"`
+	ItemKind    ItemKind  `json:"itemKind"`
+
+	// LastPoint Highest point number ever given
+	LastPoint     *int     `json:"lastPoint,omitempty"`
+	OpenQuestions []string `json:"openQuestions"`
+
+	// Points The numbered points of requirements or a note
+	Points  *[]Point `json:"points,omitempty"`
+	Problem string   `json:"problem"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int           `json:"revision"`
@@ -2410,18 +2458,25 @@ type Decision struct {
 	// Commits The commits the answer covers
 	Commits   []RepositoryCommit `json:"commits"`
 	CreatedAt time.Time          `json:"createdAt"`
-	Facts     []string           `json:"facts"`
-	Id        string             `json:"id"`
-	ItemId    string             `json:"itemId"`
-	ItemKind  ObjectKind         `json:"itemKind"`
+
+	// EffectiveAt When the answer takes effect. Until then the person can take it back
+	EffectiveAt *time.Time `json:"effectiveAt,omitempty"`
+	Facts       []string   `json:"facts"`
+	Id          string     `json:"id"`
+	ItemId      string     `json:"itemId"`
+	ItemKind    ObjectKind `json:"itemKind"`
 
 	// JobId The job that waits for the answer
 	JobId           *string      `json:"jobId,omitempty"`
 	Kind            DecisionKind `json:"kind"`
 	MayDecide       []Role       `json:"mayDecide"`
 	NotReadyBecause *string      `json:"notReadyBecause,omitempty"`
-	Question        string       `json:"question"`
-	Reason          string       `json:"reason"`
+
+	// Options What can be answered. Left out when it is a yes, or free text for questions
+	Options    *[]DecisionOption `json:"options,omitempty"`
+	Question   string            `json:"question"`
+	Reason     string            `json:"reason"`
+	RemindedAt *time.Time        `json:"remindedAt,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision   int           `json:"revision"`
@@ -2453,8 +2508,23 @@ type DecisionDefaults struct {
 // DecisionKind defines model for DecisionKind.
 type DecisionKind string
 
+// DecisionOption defines model for DecisionOption.
+type DecisionOption struct {
+	// Key What decide sends as the answer
+	Key  string `json:"key"`
+	Text string `json:"text"`
+}
+
 // DecisionRule defines model for DecisionRule.
 type DecisionRule string
+
+// DecisionRuleChange defines model for DecisionRuleChange.
+type DecisionRuleChange struct {
+	// Revision The revision of the app the person started from
+	Revision int          `json:"revision"`
+	Roles    []Role       `json:"roles"`
+	Rule     DecisionRule `json:"rule"`
+}
 
 // DecisionState defines model for DecisionState.
 type DecisionState string
@@ -2473,6 +2543,12 @@ type Document struct {
 	Id          string    `json:"id"`
 	ItemId      string    `json:"itemId"`
 	ItemKind    ItemKind  `json:"itemKind"`
+
+	// LastPoint Highest point number ever given
+	LastPoint *int `json:"lastPoint,omitempty"`
+
+	// Points The numbered points of requirements or a note
+	Points *[]Point `json:"points,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int           `json:"revision"`
@@ -2592,6 +2668,17 @@ type Failure struct {
 // Feature defines model for Feature.
 type Feature string
 
+// Finding defines model for Finding.
+type Finding struct {
+	// Blocks Does not count without a place and how to see it
+	Blocks   bool    `json:"blocks"`
+	HowToSee *string `json:"howToSee,omitempty"`
+
+	// Place File and line, or the part of a document
+	Place *string `json:"place,omitempty"`
+	Text  string  `json:"text"`
+}
+
 // FirstQuestion defines model for FirstQuestion.
 type FirstQuestion struct {
 	Answers []struct {
@@ -2651,8 +2738,23 @@ type HandInCommand struct {
 	Commit    *string          `json:"commit,omitempty"`
 	Delivery  int              `json:"delivery"`
 	Documents []HandedDocument `json:"documents"`
-	Handover  Handover         `json:"handover"`
-	JobId     string           `json:"jobId"`
+
+	// Findings Only for a review or a second reader
+	Findings *[]Finding `json:"findings,omitempty"`
+	Handover Handover   `json:"handover"`
+	JobId    string     `json:"jobId"`
+
+	// Risks Seen in the files that were touched
+	Risks *[]RiskKind `json:"risks,omitempty"`
+
+	// ScreensChange Only for requirements
+	ScreensChange *bool `json:"screensChange,omitempty"`
+
+	// Tasks Only for a ticket plan
+	Tasks *[]HandedTask `json:"tasks,omitempty"`
+
+	// Tickets Only for a split
+	Tickets *[]HandedTicket `json:"tickets,omitempty"`
 
 	// Usage One for each model, also for the search helper
 	Usage []Usage `json:"usage"`
@@ -2663,9 +2765,48 @@ type HandInCommand struct {
 
 // HandedDocument defines model for HandedDocument.
 type HandedDocument struct {
-	Content string       `json:"content"`
-	Facts   []Fact       `json:"facts"`
-	Type    DocumentType `json:"type"`
+	Content string `json:"content"`
+	Facts   []Fact `json:"facts"`
+
+	// Points The numbered points of requirements
+	Points *[]Point     `json:"points,omitempty"`
+	Type   DocumentType `json:"type"`
+}
+
+// HandedTask One task of a ticket plan
+type HandedTask struct {
+	// DependsOn Keys of the tasks that have to be done first
+	DependsOn []string `json:"dependsOn"`
+
+	// Files Files the task may change
+	Files []string `json:"files"`
+	Key   string   `json:"key"`
+
+	// Part Short name of a part of a ticket
+	//
+	// Example: BE
+	Part         PartName `json:"part"`
+	RepositoryId string   `json:"repositoryId"`
+}
+
+// HandedTicket One ticket of a split
+type HandedTicket struct {
+	// Key Made up by the agent. Other tickets of the split name it
+	Key  string     `json:"key"`
+	Kind TicketKind `json:"kind"`
+
+	// Needs Keys of the tickets that have to be merged first
+	Needs         []string    `json:"needs"`
+	Points        []int       `json:"points"`
+	Range         *PriceRange `json:"range,omitempty"`
+	RepositoryIds []string    `json:"repositoryIds"`
+	Risks         []RiskKind  `json:"risks"`
+
+	// ScreenIds The ticket waits until these are signed
+	ScreenIds  []string  `json:"screenIds"`
+	Size       ModelSize `json:"size"`
+	SizeReason string    `json:"sizeReason"`
+	Title      string    `json:"title"`
 }
 
 // Handover defines model for Handover.
@@ -2722,13 +2863,19 @@ type Idea struct {
 	// Example: IDEA-7
 	Number  IdeaNumber `json:"number"`
 	OwnerId string     `json:"ownerId"`
-	Problem *string    `json:"problem,omitempty"`
+
+	// Path Left out means idea
+	Path    *IdeaPath `json:"path,omitempty"`
+	Problem *string   `json:"problem,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision int          `json:"revision"`
-	State    IdeaState    `json:"state"`
-	Title    string       `json:"title"`
-	Tries    *TriesChoice `json:"tries,omitempty"`
+	Revision int `json:"revision"`
+
+	// ScreensChange A screen is new or redrawn. Without it there is no screen map, no screens and no gate Look. Left out until it is known
+	ScreensChange *bool        `json:"screensChange,omitempty"`
+	State         IdeaState    `json:"state"`
+	Title         string       `json:"title"`
+	Tries         *TriesChoice `json:"tries,omitempty"`
 
 	// Until Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
 	Until     *IdeaUntil `json:"until,omitempty"`
@@ -2757,15 +2904,27 @@ type IdeaNew struct {
 	AppId   string   `json:"appId"`
 	Goal    *string  `json:"goal,omitempty"`
 	Horizon *Horizon `json:"horizon,omitempty"`
-	Problem *string  `json:"problem,omitempty"`
-	Title   string   `json:"title"`
-	WhoFor  *string  `json:"whoFor,omitempty"`
+
+	// Note Needed for a clear change
+	Note *NoteText `json:"note,omitempty"`
+
+	// Path idea: starts with a brief. Something is new or not clear yet.
+	// clear_change: starts with a note that has numbered points.
+	Path          *IdeaPath `json:"path,omitempty"`
+	Problem       *string   `json:"problem,omitempty"`
+	ScreensChange *bool     `json:"screensChange,omitempty"`
+	Title         string    `json:"title"`
+	WhoFor        *string   `json:"whoFor,omitempty"`
 }
 
 // IdeaNumber Counted for the whole organisation
 //
 // Example: IDEA-7
 type IdeaNumber = string
+
+// IdeaPath idea: starts with a brief. Something is new or not clear yet.
+// clear_change: starts with a note that has numbered points.
+type IdeaPath string
 
 // IdeaState defines model for IdeaState.
 type IdeaState string
@@ -2787,7 +2946,7 @@ type Job struct {
 	// Computer The computer that has the job. Only a person moves it to another
 	Computer *string `json:"computer,omitempty"`
 
-	// Copy The group or the question of this copy
+	// Copy The group or the question of this copy. Second reader for one that checks a document
 	Copy      *string   `json:"copy,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
@@ -2832,6 +2991,9 @@ type Job struct {
 // JobDelivery defines model for JobDelivery.
 type JobDelivery struct {
 	Job Job `json:"job"`
+
+	// StageRun The item, the stage, the strategy and what to read
+	StageRun StageRun `json:"stageRun"`
 
 	// Token Given out once. The server does not keep it in plain text
 	Token string `json:"token"`
@@ -2909,6 +3071,18 @@ type Note struct {
 	UpdatedAt time.Time    `json:"updatedAt"`
 	Version   int          `json:"version"`
 	Where     string       `json:"where"`
+}
+
+// NoteText defines model for NoteText.
+type NoteText struct {
+	HowToCheck string `json:"howToCheck"`
+
+	// Points For a clear change. Left out, the text itself is the only point
+	Points *[]string `json:"points,omitempty"`
+
+	// Text What is wrong or wanted
+	Text  string `json:"text"`
+	Where string `json:"where"`
 }
 
 // NotificationDefaults defines model for NotificationDefaults.
@@ -3230,6 +3404,12 @@ type RiskKind string
 // Role defines model for Role.
 type Role string
 
+// RoleRule Who takes a kind of decision
+type RoleRule struct {
+	Roles []Role       `json:"roles"`
+	Rule  DecisionRule `json:"rule"`
+}
+
 // RuleVersions The versions of the texts and rules a run works with
 type RuleVersions struct {
 	// Base Base instructions
@@ -3498,6 +3678,15 @@ type StartCommand struct {
 	Until *IdeaUntil `json:"until,omitempty"`
 }
 
+// StartNowCommand defines model for StartNowCommand.
+type StartNowCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DecisionId string    `json:"decisionId"`
+}
+
 // StateObject defines model for StateObject.
 type StateObject string
 
@@ -3673,6 +3862,9 @@ type Ticket struct {
 	OwnerId string       `json:"ownerId"`
 	Parts   []PartName   `json:"parts"`
 
+	// Path Left out for a ticket that was split from an idea
+	Path *TicketPath `json:"path,omitempty"`
+
 	// Range Left out for people who may not see costs
 	Range        *PriceRange        `json:"range,omitempty"`
 	ReleaseId    *string            `json:"releaseId,omitempty"`
@@ -3721,11 +3913,25 @@ type TicketNew struct {
 	AppId  string     `json:"appId"`
 	IdeaId *string    `json:"ideaId,omitempty"`
 	Kind   TicketKind `json:"kind"`
-	Title  string     `json:"title"`
+
+	// Note Needed for a quick fix and an exact change
+	Note *NoteText `json:"note,omitempty"`
+
+	// Path quick_fix: a small fix in one known place, with a note.
+	// exact: the same change in many places, made by code.
+	Path *TicketPath `json:"path,omitempty"`
+
+	// RepositoryIds The repositories it changes. A quick fix has one. Left out, it is the only repository of the app
+	RepositoryIds *[]string `json:"repositoryIds,omitempty"`
+	Title         string    `json:"title"`
 }
 
 // TicketNumber Example: PAY-131
 type TicketNumber = string
+
+// TicketPath quick_fix: a small fix in one known place, with a note.
+// exact: the same change in many places, made by code.
+type TicketPath string
 
 // TicketRepository defines model for TicketRepository.
 type TicketRepository struct {
@@ -3875,6 +4081,9 @@ type ListTasksParams struct {
 	TicketId TicketId `form:"ticketId" json:"ticketId"`
 }
 
+// ChangeDecisionRuleJSONRequestBody defines body for ChangeDecisionRule for application/json ContentType.
+type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange
+
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
 
@@ -3904,6 +4113,9 @@ type SendBackJSONRequestBody = SendBackCommand
 
 // StartJSONRequestBody defines body for Start for application/json ContentType.
 type StartJSONRequestBody = StartCommand
+
+// StartNowJSONRequestBody defines body for StartNow for application/json ContentType.
+type StartNowJSONRequestBody = StartNowCommand
 
 // TakeBackJSONRequestBody defines body for TakeBack for application/json ContentType.
 type TakeBackJSONRequestBody = TakeBackCommand
