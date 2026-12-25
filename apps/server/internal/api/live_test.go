@@ -44,6 +44,10 @@ func TestNoEventIsMissed(t *testing.T) {
 	defer cancel()
 
 	const ideas = 150
+	// Read before the writer starts, or its first ideas would be counted twice.
+	last := e.latest()
+	total := last + ideas
+	start := last
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
@@ -55,9 +59,6 @@ func TestNoEventIsMissed(t *testing.T) {
 		}
 	}()
 
-	last := e.latest()
-	total := last + ideas
-	start := last
 	// The app connects again and again while the writer goes on.
 	for last < total {
 		conn := e.dial(ctx, fmt.Sprintf("?after=%d", last), nil)
