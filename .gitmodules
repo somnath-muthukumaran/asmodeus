@@ -2,3 +2,7 @@
 	path = apps/site
 	url = ../asmodeus-landing.git
 	branch = setup
+[submodule "plan"]
+	path = plan
+	url = ../asmodeus-plan.git
+	branch = setup
