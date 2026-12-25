@@ -1,76 +1,43 @@
 {
   "decisions": [
     {
-      "key": "prd",
-      "name": "Requirements",
+      "key": "what",
+      "name": "What",
       "roles": ["product"],
       "rule": "one is enough",
-      "about": "What to build",
-      "strategyStage": "prd"
+      "about": "What to build: brief and requirements, assumptions first",
+      "gate": "what"
     },
     {
-      "key": "map",
-      "name": "Screen map",
+      "key": "look",
+      "name": "Look",
       "roles": ["design"],
       "rule": "one is enough",
-      "about": "New pages and menu changes",
-      "strategyStage": "ux"
+      "about": "Screen map and key screens, before they are built",
+      "gate": "look"
     },
     {
-      "key": "screens",
-      "name": "Screens",
-      "roles": ["design"],
-      "rule": "one is enough",
-      "about": "How it looks, before it is built",
-      "strategyStage": "ux"
-    },
-    {
-      "key": "split",
-      "name": "Split into tickets",
+      "key": "plan_price",
+      "name": "Plan and price",
       "roles": ["product", "lead"],
       "rule": "each role signs",
-      "about": "Which tickets are made from an idea",
-      "strategyStage": "slicing"
+      "about": "Tickets, order, price range and limit for the whole idea",
+      "gate": "plan_price"
     },
     {
-      "key": "plan",
-      "name": "Dev plan",
-      "roles": ["lead"],
-      "rule": "one is enough",
-      "about": "The tasks, before agents start",
-      "strategyStage": "plan"
-    },
-    {
-      "key": "review",
-      "name": "Code review",
-      "roles": ["developer"],
-      "rule": "one is enough",
-      "about": "Never the person who wrote it. If nobody else has the role, it goes to the Lead",
-      "strategyStage": "review"
-    },
-    {
-      "key": "test",
-      "name": "Test pass",
-      "roles": ["qa"],
-      "rule": "one is enough",
-      "about": "The proof for every check",
-      "strategyStage": "testing"
-    },
-    {
-      "key": "merge",
-      "name": "Merge to main",
-      "roles": ["lead"],
-      "rule": "one is enough",
-      "about": "Code goes into the main version",
-      "strategyStage": "release"
+      "key": "accept",
+      "name": "Try and accept",
+      "roles": ["qa", "developer"],
+      "rule": "each role signs",
+      "about": "Try the result, then proof, review and code. The yes sends the ticket to merge. Never the person who wrote it, except alone",
+      "gate": "accept"
     },
     {
       "key": "release",
       "name": "Release",
       "roles": ["lead"],
       "rule": "one is enough",
-      "about": "The work is ready to go live",
-      "strategyStage": "release"
+      "about": "Marks a point of main as ready to go live"
     },
     {
       "key": "budget",
@@ -95,10 +62,10 @@
     },
     {
       "key": "stale",
-      "name": "Out of date work",
+      "name": "Changed after signing",
       "roles": ["developer", "lead"],
       "rule": "one is enough",
-      "about": "The requirements changed after the work"
+      "about": "Something signed has changed, and work was built on it"
     },
     {
       "key": "questions",
@@ -106,6 +73,13 @@
       "roles": ["product"],
       "rule": "one is enough",
       "about": "The agent cannot go on without an answer"
+    },
+    {
+      "key": "stuck",
+      "name": "Stuck",
+      "roles": ["developer", "lead"],
+      "rule": "one is enough",
+      "about": "The agent used up its tries. Offers: try again, make it simpler, skip it, get help"
     },
     {
       "key": "idea",
@@ -142,5 +116,6 @@
       "rule": "one is enough",
       "about": "Migrations, secrets, pipelines and other files in the protected list."
     }
-  ]
+  ],
+  "gates": ["what", "look", "plan_price", "accept"]
 }

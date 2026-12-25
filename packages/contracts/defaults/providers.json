@@ -1,0 +1,64 @@
+{
+  "providers": [
+    {
+      "key": "claude",
+      "name": "Claude Code",
+      "by": "Anthropic",
+      "command": "claude",
+      "models": [
+        {
+          "key": "O",
+          "name": "Opus 5.5",
+          "about": "Strongest reasoning: plans, PRDs and review"
+        },
+        {
+          "key": "S",
+          "name": "Sonnet 5.5",
+          "about": "Fast and strong: most build and support work"
+        },
+        {
+          "key": "H",
+          "name": "Haiku 5.5",
+          "about": "Fastest: bulk reading and fan-out tasks"
+        }
+      ],
+      "default": "S"
+    },
+    {
+      "key": "codex",
+      "name": "Codex",
+      "by": "OpenAI",
+      "command": "codex",
+      "models": [
+        {
+          "key": "G",
+          "name": "GPT-5",
+          "about": "Screens and frontend work"
+        }
+      ],
+      "default": "G"
+    },
+    {
+      "key": "opencode",
+      "name": "OpenCode",
+      "by": "Open source",
+      "command": "opencode",
+      "models": [
+        {
+          "key": "L",
+          "name": "Qwen 3 Coder",
+          "about": "Runs on the person's own computer; no plan needed"
+        }
+      ],
+      "default": "L"
+    }
+  ],
+  "sizes": {
+    "default": {
+      "small": ["claude", "H"],
+      "standard": ["claude", "S"],
+      "strong": ["claude", "O"]
+    },
+    "fallback": "same size or higher, never lower without a yes"
+  }
+}

@@ -2,7 +2,7 @@
   "alwaysOn": [
     "A closed space for every agent",
     "A separate folder for each task",
-    "Only this repository and its docs",
+    "One repository to change, the others of the app and the docs only to read",
     "No secrets"
   ],
   "internet": {

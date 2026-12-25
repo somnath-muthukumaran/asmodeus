@@ -10,11 +10,7 @@ const reservedKey = "IDEA"
 
 var appKey = regexp.MustCompile(`^[A-Z]{2,4}$`)
 
-var partCodes = map[Part]string{
-	PartBackend:  "BE",
-	PartFrontend: "FE",
-	PartTesting:  "QA",
-}
+var partName = regexp.MustCompile(`^[A-Z]{2,4}$`)
 
 // CheckAppKey returns nil if the key can be used for an app.
 func CheckAppKey(key string) error {
@@ -63,19 +59,18 @@ func NewReleaseNumber(key string, n int) (ReleaseNumber, error) {
 }
 
 // NewTaskNumber makes a number such as PAY-131-BE.T3.
-func NewTaskNumber(key string, ticket int, part Part, n int) (TaskNumber, error) {
+func NewTaskNumber(key string, ticket int, part PartName, n int) (TaskNumber, error) {
 	number, err := NewTicketNumber(key, ticket)
 	if err != nil {
 		return "", err
 	}
-	code, ok := partCodes[part]
-	if !ok {
-		return "", fmt.Errorf("Unknown part “%s”.", part)
+	if !partName.MatchString(part) {
+		return "", fmt.Errorf("A part name is 2 to 4 capital letters, not “%s”.", part)
 	}
 	if err := checkCount(n); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s-%s.T%d", number, code, n), nil
+	return fmt.Sprintf("%s-%s.T%d", number, part, n), nil
 }
 
 // NewCheckNumber makes a number such as AC3.

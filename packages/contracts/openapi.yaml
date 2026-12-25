@@ -109,31 +109,6 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
-  "/ideas/{id}/state":
-    parameters: [{ "$ref": "#/components/parameters/id" }]
-    post:
-      operationId: changeIdeaState
-      requestBody:
-        required: true
-        content:
-          {
-            application/json:
-              { schema: { "$ref": "#/components/schemas/StateChange" } },
-          }
-      responses:
-        "200":
-          description: The saved idea
-          content:
-            {
-              application/json:
-                { schema: { "$ref": "#/components/schemas/Idea" } },
-            }
-        "400": { "$ref": "#/components/responses/Invalid" }
-        "401": { "$ref": "#/components/responses/NotSignedIn" }
-        "403": { "$ref": "#/components/responses/NotAllowed" }
-        "404": { "$ref": "#/components/responses/NotFound" }
-        "409": { "$ref": "#/components/responses/Conflict" }
-        "422": { "$ref": "#/components/responses/WrongStep" }
   "/tickets":
     get:
       operationId: listTickets
@@ -208,31 +183,6 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
-  "/tickets/{id}/state":
-    parameters: [{ "$ref": "#/components/parameters/id" }]
-    post:
-      operationId: changeTicketState
-      requestBody:
-        required: true
-        content:
-          {
-            application/json:
-              { schema: { "$ref": "#/components/schemas/StateChange" } },
-          }
-      responses:
-        "200":
-          description: The saved ticket
-          content:
-            {
-              application/json:
-                { schema: { "$ref": "#/components/schemas/Ticket" } },
-            }
-        "400": { "$ref": "#/components/responses/Invalid" }
-        "401": { "$ref": "#/components/responses/NotSignedIn" }
-        "403": { "$ref": "#/components/responses/NotAllowed" }
-        "404": { "$ref": "#/components/responses/NotFound" }
-        "409": { "$ref": "#/components/responses/Conflict" }
-        "422": { "$ref": "#/components/responses/WrongStep" }
   "/releases":
     get:
       operationId: listReleases
@@ -307,31 +257,6 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
-  "/releases/{id}/state":
-    parameters: [{ "$ref": "#/components/parameters/id" }]
-    post:
-      operationId: changeReleaseState
-      requestBody:
-        required: true
-        content:
-          {
-            application/json:
-              { schema: { "$ref": "#/components/schemas/StateChange" } },
-          }
-      responses:
-        "200":
-          description: The saved release
-          content:
-            {
-              application/json:
-                { schema: { "$ref": "#/components/schemas/Release" } },
-            }
-        "400": { "$ref": "#/components/responses/Invalid" }
-        "401": { "$ref": "#/components/responses/NotSignedIn" }
-        "403": { "$ref": "#/components/responses/NotAllowed" }
-        "404": { "$ref": "#/components/responses/NotFound" }
-        "409": { "$ref": "#/components/responses/Conflict" }
-        "422": { "$ref": "#/components/responses/WrongStep" }
   "/tasks":
     get:
       operationId: listTasks
@@ -384,32 +309,6 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
-  "/tasks/{id}/state":
-    parameters: [{ "$ref": "#/components/parameters/id" }]
-    post:
-      operationId: changeTaskState
-      requestBody:
-        required: true
-        content:
-          {
-            application/json:
-              { schema: { "$ref": "#/components/schemas/StateChange" } },
-          }
-      responses:
-        "200":
-          description: The saved task
-          content:
-            {
-              application/json:
-                { schema: { "$ref": "#/components/schemas/Task" } },
-            }
-        "400": { "$ref": "#/components/responses/Invalid" }
-        "401": { "$ref": "#/components/responses/NotSignedIn" }
-        "403": { "$ref": "#/components/responses/NotAllowed" }
-        "404": { "$ref": "#/components/responses/NotFound" }
-        "409": { "$ref": "#/components/responses/Conflict" }
-        "422": { "$ref": "#/components/responses/WrongStep" }
-
 components:
   securitySchemes: { bearer: { type: http, scheme: bearer } }
   parameters:
@@ -457,20 +356,22 @@ components:
           application/json:
             { schema: { "$ref": "#/components/schemas/Conflict" } },
         }
-    WrongStep:
-      description: This step is not possible
-      content:
-        {
-          application/json:
-            { schema: { "$ref": "#/components/schemas/Error" } },
-        }
   schemas:
     AppKey:
       type: string
       pattern: "^(?!IDEA$)[A-Z]{2,4}$"
       example: PAY
       description: "IDEA is reserved, so that ticket and idea numbers never match"
-    IdeaNumber: { type: string, pattern: "^IDEA-[1-9][0-9]*$", example: IDEA-7 }
+    IdeaNumber:
+      type: string
+      pattern: "^IDEA-[1-9][0-9]*$"
+      example: IDEA-7
+      description: Counted for the whole organisation
+    PartName:
+      type: string
+      pattern: "^[A-Z]{2,4}$"
+      example: BE
+      description: Short name of a part of a ticket
     TicketNumber:
       {
         type: string,
@@ -485,7 +386,7 @@ components:
       }
     TaskNumber:
       type: string
-      pattern: "^(?!IDEA-)[A-Z]{2,4}-[1-9][0-9]*-(BE|FE|QA)\\.T[1-9][0-9]*$"
+      pattern: "^(?!IDEA-)[A-Z]{2,4}-[1-9][0-9]*-[A-Z]{2,4}\\.T[1-9][0-9]*$"
       example: PAY-131-BE.T3
     CheckNumber: { type: string, pattern: "^AC[1-9][0-9]*$", example: AC3 }
     IdeaState:
@@ -503,7 +404,12 @@ components:
         - declined
         - cancelled
         - archived
-    RequirementsState: { type: string, enum: [writing, in_review, signed] }
+    DocumentState: { type: string, enum: [writing, in_review, signed] }
+    StageRunState:
+      {
+        type: string,
+        enum: [waiting, running, checking, deciding, done, skipped],
+      }
     ScreenState:
       {
         type: string,
@@ -551,7 +457,7 @@ components:
     DecisionState:
       {
         type: string,
-        enum: [waiting, signed_by_one, done, sent_back, taken_back],
+        enum: [waiting, signed_by_one, done, sent_back, taken_back, void],
       }
     PageState:
       type: string
@@ -571,12 +477,12 @@ components:
         type: string,
         enum: [draft, waiting_second_person, sent_back, in_use, "off"],
       }
-    AgentState: { type: string, enum: [draft, in_use, routing_off] }
+    AgentState: { type: string, enum: [draft, in_use, "off"] }
     StateObject:
       type: string
       enum:
         - idea
-        - requirements
+        - document
         - screen
         - ticket
         - task
@@ -587,6 +493,7 @@ components:
         - page
         - skill
         - agent
+        - stage_run
     Role:
       {
         type: string,
@@ -618,26 +525,78 @@ components:
     DecisionKind:
       type: string
       enum:
-        - prd
-        - map
-        - screens
-        - split
-        - plan
-        - review
-        - test
-        - merge
+        - what
+        - look
+        - plan_price
+        - accept
         - release
         - budget
         - access
         - conflict
         - stale
         - questions
+        - stuck
         - idea
         - bug
         - app
         - page
         - file
-    Part: { type: string, enum: [backend, frontend, testing] }
+    GateKey: { type: string, enum: [what, look, plan_price, accept] }
+    StageKey:
+      type: string
+      enum:
+        - discovery
+        - prd
+        - map
+        - screens
+        - slicing
+        - plan
+        - tests
+        - build
+        - review
+        - testing
+        - release
+    ItemKind: { type: string, enum: [idea, ticket, task] }
+    DocumentType:
+      type: string
+      enum:
+        - note
+        - brief
+        - requirements
+        - screen_map
+        - screen
+        - split
+        - ticket_plan
+        - tests
+        - handover
+        - findings
+        - proof
+    FactTrust: { type: string, enum: [confirmed, sourced, assumed] }
+    TriesChoice: { type: string, enum: [every, risky_and_last, risky] }
+    TriesValue: { type: string, enum: [every, risky_and_last, risky, result] }
+    ModelSize: { type: string, enum: [small, standard, strong] }
+    AgentSize:
+      {
+        type: string,
+        enum: [small, standard, strong, by_ticket, one_above_writer],
+      }
+    AgentKey:
+      {
+        type: string,
+        enum: [shaper, designer, planner, builder, reviewer, tester],
+      }
+    RiskKind:
+      type: string
+      enum:
+        - money
+        - sign_in
+        - personal_data
+        - migration
+        - breaks_agreement
+    StopReason: { type: string, enum: [by_person, limit_reached, failed] }
+    AgreementKind:
+      { type: string, enum: [openapi, proto, events, shared_table] }
+    RunKind: { type: string, enum: [opens, command, tests_only] }
     TicketKind: { type: string, enum: [feature, bug, small_change] }
     Horizon: { type: string, enum: [now, next, later] }
     Effort: { type: string, enum: [low, medium, high] }
@@ -703,7 +662,13 @@ components:
           properties:
             name: { type: string }
             email: { type: string }
-            role: { "$ref": "#/components/schemas/Role" }
+            roles:
+              {
+                type: array,
+                minItems: 1,
+                items: { "$ref": "#/components/schemas/Role" },
+              }
+            models: { "$ref": "#/components/schemas/ModelChoices" }
             status: { type: string, enum: [active, invited, deactivated] }
             appIds: { type: array, items: { type: string } }
             standInUntil:
@@ -718,7 +683,7 @@ components:
                 additionalProperties: true,
                 description: Personal settings,
               }
-          required: [name, email, role, status, appIds]
+          required: [name, email, roles, status, appIds]
     App:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -726,7 +691,11 @@ components:
           properties:
             name: { type: string }
             key: { "$ref": "#/components/schemas/AppKey" }
-            codePlace: { type: string }
+            docsRepositoryId:
+              type: string
+              description: The repository that holds the documents
+            runRecipe: { "$ref": "#/components/schemas/RunRecipe" }
+            models: { "$ref": "#/components/schemas/ModelChoices" }
             strategy: { type: string, description: Key of the strategy }
             peopleIds: { type: array, items: { type: string } }
             archived: { type: boolean }
@@ -745,6 +714,82 @@ components:
               additionalProperties: true
               description: Tool rules of this app
           required: [name, key, strategy, peopleIds, archived]
+    ModelChoice:
+      type: object
+      properties: { provider: { type: string }, model: { type: string } }
+      required: [provider, model]
+    ModelChoices:
+      type: object
+      properties:
+        small: { "$ref": "#/components/schemas/ModelChoice" }
+        standard: { "$ref": "#/components/schemas/ModelChoice" }
+        strong: { "$ref": "#/components/schemas/ModelChoice" }
+    Repository:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            appId: { type: string }
+            name: { type: string }
+            place: { type: string, description: Address or folder }
+            mainBranch: { type: string }
+            languages: { type: array, items: { type: string } }
+            commands:
+              type: object
+              properties:
+                install: { type: string }
+                build: { type: string }
+                test: { type: string }
+                start: { type: string }
+            protectedFiles: { type: array, items: { type: string } }
+            lastGoodCommit:
+              type: string
+              description: The last commit known to work
+          required:
+            - appId
+            - name
+            - place
+            - mainBranch
+            - languages
+            - commands
+            - protectedFiles
+    Agreement:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            fromRepositoryId: { type: string }
+            toRepositoryId: { type: string }
+            kind: { "$ref": "#/components/schemas/AgreementKind" }
+            file: { type: string }
+            version: { type: integer }
+            tests: { type: array, items: { type: string } }
+          required:
+            [fromRepositoryId, toRepositoryId, kind, file, version, tests]
+    RunPart:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        kind: { "$ref": "#/components/schemas/RunKind" }
+        install: { type: string }
+        start: { type: string }
+        address: { type: string }
+        readyWhen: { type: string }
+        tests: { type: string }
+        settings:
+          type: array
+          items: { type: string }
+          description: Names of the settings it needs, never their values
+        database: { type: string }
+      required: [repositoryId, kind, settings]
+    RunRecipe:
+      type: object
+      properties:
+        parts:
+          type: array
+          items: { "$ref": "#/components/schemas/RunPart" }
+          description: In the order they start
+      required: [parts]
     Chat:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -781,6 +826,7 @@ components:
             whoFor: { type: string, description: Who it is for }
             horizon: { "$ref": "#/components/schemas/Horizon" }
             goal: { type: string }
+            tries: { "$ref": "#/components/schemas/TriesChoice" }
             wantedByIds:
               type: array
               items: { type: string }
@@ -793,28 +839,140 @@ components:
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
           required: [number, appId, ownerId, title, wantedByIds, state, flags]
-    Requirements:
+    DocumentRef:
+      type: object
+      description: A version of a document or a screen
+      properties:
+        documentId:
+          type: string
+          description: Id of the document or the screen
+        version: { type: integer }
+        fingerprint: { type: string }
+      required: [documentId, version, fingerprint]
+    RepositoryCommit:
+      type: object
+      properties: { repositoryId: { type: string }, commit: { type: string } }
+      required: [repositoryId, commit]
+    StageRun:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
           properties:
-            ideaId: { type: string }
+            itemKind: { "$ref": "#/components/schemas/ItemKind" }
+            itemId: { type: string }
+            stage: { "$ref": "#/components/schemas/StageKey" }
+            attempt: { type: integer, minimum: 1 }
+            state: { "$ref": "#/components/schemas/StageRunState" }
+            strategyKey: { type: string }
+            strategy:
+              allOf: [{ "$ref": "#/components/schemas/Strategy" }]
+              description: The strategy as it was when the run started
+            reads:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentRef" }
+            wrote:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentRef" }
+            sentBack:
+              type: boolean
+              description: The run ended without a result that counts; a new run follows
+            reason: { type: string }
+          required:
+            - itemKind
+            - itemId
+            - stage
+            - attempt
+            - state
+            - strategyKey
+            - strategy
+            - reads
+            - wrote
+            - sentBack
+    Fact:
+      type: object
+      properties:
+        text: { type: string }
+        trust: { "$ref": "#/components/schemas/FactTrust" }
+        source: { type: string }
+      required: [text, trust]
+    Document:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            itemKind: { "$ref": "#/components/schemas/ItemKind" }
+            itemId: { type: string }
+            type: { "$ref": "#/components/schemas/DocumentType" }
             version: { type: integer }
-            state: { "$ref": "#/components/schemas/RequirementsState" }
+            file: { type: string }
+            fingerprint: { type: string }
+            state: { "$ref": "#/components/schemas/DocumentState" }
+            facts:
+              { type: array, items: { "$ref": "#/components/schemas/Fact" } }
+            authorId:
+              type: string
+              description: Who last changed it by hand. Left out when no person did
+          required:
+            - itemKind
+            - itemId
+            - type
+            - version
+            - file
+            - fingerprint
+            - state
+            - facts
+    Brief:
+      allOf:
+        - { "$ref": "#/components/schemas/Document" }
+        - type: object
+          properties:
+            problem: { type: string }
+            whoFor: { type: string, description: Who it is for }
+            openQuestions: { type: array, items: { type: string } }
+            signature: { "$ref": "#/components/schemas/Signature" }
+          required: [problem, whoFor, openQuestions]
+    Note:
+      allOf:
+        - { "$ref": "#/components/schemas/Document" }
+        - type: object
+          properties:
+            text: { type: string, description: What is wrong or wanted }
+            where: { type: string }
+            howToCheck: { type: string }
+            points:
+              { type: array, items: { "$ref": "#/components/schemas/Point" } }
+            lastPoint:
+              type: integer
+              minimum: 0
+              description: Highest point number ever given
+          required: [text, where, howToCheck, points, lastPoint]
+    Point:
+      type: object
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          description: Never changes and is never used again
+        text: { type: string }
+      required: [number, text]
+    Requirements:
+      allOf:
+        - { "$ref": "#/components/schemas/Document" }
+        - type: object
+          properties:
             sections:
               type: array
               items:
                 type: object
                 additionalProperties: true
                 description: One of the seven sections
-            signOffPoints:
-              type: array
-              items:
-                type: object
-                properties:
-                  text: { type: string }
-                  signature: { "$ref": "#/components/schemas/Signature" }
-                required: [text]
+            points:
+              { type: array, items: { "$ref": "#/components/schemas/Point" } }
+            lastPoint:
+              type: integer
+              minimum: 0
+              description: Highest point number ever given
+            signature: { "$ref": "#/components/schemas/Signature" }
             comments:
               type: array
               items:
@@ -831,16 +989,7 @@ components:
                   additionalProperties: true,
                   description: A suggested change,
                 }
-          required:
-            [
-              ideaId,
-              version,
-              state,
-              sections,
-              signOffPoints,
-              comments,
-              suggestions,
-            ]
+          required: [sections, points, lastPoint, comments, suggestions]
     Screen:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -852,6 +1001,10 @@ components:
             name: { type: string }
             version: { type: integer }
             state: { "$ref": "#/components/schemas/ScreenState" }
+            fingerprint: { type: string, description: Left out without a file }
+            authorId:
+              type: string
+              description: Who last changed it by hand. Left out when no person did
             files:
               type: object
               properties:
@@ -884,7 +1037,33 @@ components:
             kind: { "$ref": "#/components/schemas/TicketKind" }
             state: { "$ref": "#/components/schemas/TicketState" }
             parts:
-              { type: array, items: { "$ref": "#/components/schemas/Part" } }
+              {
+                type: array,
+                items: { "$ref": "#/components/schemas/PartName" },
+              }
+            codeAuthorIds:
+              type: array
+              items: { type: string }
+              description: People who changed the code by hand after taking over
+            covers: { "$ref": "#/components/schemas/TicketCovers" }
+            needsIds:
+              type: array
+              items: { type: string }
+              description: Tickets that have to be merged first
+            repositories:
+              type: array
+              items: { "$ref": "#/components/schemas/TicketRepository" }
+            size: { "$ref": "#/components/schemas/ModelSize" }
+            sizeReason:
+              type: string
+              description: Left out until the ticket is planned, like the size
+            risks:
+              type: array
+              items: { "$ref": "#/components/schemas/RiskKind" }
+              description: Empty means not risky
+            range:
+              allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+              description: Left out for people who may not see costs
             limit:
               type: number
               format: double
@@ -897,7 +1076,43 @@ components:
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
           required:
-            [number, appId, ownerId, title, kind, state, parts, links, flags]
+            - number
+            - appId
+            - ownerId
+            - title
+            - kind
+            - state
+            - parts
+            - codeAuthorIds
+            - covers
+            - needsIds
+            - repositories
+            - risks
+            - links
+            - flags
+    TicketCovers:
+      type: object
+      properties:
+        points:
+          type: array
+          items: { type: integer }
+          description: Numbers of the points
+        screenIds: { type: array, items: { type: string } }
+      required: [points, screenIds]
+    TicketRepository:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        branch: { type: string }
+        commit: { type: string }
+        merged: { type: boolean }
+      required: [repositoryId, branch, merged]
+    PriceRange:
+      type: object
+      properties:
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+      required: [low, high]
     Task:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -905,7 +1120,8 @@ components:
           properties:
             number: { "$ref": "#/components/schemas/TaskNumber" }
             ticketId: { type: string }
-            part: { "$ref": "#/components/schemas/Part" }
+            part: { "$ref": "#/components/schemas/PartName" }
+            repositoryId: { type: string }
             files:
               {
                 type: array,
@@ -913,12 +1129,7 @@ components:
                 description: Files the task may change,
               }
             dependsOnIds: { type: array, items: { type: string } }
-            agreements:
-              type: array
-              items:
-                type: object
-                additionalProperties: true
-                description: An agreement the parts are built to
+            agreementIds: { type: array, items: { type: string } }
             state: { "$ref": "#/components/schemas/TaskState" }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
@@ -927,9 +1138,10 @@ components:
               number,
               ticketId,
               part,
+              repositoryId,
               files,
               dependsOnIds,
-              agreements,
+              agreementIds,
               state,
               flags,
             ]
@@ -942,7 +1154,14 @@ components:
               type: string
               description: Left out when the agent works on an idea
             agentId: { type: string }
-            subAgent: { type: string, description: Key of the sub-agent }
+            copy:
+              type: string
+              description: The group or the question of this copy
+            size: { "$ref": "#/components/schemas/ModelSize" }
+            ideaId:
+              type: string
+              description: Used when there is no task
+            stopReason: { "$ref": "#/components/schemas/StopReason" }
             personId: { type: string }
             computer: { type: string }
             provider: { type: string }
@@ -967,6 +1186,7 @@ components:
               description: "Strategy, instructions and skills the run started with"
           required:
             - agentId
+            - size
             - personId
             - computer
             - provider
@@ -1014,11 +1234,16 @@ components:
                 items: { type: string },
                 description: In merge order,
               }
+            commits:
+              type: array
+              items: { "$ref": "#/components/schemas/RepositoryCommit" }
+              description: One for each repository
             state: { "$ref": "#/components/schemas/ReleaseState" }
             note: { type: string }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
-          required: [number, appId, name, ownerId, ticketIds, state, flags]
+          required:
+            [number, appId, name, ownerId, ticketIds, commits, state, flags]
     Decision:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -1032,6 +1257,15 @@ components:
             reason: { type: string }
             facts: { type: array, items: { type: string } }
             notReadyBecause: { type: string }
+            versions:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentRef" }
+              description: The document versions the answer covers
+            commits:
+              type: array
+              items: { "$ref": "#/components/schemas/RepositoryCommit" }
+              description: The commits the answer covers
+            rule: { "$ref": "#/components/schemas/DecisionRule" }
             mayDecide:
               { type: array, items: { "$ref": "#/components/schemas/Role" } }
             signatures:
@@ -1050,6 +1284,9 @@ components:
             - question
             - reason
             - facts
+            - versions
+            - commits
+            - rule
             - mayDecide
             - signatures
             - afterYes
@@ -1102,6 +1339,21 @@ components:
             name: { type: string }
             source: { type: string }
             text: { type: string }
+            files: { type: array, items: { type: string } }
+            scripts:
+              type: array
+              items: { type: string }
+              description: Files that may run
+            imported:
+              type: object
+              properties:
+                address: { type: string }
+                version: { type: string }
+                licence: { type: string }
+              required: [address, version, licence]
+            alwaysForStage:
+              type: array
+              items: { "$ref": "#/components/schemas/StageKey" }
             tests:
               type: array
               items:
@@ -1120,7 +1372,17 @@ components:
                 }
             agentIds: { type: array, items: { type: string } }
             state: { "$ref": "#/components/schemas/SkillState" }
-          required: [name, source, text, tests, versions, agentIds, state]
+          required:
+            - name
+            - source
+            - text
+            - files
+            - scripts
+            - alwaysForStage
+            - tests
+            - versions
+            - agentIds
+            - state
     Agent:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -1128,20 +1390,15 @@ components:
           properties:
             key: { type: string }
             name: { type: string }
-            group: { type: string }
+            copyOf:
+              allOf: [{ "$ref": "#/components/schemas/AgentKey" }]
+              description: Set for an own agent
+            size: { "$ref": "#/components/schemas/AgentSize" }
             setup:
               type: object
               additionalProperties: true
               description: "Model, fallback, effort and tools"
             instructions: { type: string }
-            subAgents:
-              type: array
-              items:
-                {
-                  type: object,
-                  additionalProperties: true,
-                  description: A sub-agent,
-                }
             versions:
               type: array
               items:
@@ -1151,8 +1408,7 @@ components:
                   description: An earlier version,
                 }
             state: { "$ref": "#/components/schemas/AgentState" }
-          required:
-            [key, name, group, setup, instructions, subAgents, versions, state]
+          required: [key, name, size, setup, instructions, versions, state]
     ActivityEntry:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -1188,13 +1444,6 @@ components:
             time: { type: string, format: date-time }
           required:
             [runId, provider, model, tokens, known, appId, personId, time]
-    StateChange:
-      type: object
-      properties:
-        to: { type: string, description: The new state }
-        revision: { type: integer }
-        note: { type: string }
-      required: [to, revision]
     IdeaNew:
       type: object
       properties:
@@ -1282,7 +1531,7 @@ components:
         - chat
         - message
         - idea
-        - requirements
+        - document
         - screen
         - ticket
         - task
@@ -1295,6 +1544,9 @@ components:
         - agent
         - activity_entry
         - cost_line
+        - stage_run
+        - repository
+        - agreement
     Event:
       type: object
       properties:
@@ -1400,7 +1652,7 @@ components:
         roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
         rule: { "$ref": "#/components/schemas/DecisionRule" }
         about: { type: string }
-        strategyStage: { "$ref": "#/components/schemas/StrategyStageKey" }
+        gate: { "$ref": "#/components/schemas/GateKey" }
       required: [key, name, roles, rule, about]
       additionalProperties: false
     DecisionDefaults:
@@ -1411,10 +1663,11 @@ components:
             type: array,
             items: { "$ref": "#/components/schemas/DecisionDefault" },
           }
-      required: [decisions]
+        gates:
+          { type: array, items: { "$ref": "#/components/schemas/GateKey" } }
+      required: [decisions, gates]
       additionalProperties: false
     StageDepth: { type: string, enum: [full, light, "off"] }
-    DecidedBy: { type: string, enum: [person, risky, agent, none] }
     StrategyStages:
       type: object
       properties:
@@ -1427,27 +1680,36 @@ components:
         release: { "$ref": "#/components/schemas/StageDepth" }
       required: [discovery, prd, ux, slicing, plan, build, release]
       additionalProperties: false
-    StrategyDecidedBy:
-      type: object
-      properties:
-        discovery: { "$ref": "#/components/schemas/DecidedBy" }
-        prd: { "$ref": "#/components/schemas/DecidedBy" }
-        ux: { "$ref": "#/components/schemas/DecidedBy" }
-        slicing: { "$ref": "#/components/schemas/DecidedBy" }
-        plan: { "$ref": "#/components/schemas/DecidedBy" }
-        build: { "$ref": "#/components/schemas/DecidedBy" }
-        review: { "$ref": "#/components/schemas/DecidedBy" }
-        testing: { "$ref": "#/components/schemas/DecidedBy" }
-        release: { "$ref": "#/components/schemas/DecidedBy" }
-      additionalProperties: false
     StrategyStage:
       type: object
       properties:
         key: { "$ref": "#/components/schemas/StrategyStageKey" }
         name: { type: string }
-        agents: { type: array, items: { type: string } }
+        agents:
+          { type: array, items: { "$ref": "#/components/schemas/AgentKey" } }
         lightMeans: { type: string }
-      required: [key, name, agents, lightMeans]
+      required: [key, name, agents]
+      additionalProperties: false
+    Lands: { type: string, enum: [main, proto, throw] }
+    GateMode: { type: string, enum: [person, auto, none] }
+    DocumentReader: { type: string, enum: [always, when_auto, never] }
+    TestScope: { type: string, enum: [all, critical, main_path, none] }
+    WalkScope: { type: string, enum: [every, risky, never] }
+    StrategyGates:
+      type: object
+      properties:
+        what: { "$ref": "#/components/schemas/GateMode" }
+        look: { "$ref": "#/components/schemas/GateMode" }
+        plan_price: { "$ref": "#/components/schemas/GateMode" }
+      required: [what, look, plan_price]
+      additionalProperties: false
+    ReviewerCounts:
+      type: object
+      properties:
+        normal: { type: integer, minimum: 0 }
+        risky: { type: integer, minimum: 0 }
+        small: { type: integer, minimum: 0 }
+      required: [normal, risky, small]
       additionalProperties: false
     Strategy:
       type: object
@@ -1456,29 +1718,58 @@ components:
         custom: { type: boolean }
         for: { type: string }
         about: { type: string }
-        stages: { "$ref": "#/components/schemas/StrategyStages" }
-        decidedBy: { "$ref": "#/components/schemas/StrategyDecidedBy" }
-        agentsOff: { type: array, items: { type: string } }
-        review: { type: string, enum: [full, one, self, none] }
-        testing: { type: string, enum: [all, critical, smoke, none] }
-        lands: { type: string, enum: [main, proto, throw] }
-        models: { type: string, enum: [quality, balanced, cost] }
+        lands: { "$ref": "#/components/schemas/Lands" }
         ticketBudgetUSD: { type: number, format: double }
-        tasksAtOnce: { type: integer }
+        note:
+          type: boolean
+          description: One short note takes the place of the documents
+        stages: { "$ref": "#/components/schemas/StrategyStages" }
+        gates: { "$ref": "#/components/schemas/StrategyGates" }
+        tries: { "$ref": "#/components/schemas/TriesValue" }
+        documentReader: { "$ref": "#/components/schemas/DocumentReader" }
+        reviewers: { "$ref": "#/components/schemas/ReviewerCounts" }
+        tests: { "$ref": "#/components/schemas/TestScope" }
+        walk: { "$ref": "#/components/schemas/WalkScope" }
+        copiesAtOnce: { type: integer, minimum: 1 }
       required:
         - name
         - custom
         - for
         - about
-        - stages
-        - decidedBy
-        - agentsOff
-        - review
-        - testing
         - lands
-        - models
         - ticketBudgetUSD
-        - tasksAtOnce
+        - note
+        - stages
+        - gates
+        - tries
+        - documentReader
+        - reviewers
+        - tests
+        - walk
+        - copiesAtOnce
+      additionalProperties: false
+    GateDefault:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/GateKey" }
+        name: { type: string }
+        after: { "$ref": "#/components/schemas/StrategyStageKey" }
+      required: [key, name, after]
+      additionalProperties: false
+    FirstQuestion:
+      type: object
+      properties:
+        question: { type: string }
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              answer: { type: string }
+              strategy: { type: string }
+            required: [answer, strategy]
+            additionalProperties: false
+      required: [question, answers]
       additionalProperties: false
     StrategyDefaults:
       type: object
@@ -1488,62 +1779,76 @@ components:
             type: array,
             items: { "$ref": "#/components/schemas/StrategyStage" },
           }
-        decidedByValues:
-          type: object
-          properties:
-            person: { type: string }
-            risky: { type: string }
-            agent: { type: string }
-            none: { type: string }
-          required: [person, risky, agent, none]
-          additionalProperties: false
         strategies:
           type: object
           additionalProperties: { "$ref": "#/components/schemas/Strategy" }
-      required: [stages, decidedByValues, strategies]
+        gates:
+          { type: array, items: { "$ref": "#/components/schemas/GateDefault" } }
+        gateValues:
+          type: object
+          properties:
+            person: { type: string }
+            auto: { type: string }
+            none: { type: string }
+          required: [person, auto, none]
+          additionalProperties: false
+        firstQuestion: { "$ref": "#/components/schemas/FirstQuestion" }
+        tryValues:
+          type: object
+          properties:
+            every: { type: string }
+            risky_and_last: { type: string }
+            risky: { type: string }
+            result: { type: string }
+          required: [every, risky_and_last, risky, result]
+          additionalProperties: false
+      required:
+        [stages, strategies, gates, gateValues, firstQuestion, tryValues]
       additionalProperties: false
-    AgentModel:
+    SizeDefault:
       type: object
-      properties: { provider: { type: string }, model: { type: string } }
-      required: [provider, model]
+      properties:
+        key: { "$ref": "#/components/schemas/ModelSize" }
+        name: { type: string }
+        for: { type: string }
+      required: [key, name, for]
       additionalProperties: false
-    AgentGroup:
-      type: object
-      properties: { key: { type: string }, name: { type: string } }
-      required: [key, name]
-      additionalProperties: false
-    SubAgentDefault:
+    BuiltInAgent:
       type: object
       properties:
         key: { type: string }
         name: { type: string }
         does: { type: string }
-        model:
-          {
-            type: string,
-            nullable: true,
-            description: Empty means the model of the lead,
-          }
-      required: [key, name, does, model]
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        sizeForAnswers: { "$ref": "#/components/schemas/ModelSize" }
+      required: [key, name, does, size, sizeForAnswers]
       additionalProperties: false
+    AgentStage:
+      type: string
+      enum:
+        - discovery
+        - prd
+        - ux
+        - slicing
+        - plan
+        - build
+        - review
+        - testing
+        - release
+        - documents
     AgentDefault:
       type: object
       properties:
-        key: { type: string }
+        key: { "$ref": "#/components/schemas/AgentKey" }
         name: { type: string }
-        group: { type: string }
         does: { type: string }
-        model: { type: string }
-        fallback: { type: string }
+        stages:
+          { type: array, items: { "$ref": "#/components/schemas/AgentStage" } }
+        size: { "$ref": "#/components/schemas/AgentSize" }
         effort: { "$ref": "#/components/schemas/Effort" }
         skills: { type: array, items: { type: string } }
-        subAgents:
-          {
-            type: array,
-            items: { "$ref": "#/components/schemas/SubAgentDefault" },
-          }
-      required:
-        [key, name, group, does, model, fallback, effort, skills, subAgents]
+        otherModelThanWriter: { type: boolean }
+      required: [key, name, does, stages, size, effort, skills]
       additionalProperties: false
     SkillDefault:
       type: object
@@ -1552,8 +1857,12 @@ components:
         name: { type: string }
         about: { type: string }
         source: { type: string, enum: [Organisation, Project repo] }
-        alwaysFor: { type: array, items: { type: string } }
-      required: [key, name, about, source, alwaysFor]
+        alwaysForStage:
+          { type: array, items: { "$ref": "#/components/schemas/StageKey" } }
+        agent:
+          type: string
+          description: Set when the skill belongs to one agent only
+      required: [key, name, about, source, alwaysForStage]
       additionalProperties: false
     ToolDefault:
       type: object
@@ -1565,6 +1874,99 @@ components:
         agents: { type: array, items: { type: string } }
         default: { type: string, enum: [always on, "on"] }
       required: [name, kind, about, everyAgent, agents, default]
+      additionalProperties: false
+    HelperDefault:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        does: { type: string }
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        atOnce: { type: integer }
+      required: [key, name, does, size, atOnce]
+      additionalProperties: false
+    SplitDefaults:
+      type: object
+      properties:
+        ways:
+          type: array
+          items: { type: string, enum: [code, batch, side_by_side, one] }
+        default: { type: string, enum: [code, batch, side_by_side, one] }
+        batch:
+          type: object
+          properties:
+            fromFiles: { type: integer }
+            pilotFiles: { type: integer }
+            filesPerGroup: { type: integer }
+            stopAfterSameFailure: { type: integer }
+          required: [fromFiles, pilotFiles, filesPerGroup, stopAfterSameFailure]
+          additionalProperties: false
+        sideBySide:
+          type: object
+          properties: { max: { type: integer } }
+          required: [max]
+          additionalProperties: false
+        newContextAt:
+          type: object
+          properties:
+            tokens: { type: integer }
+            smallTokens: { type: integer }
+            shareOfWindow: { type: number, format: double }
+          required: [tokens, smallTokens, shareOfWindow]
+          additionalProperties: false
+        splitTicketFromLines: { type: integer }
+      required:
+        [ways, default, batch, sideBySide, newContextAt, splitTicketFromLines]
+      additionalProperties: false
+    ProviderModel:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        about: { type: string }
+      required: [key, name, about]
+      additionalProperties: false
+    Provider:
+      type: object
+      properties:
+        key: { type: string }
+        name: { type: string }
+        by: { type: string }
+        command: { type: string }
+        models:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/ProviderModel" },
+          }
+        default: { type: string }
+      required: [key, name, by, command, models, default]
+      additionalProperties: false
+    ProviderAndModel:
+      type: array
+      items: { type: string }
+      minItems: 2
+      maxItems: 2
+      description: Key of a provider, then key of one of its models
+    ProviderDefaults:
+      type: object
+      properties:
+        providers:
+          { type: array, items: { "$ref": "#/components/schemas/Provider" } }
+        sizes:
+          type: object
+          properties:
+            default:
+              type: object
+              properties:
+                small: { "$ref": "#/components/schemas/ProviderAndModel" }
+                standard: { "$ref": "#/components/schemas/ProviderAndModel" }
+                strong: { "$ref": "#/components/schemas/ProviderAndModel" }
+              required: [small, standard, strong]
+              additionalProperties: false
+            fallback: { type: string }
+          required: [default, fallback]
+          additionalProperties: false
+      required: [providers, sizes]
       additionalProperties: false
     PermissionKey: { type: string, enum: [read, write, run, net, secrets] }
     Permission:
@@ -1588,11 +1990,9 @@ components:
     AgentDefaults:
       type: object
       properties:
-        models:
-          type: object
-          additionalProperties: { "$ref": "#/components/schemas/AgentModel" }
-        groups:
-          { type: array, items: { "$ref": "#/components/schemas/AgentGroup" } }
+        sizes:
+          { type: array, items: { "$ref": "#/components/schemas/SizeDefault" } }
+        builtIn: { "$ref": "#/components/schemas/BuiltInAgent" }
         agents:
           {
             type: array,
@@ -1611,8 +2011,18 @@ components:
           type: object
           additionalProperties:
             { "$ref": "#/components/schemas/AgentPermissions" }
+        helper: { "$ref": "#/components/schemas/HelperDefault" }
+        split: { "$ref": "#/components/schemas/SplitDefaults" }
       required:
-        [models, groups, agents, skills, tools, permissions, permissionDefaults]
+        - sizes
+        - builtIn
+        - agents
+        - skills
+        - tools
+        - permissions
+        - permissionDefaults
+        - helper
+        - split
       additionalProperties: false
     InternetAccess: { type: string, enum: [none, registry, any] }
     ToolDefaults:

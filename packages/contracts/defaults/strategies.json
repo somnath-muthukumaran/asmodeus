@@ -3,70 +3,65 @@
     {
       "key": "discovery",
       "name": "Discovery",
-      "agents": ["discovery"],
+      "agents": ["shaper"],
       "lightMeans": "One round of questions, no research"
     },
     {
       "key": "prd",
       "name": "Requirements",
-      "agents": ["prd"],
+      "agents": ["shaper"],
       "lightMeans": "One page; only what is new"
     },
     {
       "key": "ux",
       "name": "Screen map and screens",
-      "agents": ["ux"],
+      "agents": ["designer"],
       "lightMeans": "Reuse the design system; draw only new screens"
     },
     {
       "key": "slicing",
       "name": "Split into tickets",
-      "agents": ["slicing"],
-      "lightMeans": "One ticket per screen or endpoint, no estimates"
+      "agents": ["planner"],
+      "lightMeans": "One ticket for each screen or endpoint, with a rough range only"
     },
     {
       "key": "plan",
-      "name": "Dev plan",
-      "agents": ["plan"],
+      "name": "Ticket plan",
+      "agents": ["planner"],
       "lightMeans": "A task list without fixed agreements"
     },
     {
       "key": "build",
       "name": "Build",
-      "agents": ["be", "fe", "fan"],
-      "lightMeans": "No groups of small tasks; one work folder per ticket"
+      "agents": ["tester", "builder"],
+      "lightMeans": "The Builder writes the tests"
     },
     {
       "key": "review",
       "name": "Review",
-      "agents": ["review"],
-      "lightMeans": "The depth is set under Quality"
+      "agents": ["reviewer"]
     },
     {
       "key": "testing",
       "name": "In test",
-      "agents": ["qa"],
-      "lightMeans": "The depth is set under Quality"
+      "agents": ["tester"]
     },
     {
       "key": "release",
-      "name": "Release",
-      "agents": ["merge"],
-      "lightMeans": "Merge without a release note"
+      "name": "Merge",
+      "agents": [],
+      "lightMeans": "The work stays on its own branch"
     }
   ],
-  "decidedByValues": {
-    "person": "Waits in Inbox for a yes",
-    "risky": "Money, sign-in and data changes wait for a yes. The rest goes on by itself",
-    "agent": "Goes on by itself. An agent decides and writes down why",
-    "none": "No decision. The stage flows straight on"
-  },
   "strategies": {
     "production": {
       "name": "Production",
       "custom": false,
       "for": "Work real customers depend on",
-      "about": "The full pipeline: every agent, every decision by a person, three review passes and evidence for every criterion. Use it for anything that ships to customers.",
+      "about": "The full way: all six agents, every gate waits for a yes, a full review and proof for every check. Use it for anything that customers depend on.",
+      "lands": "main",
+      "ticketBudgetUSD": 30,
+      "note": false,
       "stages": {
         "discovery": "full",
         "prd": "full",
@@ -76,30 +71,30 @@
         "build": "full",
         "release": "full"
       },
-      "decidedBy": {
-        "discovery": "person",
-        "prd": "person",
-        "ux": "person",
-        "slicing": "person",
-        "plan": "person",
-        "build": "agent",
-        "release": "person",
-        "review": "person",
-        "testing": "person"
+      "gates": {
+        "what": "person",
+        "look": "person",
+        "plan_price": "person"
       },
-      "agentsOff": [],
-      "review": "full",
-      "testing": "all",
-      "lands": "main",
-      "models": "balanced",
-      "ticketBudgetUSD": 30,
-      "tasksAtOnce": 6
+      "tries": "every",
+      "documentReader": "always",
+      "reviewers": {
+        "normal": 3,
+        "risky": 3,
+        "small": 1
+      },
+      "tests": "all",
+      "walk": "every",
+      "copiesAtOnce": 6
     },
     "mvp": {
       "name": "MVP",
       "custom": false,
       "for": "A first version real users will touch",
-      "about": "Lighter shaping, one review agent, and tests for the critical criteria only. It still reaches main, with security review on and a person checking money, sign-in and data changes.",
+      "about": "Lighter documents, one review, and tests for the critical checks. It still reaches main, with security review on and a person for money, sign-in and data.",
+      "lands": "main",
+      "ticketBudgetUSD": 20,
+      "note": false,
       "stages": {
         "discovery": "light",
         "prd": "light",
@@ -109,58 +104,30 @@
         "build": "full",
         "release": "full"
       },
-      "decidedBy": {
-        "discovery": "agent",
-        "prd": "person",
-        "ux": "person",
-        "slicing": "agent",
-        "plan": "person",
-        "build": "agent",
-        "release": "person",
-        "review": "risky",
-        "testing": "agent"
+      "gates": {
+        "what": "person",
+        "look": "person",
+        "plan_price": "person"
       },
-      "agentsOff": ["fan"],
-      "review": "one",
-      "testing": "critical",
-      "lands": "main",
-      "models": "balanced",
-      "ticketBudgetUSD": 12,
-      "tasksAtOnce": 4
+      "tries": "risky_and_last",
+      "documentReader": "when_auto",
+      "reviewers": {
+        "normal": 1,
+        "risky": 3,
+        "small": 1
+      },
+      "tests": "critical",
+      "walk": "risky",
+      "copiesAtOnce": 4
     },
     "prototype": {
       "name": "Prototype",
       "custom": false,
       "for": "A demo, or a test of an idea",
-      "about": "One page of requirements and a build agent, with cheaper models and the writer's own check. It stays on its own branch and never reaches main unless promoted.",
-      "stages": {
-        "discovery": "off",
-        "prd": "light",
-        "ux": "off",
-        "slicing": "off",
-        "plan": "light",
-        "build": "light",
-        "release": "off"
-      },
-      "decidedBy": {
-        "prd": "none",
-        "plan": "agent",
-        "build": "agent",
-        "testing": "agent"
-      },
-      "agentsOff": ["fan"],
-      "review": "self",
-      "testing": "smoke",
+      "about": "A short note in place of requirements, then a quick build that you try. It stays on its own branch until you promote it.",
       "lands": "proto",
-      "models": "cost",
       "ticketBudgetUSD": 8,
-      "tasksAtOnce": 2
-    },
-    "spike": {
-      "name": "Spike",
-      "custom": false,
-      "for": "Find out whether something is possible",
-      "about": "One build agent on a throwaway branch, with a hard budget cap. Nothing is reviewed and nothing is kept unless you promote it.",
+      "note": true,
       "stages": {
         "discovery": "off",
         "prd": "off",
@@ -170,16 +137,100 @@
         "build": "light",
         "release": "off"
       },
-      "decidedBy": {
-        "build": "none"
+      "gates": {
+        "what": "none",
+        "look": "none",
+        "plan_price": "none"
       },
-      "agentsOff": ["fe", "fan"],
-      "review": "none",
-      "testing": "none",
+      "tries": "result",
+      "documentReader": "never",
+      "reviewers": {
+        "normal": 0,
+        "risky": 0,
+        "small": 0
+      },
+      "tests": "main_path",
+      "walk": "never",
+      "copiesAtOnce": 2
+    },
+    "spike": {
+      "name": "Spike",
+      "custom": false,
+      "for": "Find out whether something is possible",
+      "about": "One Builder on a throwaway branch with a small limit. Nothing is reviewed, and nothing is kept unless you promote it.",
       "lands": "throw",
-      "models": "cost",
       "ticketBudgetUSD": 5,
-      "tasksAtOnce": 1
+      "note": true,
+      "stages": {
+        "discovery": "off",
+        "prd": "off",
+        "ux": "off",
+        "slicing": "off",
+        "plan": "off",
+        "build": "light",
+        "release": "off"
+      },
+      "gates": {
+        "what": "none",
+        "look": "none",
+        "plan_price": "none"
+      },
+      "tries": "result",
+      "documentReader": "never",
+      "reviewers": {
+        "normal": 0,
+        "risky": 0,
+        "small": 0
+      },
+      "tests": "none",
+      "walk": "never",
+      "copiesAtOnce": 1
     }
+  },
+  "gates": [
+    {
+      "key": "what",
+      "name": "What",
+      "after": "prd"
+    },
+    {
+      "key": "look",
+      "name": "Look",
+      "after": "ux"
+    },
+    {
+      "key": "plan_price",
+      "name": "Plan and price",
+      "after": "slicing"
+    },
+    {
+      "key": "accept",
+      "name": "Try and accept",
+      "after": "testing"
+    }
+  ],
+  "gateValues": {
+    "person": "Waits for a yes",
+    "auto": "Goes on by itself, after a second reader",
+    "none": "No gate, because the document does not exist"
+  },
+  "firstQuestion": {
+    "question": "Are you trying something out, or do customers depend on it?",
+    "answers": [
+      {
+        "answer": "trying it out",
+        "strategy": "prototype"
+      },
+      {
+        "answer": "customers depend on it",
+        "strategy": "production"
+      }
+    ]
+  },
+  "tryValues": {
+    "every": "Every ticket",
+    "risky_and_last": "The risky ones and the last",
+    "risky": "Only the risky ones",
+    "result": "The result, once"
   }
 }

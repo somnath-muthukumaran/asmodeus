@@ -109,30 +109,30 @@
     "error": "“Declined” cannot be switched off."
   },
   {
-    "object": "requirements",
+    "object": "document",
     "to": "writing"
   },
   {
-    "object": "requirements",
+    "object": "document",
     "from": "in_review",
     "to": "signed"
   },
   {
-    "object": "requirements",
+    "object": "document",
     "to": "signed",
-    "error": "A requirements version cannot start as “Signed”. Allowed: Being written."
+    "error": "A document cannot start as “Signed”. Allowed: Being written."
   },
   {
-    "object": "requirements",
+    "object": "document",
     "from": "signed",
     "to": "writing",
     "error": "Nothing follows “Signed”."
   },
   {
-    "object": "requirements",
+    "object": "document",
     "from": "writing",
     "to": "signed",
-    "error": "A requirements version cannot go from “Being written” to “Signed”. Allowed: In review."
+    "error": "A document cannot go from “Being written” to “Signed”. Allowed: In review."
   },
   {
     "object": "screen",
@@ -237,7 +237,7 @@
     "object": "ticket",
     "from": "ready_for_plan",
     "to": "in_dev",
-    "error": "A ticket cannot go from “Ready for plan” to “In dev”. Allowed: Dev plan, Cancelled."
+    "error": "A ticket cannot go from “Ready for plan” to “In dev”. Allowed: Ticket plan, Cancelled."
   },
   {
     "object": "ticket",
@@ -342,6 +342,22 @@
     "error": "Nothing follows “Released”."
   },
   {
+    "object": "release",
+    "from": "merging",
+    "to": "planned"
+  },
+  {
+    "object": "release",
+    "from": "merging",
+    "to": "cancelled"
+  },
+  {
+    "object": "release",
+    "from": "merging",
+    "to": "released",
+    "error": "A release cannot go from “Merging” to “Released”. Allowed: Ready to release, Planned, Cancelled."
+  },
+  {
     "object": "decision",
     "from": "waiting",
     "to": "signed_by_one"
@@ -355,12 +371,44 @@
     "object": "decision",
     "from": "done",
     "to": "waiting",
-    "error": "A decision cannot go from “Done” to “Waiting”. Allowed: Taken back."
+    "error": "A decision cannot go from “Done” to “Waiting”. Allowed: Taken back, No longer valid."
   },
   {
     "object": "decision",
     "to": "done",
     "error": "A decision cannot start as “Done”. Allowed: Waiting."
+  },
+  {
+    "object": "decision",
+    "from": "waiting",
+    "to": "void"
+  },
+  {
+    "object": "decision",
+    "from": "signed_by_one",
+    "to": "void"
+  },
+  {
+    "object": "decision",
+    "from": "done",
+    "to": "void"
+  },
+  {
+    "object": "decision",
+    "from": "taken_back",
+    "to": "void"
+  },
+  {
+    "object": "decision",
+    "from": "sent_back",
+    "to": "void",
+    "error": "A decision cannot go from “Sent back” to “No longer valid”. Allowed: Taken back."
+  },
+  {
+    "object": "decision",
+    "from": "void",
+    "to": "waiting",
+    "error": "Nothing follows “No longer valid”."
   },
   {
     "object": "page",
@@ -412,20 +460,105 @@
   },
   {
     "object": "agent",
-    "from": "routing_off",
+    "from": "off",
     "to": "in_use"
   },
   {
     "object": "agent",
     "from": "draft",
-    "to": "routing_off",
-    "error": "An agent cannot go from “Draft” to “Routing off”. Allowed: In use."
+    "to": "off",
+    "error": "An agent cannot go from “Draft” to “Off”. Allowed: In use."
   },
   {
     "object": "agent",
     "from": "in_use",
     "to": "in_use",
     "error": "An agent is already “In use”."
+  },
+  {
+    "object": "agent",
+    "from": "in_use",
+    "to": "off"
+  },
+  {
+    "object": "stage_run",
+    "to": "waiting"
+  },
+  {
+    "object": "stage_run",
+    "from": "waiting",
+    "to": "running"
+  },
+  {
+    "object": "stage_run",
+    "from": "waiting",
+    "to": "skipped"
+  },
+  {
+    "object": "stage_run",
+    "from": "waiting",
+    "to": "done"
+  },
+  {
+    "object": "stage_run",
+    "from": "running",
+    "to": "checking"
+  },
+  {
+    "object": "stage_run",
+    "from": "running",
+    "to": "done"
+  },
+  {
+    "object": "stage_run",
+    "from": "checking",
+    "to": "deciding"
+  },
+  {
+    "object": "stage_run",
+    "from": "deciding",
+    "to": "done"
+  },
+  {
+    "object": "stage_run",
+    "to": "running",
+    "error": "A stage run cannot start as “Running”. Allowed: Waiting."
+  },
+  {
+    "object": "stage_run",
+    "from": "running",
+    "to": "skipped",
+    "error": "A stage run cannot go from “Running” to “Skipped”. Allowed: Checking, Done."
+  },
+  {
+    "object": "stage_run",
+    "from": "deciding",
+    "to": "running",
+    "error": "A stage run cannot go from “Deciding” to “Running”. Allowed: Done."
+  },
+  {
+    "object": "stage_run",
+    "from": "done",
+    "to": "running",
+    "error": "Nothing follows “Done”."
+  },
+  {
+    "object": "stage_run",
+    "from": "skipped",
+    "to": "waiting",
+    "error": "Nothing follows “Skipped”."
+  },
+  {
+    "object": "stage_run",
+    "from": "running",
+    "to": "running",
+    "error": "A stage run is already “Running”."
+  },
+  {
+    "object": "stage_run",
+    "from": "running",
+    "to": "shipped",
+    "error": "Unknown state “shipped” of a stage run."
   },
   {
     "object": "sprint",
@@ -463,6 +596,17 @@
     "from": "in_dev",
     "to": "toString",
     "error": "Unknown state “toString” of a ticket."
+  },
+  {
+    "object": "ticket",
+    "from": "ready_to_release",
+    "to": "in_dev"
+  },
+  {
+    "object": "ticket",
+    "from": "ready_to_release",
+    "to": "in_review",
+    "error": "A ticket cannot go from “Ready to release” to “In review”. Allowed: Released, In dev, Cancelled."
   },
   {
     "object": "constructor",

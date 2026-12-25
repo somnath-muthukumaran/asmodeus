@@ -38,8 +38,8 @@ func TestCheckStep(t *testing.T) {
 }
 
 func TestEveryStateHasAGeneratedValue(t *testing.T) {
-	if len(machines) != 12 {
-		t.Fatalf("%d objects, want 12", len(machines))
+	if len(machines) != 13 {
+		t.Fatalf("%d objects, want 13", len(machines))
 	}
 	for object, m := range machines {
 		if !object.Valid() {

@@ -1,425 +1,100 @@
 {
-  "models": {
-    "O": {
-      "provider": "Claude Code",
-      "model": "Opus 5.5"
-    },
-    "S": {
-      "provider": "Claude Code",
-      "model": "Sonnet 5.5"
-    },
-    "H": {
-      "provider": "Claude Code",
-      "model": "Haiku 5.5"
-    },
-    "G": {
-      "provider": "Codex",
-      "model": "GPT-5"
-    },
-    "L": {
-      "provider": "OpenCode",
-      "model": "Qwen 3 Coder · on this computer"
-    }
-  },
-  "groups": [
+  "sizes": [
     {
-      "key": "shaping",
-      "name": "Shaping"
+      "key": "small",
+      "name": "Small",
+      "for": "Sorting, searching, summaries, similar edits, a fix in one known place"
     },
     {
-      "key": "build",
-      "name": "Building"
+      "key": "standard",
+      "name": "Standard",
+      "for": "Normal building, tests, documents"
     },
     {
-      "key": "support",
-      "name": "Support agents"
+      "key": "strong",
+      "name": "Strong",
+      "for": "Splitting, planning, review, hard or risky tickets"
     }
   ],
+  "builtIn": {
+    "key": "asmodeus",
+    "name": "Asmodeus",
+    "does": "Sorts messages on Home and answers questions.",
+    "size": "small",
+    "sizeForAnswers": "standard"
+  },
   "agents": [
     {
-      "key": "discovery",
-      "name": "Discovery",
-      "group": "shaping",
-      "does": "Turns requests, calls and tickets into a one-page brief, asking people what it cannot find.",
-      "model": "S",
-      "fallback": "G",
+      "key": "shaper",
+      "name": "Shaper",
+      "does": "Turns a sentence into a brief and requirements, and asks what it cannot find.",
+      "stages": ["discovery", "prd"],
+      "size": "standard",
       "effort": "medium",
-      "skills": ["discovery-interview", "registry-lookup"],
-      "subAgents": [
-        {
-          "key": "discovery.read",
-          "name": "Read sources",
-          "does": "Tickets, calls, documents",
-          "model": "H"
-        },
-        {
-          "key": "discovery.ask",
-          "name": "Ask questions",
-          "does": "Talks to the requester",
-          "model": null
-        },
-        {
-          "key": "discovery.brief",
-          "name": "Write the brief",
-          "does": "One page, plain words",
-          "model": null
-        }
-      ]
+      "skills": ["discovery-interview", "registry-lookup", "prd-section-writer"]
     },
     {
-      "key": "prd",
-      "name": "Requirements",
-      "group": "shaping",
-      "does": "Drafts the requirements section by section and turns comments into tracked suggestions.",
-      "model": "O",
-      "fallback": "S",
-      "effort": "high",
-      "skills": ["prd-section-writer", "registry-lookup"],
-      "subAgents": [
-        {
-          "key": "prd.draft",
-          "name": "Draft sections",
-          "does": "In order, from the brief",
-          "model": null
-        },
-        {
-          "key": "prd.check",
-          "name": "Check against the screen map",
-          "does": "Screens, objects, rules",
-          "model": "H"
-        },
-        {
-          "key": "prd.suggest",
-          "name": "Turn comments into suggestions",
-          "does": "Tracked changes",
-          "model": null
-        }
-      ]
-    },
-    {
-      "key": "ux",
-      "name": "Design",
-      "group": "shaping",
-      "does": "Changes the screen map and draws every screen state.",
-      "model": "G",
-      "fallback": "S",
+      "key": "designer",
+      "name": "Designer",
+      "does": "Draws the screen map and the screens with all their states.",
+      "stages": ["ux"],
+      "size": "standard",
       "effort": "medium",
-      "skills": ["state-matrix", "registry-lookup"],
-      "subAgents": [
-        {
-          "key": "ux.ia",
-          "name": "Change the screen map",
-          "does": "Navigation and objects",
-          "model": "O"
-        },
-        {
-          "key": "ux.draw",
-          "name": "Draw screens",
-          "does": "Default, empty, loading, error",
-          "model": null
-        },
-        {
-          "key": "ux.states",
-          "name": "Check every state",
-          "does": "Against the screen criteria",
-          "model": "H"
-        }
-      ]
+      "skills": ["state-matrix", "registry-lookup"]
     },
     {
-      "key": "slicing",
-      "name": "Split into tickets",
-      "group": "shaping",
-      "does": "Turns the requirements into tickets: what can start now and what waits for screens.",
-      "model": "O",
-      "fallback": "S",
+      "key": "planner",
+      "name": "Planner",
+      "does": "Splits the work into tickets with a price, and plans each ticket when its turn comes.",
+      "stages": ["slicing", "plan"],
+      "size": "strong",
       "effort": "high",
-      "skills": ["ticket-slicer", "registry-lookup"],
-      "subAgents": [
-        {
-          "key": "slicing.propose",
-          "name": "Propose tickets",
-          "does": "Start now or wait for screens",
-          "model": null
-        },
-        {
-          "key": "slicing.cover",
-          "name": "Check coverage",
-          "does": "Every check and screen",
-          "model": "H"
-        },
-        {
-          "key": "slicing.estimate",
-          "name": "Estimate cost",
-          "does": "Low to high per ticket",
-          "model": "S"
-        }
+      "skills": [
+        "ticket-slicer",
+        "registry-lookup",
+        "task-graph-planner",
+        "house-typescript-style"
       ]
     },
     {
-      "key": "plan",
-      "name": "Dev plan",
-      "group": "build",
-      "does": "Maps the code, builds the task graph and drafts the agreements all parts are built to.",
-      "model": "O",
-      "fallback": "S",
-      "effort": "high",
-      "skills": ["task-graph-planner", "house-typescript-style"],
-      "subAgents": [
-        {
-          "key": "plan.map",
-          "name": "Map the code",
-          "does": "Repos, services, owners",
-          "model": "S"
-        },
-        {
-          "key": "plan.graph",
-          "name": "Build the task graph",
-          "does": "What runs side by side",
-          "model": null
-        },
-        {
-          "key": "plan.contract",
-          "name": "Draft the agreements",
-          "does": "APIs both parts build to",
-          "model": null
-        }
-      ]
-    },
-    {
-      "key": "be",
-      "name": "Backend",
-      "group": "build",
-      "does": "Writes APIs, services and migrations against fixed agreements, with tests.",
-      "model": "S",
-      "fallback": "G",
+      "key": "builder",
+      "name": "Builder",
+      "does": "Writes the code, one task at a time.",
+      "stages": ["build"],
+      "size": "by_ticket",
       "effort": "medium",
       "skills": [
         "contract-first-api",
         "house-typescript-style",
-        "write-migration"
-      ],
-      "subAgents": [
-        {
-          "key": "be.read",
-          "name": "Read ticket and code",
-          "does": "Context before writing",
-          "model": "H"
-        },
-        {
-          "key": "be.code",
-          "name": "Write the change",
-          "does": "Services, APIs, migrations",
-          "model": null
-        },
-        {
-          "key": "be.tests",
-          "name": "Write tests",
-          "does": "Unit and agreement tests",
-          "model": null
-        }
-      ]
-    },
-    {
-      "key": "fe",
-      "name": "Frontend",
-      "group": "build",
-      "does": "Builds screens and components from signed screens and checks them by screenshot.",
-      "model": "G",
-      "fallback": "S",
-      "effort": "medium",
-      "skills": [
-        "contract-first-api",
-        "house-typescript-style",
+        "write-migration",
         "screen-to-components",
-        "visual-diff-check"
-      ],
-      "subAgents": [
-        {
-          "key": "fe.design",
-          "name": "Read the signed screens",
-          "does": "States and tokens",
-          "model": null
-        },
-        {
-          "key": "fe.code",
-          "name": "Build screens",
-          "does": "Components and states",
-          "model": null
-        },
-        {
-          "key": "fe.shot",
-          "name": "Check by screenshot",
-          "does": "Against the signed screen",
-          "model": "H"
-        }
+        "visual-diff-check",
+        "merge-mechanical",
+        "bulk-migration-runner"
       ]
     },
     {
-      "key": "qa",
-      "name": "Testing",
-      "group": "build",
-      "does": "Writes test plans from the checks, runs them and judges failures.",
-      "model": "S",
-      "fallback": "H",
-      "effort": "medium",
-      "skills": ["test-plan-from-checks", "flaky-or-bug"],
-      "subAgents": [
-        {
-          "key": "qa.plan",
-          "name": "Write the test plan",
-          "does": "From the checks",
-          "model": "S"
-        },
-        {
-          "key": "qa.run",
-          "name": "Run the steps",
-          "does": "Browser and API",
-          "model": "H"
-        },
-        {
-          "key": "qa.judge",
-          "name": "Judge failures",
-          "does": "Bug or flaky?",
-          "model": null
-        }
-      ]
-    },
-    {
-      "key": "review",
-      "name": "Review",
-      "group": "build",
-      "does": "Reviews every change with a model different from the writer's.",
-      "model": "O",
-      "fallback": "S",
+      "key": "reviewer",
+      "name": "Reviewer",
+      "does": "Reads documents and joined tickets with fresh eyes. It never reads what it wrote.",
+      "stages": ["review", "documents"],
+      "size": "one_above_writer",
       "effort": "high",
       "skills": [
         "security-review",
         "review-against-checks",
         "house-typescript-style"
       ],
-      "subAgents": [
-        {
-          "key": "review.read",
-          "name": "Read the change",
-          "does": "Every changed file",
-          "model": null
-        },
-        {
-          "key": "review.contracts",
-          "name": "Check contracts and security",
-          "does": "APIs, data, secrets",
-          "model": null
-        },
-        {
-          "key": "review.notes",
-          "name": "Write review notes",
-          "does": "Comments on the change",
-          "model": "S"
-        }
-      ]
+      "otherModelThanWriter": true
     },
     {
-      "key": "fan",
-      "name": "Many small tasks",
-      "group": "build",
-      "does": "Runs many small, similar tasks, such as one migration per table.",
-      "model": "H",
-      "fallback": "S",
-      "effort": "low",
-      "skills": ["bulk-migration-runner"],
-      "subAgents": [
-        {
-          "key": "fan.each",
-          "name": "Run each task",
-          "does": "One file or table each",
-          "model": null
-        },
-        {
-          "key": "fan.spot",
-          "name": "Spot-check results",
-          "does": "A sample of finished tasks",
-          "model": "S"
-        }
-      ]
-    },
-    {
-      "key": "orch",
-      "name": "Asmodeus",
-      "group": "support",
-      "does": "Picks the next task, answers people and adds fix-up tasks.",
-      "model": "S",
-      "fallback": "S",
+      "key": "tester",
+      "name": "Tester",
+      "does": "Writes the tests before the build and proves every check after it.",
+      "stages": ["build", "testing"],
+      "size": "standard",
       "effort": "medium",
-      "skills": ["steering-replies"],
-      "subAgents": [
-        {
-          "key": "orch.next",
-          "name": "Pick the next task",
-          "does": "From the task graph",
-          "model": "S"
-        },
-        {
-          "key": "orch.steer",
-          "name": "Answer your messages",
-          "does": "In every conversation",
-          "model": null
-        },
-        {
-          "key": "orch.adapt",
-          "name": "Add fix-up tasks",
-          "does": "Up to 3 a day per ticket",
-          "model": null
-        }
-      ]
-    },
-    {
-      "key": "merge",
-      "name": "Merge agent",
-      "group": "support",
-      "does": "Fixes mechanical merge conflicts; anything else goes to a person.",
-      "model": "S",
-      "fallback": "O",
-      "effort": "low",
-      "skills": ["merge-mechanical"],
-      "subAgents": [
-        {
-          "key": "merge.detect",
-          "name": "Classify the conflict",
-          "does": "Mechanical or not",
-          "model": "H"
-        },
-        {
-          "key": "merge.fix",
-          "name": "Fix it",
-          "does": "Then the change is reviewed again",
-          "model": null
-        }
-      ]
-    },
-    {
-      "key": "broker",
-      "name": "Briefing",
-      "group": "support",
-      "does": "Answers requests for more context and prepares every task's briefing.",
-      "model": "H",
-      "fallback": "S",
-      "effort": "low",
-      "skills": ["zone-classifier"],
-      "subAgents": [
-        {
-          "key": "broker.find",
-          "name": "Find what was asked for",
-          "does": "Knowledge, the screen map and the code",
-          "model": null
-        },
-        {
-          "key": "broker.zone",
-          "name": "Decide the zone",
-          "does": "Green, yellow or red",
-          "model": "S"
-        }
-      ]
+      "skills": ["test-plan-from-checks", "flaky-or-bug"]
     }
   ],
   "skills": [
@@ -428,133 +103,127 @@
       "name": "Interview the requester",
       "about": "Short, plain questions to people who are not technical; one at a time",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": ["discovery"]
     },
     {
       "key": "registry-lookup",
       "name": "Look things up in the screen map",
       "about": "Find screens, objects and rules in the screen map before writing",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": ["map"]
     },
     {
       "key": "prd-section-writer",
       "name": "Write a part of the requirements",
       "about": "One section at a time, with sign-off points and business checks",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": ["prd"]
     },
     {
       "key": "state-matrix",
       "name": "Draw every screen state",
       "about": "Default, empty, loading and error for each screen, with copy",
       "source": "Project repo",
-      "alwaysFor": []
+      "alwaysForStage": ["screens"]
     },
     {
       "key": "ticket-slicer",
       "name": "Split into tickets",
       "about": "Start now or wait for screens; every check belongs to one ticket",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": ["slicing"]
     },
     {
       "key": "task-graph-planner",
       "name": "Plan a task graph",
       "about": "Turn a ticket into parallel tasks with agreements, and files that no two tasks share",
       "source": "Organisation",
-      "alwaysFor": ["plan"]
+      "alwaysForStage": ["plan"]
     },
     {
       "key": "house-typescript-style",
       "name": "House TypeScript style",
       "about": "Naming, error handling and module layout used across the app",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": []
     },
     {
       "key": "contract-first-api",
       "name": "Build to the agreement",
       "about": "Never change a fixed agreement inside a task; ask for a new version",
       "source": "Organisation",
-      "alwaysFor": ["be", "fe"]
+      "alwaysForStage": ["build"]
     },
     {
       "key": "write-migration",
       "name": "Write a safe migration",
       "about": "Reversible Postgres migrations with a backfill plan and a dry run",
       "source": "Project repo",
-      "alwaysFor": []
+      "alwaysForStage": []
     },
     {
       "key": "screen-to-components",
       "name": "Screen to components",
       "about": "Turn a signed screen into components, props and states",
       "source": "Project repo",
-      "alwaysFor": []
+      "alwaysForStage": []
     },
     {
       "key": "visual-diff-check",
       "name": "Check against the signed screen",
       "about": "Compare screenshots with the signed screen and list differences",
       "source": "Project repo",
-      "alwaysFor": []
+      "alwaysForStage": []
     },
     {
       "key": "test-plan-from-checks",
       "name": "Test plan from checks",
       "about": "One test per acceptance check, with the evidence it needs",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": ["tests", "testing"]
     },
     {
       "key": "flaky-or-bug",
       "name": "Flaky or a bug?",
       "about": "Re-run, compare traces and decide before sending work back",
       "source": "Project repo",
-      "alwaysFor": []
+      "alwaysForStage": []
     },
     {
       "key": "security-review",
       "name": "Security review",
       "about": "Secrets, auth, personal data and injection, on every change",
       "source": "Organisation",
-      "alwaysFor": ["review"]
+      "alwaysForStage": ["review"]
     },
     {
       "key": "review-against-checks",
       "name": "Review against the checks",
       "about": "Map each changed file to an acceptance check; flag changes with none",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": ["review"]
     },
     {
       "key": "bulk-migration-runner",
       "name": "Run one bulk task",
       "about": "The same small change on one table or file, reported in a fixed shape",
       "source": "Project repo",
-      "alwaysFor": []
+      "alwaysForStage": []
     },
     {
       "key": "steering-replies",
       "name": "Reply in conversations",
       "about": "Plain answers with what changed and what waits for whom",
       "source": "Organisation",
-      "alwaysFor": []
+      "alwaysForStage": [],
+      "agent": "asmodeus"
     },
     {
       "key": "merge-mechanical",
       "name": "Mechanical merges only",
       "about": "Fix import, format and lockfile conflicts; stop on anything else",
       "source": "Organisation",
-      "alwaysFor": ["merge"]
-    },
-    {
-      "key": "zone-classifier",
-      "name": "Sort access requests",
-      "about": "Green, yellow or red; red always goes to a person",
-      "source": "Organisation",
-      "alwaysFor": ["broker"]
+      "alwaysForStage": []
     }
   ],
   "tools": [
@@ -571,7 +240,7 @@
       "kind": "CLI",
       "about": "Installs parts of software and runs scripts",
       "everyAgent": false,
-      "agents": ["plan", "be", "fe", "qa", "fan"],
+      "agents": ["builder", "tester"],
       "default": "on"
     },
     {
@@ -579,7 +248,7 @@
       "kind": "MCP",
       "about": "Tables and sample rows of the test database",
       "everyAgent": false,
-      "agents": ["plan", "be", "review", "fan"],
+      "agents": ["planner", "builder", "reviewer"],
       "default": "on"
     },
     {
@@ -587,7 +256,7 @@
       "kind": "MCP",
       "about": "Recent errors for the files a task touches",
       "everyAgent": false,
-      "agents": ["be", "review", "qa"],
+      "agents": ["builder", "reviewer", "tester"],
       "default": "on"
     },
     {
@@ -595,7 +264,7 @@
       "kind": "MCP",
       "about": "Opens the app for screenshots and tests",
       "everyAgent": false,
-      "agents": ["fe", "qa", "ux"],
+      "agents": ["tester", "designer"],
       "default": "on"
     },
     {
@@ -603,7 +272,7 @@
       "kind": "MCP",
       "about": "Reads the design files",
       "everyAgent": false,
-      "agents": ["ux", "fe"],
+      "agents": ["designer", "builder"],
       "default": "on"
     },
     {
@@ -611,7 +280,7 @@
       "kind": "MCP",
       "about": "Reads tickets and support requests",
       "everyAgent": false,
-      "agents": ["discovery", "orch", "prd"],
+      "agents": ["shaper", "asmodeus"],
       "default": "on"
     }
   ],
@@ -643,45 +312,61 @@
     }
   ],
   "permissionDefaults": {
-    "be": {
-      "write": "allow",
-      "run": "allow",
-      "net": "ask"
-    },
-    "fe": {
-      "write": "allow",
-      "run": "allow",
-      "net": "ask"
-    },
-    "fan": {
-      "write": "allow",
-      "run": "allow",
-      "net": "never"
-    },
-    "plan": {
+    "shaper": {
       "write": "never",
-      "run": "allow",
+      "run": "never",
       "net": "ask"
     },
-    "review": {
-      "write": "never",
-      "run": "allow",
-      "net": "never"
-    },
-    "qa": {
-      "write": "never",
-      "run": "allow",
-      "net": "ask"
-    },
-    "merge": {
-      "write": "allow",
-      "run": "ask",
-      "net": "never"
-    },
-    "ux": {
+    "designer": {
       "write": "allow",
       "run": "never",
       "net": "ask"
+    },
+    "planner": {
+      "write": "never",
+      "run": "allow",
+      "net": "ask"
+    },
+    "builder": {
+      "write": "allow",
+      "run": "allow",
+      "net": "ask"
+    },
+    "reviewer": {
+      "write": "never",
+      "run": "allow",
+      "net": "never"
+    },
+    "tester": {
+      "write": "allow",
+      "run": "allow",
+      "net": "ask"
     }
+  },
+  "helper": {
+    "key": "search",
+    "name": "Search",
+    "does": "Finds places in the code or in Knowledge. Reads only",
+    "size": "small",
+    "atOnce": 3
+  },
+  "split": {
+    "ways": ["code", "batch", "side_by_side", "one"],
+    "default": "one",
+    "batch": {
+      "fromFiles": 50,
+      "pilotFiles": 5,
+      "filesPerGroup": 25,
+      "stopAfterSameFailure": 3
+    },
+    "sideBySide": {
+      "max": 3
+    },
+    "newContextAt": {
+      "tokens": 200000,
+      "smallTokens": 100000,
+      "shareOfWindow": 0.6
+    },
+    "splitTicketFromLines": 1500
   }
 }

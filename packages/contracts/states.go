@@ -50,10 +50,7 @@ func CheckStep(s Step) error {
 	if !ok {
 		return fmt.Errorf("Unknown object “%s”.", s.Object)
 	}
-	thing := string(s.Object)
-	if s.Object == "requirements" {
-		thing = "requirements version"
-	}
+	thing := strings.ReplaceAll(string(s.Object), "_", " ")
 	article := "A"
 	if strings.ContainsRune("aeiou", rune(thing[0])) {
 		article = "An"

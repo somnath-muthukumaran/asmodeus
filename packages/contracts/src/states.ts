@@ -6,7 +6,7 @@ type Schemas = components["schemas"];
 export type StateObject = Schemas["StateObject"];
 export type State = Schemas[
   | "IdeaState"
-  | "RequirementsState"
+  | "DocumentState"
   | "ScreenState"
   | "TicketState"
   | "TaskState"
@@ -16,7 +16,8 @@ export type State = Schemas[
   | "DecisionState"
   | "PageState"
   | "SkillState"
-  | "AgentState"];
+  | "AgentState"
+  | "StageRunState"];
 
 /** One change of state to be judged. */
 export interface Step {
@@ -35,6 +36,8 @@ export interface StateInfo {
   next: string[];
   optional?: boolean;
   returns?: boolean;
+  /** Shown instead of `name` when the work does not land in main. */
+  nameOnOwnBranch?: string;
 }
 
 export interface Machine {
@@ -49,7 +52,7 @@ export function checkStep(step: Step): string | undefined {
   const { object, from, to, previous, skipped = [] } = step;
   if (!Object.hasOwn(states, object)) return `Unknown object “${object}”.`;
   const machine = states[object];
-  const thing = object === "requirements" ? "requirements version" : object;
+  const thing = object.replaceAll("_", " ");
   const article = /^[aeiou]/.test(thing) ? "An" : "A";
 
   const info = (key: string) =>

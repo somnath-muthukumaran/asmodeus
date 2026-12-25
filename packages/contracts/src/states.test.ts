@@ -27,6 +27,12 @@ describe("checkStep", () => {
 describe("states", () => {
   const objects = Object.entries(states);
 
+  it("names a finished ticket that stays on its own branch", () => {
+    expect(states.ticket.states.ready_to_release?.nameOnOwnBranch).toBe(
+      "Finished, on its own branch",
+    );
+  });
+
   it("covers the same objects as the API", () => {
     expect(api.components.schemas.StateObject.enum).toEqual(
       Object.keys(states),
@@ -34,7 +40,8 @@ describe("states", () => {
   });
 
   it.each(objects)("%s matches the API", (object, machine) => {
-    const schema = `${object[0]?.toUpperCase()}${object.slice(1)}State`;
+    const pascal = object.replace(/(^|_)(\w)/g, (_, __, c) => c.toUpperCase());
+    const schema = `${pascal}State`;
     expect(api.components.schemas[schema].enum).toEqual(
       Object.keys(machine.states),
     );

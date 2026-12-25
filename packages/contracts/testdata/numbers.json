@@ -16,11 +16,13 @@
     "bad": ["IDEA-R4", "PAY-R0", "PAY-4", "PAY-r4"]
   },
   "TaskNumber": {
-    "good": ["PAY-131-BE.T3", "PAY-1-FE.T1", "PAY-12-QA.T10"],
+    "good": ["PAY-131-BE.T3", "PAY-1-FE.T1", "PAY-12-QA.T10", "PAY-3-API.T2"],
     "bad": [
       "IDEA-1-BE.T1",
       "PAY-131-BE.T0",
-      "PAY-131-XX.T1",
+      "PAY-131-X.T1",
+      "PAY-131-ABCDE.T1",
+      "PAY-131-be.T1",
       "PAY-131.T3",
       "PAY-0-BE.T1"
     ]

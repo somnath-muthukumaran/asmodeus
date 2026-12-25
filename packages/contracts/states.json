@@ -80,7 +80,7 @@
       }
     }
   },
-  "requirements": {
+  "document": {
     "start": ["writing"],
     "states": {
       "writing": {
@@ -134,7 +134,7 @@
         "next": ["dev_plan", "cancelled"]
       },
       "dev_plan": {
-        "name": "Dev plan",
+        "name": "Ticket plan",
         "next": ["in_dev", "cancelled"],
         "optional": true
       },
@@ -154,7 +154,8 @@
       },
       "ready_to_release": {
         "name": "Ready to release",
-        "next": ["released", "cancelled"]
+        "nameOnOwnBranch": "Finished, on its own branch",
+        "next": ["released", "in_dev", "cancelled"]
       },
       "released": {
         "name": "Released",
@@ -280,7 +281,7 @@
       },
       "merging": {
         "name": "Merging",
-        "next": ["ready_to_release"]
+        "next": ["ready_to_release", "planned", "cancelled"]
       },
       "ready_to_release": {
         "name": "Ready to release",
@@ -301,15 +302,15 @@
     "states": {
       "waiting": {
         "name": "Waiting",
-        "next": ["done", "signed_by_one", "sent_back"]
+        "next": ["done", "signed_by_one", "sent_back", "void"]
       },
       "signed_by_one": {
         "name": "Signed by one",
-        "next": ["done", "sent_back"]
+        "next": ["done", "sent_back", "void"]
       },
       "done": {
         "name": "Done",
-        "next": ["taken_back"]
+        "next": ["taken_back", "void"]
       },
       "sent_back": {
         "name": "Sent back",
@@ -317,7 +318,11 @@
       },
       "taken_back": {
         "name": "Taken back",
-        "next": ["waiting"]
+        "next": ["waiting", "void"]
+      },
+      "void": {
+        "name": "No longer valid",
+        "next": []
       }
     }
   },
@@ -393,11 +398,40 @@
       },
       "in_use": {
         "name": "In use",
-        "next": ["routing_off"]
+        "next": ["off"]
       },
-      "routing_off": {
-        "name": "Routing off",
+      "off": {
+        "name": "Off",
         "next": ["in_use"]
+      }
+    }
+  },
+  "stage_run": {
+    "start": ["waiting"],
+    "states": {
+      "waiting": {
+        "name": "Waiting",
+        "next": ["running", "skipped", "done"]
+      },
+      "running": {
+        "name": "Running",
+        "next": ["checking", "done"]
+      },
+      "checking": {
+        "name": "Checking",
+        "next": ["deciding", "done"]
+      },
+      "deciding": {
+        "name": "Deciding",
+        "next": ["done"]
+      },
+      "done": {
+        "name": "Done",
+        "next": []
+      },
+      "skipped": {
+        "name": "Skipped",
+        "next": []
       }
     }
   }

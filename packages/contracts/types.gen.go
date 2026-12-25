@@ -7,11 +7,110 @@ import (
 	"time"
 )
 
+// Defines values for AgentKey.
+const (
+	AgentKeyBuilder  AgentKey = "builder"
+	AgentKeyDesigner AgentKey = "designer"
+	AgentKeyPlanner  AgentKey = "planner"
+	AgentKeyReviewer AgentKey = "reviewer"
+	AgentKeyShaper   AgentKey = "shaper"
+	AgentKeyTester   AgentKey = "tester"
+)
+
+// Valid indicates whether the value is a known member of the AgentKey enum.
+func (e AgentKey) Valid() bool {
+	switch e {
+	case AgentKeyBuilder:
+		return true
+	case AgentKeyDesigner:
+		return true
+	case AgentKeyPlanner:
+		return true
+	case AgentKeyReviewer:
+		return true
+	case AgentKeyShaper:
+		return true
+	case AgentKeyTester:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentSize.
+const (
+	AgentSizeByTicket       AgentSize = "by_ticket"
+	AgentSizeOneAboveWriter AgentSize = "one_above_writer"
+	AgentSizeSmall          AgentSize = "small"
+	AgentSizeStandard       AgentSize = "standard"
+	AgentSizeStrong         AgentSize = "strong"
+)
+
+// Valid indicates whether the value is a known member of the AgentSize enum.
+func (e AgentSize) Valid() bool {
+	switch e {
+	case AgentSizeByTicket:
+		return true
+	case AgentSizeOneAboveWriter:
+		return true
+	case AgentSizeSmall:
+		return true
+	case AgentSizeStandard:
+		return true
+	case AgentSizeStrong:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentStage.
+const (
+	AgentStageBuild     AgentStage = "build"
+	AgentStageDiscovery AgentStage = "discovery"
+	AgentStageDocuments AgentStage = "documents"
+	AgentStagePlan      AgentStage = "plan"
+	AgentStagePrd       AgentStage = "prd"
+	AgentStageRelease   AgentStage = "release"
+	AgentStageReview    AgentStage = "review"
+	AgentStageSlicing   AgentStage = "slicing"
+	AgentStageTesting   AgentStage = "testing"
+	AgentStageUx        AgentStage = "ux"
+)
+
+// Valid indicates whether the value is a known member of the AgentStage enum.
+func (e AgentStage) Valid() bool {
+	switch e {
+	case AgentStageBuild:
+		return true
+	case AgentStageDiscovery:
+		return true
+	case AgentStageDocuments:
+		return true
+	case AgentStagePlan:
+		return true
+	case AgentStagePrd:
+		return true
+	case AgentStageRelease:
+		return true
+	case AgentStageReview:
+		return true
+	case AgentStageSlicing:
+		return true
+	case AgentStageTesting:
+		return true
+	case AgentStageUx:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentState.
 const (
-	AgentStateDraft      AgentState = "draft"
-	AgentStateInUse      AgentState = "in_use"
-	AgentStateRoutingOff AgentState = "routing_off"
+	AgentStateDraft AgentState = "draft"
+	AgentStateInUse AgentState = "in_use"
+	AgentStateOff   AgentState = "off"
 )
 
 // Valid indicates whether the value is a known member of the AgentState enum.
@@ -21,7 +120,31 @@ func (e AgentState) Valid() bool {
 		return true
 	case AgentStateInUse:
 		return true
-	case AgentStateRoutingOff:
+	case AgentStateOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgreementKind.
+const (
+	AgreementKindEvents      AgreementKind = "events"
+	AgreementKindOpenapi     AgreementKind = "openapi"
+	AgreementKindProto       AgreementKind = "proto"
+	AgreementKindSharedTable AgreementKind = "shared_table"
+)
+
+// Valid indicates whether the value is a known member of the AgreementKind enum.
+func (e AgreementKind) Valid() bool {
+	switch e {
+	case AgreementKindEvents:
+		return true
+	case AgreementKindOpenapi:
+		return true
+	case AgreementKindProto:
+		return true
+	case AgreementKindSharedTable:
 		return true
 	default:
 		return false
@@ -55,32 +178,9 @@ func (e CheckState) Valid() bool {
 	}
 }
 
-// Defines values for DecidedBy.
-const (
-	DecidedByAgent  DecidedBy = "agent"
-	DecidedByNone   DecidedBy = "none"
-	DecidedByPerson DecidedBy = "person"
-	DecidedByRisky  DecidedBy = "risky"
-)
-
-// Valid indicates whether the value is a known member of the DecidedBy enum.
-func (e DecidedBy) Valid() bool {
-	switch e {
-	case DecidedByAgent:
-		return true
-	case DecidedByNone:
-		return true
-	case DecidedByPerson:
-		return true
-	case DecidedByRisky:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DecisionKind.
 const (
+	DecisionKindAccept    DecisionKind = "accept"
 	DecisionKindAccess    DecisionKind = "access"
 	DecisionKindApp       DecisionKind = "app"
 	DecisionKindBudget    DecisionKind = "budget"
@@ -88,23 +188,21 @@ const (
 	DecisionKindConflict  DecisionKind = "conflict"
 	DecisionKindFile      DecisionKind = "file"
 	DecisionKindIdea      DecisionKind = "idea"
-	DecisionKindMap       DecisionKind = "map"
-	DecisionKindMerge     DecisionKind = "merge"
+	DecisionKindLook      DecisionKind = "look"
 	DecisionKindPage      DecisionKind = "page"
-	DecisionKindPlan      DecisionKind = "plan"
-	DecisionKindPrd       DecisionKind = "prd"
+	DecisionKindPlanPrice DecisionKind = "plan_price"
 	DecisionKindQuestions DecisionKind = "questions"
 	DecisionKindRelease   DecisionKind = "release"
-	DecisionKindReview    DecisionKind = "review"
-	DecisionKindScreens   DecisionKind = "screens"
-	DecisionKindSplit     DecisionKind = "split"
 	DecisionKindStale     DecisionKind = "stale"
-	DecisionKindTest      DecisionKind = "test"
+	DecisionKindStuck     DecisionKind = "stuck"
+	DecisionKindWhat      DecisionKind = "what"
 )
 
 // Valid indicates whether the value is a known member of the DecisionKind enum.
 func (e DecisionKind) Valid() bool {
 	switch e {
+	case DecisionKindAccept:
+		return true
 	case DecisionKindAccess:
 		return true
 	case DecisionKindApp:
@@ -119,29 +217,21 @@ func (e DecisionKind) Valid() bool {
 		return true
 	case DecisionKindIdea:
 		return true
-	case DecisionKindMap:
-		return true
-	case DecisionKindMerge:
+	case DecisionKindLook:
 		return true
 	case DecisionKindPage:
 		return true
-	case DecisionKindPlan:
-		return true
-	case DecisionKindPrd:
+	case DecisionKindPlanPrice:
 		return true
 	case DecisionKindQuestions:
 		return true
 	case DecisionKindRelease:
 		return true
-	case DecisionKindReview:
-		return true
-	case DecisionKindScreens:
-		return true
-	case DecisionKindSplit:
-		return true
 	case DecisionKindStale:
 		return true
-	case DecisionKindTest:
+	case DecisionKindStuck:
+		return true
+	case DecisionKindWhat:
 		return true
 	default:
 		return false
@@ -172,6 +262,7 @@ const (
 	DecisionStateSentBack    DecisionState = "sent_back"
 	DecisionStateSignedByOne DecisionState = "signed_by_one"
 	DecisionStateTakenBack   DecisionState = "taken_back"
+	DecisionStateVoid        DecisionState = "void"
 	DecisionStateWaiting     DecisionState = "waiting"
 )
 
@@ -186,7 +277,96 @@ func (e DecisionState) Valid() bool {
 		return true
 	case DecisionStateTakenBack:
 		return true
+	case DecisionStateVoid:
+		return true
 	case DecisionStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentReader.
+const (
+	DocumentReaderAlways   DocumentReader = "always"
+	DocumentReaderNever    DocumentReader = "never"
+	DocumentReaderWhenAuto DocumentReader = "when_auto"
+)
+
+// Valid indicates whether the value is a known member of the DocumentReader enum.
+func (e DocumentReader) Valid() bool {
+	switch e {
+	case DocumentReaderAlways:
+		return true
+	case DocumentReaderNever:
+		return true
+	case DocumentReaderWhenAuto:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentState.
+const (
+	DocumentStateInReview DocumentState = "in_review"
+	DocumentStateSigned   DocumentState = "signed"
+	DocumentStateWriting  DocumentState = "writing"
+)
+
+// Valid indicates whether the value is a known member of the DocumentState enum.
+func (e DocumentState) Valid() bool {
+	switch e {
+	case DocumentStateInReview:
+		return true
+	case DocumentStateSigned:
+		return true
+	case DocumentStateWriting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentType.
+const (
+	DocumentTypeBrief        DocumentType = "brief"
+	DocumentTypeFindings     DocumentType = "findings"
+	DocumentTypeHandover     DocumentType = "handover"
+	DocumentTypeNote         DocumentType = "note"
+	DocumentTypeProof        DocumentType = "proof"
+	DocumentTypeRequirements DocumentType = "requirements"
+	DocumentTypeScreen       DocumentType = "screen"
+	DocumentTypeScreenMap    DocumentType = "screen_map"
+	DocumentTypeSplit        DocumentType = "split"
+	DocumentTypeTests        DocumentType = "tests"
+	DocumentTypeTicketPlan   DocumentType = "ticket_plan"
+)
+
+// Valid indicates whether the value is a known member of the DocumentType enum.
+func (e DocumentType) Valid() bool {
+	switch e {
+	case DocumentTypeBrief:
+		return true
+	case DocumentTypeFindings:
+		return true
+	case DocumentTypeHandover:
+		return true
+	case DocumentTypeNote:
+		return true
+	case DocumentTypeProof:
+		return true
+	case DocumentTypeRequirements:
+		return true
+	case DocumentTypeScreen:
+		return true
+	case DocumentTypeScreenMap:
+		return true
+	case DocumentTypeSplit:
+		return true
+	case DocumentTypeTests:
+		return true
+	case DocumentTypeTicketPlan:
 		return true
 	default:
 		return false
@@ -265,6 +445,27 @@ func (e EventChange) Valid() bool {
 	case EventChangeSaved:
 		return true
 	case EventChangeStateChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FactTrust.
+const (
+	FactTrustAssumed   FactTrust = "assumed"
+	FactTrustConfirmed FactTrust = "confirmed"
+	FactTrustSourced   FactTrust = "sourced"
+)
+
+// Valid indicates whether the value is a known member of the FactTrust enum.
+func (e FactTrust) Valid() bool {
+	switch e {
+	case FactTrustAssumed:
+		return true
+	case FactTrustConfirmed:
+		return true
+	case FactTrustSourced:
 		return true
 	default:
 		return false
@@ -358,6 +559,51 @@ func (e FlagKind) Valid() bool {
 	case FlagKindPaused:
 		return true
 	case FlagKindStuck:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GateKey.
+const (
+	GateKeyAccept    GateKey = "accept"
+	GateKeyLook      GateKey = "look"
+	GateKeyPlanPrice GateKey = "plan_price"
+	GateKeyWhat      GateKey = "what"
+)
+
+// Valid indicates whether the value is a known member of the GateKey enum.
+func (e GateKey) Valid() bool {
+	switch e {
+	case GateKeyAccept:
+		return true
+	case GateKeyLook:
+		return true
+	case GateKeyPlanPrice:
+		return true
+	case GateKeyWhat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GateMode.
+const (
+	GateModeAuto   GateMode = "auto"
+	GateModeNone   GateMode = "none"
+	GateModePerson GateMode = "person"
+)
+
+// Valid indicates whether the value is a known member of the GateMode enum.
+func (e GateMode) Valid() bool {
+	switch e {
+	case GateModeAuto:
+		return true
+	case GateModeNone:
+		return true
+	case GateModePerson:
 		return true
 	default:
 		return false
@@ -469,6 +715,48 @@ func (e InternetAccess) Valid() bool {
 	}
 }
 
+// Defines values for ItemKind.
+const (
+	ItemKindIdea   ItemKind = "idea"
+	ItemKindTask   ItemKind = "task"
+	ItemKindTicket ItemKind = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the ItemKind enum.
+func (e ItemKind) Valid() bool {
+	switch e {
+	case ItemKindIdea:
+		return true
+	case ItemKindTask:
+		return true
+	case ItemKindTicket:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Lands.
+const (
+	LandsMain  Lands = "main"
+	LandsProto Lands = "proto"
+	LandsThrow Lands = "throw"
+)
+
+// Valid indicates whether the value is a known member of the Lands enum.
+func (e Lands) Valid() bool {
+	switch e {
+	case LandsMain:
+		return true
+	case LandsProto:
+		return true
+	case LandsThrow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Level.
 const (
 	LevelEdit Level = "edit"
@@ -487,6 +775,27 @@ func (e Level) Valid() bool {
 	case LevelOn:
 		return true
 	case LevelView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelSize.
+const (
+	ModelSizeSmall    ModelSize = "small"
+	ModelSizeStandard ModelSize = "standard"
+	ModelSizeStrong   ModelSize = "strong"
+)
+
+// Valid indicates whether the value is a known member of the ModelSize enum.
+func (e ModelSize) Valid() bool {
+	switch e {
+	case ModelSizeSmall:
+		return true
+	case ModelSizeStandard:
+		return true
+	case ModelSizeStrong:
 		return true
 	default:
 		return false
@@ -530,21 +839,24 @@ func (e NotificationKey) Valid() bool {
 const (
 	ObjectKindActivityEntry ObjectKind = "activity_entry"
 	ObjectKindAgent         ObjectKind = "agent"
+	ObjectKindAgreement     ObjectKind = "agreement"
 	ObjectKindApp           ObjectKind = "app"
 	ObjectKindChat          ObjectKind = "chat"
 	ObjectKindCheck         ObjectKind = "check"
 	ObjectKindCostLine      ObjectKind = "cost_line"
 	ObjectKindDecision      ObjectKind = "decision"
+	ObjectKindDocument      ObjectKind = "document"
 	ObjectKindIdea          ObjectKind = "idea"
 	ObjectKindMessage       ObjectKind = "message"
 	ObjectKindOrganisation  ObjectKind = "organisation"
 	ObjectKindPage          ObjectKind = "page"
 	ObjectKindPerson        ObjectKind = "person"
 	ObjectKindRelease       ObjectKind = "release"
-	ObjectKindRequirements  ObjectKind = "requirements"
+	ObjectKindRepository    ObjectKind = "repository"
 	ObjectKindRun           ObjectKind = "run"
 	ObjectKindScreen        ObjectKind = "screen"
 	ObjectKindSkill         ObjectKind = "skill"
+	ObjectKindStageRun      ObjectKind = "stage_run"
 	ObjectKindTask          ObjectKind = "task"
 	ObjectKindTicket        ObjectKind = "ticket"
 )
@@ -556,6 +868,8 @@ func (e ObjectKind) Valid() bool {
 		return true
 	case ObjectKindAgent:
 		return true
+	case ObjectKindAgreement:
+		return true
 	case ObjectKindApp:
 		return true
 	case ObjectKindChat:
@@ -565,6 +879,8 @@ func (e ObjectKind) Valid() bool {
 	case ObjectKindCostLine:
 		return true
 	case ObjectKindDecision:
+		return true
+	case ObjectKindDocument:
 		return true
 	case ObjectKindIdea:
 		return true
@@ -578,13 +894,15 @@ func (e ObjectKind) Valid() bool {
 		return true
 	case ObjectKindRelease:
 		return true
-	case ObjectKindRequirements:
+	case ObjectKindRepository:
 		return true
 	case ObjectKindRun:
 		return true
 	case ObjectKindScreen:
 		return true
 	case ObjectKindSkill:
+		return true
+	case ObjectKindStageRun:
 		return true
 	case ObjectKindTask:
 		return true
@@ -643,27 +961,6 @@ func (e PageState) Valid() bool {
 	case PageStateOutOfDate:
 		return true
 	case PageStateReplaced:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for Part.
-const (
-	PartBackend  Part = "backend"
-	PartFrontend Part = "frontend"
-	PartTesting  Part = "testing"
-)
-
-// Valid indicates whether the value is a known member of the Part enum.
-func (e Part) Valid() bool {
-	switch e {
-	case PartBackend:
-		return true
-	case PartFrontend:
-		return true
-	case PartTesting:
 		return true
 	default:
 		return false
@@ -766,21 +1063,27 @@ func (e ReleaseState) Valid() bool {
 	}
 }
 
-// Defines values for RequirementsState.
+// Defines values for RiskKind.
 const (
-	RequirementsStateInReview RequirementsState = "in_review"
-	RequirementsStateSigned   RequirementsState = "signed"
-	RequirementsStateWriting  RequirementsState = "writing"
+	RiskKindBreaksAgreement RiskKind = "breaks_agreement"
+	RiskKindMigration       RiskKind = "migration"
+	RiskKindMoney           RiskKind = "money"
+	RiskKindPersonalData    RiskKind = "personal_data"
+	RiskKindSignIn          RiskKind = "sign_in"
 )
 
-// Valid indicates whether the value is a known member of the RequirementsState enum.
-func (e RequirementsState) Valid() bool {
+// Valid indicates whether the value is a known member of the RiskKind enum.
+func (e RiskKind) Valid() bool {
 	switch e {
-	case RequirementsStateInReview:
+	case RiskKindBreaksAgreement:
 		return true
-	case RequirementsStateSigned:
+	case RiskKindMigration:
 		return true
-	case RequirementsStateWriting:
+	case RiskKindMoney:
+		return true
+	case RiskKindPersonalData:
+		return true
+	case RiskKindSignIn:
 		return true
 	default:
 		return false
@@ -814,6 +1117,27 @@ func (e Role) Valid() bool {
 	case RoleProduct:
 		return true
 	case RoleQa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunKind.
+const (
+	RunKindCommand   RunKind = "command"
+	RunKindOpens     RunKind = "opens"
+	RunKindTestsOnly RunKind = "tests_only"
+)
+
+// Valid indicates whether the value is a known member of the RunKind enum.
+func (e RunKind) Valid() bool {
+	switch e {
+	case RunKindCommand:
+		return true
+	case RunKindOpens:
+		return true
+	case RunKindTestsOnly:
 		return true
 	default:
 		return false
@@ -931,6 +1255,54 @@ func (e SkillState) Valid() bool {
 	}
 }
 
+// Defines values for SplitDefaultsDefault.
+const (
+	SplitDefaultsDefaultBatch      SplitDefaultsDefault = "batch"
+	SplitDefaultsDefaultCode       SplitDefaultsDefault = "code"
+	SplitDefaultsDefaultOne        SplitDefaultsDefault = "one"
+	SplitDefaultsDefaultSideBySide SplitDefaultsDefault = "side_by_side"
+)
+
+// Valid indicates whether the value is a known member of the SplitDefaultsDefault enum.
+func (e SplitDefaultsDefault) Valid() bool {
+	switch e {
+	case SplitDefaultsDefaultBatch:
+		return true
+	case SplitDefaultsDefaultCode:
+		return true
+	case SplitDefaultsDefaultOne:
+		return true
+	case SplitDefaultsDefaultSideBySide:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SplitDefaultsWays.
+const (
+	SplitDefaultsWaysBatch      SplitDefaultsWays = "batch"
+	SplitDefaultsWaysCode       SplitDefaultsWays = "code"
+	SplitDefaultsWaysOne        SplitDefaultsWays = "one"
+	SplitDefaultsWaysSideBySide SplitDefaultsWays = "side_by_side"
+)
+
+// Valid indicates whether the value is a known member of the SplitDefaultsWays enum.
+func (e SplitDefaultsWays) Valid() bool {
+	switch e {
+	case SplitDefaultsWaysBatch:
+		return true
+	case SplitDefaultsWaysCode:
+		return true
+	case SplitDefaultsWaysOne:
+		return true
+	case SplitDefaultsWaysSideBySide:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StageDepth.
 const (
 	StageDepthFull  StageDepth = "full"
@@ -952,20 +1324,96 @@ func (e StageDepth) Valid() bool {
 	}
 }
 
+// Defines values for StageKey.
+const (
+	StageKeyBuild     StageKey = "build"
+	StageKeyDiscovery StageKey = "discovery"
+	StageKeyMap       StageKey = "map"
+	StageKeyPlan      StageKey = "plan"
+	StageKeyPrd       StageKey = "prd"
+	StageKeyRelease   StageKey = "release"
+	StageKeyReview    StageKey = "review"
+	StageKeyScreens   StageKey = "screens"
+	StageKeySlicing   StageKey = "slicing"
+	StageKeyTesting   StageKey = "testing"
+	StageKeyTests     StageKey = "tests"
+)
+
+// Valid indicates whether the value is a known member of the StageKey enum.
+func (e StageKey) Valid() bool {
+	switch e {
+	case StageKeyBuild:
+		return true
+	case StageKeyDiscovery:
+		return true
+	case StageKeyMap:
+		return true
+	case StageKeyPlan:
+		return true
+	case StageKeyPrd:
+		return true
+	case StageKeyRelease:
+		return true
+	case StageKeyReview:
+		return true
+	case StageKeyScreens:
+		return true
+	case StageKeySlicing:
+		return true
+	case StageKeyTesting:
+		return true
+	case StageKeyTests:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StageRunState.
+const (
+	StageRunStateChecking StageRunState = "checking"
+	StageRunStateDeciding StageRunState = "deciding"
+	StageRunStateDone     StageRunState = "done"
+	StageRunStateRunning  StageRunState = "running"
+	StageRunStateSkipped  StageRunState = "skipped"
+	StageRunStateWaiting  StageRunState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the StageRunState enum.
+func (e StageRunState) Valid() bool {
+	switch e {
+	case StageRunStateChecking:
+		return true
+	case StageRunStateDeciding:
+		return true
+	case StageRunStateDone:
+		return true
+	case StageRunStateRunning:
+		return true
+	case StageRunStateSkipped:
+		return true
+	case StageRunStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StateObject.
 const (
-	StateObjectAgent        StateObject = "agent"
-	StateObjectCheck        StateObject = "check"
-	StateObjectDecision     StateObject = "decision"
-	StateObjectIdea         StateObject = "idea"
-	StateObjectPage         StateObject = "page"
-	StateObjectRelease      StateObject = "release"
-	StateObjectRequirements StateObject = "requirements"
-	StateObjectRun          StateObject = "run"
-	StateObjectScreen       StateObject = "screen"
-	StateObjectSkill        StateObject = "skill"
-	StateObjectTask         StateObject = "task"
-	StateObjectTicket       StateObject = "ticket"
+	StateObjectAgent    StateObject = "agent"
+	StateObjectCheck    StateObject = "check"
+	StateObjectDecision StateObject = "decision"
+	StateObjectDocument StateObject = "document"
+	StateObjectIdea     StateObject = "idea"
+	StateObjectPage     StateObject = "page"
+	StateObjectRelease  StateObject = "release"
+	StateObjectRun      StateObject = "run"
+	StateObjectScreen   StateObject = "screen"
+	StateObjectSkill    StateObject = "skill"
+	StateObjectStageRun StateObject = "stage_run"
+	StateObjectTask     StateObject = "task"
+	StateObjectTicket   StateObject = "ticket"
 )
 
 // Valid indicates whether the value is a known member of the StateObject enum.
@@ -977,19 +1425,21 @@ func (e StateObject) Valid() bool {
 		return true
 	case StateObjectDecision:
 		return true
+	case StateObjectDocument:
+		return true
 	case StateObjectIdea:
 		return true
 	case StateObjectPage:
 		return true
 	case StateObjectRelease:
 		return true
-	case StateObjectRequirements:
-		return true
 	case StateObjectRun:
 		return true
 	case StateObjectScreen:
 		return true
 	case StateObjectSkill:
+		return true
+	case StateObjectStageRun:
 		return true
 	case StateObjectTask:
 		return true
@@ -1000,90 +1450,21 @@ func (e StateObject) Valid() bool {
 	}
 }
 
-// Defines values for StrategyLands.
+// Defines values for StopReason.
 const (
-	StrategyLandsMain  StrategyLands = "main"
-	StrategyLandsProto StrategyLands = "proto"
-	StrategyLandsThrow StrategyLands = "throw"
+	StopReasonByPerson     StopReason = "by_person"
+	StopReasonFailed       StopReason = "failed"
+	StopReasonLimitReached StopReason = "limit_reached"
 )
 
-// Valid indicates whether the value is a known member of the StrategyLands enum.
-func (e StrategyLands) Valid() bool {
+// Valid indicates whether the value is a known member of the StopReason enum.
+func (e StopReason) Valid() bool {
 	switch e {
-	case StrategyLandsMain:
+	case StopReasonByPerson:
 		return true
-	case StrategyLandsProto:
+	case StopReasonFailed:
 		return true
-	case StrategyLandsThrow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for StrategyModels.
-const (
-	StrategyModelsBalanced StrategyModels = "balanced"
-	StrategyModelsCost     StrategyModels = "cost"
-	StrategyModelsQuality  StrategyModels = "quality"
-)
-
-// Valid indicates whether the value is a known member of the StrategyModels enum.
-func (e StrategyModels) Valid() bool {
-	switch e {
-	case StrategyModelsBalanced:
-		return true
-	case StrategyModelsCost:
-		return true
-	case StrategyModelsQuality:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for StrategyReview.
-const (
-	StrategyReviewFull StrategyReview = "full"
-	StrategyReviewNone StrategyReview = "none"
-	StrategyReviewOne  StrategyReview = "one"
-	StrategyReviewSelf StrategyReview = "self"
-)
-
-// Valid indicates whether the value is a known member of the StrategyReview enum.
-func (e StrategyReview) Valid() bool {
-	switch e {
-	case StrategyReviewFull:
-		return true
-	case StrategyReviewNone:
-		return true
-	case StrategyReviewOne:
-		return true
-	case StrategyReviewSelf:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for StrategyTesting.
-const (
-	StrategyTestingAll      StrategyTesting = "all"
-	StrategyTestingCritical StrategyTesting = "critical"
-	StrategyTestingNone     StrategyTesting = "none"
-	StrategyTestingSmoke    StrategyTesting = "smoke"
-)
-
-// Valid indicates whether the value is a known member of the StrategyTesting enum.
-func (e StrategyTesting) Valid() bool {
-	switch e {
-	case StrategyTestingAll:
-		return true
-	case StrategyTestingCritical:
-		return true
-	case StrategyTestingNone:
-		return true
-	case StrategyTestingSmoke:
+	case StopReasonLimitReached:
 		return true
 	default:
 		return false
@@ -1153,6 +1534,30 @@ func (e TaskState) Valid() bool {
 	case TaskStateWaiting:
 		return true
 	case TaskStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestScope.
+const (
+	TestScopeAll      TestScope = "all"
+	TestScopeCritical TestScope = "critical"
+	TestScopeMainPath TestScope = "main_path"
+	TestScopeNone     TestScope = "none"
+)
+
+// Valid indicates whether the value is a known member of the TestScope enum.
+func (e TestScope) Valid() bool {
+	switch e {
+	case TestScopeAll:
+		return true
+	case TestScopeCritical:
+		return true
+	case TestScopeMainPath:
+		return true
+	case TestScopeNone:
 		return true
 	default:
 		return false
@@ -1255,6 +1660,72 @@ func (e ToolDefaultKind) Valid() bool {
 	}
 }
 
+// Defines values for TriesChoice.
+const (
+	TriesChoiceEvery        TriesChoice = "every"
+	TriesChoiceRisky        TriesChoice = "risky"
+	TriesChoiceRiskyAndLast TriesChoice = "risky_and_last"
+)
+
+// Valid indicates whether the value is a known member of the TriesChoice enum.
+func (e TriesChoice) Valid() bool {
+	switch e {
+	case TriesChoiceEvery:
+		return true
+	case TriesChoiceRisky:
+		return true
+	case TriesChoiceRiskyAndLast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TriesValue.
+const (
+	TriesValueEvery        TriesValue = "every"
+	TriesValueResult       TriesValue = "result"
+	TriesValueRisky        TriesValue = "risky"
+	TriesValueRiskyAndLast TriesValue = "risky_and_last"
+)
+
+// Valid indicates whether the value is a known member of the TriesValue enum.
+func (e TriesValue) Valid() bool {
+	switch e {
+	case TriesValueEvery:
+		return true
+	case TriesValueResult:
+		return true
+	case TriesValueRisky:
+		return true
+	case TriesValueRiskyAndLast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WalkScope.
+const (
+	WalkScopeEvery WalkScope = "every"
+	WalkScopeNever WalkScope = "never"
+	WalkScopeRisky WalkScope = "risky"
+)
+
+// Valid indicates whether the value is a known member of the WalkScope enum.
+func (e WalkScope) Valid() bool {
+	switch e {
+	case WalkScopeEvery:
+		return true
+	case WalkScopeNever:
+		return true
+	case WalkScopeRisky:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessDefaults defines model for AccessDefaults.
 type AccessDefaults struct {
 	Features []AccessFeature `json:"features"`
@@ -1293,8 +1764,9 @@ type ActivityEntry struct {
 
 // Agent defines model for Agent.
 type Agent struct {
+	// CopyOf Set for an own agent
+	CopyOf       *AgentKey `json:"copyOf,omitempty"`
 	CreatedAt    time.Time `json:"createdAt"`
-	Group        string    `json:"group"`
 	Id           string    `json:"id"`
 	Instructions string    `json:"instructions"`
 	Key          string    `json:"key"`
@@ -1305,47 +1777,39 @@ type Agent struct {
 
 	// Setup Model, fallback, effort and tools
 	Setup     map[string]any   `json:"setup"`
+	Size      AgentSize        `json:"size"`
 	State     AgentState       `json:"state"`
-	SubAgents []map[string]any `json:"subAgents"`
 	UpdatedAt time.Time        `json:"updatedAt"`
 	Versions  []map[string]any `json:"versions"`
 }
 
 // AgentDefault defines model for AgentDefault.
 type AgentDefault struct {
-	Does      string            `json:"does"`
-	Effort    Effort            `json:"effort"`
-	Fallback  string            `json:"fallback"`
-	Group     string            `json:"group"`
-	Key       string            `json:"key"`
-	Model     string            `json:"model"`
-	Name      string            `json:"name"`
-	Skills    []string          `json:"skills"`
-	SubAgents []SubAgentDefault `json:"subAgents"`
+	Does                 string       `json:"does"`
+	Effort               Effort       `json:"effort"`
+	Key                  AgentKey     `json:"key"`
+	Name                 string       `json:"name"`
+	OtherModelThanWriter *bool        `json:"otherModelThanWriter,omitempty"`
+	Size                 AgentSize    `json:"size"`
+	Skills               []string     `json:"skills"`
+	Stages               []AgentStage `json:"stages"`
 }
 
 // AgentDefaults defines model for AgentDefaults.
 type AgentDefaults struct {
 	Agents             []AgentDefault              `json:"agents"`
-	Groups             []AgentGroup                `json:"groups"`
-	Models             map[string]AgentModel       `json:"models"`
+	BuiltIn            BuiltInAgent                `json:"builtIn"`
+	Helper             HelperDefault               `json:"helper"`
 	PermissionDefaults map[string]AgentPermissions `json:"permissionDefaults"`
 	Permissions        []Permission                `json:"permissions"`
+	Sizes              []SizeDefault               `json:"sizes"`
 	Skills             []SkillDefault              `json:"skills"`
+	Split              SplitDefaults               `json:"split"`
 	Tools              []ToolDefault               `json:"tools"`
 }
 
-// AgentGroup defines model for AgentGroup.
-type AgentGroup struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-}
-
-// AgentModel defines model for AgentModel.
-type AgentModel struct {
-	Model    string `json:"model"`
-	Provider string `json:"provider"`
-}
+// AgentKey defines model for AgentKey.
+type AgentKey string
 
 // AgentPermissions defines model for AgentPermissions.
 type AgentPermissions struct {
@@ -1356,18 +1820,45 @@ type AgentPermissions struct {
 	Write   *PermissionAnswer `json:"write,omitempty"`
 }
 
+// AgentSize defines model for AgentSize.
+type AgentSize string
+
+// AgentStage defines model for AgentStage.
+type AgentStage string
+
 // AgentState defines model for AgentState.
 type AgentState string
+
+// Agreement defines model for Agreement.
+type Agreement struct {
+	CreatedAt        time.Time     `json:"createdAt"`
+	File             string        `json:"file"`
+	FromRepositoryId string        `json:"fromRepositoryId"`
+	Id               string        `json:"id"`
+	Kind             AgreementKind `json:"kind"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision       int       `json:"revision"`
+	Tests          []string  `json:"tests"`
+	ToRepositoryId string    `json:"toRepositoryId"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	Version        int       `json:"version"`
+}
+
+// AgreementKind defines model for AgreementKind.
+type AgreementKind string
 
 // App defines model for App.
 type App struct {
 	Archived  bool      `json:"archived"`
-	CodePlace *string   `json:"codePlace,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// DecisionRules Decision rules that differ for this app
 	DecisionRules *map[string]any `json:"decisionRules,omitempty"`
-	Id            string          `json:"id"`
+
+	// DocsRepositoryId The repository that holds the documents
+	DocsRepositoryId *string `json:"docsRepositoryId,omitempty"`
+	Id               string  `json:"id"`
 
 	// Key IDEA is reserved, so that ticket and idea numbers never match
 	//
@@ -1376,11 +1867,13 @@ type App struct {
 
 	// Limits Limits of this app
 	Limits    *map[string]any `json:"limits,omitempty"`
+	Models    *ModelChoices   `json:"models,omitempty"`
 	Name      string          `json:"name"`
 	PeopleIds []string        `json:"peopleIds"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision int `json:"revision"`
+	Revision  int        `json:"revision"`
+	RunRecipe *RunRecipe `json:"runRecipe,omitempty"`
 
 	// Strategy Key of the strategy
 	Strategy string `json:"strategy"`
@@ -1394,6 +1887,41 @@ type App struct {
 //
 // Example: PAY
 type AppKey = string
+
+// Brief defines model for Brief.
+type Brief struct {
+	// AuthorId Who last changed it by hand. Left out when no person did
+	AuthorId      *string   `json:"authorId,omitempty"`
+	CreatedAt     time.Time `json:"createdAt"`
+	Facts         []Fact    `json:"facts"`
+	File          string    `json:"file"`
+	Fingerprint   string    `json:"fingerprint"`
+	Id            string    `json:"id"`
+	ItemId        string    `json:"itemId"`
+	ItemKind      ItemKind  `json:"itemKind"`
+	OpenQuestions []string  `json:"openQuestions"`
+	Problem       string    `json:"problem"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int           `json:"revision"`
+	Signature *Signature    `json:"signature,omitempty"`
+	State     DocumentState `json:"state"`
+	Type      DocumentType  `json:"type"`
+	UpdatedAt time.Time     `json:"updatedAt"`
+	Version   int           `json:"version"`
+
+	// WhoFor Who it is for
+	WhoFor string `json:"whoFor"`
+}
+
+// BuiltInAgent defines model for BuiltInAgent.
+type BuiltInAgent struct {
+	Does           string    `json:"does"`
+	Key            string    `json:"key"`
+	Name           string    `json:"name"`
+	Size           ModelSize `json:"size"`
+	SizeForAnswers ModelSize `json:"sizeForAnswers"`
+}
 
 // Chat defines model for Chat.
 type Chat struct {
@@ -1473,49 +2001,54 @@ type CostLine struct {
 	Usd *float64 `json:"usd,omitempty"`
 }
 
-// DecidedBy defines model for DecidedBy.
-type DecidedBy string
-
 // Decision defines model for Decision.
 type Decision struct {
 	// AfterNo What happens after a no
 	AfterNo string `json:"afterNo"`
 
 	// AfterYes What happens after a yes
-	AfterYes        string       `json:"afterYes"`
-	Answer          *string      `json:"answer,omitempty"`
-	AppId           *string      `json:"appId,omitempty"`
-	CreatedAt       time.Time    `json:"createdAt"`
-	Facts           []string     `json:"facts"`
-	Id              string       `json:"id"`
-	ItemId          string       `json:"itemId"`
-	ItemKind        ObjectKind   `json:"itemKind"`
-	Kind            DecisionKind `json:"kind"`
-	MayDecide       []Role       `json:"mayDecide"`
-	NotReadyBecause *string      `json:"notReadyBecause,omitempty"`
-	Question        string       `json:"question"`
-	Reason          string       `json:"reason"`
+	AfterYes string  `json:"afterYes"`
+	Answer   *string `json:"answer,omitempty"`
+	AppId    *string `json:"appId,omitempty"`
+
+	// Commits The commits the answer covers
+	Commits         []RepositoryCommit `json:"commits"`
+	CreatedAt       time.Time          `json:"createdAt"`
+	Facts           []string           `json:"facts"`
+	Id              string             `json:"id"`
+	ItemId          string             `json:"itemId"`
+	ItemKind        ObjectKind         `json:"itemKind"`
+	Kind            DecisionKind       `json:"kind"`
+	MayDecide       []Role             `json:"mayDecide"`
+	NotReadyBecause *string            `json:"notReadyBecause,omitempty"`
+	Question        string             `json:"question"`
+	Reason          string             `json:"reason"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision   int           `json:"revision"`
+	Rule       DecisionRule  `json:"rule"`
 	Signatures []Signature   `json:"signatures"`
 	State      DecisionState `json:"state"`
 	UpdatedAt  time.Time     `json:"updatedAt"`
+
+	// Versions The document versions the answer covers
+	Versions []DocumentRef `json:"versions"`
 }
 
 // DecisionDefault defines model for DecisionDefault.
 type DecisionDefault struct {
-	About         string            `json:"about"`
-	Key           DecisionKind      `json:"key"`
-	Name          string            `json:"name"`
-	Roles         []Role            `json:"roles"`
-	Rule          DecisionRule      `json:"rule"`
-	StrategyStage *StrategyStageKey `json:"strategyStage,omitempty"`
+	About string       `json:"about"`
+	Gate  *GateKey     `json:"gate,omitempty"`
+	Key   DecisionKind `json:"key"`
+	Name  string       `json:"name"`
+	Roles []Role       `json:"roles"`
+	Rule  DecisionRule `json:"rule"`
 }
 
 // DecisionDefaults defines model for DecisionDefaults.
 type DecisionDefaults struct {
 	Decisions []DecisionDefault `json:"decisions"`
+	Gates     []GateKey         `json:"gates"`
 }
 
 // DecisionKind defines model for DecisionKind.
@@ -1526,6 +2059,43 @@ type DecisionRule string
 
 // DecisionState defines model for DecisionState.
 type DecisionState string
+
+// Document defines model for Document.
+type Document struct {
+	// AuthorId Who last changed it by hand. Left out when no person did
+	AuthorId    *string   `json:"authorId,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Facts       []Fact    `json:"facts"`
+	File        string    `json:"file"`
+	Fingerprint string    `json:"fingerprint"`
+	Id          string    `json:"id"`
+	ItemId      string    `json:"itemId"`
+	ItemKind    ItemKind  `json:"itemKind"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int           `json:"revision"`
+	State     DocumentState `json:"state"`
+	Type      DocumentType  `json:"type"`
+	UpdatedAt time.Time     `json:"updatedAt"`
+	Version   int           `json:"version"`
+}
+
+// DocumentReader defines model for DocumentReader.
+type DocumentReader string
+
+// DocumentRef A version of a document or a screen
+type DocumentRef struct {
+	// DocumentId Id of the document or the screen
+	DocumentId  string `json:"documentId"`
+	Fingerprint string `json:"fingerprint"`
+	Version     int    `json:"version"`
+}
+
+// DocumentState defines model for DocumentState.
+type DocumentState string
+
+// DocumentType defines model for DocumentType.
+type DocumentType string
 
 // Effort defines model for Effort.
 type Effort string
@@ -1559,8 +2129,27 @@ type EventList struct {
 	Latest int64   `json:"latest"`
 }
 
+// Fact defines model for Fact.
+type Fact struct {
+	Source *string   `json:"source,omitempty"`
+	Text   string    `json:"text"`
+	Trust  FactTrust `json:"trust"`
+}
+
+// FactTrust defines model for FactTrust.
+type FactTrust string
+
 // Feature defines model for Feature.
 type Feature string
+
+// FirstQuestion defines model for FirstQuestion.
+type FirstQuestion struct {
+	Answers []struct {
+		Answer   string `json:"answer"`
+		Strategy string `json:"strategy"`
+	} `json:"answers"`
+	Question string `json:"question"`
+}
 
 // Flag defines model for Flag.
 type Flag struct {
@@ -1575,6 +2164,19 @@ type Flag struct {
 
 // FlagKind defines model for FlagKind.
 type FlagKind string
+
+// GateDefault defines model for GateDefault.
+type GateDefault struct {
+	After StrategyStageKey `json:"after"`
+	Key   GateKey          `json:"key"`
+	Name  string           `json:"name"`
+}
+
+// GateKey defines model for GateKey.
+type GateKey string
+
+// GateMode defines model for GateMode.
+type GateMode string
 
 // GrantLevels defines model for GrantLevels.
 type GrantLevels struct {
@@ -1594,6 +2196,15 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HelperDefault defines model for HelperDefault.
+type HelperDefault struct {
+	AtOnce int       `json:"atOnce"`
+	Does   string    `json:"does"`
+	Key    string    `json:"key"`
+	Name   string    `json:"name"`
+	Size   ModelSize `json:"size"`
+}
+
 // Horizon defines model for Horizon.
 type Horizon string
 
@@ -1609,16 +2220,19 @@ type Idea struct {
 	Horizon   *Horizon  `json:"horizon,omitempty"`
 	Id        string    `json:"id"`
 
-	// Number Example: IDEA-7
+	// Number Counted for the whole organisation
+	//
+	// Example: IDEA-7
 	Number  IdeaNumber `json:"number"`
 	OwnerId string     `json:"ownerId"`
 	Problem *string    `json:"problem,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int       `json:"revision"`
-	State     IdeaState `json:"state"`
-	Title     string    `json:"title"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Revision  int          `json:"revision"`
+	State     IdeaState    `json:"state"`
+	Title     string       `json:"title"`
+	Tries     *TriesChoice `json:"tries,omitempty"`
+	UpdatedAt time.Time    `json:"updatedAt"`
 
 	// WantedByIds People who want this too
 	WantedByIds []string `json:"wantedByIds"`
@@ -1648,7 +2262,9 @@ type IdeaNew struct {
 	WhoFor  *string  `json:"whoFor,omitempty"`
 }
 
-// IdeaNumber Example: IDEA-7
+// IdeaNumber Counted for the whole organisation
+//
+// Example: IDEA-7
 type IdeaNumber = string
 
 // IdeaState defines model for IdeaState.
@@ -1656,6 +2272,12 @@ type IdeaState string
 
 // InternetAccess defines model for InternetAccess.
 type InternetAccess string
+
+// ItemKind defines model for ItemKind.
+type ItemKind string
+
+// Lands defines model for Lands.
+type Lands string
 
 // Level defines model for Level.
 type Level string
@@ -1673,6 +2295,51 @@ type Message struct {
 	Revision  int       `json:"revision"`
 	Text      string    `json:"text"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ModelChoice defines model for ModelChoice.
+type ModelChoice struct {
+	Model    string `json:"model"`
+	Provider string `json:"provider"`
+}
+
+// ModelChoices defines model for ModelChoices.
+type ModelChoices struct {
+	Small    *ModelChoice `json:"small,omitempty"`
+	Standard *ModelChoice `json:"standard,omitempty"`
+	Strong   *ModelChoice `json:"strong,omitempty"`
+}
+
+// ModelSize defines model for ModelSize.
+type ModelSize string
+
+// Note defines model for Note.
+type Note struct {
+	// AuthorId Who last changed it by hand. Left out when no person did
+	AuthorId    *string   `json:"authorId,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Facts       []Fact    `json:"facts"`
+	File        string    `json:"file"`
+	Fingerprint string    `json:"fingerprint"`
+	HowToCheck  string    `json:"howToCheck"`
+	Id          string    `json:"id"`
+	ItemId      string    `json:"itemId"`
+	ItemKind    ItemKind  `json:"itemKind"`
+
+	// LastPoint Highest point number ever given
+	LastPoint int     `json:"lastPoint"`
+	Points    []Point `json:"points"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision int           `json:"revision"`
+	State    DocumentState `json:"state"`
+
+	// Text What is wrong or wanted
+	Text      string       `json:"text"`
+	Type      DocumentType `json:"type"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+	Version   int          `json:"version"`
+	Where     string       `json:"where"`
 }
 
 // NotificationDefaults defines model for NotificationDefaults.
@@ -1750,8 +2417,10 @@ type Page struct {
 // PageState defines model for PageState.
 type PageState string
 
-// Part defines model for Part.
-type Part string
+// PartName Short name of a part of a ticket
+//
+// Example: BE
+type PartName = string
 
 // Permission defines model for Permission.
 type Permission struct {
@@ -1768,15 +2437,16 @@ type PermissionKey string
 
 // Person defines model for Person.
 type Person struct {
-	AppIds    []string  `json:"appIds"`
-	CreatedAt time.Time `json:"createdAt"`
-	Email     string    `json:"email"`
-	Id        string    `json:"id"`
-	Name      string    `json:"name"`
+	AppIds    []string      `json:"appIds"`
+	CreatedAt time.Time     `json:"createdAt"`
+	Email     string        `json:"email"`
+	Id        string        `json:"id"`
+	Models    *ModelChoices `json:"models,omitempty"`
+	Name      string        `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision int  `json:"revision"`
-	Role     Role `json:"role"`
+	Revision int    `json:"revision"`
+	Roles    []Role `json:"roles"`
 
 	// Settings Personal settings
 	Settings *map[string]any `json:"settings,omitempty"`
@@ -1790,10 +2460,64 @@ type Person struct {
 // PersonStatus defines model for Person.Status.
 type PersonStatus string
 
+// Point defines model for Point.
+type Point struct {
+	// Number Never changes and is never used again
+	Number int    `json:"number"`
+	Text   string `json:"text"`
+}
+
+// PriceRange defines model for PriceRange.
+type PriceRange struct {
+	High float64 `json:"high"`
+	Low  float64 `json:"low"`
+}
+
+// Provider defines model for Provider.
+type Provider struct {
+	By      string          `json:"by"`
+	Command string          `json:"command"`
+	Default string          `json:"default"`
+	Key     string          `json:"key"`
+	Models  []ProviderModel `json:"models"`
+	Name    string          `json:"name"`
+}
+
+// ProviderAndModel Key of a provider, then key of one of its models
+type ProviderAndModel = []string
+
+// ProviderDefaults defines model for ProviderDefaults.
+type ProviderDefaults struct {
+	Providers []Provider `json:"providers"`
+	Sizes     struct {
+		Default struct {
+			// Small Key of a provider, then key of one of its models
+			Small ProviderAndModel `json:"small"`
+
+			// Standard Key of a provider, then key of one of its models
+			Standard ProviderAndModel `json:"standard"`
+
+			// Strong Key of a provider, then key of one of its models
+			Strong ProviderAndModel `json:"strong"`
+		} `json:"default"`
+		Fallback string `json:"fallback"`
+	} `json:"sizes"`
+}
+
+// ProviderModel defines model for ProviderModel.
+type ProviderModel struct {
+	About string `json:"about"`
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+}
+
 // Release defines model for Release.
 type Release struct {
-	AppId     string    `json:"appId"`
-	CreatedAt time.Time `json:"createdAt"`
+	AppId string `json:"appId"`
+
+	// Commits One for each repository
+	Commits   []RepositoryCommit `json:"commits"`
+	CreatedAt time.Time          `json:"createdAt"`
 
 	// Date Example: 2026-03-09
 	Date  *string `json:"date,omitempty"`
@@ -1841,28 +2565,76 @@ type ReleaseNumber = string
 // ReleaseState defines model for ReleaseState.
 type ReleaseState string
 
-// Requirements defines model for Requirements.
-type Requirements struct {
-	Comments  []map[string]any `json:"comments"`
-	CreatedAt time.Time        `json:"createdAt"`
-	Id        string           `json:"id"`
-	IdeaId    string           `json:"ideaId"`
+// Repository defines model for Repository.
+type Repository struct {
+	AppId    string `json:"appId"`
+	Commands struct {
+		Build   *string `json:"build,omitempty"`
+		Install *string `json:"install,omitempty"`
+		Start   *string `json:"start,omitempty"`
+		Test    *string `json:"test,omitempty"`
+	} `json:"commands"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Languages []string  `json:"languages"`
+
+	// LastGoodCommit The last commit known to work
+	LastGoodCommit *string `json:"lastGoodCommit,omitempty"`
+	MainBranch     string  `json:"mainBranch"`
+	Name           string  `json:"name"`
+
+	// Place Address or folder
+	Place          string   `json:"place"`
+	ProtectedFiles []string `json:"protectedFiles"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision      int              `json:"revision"`
-	Sections      []map[string]any `json:"sections"`
-	SignOffPoints []struct {
-		Signature *Signature `json:"signature,omitempty"`
-		Text      string     `json:"text"`
-	} `json:"signOffPoints"`
-	State       RequirementsState `json:"state"`
-	Suggestions []map[string]any  `json:"suggestions"`
-	UpdatedAt   time.Time         `json:"updatedAt"`
-	Version     int               `json:"version"`
+	Revision  int       `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// RequirementsState defines model for RequirementsState.
-type RequirementsState string
+// RepositoryCommit defines model for RepositoryCommit.
+type RepositoryCommit struct {
+	Commit       string `json:"commit"`
+	RepositoryId string `json:"repositoryId"`
+}
+
+// Requirements defines model for Requirements.
+type Requirements struct {
+	// AuthorId Who last changed it by hand. Left out when no person did
+	AuthorId    *string          `json:"authorId,omitempty"`
+	Comments    []map[string]any `json:"comments"`
+	CreatedAt   time.Time        `json:"createdAt"`
+	Facts       []Fact           `json:"facts"`
+	File        string           `json:"file"`
+	Fingerprint string           `json:"fingerprint"`
+	Id          string           `json:"id"`
+	ItemId      string           `json:"itemId"`
+	ItemKind    ItemKind         `json:"itemKind"`
+
+	// LastPoint Highest point number ever given
+	LastPoint int     `json:"lastPoint"`
+	Points    []Point `json:"points"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision    int              `json:"revision"`
+	Sections    []map[string]any `json:"sections"`
+	Signature   *Signature       `json:"signature,omitempty"`
+	State       DocumentState    `json:"state"`
+	Suggestions []map[string]any `json:"suggestions"`
+	Type        DocumentType     `json:"type"`
+	UpdatedAt   time.Time        `json:"updatedAt"`
+	Version     int              `json:"version"`
+}
+
+// ReviewerCounts defines model for ReviewerCounts.
+type ReviewerCounts struct {
+	Normal int `json:"normal"`
+	Risky  int `json:"risky"`
+	Small  int `json:"small"`
+}
+
+// RiskKind defines model for RiskKind.
+type RiskKind string
 
 // Role defines model for Role.
 type Role string
@@ -1873,28 +2645,57 @@ type Run struct {
 	Checkpoints []map[string]any `json:"checkpoints"`
 	Computer    string           `json:"computer"`
 
+	// Copy The group or the question of this copy
+	Copy *string `json:"copy,omitempty"`
+
 	// Cost Left out for people who may not see costs
 	Cost      *float64  `json:"cost,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	Effort    Effort    `json:"effort"`
 	Id        string    `json:"id"`
-	Model     string    `json:"model"`
-	PersonId  string    `json:"personId"`
-	Provider  string    `json:"provider"`
+
+	// IdeaId Used when there is no task
+	IdeaId   *string `json:"ideaId,omitempty"`
+	Model    string  `json:"model"`
+	PersonId string  `json:"personId"`
+	Provider string  `json:"provider"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
 
 	// Setup Strategy, instructions and skills the run started with
-	Setup map[string]any `json:"setup"`
-	State RunState       `json:"state"`
-
-	// SubAgent Key of the sub-agent
-	SubAgent *string `json:"subAgent,omitempty"`
+	Setup      map[string]any `json:"setup"`
+	Size       ModelSize      `json:"size"`
+	State      RunState       `json:"state"`
+	StopReason *StopReason    `json:"stopReason,omitempty"`
 
 	// TaskId Left out when the agent works on an idea
 	TaskId    *string   `json:"taskId,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// RunKind defines model for RunKind.
+type RunKind string
+
+// RunPart defines model for RunPart.
+type RunPart struct {
+	Address      *string `json:"address,omitempty"`
+	Database     *string `json:"database,omitempty"`
+	Install      *string `json:"install,omitempty"`
+	Kind         RunKind `json:"kind"`
+	ReadyWhen    *string `json:"readyWhen,omitempty"`
+	RepositoryId string  `json:"repositoryId"`
+
+	// Settings Names of the settings it needs, never their values
+	Settings []string `json:"settings"`
+	Start    *string  `json:"start,omitempty"`
+	Tests    *string  `json:"tests,omitempty"`
+}
+
+// RunRecipe defines model for RunRecipe.
+type RunRecipe struct {
+	// Parts In the order they start
+	Parts []RunPart `json:"parts"`
 }
 
 // RunState defines model for RunState.
@@ -1902,6 +2703,8 @@ type RunState string
 
 // Screen defines model for Screen.
 type Screen struct {
+	// AuthorId Who last changed it by hand. Left out when no person did
+	AuthorId  *string          `json:"authorId,omitempty"`
 	Comments  []map[string]any `json:"comments"`
 	CreatedAt time.Time        `json:"createdAt"`
 
@@ -1912,10 +2715,13 @@ type Screen struct {
 		Loading *string `json:"loading,omitempty"`
 		Main    *string `json:"main,omitempty"`
 	} `json:"files"`
-	Flow   string  `json:"flow"`
-	Id     string  `json:"id"`
-	IdeaId *string `json:"ideaId,omitempty"`
-	Name   string  `json:"name"`
+
+	// Fingerprint Left out without a file
+	Fingerprint *string `json:"fingerprint,omitempty"`
+	Flow        string  `json:"flow"`
+	Id          string  `json:"id"`
+	IdeaId      *string `json:"ideaId,omitempty"`
+	Name        string  `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int         `json:"revision"`
@@ -1938,15 +2744,32 @@ type Signature struct {
 	StandingInFor *string   `json:"standingInFor,omitempty"`
 }
 
+// SizeDefault defines model for SizeDefault.
+type SizeDefault struct {
+	For  string    `json:"for"`
+	Key  ModelSize `json:"key"`
+	Name string    `json:"name"`
+}
+
 // Skill defines model for Skill.
 type Skill struct {
-	AgentIds  []string  `json:"agentIds"`
-	CreatedAt time.Time `json:"createdAt"`
-	Id        string    `json:"id"`
-	Name      string    `json:"name"`
+	AgentIds       []string   `json:"agentIds"`
+	AlwaysForStage []StageKey `json:"alwaysForStage"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	Files          []string   `json:"files"`
+	Id             string     `json:"id"`
+	Imported       *struct {
+		Address string `json:"address"`
+		Licence string `json:"licence"`
+		Version string `json:"version"`
+	} `json:"imported,omitempty"`
+	Name string `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int              `json:"revision"`
+	Revision int `json:"revision"`
+
+	// Scripts Files that may run
+	Scripts   []string         `json:"scripts"`
 	Source    string           `json:"source"`
 	State     SkillState       `json:"state"`
 	Tests     []map[string]any `json:"tests"`
@@ -1957,11 +2780,14 @@ type Skill struct {
 
 // SkillDefault defines model for SkillDefault.
 type SkillDefault struct {
-	About     string             `json:"about"`
-	AlwaysFor []string           `json:"alwaysFor"`
-	Key       string             `json:"key"`
-	Name      string             `json:"name"`
-	Source    SkillDefaultSource `json:"source"`
+	About string `json:"about"`
+
+	// Agent Set when the skill belongs to one agent only
+	Agent          *string            `json:"agent,omitempty"`
+	AlwaysForStage []StageKey         `json:"alwaysForStage"`
+	Key            string             `json:"key"`
+	Name           string             `json:"name"`
+	Source         SkillDefaultSource `json:"source"`
 }
 
 // SkillDefaultSource defines model for SkillDefault.Source.
@@ -1970,20 +2796,72 @@ type SkillDefaultSource string
 // SkillState defines model for SkillState.
 type SkillState string
 
+// SplitDefaults defines model for SplitDefaults.
+type SplitDefaults struct {
+	Batch struct {
+		FilesPerGroup        int `json:"filesPerGroup"`
+		FromFiles            int `json:"fromFiles"`
+		PilotFiles           int `json:"pilotFiles"`
+		StopAfterSameFailure int `json:"stopAfterSameFailure"`
+	} `json:"batch"`
+	Default      SplitDefaultsDefault `json:"default"`
+	NewContextAt struct {
+		ShareOfWindow float64 `json:"shareOfWindow"`
+		SmallTokens   int     `json:"smallTokens"`
+		Tokens        int     `json:"tokens"`
+	} `json:"newContextAt"`
+	SideBySide struct {
+		Max int `json:"max"`
+	} `json:"sideBySide"`
+	SplitTicketFromLines int                 `json:"splitTicketFromLines"`
+	Ways                 []SplitDefaultsWays `json:"ways"`
+}
+
+// SplitDefaultsDefault defines model for SplitDefaults.Default.
+type SplitDefaultsDefault string
+
+// SplitDefaultsWays defines model for SplitDefaults.Ways.
+type SplitDefaultsWays string
+
 // StageDepth defines model for StageDepth.
 type StageDepth string
 
-// StateChange defines model for StateChange.
-type StateChange struct {
-	Note     *string `json:"note,omitempty"`
-	Revision int     `json:"revision"`
+// StageKey defines model for StageKey.
+type StageKey string
 
-	// To The new state
-	To string `json:"to"`
+// StageRun defines model for StageRun.
+type StageRun struct {
+	Attempt   int           `json:"attempt"`
+	CreatedAt time.Time     `json:"createdAt"`
+	Id        string        `json:"id"`
+	ItemId    string        `json:"itemId"`
+	ItemKind  ItemKind      `json:"itemKind"`
+	Reads     []DocumentRef `json:"reads"`
+	Reason    *string       `json:"reason,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision int `json:"revision"`
+
+	// SentBack The run ended without a result that counts; a new run follows
+	SentBack bool          `json:"sentBack"`
+	Stage    StageKey      `json:"stage"`
+	State    StageRunState `json:"state"`
+
+	// Strategy The strategy as it was when the run started
+	Strategy    Strategy      `json:"strategy"`
+	StrategyKey string        `json:"strategyKey"`
+	UpdatedAt   time.Time     `json:"updatedAt"`
+	Wrote       []DocumentRef `json:"wrote"`
 }
+
+// StageRunState defines model for StageRunState.
+type StageRunState string
 
 // StateObject defines model for StateObject.
 type StateObject string
+
+// StopReason defines model for StopReason.
+type StopReason string
 
 // Stored defines model for Stored.
 type Stored struct {
@@ -1997,63 +2875,56 @@ type Stored struct {
 
 // Strategy defines model for Strategy.
 type Strategy struct {
-	About           string            `json:"about"`
-	AgentsOff       []string          `json:"agentsOff"`
-	Custom          bool              `json:"custom"`
-	DecidedBy       StrategyDecidedBy `json:"decidedBy"`
-	For             string            `json:"for"`
-	Lands           StrategyLands     `json:"lands"`
-	Models          StrategyModels    `json:"models"`
-	Name            string            `json:"name"`
-	Review          StrategyReview    `json:"review"`
-	Stages          StrategyStages    `json:"stages"`
-	TasksAtOnce     int               `json:"tasksAtOnce"`
-	Testing         StrategyTesting   `json:"testing"`
-	TicketBudgetUSD float64           `json:"ticketBudgetUSD"`
-}
+	About          string         `json:"about"`
+	CopiesAtOnce   int            `json:"copiesAtOnce"`
+	Custom         bool           `json:"custom"`
+	DocumentReader DocumentReader `json:"documentReader"`
+	For            string         `json:"for"`
+	Gates          StrategyGates  `json:"gates"`
+	Lands          Lands          `json:"lands"`
+	Name           string         `json:"name"`
 
-// StrategyLands defines model for Strategy.Lands.
-type StrategyLands string
-
-// StrategyModels defines model for Strategy.Models.
-type StrategyModels string
-
-// StrategyReview defines model for Strategy.Review.
-type StrategyReview string
-
-// StrategyTesting defines model for Strategy.Testing.
-type StrategyTesting string
-
-// StrategyDecidedBy defines model for StrategyDecidedBy.
-type StrategyDecidedBy struct {
-	Build     *DecidedBy `json:"build,omitempty"`
-	Discovery *DecidedBy `json:"discovery,omitempty"`
-	Plan      *DecidedBy `json:"plan,omitempty"`
-	Prd       *DecidedBy `json:"prd,omitempty"`
-	Release   *DecidedBy `json:"release,omitempty"`
-	Review    *DecidedBy `json:"review,omitempty"`
-	Slicing   *DecidedBy `json:"slicing,omitempty"`
-	Testing   *DecidedBy `json:"testing,omitempty"`
-	Ux        *DecidedBy `json:"ux,omitempty"`
+	// Note One short note takes the place of the documents
+	Note            bool           `json:"note"`
+	Reviewers       ReviewerCounts `json:"reviewers"`
+	Stages          StrategyStages `json:"stages"`
+	Tests           TestScope      `json:"tests"`
+	TicketBudgetUSD float64        `json:"ticketBudgetUSD"`
+	Tries           TriesValue     `json:"tries"`
+	Walk            WalkScope      `json:"walk"`
 }
 
 // StrategyDefaults defines model for StrategyDefaults.
 type StrategyDefaults struct {
-	DecidedByValues struct {
-		Agent  string `json:"agent"`
+	FirstQuestion FirstQuestion `json:"firstQuestion"`
+	GateValues    struct {
+		Auto   string `json:"auto"`
 		None   string `json:"none"`
 		Person string `json:"person"`
-		Risky  string `json:"risky"`
-	} `json:"decidedByValues"`
+	} `json:"gateValues"`
+	Gates      []GateDefault       `json:"gates"`
 	Stages     []StrategyStage     `json:"stages"`
 	Strategies map[string]Strategy `json:"strategies"`
+	TryValues  struct {
+		Every        string `json:"every"`
+		Result       string `json:"result"`
+		Risky        string `json:"risky"`
+		RiskyAndLast string `json:"risky_and_last"`
+	} `json:"tryValues"`
+}
+
+// StrategyGates defines model for StrategyGates.
+type StrategyGates struct {
+	Look      GateMode `json:"look"`
+	PlanPrice GateMode `json:"plan_price"`
+	What      GateMode `json:"what"`
 }
 
 // StrategyStage defines model for StrategyStage.
 type StrategyStage struct {
-	Agents     []string         `json:"agents"`
+	Agents     []AgentKey       `json:"agents"`
 	Key        StrategyStageKey `json:"key"`
-	LightMeans string           `json:"lightMeans"`
+	LightMeans *string          `json:"lightMeans,omitempty"`
 	Name       string           `json:"name"`
 }
 
@@ -2071,21 +2942,11 @@ type StrategyStages struct {
 	Ux        StageDepth `json:"ux"`
 }
 
-// SubAgentDefault defines model for SubAgentDefault.
-type SubAgentDefault struct {
-	Does string `json:"does"`
-	Key  string `json:"key"`
-
-	// Model Empty means the model of the lead
-	Model *string `json:"model"`
-	Name  string  `json:"name"`
-}
-
 // Task defines model for Task.
 type Task struct {
-	Agreements   []map[string]any `json:"agreements"`
-	CreatedAt    time.Time        `json:"createdAt"`
-	DependsOnIds []string         `json:"dependsOnIds"`
+	AgreementIds []string  `json:"agreementIds"`
+	CreatedAt    time.Time `json:"createdAt"`
+	DependsOnIds []string  `json:"dependsOnIds"`
 
 	// Files Files the task may change
 	Files []string `json:"files"`
@@ -2094,7 +2955,12 @@ type Task struct {
 
 	// Number Example: PAY-131-BE.T3
 	Number TaskNumber `json:"number"`
-	Part   Part       `json:"part"`
+
+	// Part Short name of a part of a ticket
+	//
+	// Example: BE
+	Part         PartName `json:"part"`
+	RepositoryId string   `json:"repositoryId"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int       `json:"revision"`
@@ -2116,27 +2982,48 @@ type TaskNumber = string
 // TaskState defines model for TaskState.
 type TaskState string
 
+// TestScope defines model for TestScope.
+type TestScope string
+
 // Ticket defines model for Ticket.
 type Ticket struct {
-	AppId     string     `json:"appId"`
-	CreatedAt time.Time  `json:"createdAt"`
-	Flags     []Flag     `json:"flags"`
-	Id        string     `json:"id"`
-	IdeaId    *string    `json:"ideaId,omitempty"`
-	Kind      TicketKind `json:"kind"`
+	AppId string `json:"appId"`
+
+	// CodeAuthorIds People who changed the code by hand after taking over
+	CodeAuthorIds []string     `json:"codeAuthorIds"`
+	Covers        TicketCovers `json:"covers"`
+	CreatedAt     time.Time    `json:"createdAt"`
+	Flags         []Flag       `json:"flags"`
+	Id            string       `json:"id"`
+	IdeaId        *string      `json:"ideaId,omitempty"`
+	Kind          TicketKind   `json:"kind"`
 
 	// Limit Left out for people who may not see costs
 	Limit *float64 `json:"limit,omitempty"`
 	Links []string `json:"links"`
 
+	// NeedsIds Tickets that have to be merged first
+	NeedsIds []string `json:"needsIds"`
+
 	// Number Example: PAY-131
-	Number    TicketNumber `json:"number"`
-	OwnerId   string       `json:"ownerId"`
-	Parts     []Part       `json:"parts"`
-	ReleaseId *string      `json:"releaseId,omitempty"`
+	Number  TicketNumber `json:"number"`
+	OwnerId string       `json:"ownerId"`
+	Parts   []PartName   `json:"parts"`
+
+	// Range Left out for people who may not see costs
+	Range        *PriceRange        `json:"range,omitempty"`
+	ReleaseId    *string            `json:"releaseId,omitempty"`
+	Repositories []TicketRepository `json:"repositories"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
+
+	// Risks Empty means not risky
+	Risks []RiskKind `json:"risks"`
+	Size  *ModelSize `json:"size,omitempty"`
+
+	// SizeReason Left out until the ticket is planned, like the size
+	SizeReason *string `json:"sizeReason,omitempty"`
 
 	// Spend Left out for people who may not see costs
 	Spend     *float64    `json:"spend,omitempty"`
@@ -2156,6 +3043,13 @@ type TicketChange struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// TicketCovers defines model for TicketCovers.
+type TicketCovers struct {
+	// Points Numbers of the points
+	Points    []int    `json:"points"`
+	ScreenIds []string `json:"screenIds"`
+}
+
 // TicketKind defines model for TicketKind.
 type TicketKind string
 
@@ -2169,6 +3063,14 @@ type TicketNew struct {
 
 // TicketNumber Example: PAY-131
 type TicketNumber = string
+
+// TicketRepository defines model for TicketRepository.
+type TicketRepository struct {
+	Branch       string  `json:"branch"`
+	Commit       *string `json:"commit,omitempty"`
+	Merged       bool    `json:"merged"`
+	RepositoryId string  `json:"repositoryId"`
+}
 
 // TicketState defines model for TicketState.
 type TicketState string
@@ -2209,6 +3111,15 @@ type ToolDefaults struct {
 	ProtectedFiles []string `json:"protectedFiles"`
 }
 
+// TriesChoice defines model for TriesChoice.
+type TriesChoice string
+
+// TriesValue defines model for TriesValue.
+type TriesValue string
+
+// WalkScope defines model for WalkScope.
+type WalkScope string
+
 // After defines model for after.
 type After = int64
 
@@ -2229,9 +3140,6 @@ type NotFound = Error
 
 // NotSignedIn defines model for NotSignedIn.
 type NotSignedIn = Error
-
-// WrongStep defines model for WrongStep.
-type WrongStep = Error
 
 // ListEventsParams defines parameters for ListEvents.
 type ListEventsParams struct {
@@ -2256,29 +3164,17 @@ type CreateIdeaJSONRequestBody = IdeaNew
 // ChangeIdeaJSONRequestBody defines body for ChangeIdea for application/json ContentType.
 type ChangeIdeaJSONRequestBody = IdeaChange
 
-// ChangeIdeaStateJSONRequestBody defines body for ChangeIdeaState for application/json ContentType.
-type ChangeIdeaStateJSONRequestBody = StateChange
-
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew
 
 // ChangeReleaseJSONRequestBody defines body for ChangeRelease for application/json ContentType.
 type ChangeReleaseJSONRequestBody = ReleaseChange
 
-// ChangeReleaseStateJSONRequestBody defines body for ChangeReleaseState for application/json ContentType.
-type ChangeReleaseStateJSONRequestBody = StateChange
-
 // ChangeTaskJSONRequestBody defines body for ChangeTask for application/json ContentType.
 type ChangeTaskJSONRequestBody = TaskChange
-
-// ChangeTaskStateJSONRequestBody defines body for ChangeTaskState for application/json ContentType.
-type ChangeTaskStateJSONRequestBody = StateChange
 
 // CreateTicketJSONRequestBody defines body for CreateTicket for application/json ContentType.
 type CreateTicketJSONRequestBody = TicketNew
 
 // ChangeTicketJSONRequestBody defines body for ChangeTicket for application/json ContentType.
 type ChangeTicketJSONRequestBody = TicketChange
-
-// ChangeTicketStateJSONRequestBody defines body for ChangeTicketState for application/json ContentType.
-type ChangeTicketStateJSONRequestBody = StateChange

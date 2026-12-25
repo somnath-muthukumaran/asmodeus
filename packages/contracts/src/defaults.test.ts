@@ -4,6 +4,7 @@ import {
   agentDefaults,
   decisionDefaults,
   notificationDefaults,
+  providerDefaults,
   strategyDefaults,
   toolDefaults,
 } from "./defaults.ts";
@@ -14,6 +15,7 @@ const files = [
   ["AgentDefaults", agentDefaults],
   ["DecisionDefaults", decisionDefaults],
   ["NotificationDefaults", notificationDefaults],
+  ["ProviderDefaults", providerDefaults],
   ["StrategyDefaults", strategyDefaults],
   ["ToolDefaults", toolDefaults],
 ] as const;
@@ -42,11 +44,13 @@ describe("defaults", () => {
   it("holds everything a new organisation starts with", () => {
     expect(accessDefaults.roles).toHaveLength(7);
     expect(accessDefaults.features).toHaveLength(19);
-    expect(decisionDefaults.decisions).toHaveLength(19);
+    expect(decisionDefaults.decisions).toHaveLength(16);
+    expect(decisionDefaults.gates).toHaveLength(4);
     expect(Object.keys(strategyDefaults.strategies)).toHaveLength(4);
-    expect(agentDefaults.agents).toHaveLength(13);
-    expect(agentDefaults.skills).toHaveLength(19);
+    expect(agentDefaults.agents).toHaveLength(6);
+    expect(agentDefaults.skills).toHaveLength(18);
     expect(agentDefaults.tools).toHaveLength(7);
+    expect(providerDefaults.providers).toHaveLength(3);
     expect(notificationDefaults.events).toHaveLength(7);
   });
 });

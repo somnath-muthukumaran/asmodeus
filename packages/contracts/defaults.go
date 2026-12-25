@@ -20,6 +20,7 @@ type Defaults struct {
 	Agents        AgentDefaults
 	Tools         ToolDefaults
 	Notifications NotificationDefaults
+	Providers     ProviderDefaults
 }
 
 // LoadDefaults reads the built-in files and checks that they agree.
@@ -39,12 +40,13 @@ func loadDefaults(files fs.FS) (Defaults, error) {
 		{"agents.json", &d.Agents},
 		{"tools.json", &d.Tools},
 		{"notifications.json", &d.Notifications},
+		{"providers.json", &d.Providers},
 	} {
 		if err := decode(files, "defaults/"+file.name, file.into); err != nil {
 			return Defaults{}, fmt.Errorf("%s: %w", file.name, err)
 		}
 	}
-	for _, check := range []func() error{d.checkAccess, d.checkDecisions, d.checkStrategies, d.checkAgents} {
+	for _, check := range []func() error{d.checkAccess, d.checkDecisions, d.checkStrategies, d.checkAgents, d.checkProviders} {
 		if err := check(); err != nil {
 			return Defaults{}, err
 		}
@@ -90,18 +92,19 @@ func (d Defaults) checkAccess() error {
 }
 
 func (d Defaults) checkDecisions() error {
-	stages := map[StrategyStageKey]bool{}
-	for _, s := range d.Strategies.Stages {
-		stages[s.Key] = true
-	}
 	for _, decision := range d.Decisions.Decisions {
 		for _, role := range decision.Roles {
 			if !slices.Contains(d.Access.Roles, role) {
 				return fmt.Errorf("decisions.json: %s: unknown role “%s”", decision.Key, role)
 			}
 		}
-		if s := decision.StrategyStage; s != nil && !stages[*s] {
-			return fmt.Errorf("decisions.json: %s: unknown strategy stage “%s”", decision.Key, *s)
+		if g := decision.Gate; g != nil && !slices.Contains(d.Decisions.Gates, *g) {
+			return fmt.Errorf("decisions.json: %s: unknown gate “%s”", decision.Key, *g)
+		}
+	}
+	for _, gate := range d.Decisions.Gates {
+		if !slices.ContainsFunc(d.Decisions.Decisions, func(x DecisionDefault) bool { return x.Gate != nil && *x.Gate == gate }) {
+			return fmt.Errorf("decisions.json: gate “%s” has no decision", gate)
 		}
 	}
 	return nil
@@ -110,48 +113,115 @@ func (d Defaults) checkDecisions() error {
 func (d Defaults) agentKeys() map[string]bool {
 	keys := map[string]bool{}
 	for _, a := range d.Agents.Agents {
-		keys[a.Key] = true
+		keys[string(a.Key)] = true
 	}
 	return keys
 }
 
-func (d Defaults) checkStrategies() error {
-	agents := d.agentKeys()
-	known := func(where string, keys []string) error {
-		for _, key := range keys {
-			if !agents[key] {
-				return fmt.Errorf("strategies.json: %s: unknown agent “%s”", where, key)
-			}
-		}
-		return nil
-	}
-	for _, stage := range d.Strategies.Stages {
-		if err := known(string(stage.Key), stage.Agents); err != nil {
-			return err
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(d.Strategies.Strategies)) {
-		strategy := d.Strategies.Strategies[name]
-		if err := known(name, strategy.AgentsOff); err != nil {
-			return err
-		}
-		var depths, decidedBy map[string]string
-		if err := convert(strategy.Stages, &depths); err != nil {
-			return err
-		}
-		if err := convert(strategy.DecidedBy, &decidedBy); err != nil {
-			return err
-		}
-		for _, stage := range slices.Sorted(maps.Keys(depths)) {
-			if _, decided := decidedBy[stage]; decided && depths[stage] == string(StageDepthOff) {
-				return fmt.Errorf("strategies.json: %s: stage “%s” is off and must not have decidedBy", name, stage)
-			}
+// known returns an error for the first key that is not in the set.
+func known(where, kind string, set map[string]bool, keys ...string) error {
+	for _, key := range keys {
+		if !set[key] {
+			return fmt.Errorf("%s: unknown %s “%s”", where, kind, key)
 		}
 	}
 	return nil
 }
 
-// convert turns a struct of named stages into a map that can be walked.
+func (d Defaults) checkStrategies() error {
+	agents, stages := d.agentKeys(), map[string]bool{}
+	for _, stage := range d.Strategies.Stages {
+		stages[string(stage.Key)] = true
+		for _, agent := range stage.Agents {
+			if err := known("strategies.json: "+string(stage.Key), "agent", agents, string(agent)); err != nil {
+				return err
+			}
+		}
+	}
+	var gates []GateKey
+	for _, gate := range d.Strategies.Gates {
+		if err := known("strategies.json: "+string(gate.Key), "stage", stages, string(gate.After)); err != nil {
+			return err
+		}
+		if !slices.Contains(d.Decisions.Gates, gate.Key) {
+			return fmt.Errorf("strategies.json: unknown gate “%s”", gate.Key)
+		}
+		gates = append(gates, gate.Key)
+	}
+	for _, gate := range d.Decisions.Gates {
+		if !slices.Contains(gates, gate) {
+			return fmt.Errorf("strategies.json: gate “%s” is missing", gate)
+		}
+	}
+	for _, answer := range d.Strategies.FirstQuestion.Answers {
+		if _, ok := d.Strategies.Strategies[answer.Strategy]; !ok {
+			return fmt.Errorf("strategies.json: firstQuestion: unknown strategy “%s”", answer.Strategy)
+		}
+	}
+	return nil
+}
+
+func (d Defaults) checkAgents() error {
+	agents, skills, permissions, stages := d.agentKeys(), map[string]bool{}, map[string]bool{}, map[string]bool{}
+	// Tools and skills may also belong to the built-in agent.
+	everyone := maps.Clone(agents)
+	everyone[d.Agents.BuiltIn.Key] = true
+	for _, s := range d.Agents.Skills {
+		skills[s.Key] = true
+	}
+	for _, p := range d.Agents.Permissions {
+		permissions[string(p.Key)] = true
+	}
+	// Reading documents is work of an agent, but no stage of a strategy.
+	stages[string(AgentStageDocuments)] = true
+	for _, s := range d.Strategies.Stages {
+		stages[string(s.Key)] = true
+	}
+
+	for _, a := range d.Agents.Agents {
+		where := "agents.json: " + string(a.Key)
+		if err := known(where, "skill", skills, a.Skills...); err != nil {
+			return err
+		}
+		for _, stage := range a.Stages {
+			if err := known(where, "stage", stages, string(stage)); err != nil {
+				return err
+			}
+		}
+	}
+	for _, s := range d.Agents.Skills {
+		for _, stage := range s.AlwaysForStage {
+			if !stage.Valid() {
+				return fmt.Errorf("agents.json: %s: unknown stage “%s”", s.Key, stage)
+			}
+		}
+		if s.Agent != nil {
+			if err := known("agents.json: "+s.Key, "agent", everyone, *s.Agent); err != nil {
+				return err
+			}
+		}
+	}
+	for _, t := range d.Agents.Tools {
+		if err := known("agents.json: "+t.Name, "agent", everyone, t.Agents...); err != nil {
+			return err
+		}
+	}
+	for _, agent := range slices.Sorted(maps.Keys(d.Agents.PermissionDefaults)) {
+		if err := known("agents.json: permissionDefaults", "agent", agents, agent); err != nil {
+			return err
+		}
+		var answers map[string]string
+		if err := convert(d.Agents.PermissionDefaults[agent], &answers); err != nil {
+			return err
+		}
+		if err := known("agents.json: "+agent, "permission", permissions, slices.Sorted(maps.Keys(answers))...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// convert turns a struct of named fields into a map that can be walked.
 func convert(from, into any) error {
 	data, err := json.Marshal(from)
 	if err != nil {
@@ -160,58 +230,28 @@ func convert(from, into any) error {
 	return json.Unmarshal(data, into)
 }
 
-func (d Defaults) checkAgents() error {
-	agents := d.agentKeys()
-	skills, groups := map[string]bool{}, map[string]bool{}
-	for _, s := range d.Agents.Skills {
-		skills[s.Key] = true
-	}
-	for _, g := range d.Agents.Groups {
-		groups[g.Key] = true
-	}
-	model := func(where, key string) error {
-		if _, ok := d.Agents.Models[key]; !ok {
-			return fmt.Errorf("agents.json: %s: unknown model “%s”", where, key)
+func (d Defaults) checkProviders() error {
+	models := map[string]map[string]bool{}
+	for _, p := range d.Providers.Providers {
+		models[p.Key] = map[string]bool{}
+		for _, m := range p.Models {
+			models[p.Key][m.Key] = true
 		}
-		return nil
-	}
-	known := func(where, kind string, set map[string]bool, keys ...string) error {
-		for _, key := range keys {
-			if !set[key] {
-				return fmt.Errorf("agents.json: %s: unknown %s “%s”", where, kind, key)
-			}
-		}
-		return nil
-	}
-
-	for _, a := range d.Agents.Agents {
-		models := []string{a.Model, a.Fallback}
-		for _, sub := range a.SubAgents {
-			if sub.Model != nil {
-				models = append(models, *sub.Model)
-			}
-		}
-		for _, key := range models {
-			if err := model(a.Key, key); err != nil {
-				return err
-			}
-		}
-		if err := known(a.Key, "group", groups, a.Group); err != nil {
-			return err
-		}
-		if err := known(a.Key, "skill", skills, a.Skills...); err != nil {
+		if err := known("providers.json: "+p.Key, "model", models[p.Key], p.Default); err != nil {
 			return err
 		}
 	}
-	for _, s := range d.Agents.Skills {
-		if err := known(s.Key, "agent", agents, s.AlwaysFor...); err != nil {
+	sizes := d.Providers.Sizes.Default
+	for _, choice := range []ProviderAndModel{sizes.Small, sizes.Standard, sizes.Strong} {
+		if len(choice) != 2 {
+			return fmt.Errorf("providers.json: sizes: a choice is a provider and a model, not %q", choice)
+		}
+		if models[choice[0]] == nil {
+			return fmt.Errorf("providers.json: sizes: unknown provider “%s”", choice[0])
+		}
+		if err := known("providers.json: sizes", "model", models[choice[0]], choice[1]); err != nil {
 			return err
 		}
 	}
-	for _, t := range d.Agents.Tools {
-		if err := known(t.Name, "agent", agents, t.Agents...); err != nil {
-			return err
-		}
-	}
-	return known("permissionDefaults", "agent", agents, slices.Sorted(maps.Keys(d.Agents.PermissionDefaults))...)
+	return nil
 }
