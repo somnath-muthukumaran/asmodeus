@@ -1,0 +1,61 @@
+.message {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: fit-content;
+  min-width: 0;
+  max-width: 82%;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-12);
+}
+
+.person {
+  align-self: flex-end;
+  margin-left: auto;
+  background: var(--chip);
+}
+
+.app {
+  align-self: flex-start;
+  margin-right: auto;
+  background: var(--panel);
+}
+
+.head {
+  display: flex;
+  gap: 0.5rem;
+  color: var(--ink2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.head > span {
+  min-width: 0;
+}
+
+.text {
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.writing {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink2);
+}
+
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--reT);
+  font-weight: 500;
+}

@@ -1,0 +1,541 @@
+import { useState } from "react";
+import {
+  Board,
+  type BoardColumn,
+  Button,
+  CompareTable,
+  CoverGrid,
+  FilterConditions,
+  type FilterConditionsCondition,
+  type FilterConditionsField,
+  Fold,
+  LoadMore,
+  RowList,
+  type RowListGroup,
+  Tree,
+  type TreeNode,
+} from "../src/index.ts";
+import styles from "./lists.module.css";
+import { Section } from "./section.tsx";
+
+const long =
+  "Turn the compost heap behind the old greenhouse before the first frost arrives, and write down how warm it was Donaudampfschifffahrtsgesellschaftskapitaensmuetze";
+
+const many = <T,>(count: number, make: (index: number) => T) =>
+  Array.from({ length: count }, (_, index) => make(index));
+
+const columns = [
+  { header: "State", width: "minmax(0, 9rem)" },
+  { header: "Helpers", width: "minmax(0, 14rem)" },
+  { header: "Hours", width: "4rem", align: "end" as const },
+];
+
+const groups: RowListGroup[] = [
+  {
+    id: "spring",
+    title: "Spring work",
+    line: "starts in March · 3 jobs",
+    flags: [
+      { tone: "bad", word: "Behind plan" },
+      { tone: "you", word: "One for you" },
+    ],
+    progress: {
+      label: "Done",
+      value: 7,
+      max: 16,
+      valueText: "7 of 16 hours",
+    },
+    action: <Button>Open the season</Button>,
+    note: "From the winter plan, plus a few late ideas",
+    rows: [
+      {
+        id: "beds",
+        number: "G-12",
+        title: "Raise the north beds",
+        flags: [{ tone: "you", word: "Waits for your yes" }],
+        cells: ["Being dug", <Button key="a">Ask for help</Button>, "4"],
+      },
+      {
+        id: "hose",
+        number: "G-13",
+        title: "Mend the long hose",
+        note: "Also the tap beside the shed",
+        cells: ["Ready", "Two neighbours", "1"],
+      },
+      { id: "long", number: "G-14", title: long, cells: [long, long, "12"] },
+    ],
+  },
+  {
+    id: "autumn",
+    title: "Autumn work",
+    line: "one job",
+    rows: [
+      {
+        id: "leaves",
+        title: "Rake the leaves",
+        cells: ["Later", "Nobody yet", "2"],
+      },
+    ],
+  },
+  {
+    id: "bare",
+    title: "Winter work",
+    empty: "No jobs are planned for winter.",
+    rows: [],
+  },
+];
+
+const lots: RowListGroup[] = [
+  {
+    id: "all",
+    title: "Every seed packet",
+    rows: many(500, (i) => ({
+      id: `seed-${i}`,
+      number: `S-${i + 1}`,
+      title: `Seed packet number ${i + 1}`,
+      cells: ["In the box", "Nobody yet", "1"],
+    })),
+  },
+];
+
+const board: BoardColumn[] = [
+  {
+    id: "idea",
+    title: "Thought of",
+    empty: "No thoughts so far.",
+    cards: [
+      {
+        id: "herbs",
+        number: "G-20",
+        tag: "Yard",
+        title: "A spiral bed for herbs",
+        avatar: { name: "Robin Field" },
+        line: { text: "New · three days ago" },
+        actions: (
+          <>
+            <Button variant="quiet">Not this year</Button>
+            <Button>Look into it</Button>
+          </>
+        ),
+      },
+      { id: "long-card", number: "G-21", title: long, line: { text: long } },
+    ],
+  },
+  {
+    id: "plan",
+    title: "Being planned",
+    tone: "info",
+    empty: "No plans right now.",
+    cards: [
+      {
+        id: "pond",
+        number: "G-22",
+        title: "A small pond for frogs",
+        avatar: { name: "Sam Hill" },
+        line: { text: "Your answer is needed: how deep", waiting: true },
+        flags: [{ tone: "warn", word: "Digging in the way" }],
+        progress: { label: "Yes from", value: 1, max: 3, valueText: "1 of 3" },
+      },
+    ],
+  },
+  { id: "buy", title: "Buying", empty: "The cart is empty.", cards: [] },
+  {
+    id: "dig",
+    title: "Digging",
+    tone: "warn",
+    empty: "No spade in use.",
+    cards: many(8, (i) => ({
+      id: `dig-${i}`,
+      title: `Hole for tree ${i + 1}`,
+    })),
+  },
+  {
+    id: "done",
+    title: "Finished",
+    tone: "good",
+    empty: "No harvest so far.",
+    cards: [{ id: "bench", title: "Paint the bench" }],
+  },
+];
+
+const tree: TreeNode[] = [
+  {
+    id: "garden",
+    label: "Garden",
+    icon: "knowledge",
+    children: [
+      {
+        id: "veg",
+        label: "Vegetables",
+        children: [
+          { id: "leek", label: "Leeks", word: "Growing", tone: "good" },
+          { id: "bean", label: "Beans", word: "Thirsty", tone: "warn" },
+        ],
+      },
+      { id: "long-leaf", label: long, word: "Old", tone: "neutral" },
+    ],
+  },
+  { id: "shed", label: "Shed", children: [] },
+  { id: "rules", label: "House rules for the gate" },
+];
+
+const pots = [
+  { id: "clay", name: "Clay pot" },
+  { id: "wood", name: "Wooden box" },
+  { id: "tin", name: "Tin bucket" },
+  { id: "bag", name: "Cloth bag" },
+  { id: "tyre", name: "Old tyre" },
+  { id: "bath", name: "Iron bathtub" },
+];
+
+const traits = [
+  {
+    title: "Care",
+    rows: [
+      {
+        id: "water",
+        name: "Water in summer",
+        cells: [
+          "Every day",
+          "Twice a week",
+          "Every day",
+          "Often",
+          "Rarely",
+          long,
+        ],
+      },
+      {
+        id: "frost",
+        name: "Stands the frost",
+        cells: ["No", "Yes", "Yes", "No", "Yes", "Yes"],
+      },
+    ],
+  },
+  {
+    title: "Cost",
+    rows: [
+      {
+        id: "price",
+        name: "Price",
+        cells: [
+          "about 12",
+          "about 20",
+          "about 6",
+          <Button key="ask">Ask the shop</Button>,
+          "free",
+          "about 40",
+        ],
+      },
+    ],
+  },
+];
+
+const beasts = [
+  { id: "net", name: "Fine net" },
+  { id: "fence", name: "Low fence" },
+  { id: "copper", name: "Copper tape" },
+  { id: "bell", name: "Wind bell" },
+];
+
+const harms = [
+  { id: "birds", name: "Birds take the berries", by: ["net"] },
+  { id: "snails", name: "Snails eat the lettuce", by: ["copper", "fence"] },
+  { id: "rabbits", name: "Rabbits dig under the beans", by: ["fence"] },
+  { id: "moles", name: "Moles under the lawn", by: [] },
+];
+
+const fields: FilterConditionsField[] = [
+  {
+    id: "bed",
+    label: "Bed",
+    operators: [
+      { id: "is", label: "is" },
+      { id: "not", label: "is not" },
+    ],
+    values: [
+      { id: "north", label: "North side" },
+      { id: "south", label: "South side" },
+    ],
+  },
+  {
+    id: "name",
+    label: "Plant name",
+    operators: [{ id: "has", label: "contains" }],
+  },
+];
+
+function Filters({
+  start,
+  readOnly = false,
+}: {
+  start: FilterConditionsCondition[];
+  readOnly?: boolean;
+}) {
+  const [conditions, setConditions] = useState(start);
+  return (
+    <FilterConditions
+      label={readOnly ? "Filters to read" : "Filters to change"}
+      fields={fields}
+      conditions={conditions}
+      onChange={setConditions}
+      readOnly={readOnly}
+    />
+  );
+}
+
+function More({ start, error }: { start: number; error?: string }) {
+  const [shown, setShown] = useState(start);
+  const [busy, setBusy] = useState(false);
+  return (
+    <LoadMore
+      shown={shown}
+      total={60}
+      busy={busy}
+      {...(error && { error })}
+      onLoadMore={() => {
+        setBusy(true);
+        setTimeout(() => {
+          setShown((value) => Math.min(60, value + 25));
+          setBusy(false);
+        }, 300);
+      }}
+    />
+  );
+}
+
+export function Lists() {
+  const [opened, setOpened] = useState("");
+  const [current, setCurrent] = useState("leek");
+  return (
+    <>
+      <p role="status">{opened && `Opened ${opened}`}</p>
+
+      <Section title="Row list">
+        <RowList
+          label="Garden jobs"
+          titleHeader="Job"
+          columns={columns}
+          groups={groups}
+          defaultFolded={["autumn"]}
+          onOpen={setOpened}
+        />
+      </Section>
+
+      <Section title="Flat row list">
+        <RowList
+          label="Ways of watering"
+          titleHeader="Way"
+          columns={columns}
+          groups={[
+            {
+              id: "ways",
+              rows: [
+                {
+                  id: "can",
+                  title: "Watering can",
+                  note: "For the pots by the door",
+                  cells: ["In use", "Anyone", "1"],
+                },
+                {
+                  id: "drip",
+                  title: "Drip line",
+                  cells: ["Being laid", "Two neighbours", "3"],
+                },
+              ],
+            },
+          ]}
+          onOpen={setOpened}
+        />
+        <RowList
+          label="Empty ways"
+          titleHeader="Way"
+          groups={[
+            { id: "none", empty: "Not one way has been noted.", rows: [] },
+          ]}
+          onOpen={setOpened}
+        />
+      </Section>
+
+      <Section title="Row list with no group">
+        <RowList
+          label="Empty jobs"
+          titleHeader="Job"
+          groups={[]}
+          onOpen={setOpened}
+          empty="Your garden list is blank."
+        />
+      </Section>
+
+      <Section title="Row list with 500 rows">
+        <div className={styles.scroll}>
+          <RowList
+            label="Seed packets"
+            titleHeader="Packet"
+            columns={columns}
+            groups={lots}
+            onOpen={setOpened}
+          />
+        </div>
+      </Section>
+
+      <Section title="Board">
+        <div className={styles.board}>
+          <Board label="Garden plans" columns={board} onOpen={setOpened} />
+        </div>
+      </Section>
+
+      <Section title="Board with 500 cards">
+        <div className={styles.board}>
+          <Board
+            label="Bulbs"
+            onOpen={setOpened}
+            columns={[
+              {
+                id: "bulbs",
+                title: "Bulbs to plant",
+                empty: "No bulbs left.",
+                cards: many(500, (i) => ({
+                  id: `bulb-${i}`,
+                  title: `Bulb number ${i + 1}`,
+                })),
+              },
+            ]}
+          />
+        </div>
+      </Section>
+
+      <Section title="Fold">
+        <Fold
+          title="Tools in the shed"
+          count={{ count: 3, label: "3 tools" }}
+          line="last counted in May"
+          defaultOpen
+        >
+          Spade, rake and a watering can.
+        </Fold>
+        <Fold title="Broken tools">A fork without a handle.</Fold>
+        <Fold
+          title={long}
+          count={{ count: 1, label: "1 waits for you", waiting: true }}
+        >
+          Gloves.
+        </Fold>
+      </Section>
+
+      <Section title="Tree">
+        <div className={styles.narrow}>
+          <Tree
+            label="Places"
+            nodes={tree}
+            current={current}
+            defaultOpen={["garden", "veg"]}
+            onSelect={setCurrent}
+          />
+          <Tree
+            label="No places"
+            nodes={[]}
+            onSelect={setCurrent}
+            empty="No place has been named."
+          />
+        </div>
+      </Section>
+
+      <Section title="Tree with 500 entries">
+        <div className={`${styles.narrow} ${styles.scroll}`}>
+          <Tree
+            label="All plants"
+            onSelect={setCurrent}
+            nodes={many(500, (i) => ({
+              id: `plant-${i}`,
+              label: `Plant number ${i + 1}`,
+            }))}
+          />
+        </div>
+      </Section>
+
+      <Section title="Compare table">
+        <div className={styles.middle}>
+          <CompareTable
+            label="Planters side by side"
+            options={pots}
+            chosen="wood"
+            groups={traits}
+          />
+        </div>
+        <CompareTable
+          label="One planter"
+          options={pots.slice(0, 1)}
+          groups={[{ rows: [{ id: "a", name: "Colour", cells: ["Red"] }] }]}
+        />
+        <CompareTable label="No planters" options={[]} groups={[]} />
+        <CompareTable
+          label="Planters with many traits"
+          options={pots.slice(0, 3)}
+          groups={[
+            {
+              rows: many(500, (i) => ({
+                id: `trait-${i}`,
+                name: `Trait number ${i + 1}`,
+                cells: ["Yes", "No", "Yes"],
+              })),
+            },
+          ]}
+        />
+      </Section>
+
+      <Section title="Cover grid">
+        <CoverGrid
+          label="What keeps animals off"
+          pointsHeader="Trouble"
+          points={harms}
+          items={beasts}
+        />
+        <CoverGrid
+          label="One trouble"
+          pointsHeader="Trouble"
+          points={harms.slice(0, 1)}
+          items={beasts.slice(0, 1)}
+        />
+        <CoverGrid
+          label="No trouble"
+          pointsHeader="Trouble"
+          points={[]}
+          items={[]}
+        />
+        <CoverGrid
+          label="Troubles without end"
+          pointsHeader="Trouble"
+          items={beasts}
+          points={many(500, (i) => ({
+            id: `harm-${i}`,
+            name: i ? `Trouble number ${i + 1}` : long,
+            by: i % 3 ? ["net"] : [],
+          }))}
+        />
+      </Section>
+
+      <Section title="Filter conditions">
+        <Filters start={[]} />
+        <Filters
+          start={[
+            { field: "bed", operator: "is", value: "south" },
+            { field: "name", operator: "has", value: "mint" },
+          ]}
+        />
+        <Filters
+          readOnly
+          start={[{ field: "bed", operator: "not", value: "north" }]}
+        />
+        <Filters readOnly start={[]} />
+      </Section>
+
+      <Section title="More entries">
+        <More start={10} />
+        <More start={20} error="The shelf could not be read." />
+        <LoadMore shown={25} total={60} busy onLoadMore={() => {}} />
+        <LoadMore shown={1} total={1} onLoadMore={() => {}} />
+        <LoadMore shown={0} total={0} onLoadMore={() => {}} />
+      </Section>
+    </>
+  );
+}

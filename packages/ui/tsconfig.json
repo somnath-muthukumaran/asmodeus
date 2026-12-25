@@ -5,5 +5,5 @@
     "types": ["node"],
     "jsx": "react-jsx"
   },
-  "include": ["src", "gallery", "vitest.config.ts"]
+  "include": ["src", "gallery", "webkit", "vitest.config.ts"]
 }

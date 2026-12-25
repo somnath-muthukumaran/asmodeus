@@ -1,0 +1,57 @@
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.row,
+.chips,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.chips > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 14rem;
+  color: var(--ink3);
+}
+
+.box > svg {
+  position: absolute;
+  right: 0.5rem;
+  pointer-events: none;
+}
+
+.select {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0 1.875rem 0 0.625rem;
+  border: 1px solid var(--field);
+  border-radius: var(--radius-10);
+  appearance: none;
+  background: var(--input);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.typed {
+  width: 14rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink3);
+}

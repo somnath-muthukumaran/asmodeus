@@ -1,0 +1,341 @@
+import { useState } from "react";
+import {
+  Button,
+  CheckList,
+  DecisionCard,
+  type DecisionCardProps,
+  type DecisionState,
+  GateRow,
+  type GateStep,
+  Link,
+  LogLine,
+  Offers,
+  PartProgress,
+  PreviewRows,
+  PriceLimit,
+  ReadyList,
+  RunView,
+  Signers,
+} from "../src/index.ts";
+import styles from "./gallery.module.css";
+import { Section } from "./section.tsx";
+
+const long =
+  "Raspberrycanesandgooseberrybushesalongthesouthernwallofthewalledgarden";
+
+const many = Array.from({ length: 500 }, (_, index) => index + 1);
+
+const steps: GateStep[] = [
+  { id: "a", label: "Soil", state: "done", word: "finished" },
+  { id: "b", label: "Seeds", state: "now", word: "going on" },
+  { id: "c", label: "Glass", state: "off", word: "left out" },
+  { id: "d", label: "Harvest", state: "later", word: "still to come" },
+];
+
+const open = () => {};
+
+const card: DecisionCardProps = {
+  kind: "Planting",
+  since: "waiting 28 min",
+  steps,
+  question: "Should the beans go in the long bed?",
+  reason: "They climb the fence. The squash moves to the corner.",
+  ready: [
+    { id: "a", text: "The bed is dug" },
+    { id: "b", text: "Seeds in the shed", reason: "one packet is missing" },
+  ],
+  signers: {
+    people: [
+      {
+        id: "a",
+        name: "Ada Field",
+        role: "Grower",
+        state: "signed",
+        word: "signed 6 min ago",
+      },
+      { id: "b", name: "You", role: "Keeper", state: "waits", word: "not yet" },
+      {
+        id: "c",
+        name: "Bo Reed",
+        role: "Helper",
+        state: "stoodIn",
+        word: "signed for Cy",
+      },
+    ],
+    summary: "2 of 3 signed",
+    children: <Link href="#rules">Garden rules</Link>,
+  },
+  yes: {
+    label: "Plant them",
+    after: "The beans go in this afternoon.",
+    onPress: open,
+  },
+  no: {
+    label: "Change the plan",
+    after: "The plan comes back with your note.",
+    onPress: open,
+  },
+  more: [{ label: "Put it off", onSelect: open }],
+};
+
+function Live() {
+  const [state, setState] = useState<DecisionState>({ kind: "open" });
+  const [note, setNote] = useState("");
+  const answer = (text: string) => () => {
+    setState({ kind: "busy" });
+    setTimeout(() => setState({ kind: "done", text }), 300);
+  };
+  return (
+    <>
+      <DecisionCard
+        {...card}
+        state={state}
+        note={{ label: "Note for later", value: note, onValueChange: setNote }}
+        {...(card.yes && {
+          yes: { ...card.yes, onPress: answer("The beans are in.") },
+        })}
+        {...(card.no && {
+          no: { ...card.no, onPress: answer("Sent to the planner.") },
+        })}
+      >
+        <PreviewRows
+          label="What goes where"
+          open={{ label: "Open the map", onOpen: open }}
+          rows={[
+            {
+              id: "a",
+              label: "Long bed",
+              value: "beans and poles",
+              state: { tone: "good", word: "Ready" },
+            },
+          ]}
+        />
+      </DecisionCard>
+      <Button onClick={() => setState({ kind: "open" })}>Ask again</Button>
+    </>
+  );
+}
+
+const states: [string, DecisionState][] = [
+  ["busy", { kind: "busy" }],
+  ["signed", { kind: "signed", text: "You signed. Still needed: Bo Reed." }],
+  ["done", { kind: "done", text: "Planted on Monday." }],
+  ["sent back", { kind: "sentBack", text: "The planner reads your note." }],
+  [
+    "stale",
+    {
+      kind: "stale",
+      text: "The plan changed after this was asked.",
+      changes: ["The bed is now shorter", "Two packets instead of three"],
+      action: { label: "Read the new plan", onPress: open },
+    },
+  ],
+  ["view", { kind: "view", text: "Only Bo Reed can decide this." }],
+  ["offline", { kind: "offline", text: "Your answer can be given later." }],
+];
+
+export function Work() {
+  const [limit, setLimit] = useState(45);
+  return (
+    <div className={styles.sections}>
+      <Section title="Decision, open">
+        <Live />
+      </Section>
+      {states.map(([name, state]) => (
+        <Section key={name} title={`Decision, ${name}`}>
+          <DecisionCard {...card} state={state} />
+        </Section>
+      ))}
+      <Section title="Decision, long words">
+        <DecisionCard
+          {...card}
+          kind={long}
+          question={long}
+          reason={long}
+          ready={[{ id: "a", text: long, reason: long }]}
+          signers={{
+            people: [
+              {
+                id: "a",
+                name: long,
+                role: long,
+                state: "waits",
+                word: long,
+              },
+            ],
+            summary: long,
+          }}
+          yes={{ label: long, after: long, onPress: open }}
+          no={{ label: long, after: long, onPress: open }}
+          offers={[{ id: "a", label: long, line: long, onChoose: open }]}
+        />
+      </Section>
+      <Section title="Offers">
+        <Offers
+          offers={[
+            "Water more",
+            "Move the pots",
+            "Leave it",
+            "Ask a neighbour",
+          ].map((label) => ({
+            id: label,
+            label,
+            line: "Takes about an hour.",
+            onChoose: open,
+          }))}
+        />
+      </Section>
+      <Section title="Gates">
+        <GateRow steps={steps} />
+      </Section>
+      <Section title="Rows">
+        <PreviewRows label="Empty shelf" rows={[]} />
+        <PreviewRows
+          label={long}
+          footer={long}
+          rows={[
+            {
+              id: "a",
+              label: long,
+              value: long,
+              state: { tone: "warn", word: "Waits" },
+              open: { label: "Look", onOpen: open },
+            },
+          ]}
+        />
+      </Section>
+      <Section title="Ready, one and many">
+        <ReadyList items={[{ id: "a", text: "The gate is shut" }]} />
+        <ReadyList items={[]} />
+        <Signers people={[]} />
+      </Section>
+      <Section title="Price">
+        {[12, 38, 52].map((spent) => (
+          <PriceLimit
+            key={spent}
+            time="about 2 hours"
+            money={{
+              estimate: "€25 to €35",
+              limit,
+              onLimitChange: setLimit,
+              spent,
+              unit: "€",
+              format: (amount) => `€${amount}`,
+            }}
+          />
+        ))}
+        <PriceLimit
+          money={{
+            estimate: "€8",
+            limit: 10,
+            unit: "€",
+            format: (amount) => `€${amount}`,
+          }}
+        />
+      </Section>
+      <Section title="Price, without money">
+        <PriceLimit time="about 2 hours" />
+        <PriceLimit />
+      </Section>
+      <Section title="Checks">
+        <CheckList
+          checks={(
+            [
+              ["neutral", "Not written"],
+              ["info", "Written"],
+              ["bad", "Failing"],
+              ["good", "Passed"],
+              ["warn", "Passed by hand"],
+            ] as const
+          ).map(([tone, word], index) => ({
+            id: word,
+            number: `${index + 1}`,
+            text: index === 2 ? long : "The bread rises overnight",
+            state: { tone, word },
+            proof: { label: "Proof", onOpen: open },
+          }))}
+        />
+        <CheckList checks={[]} />
+      </Section>
+      <Section title="Many checks">
+        <CheckList
+          label="All jars"
+          checks={many.map((n) => ({
+            id: `${n}`,
+            number: `${n}`,
+            text: `Jar ${n} is sealed`,
+            state: { tone: "good", word: "Sealed" },
+          }))}
+        />
+      </Section>
+      <Section title="Progress">
+        <PartProgress
+          name="Oven"
+          done={2}
+          total={6}
+          countText="2 of 6"
+          state={{ tone: "bad", word: "Stuck" }}
+        >
+          <span>Waits for flour.</span>
+        </PartProgress>
+        <PartProgress
+          name="pantry-shelves"
+          done={2}
+          total={3}
+          countText="2 of 3 merged"
+          state={{ tone: "good", word: "Growing" }}
+        />
+        <PartProgress
+          name={long}
+          done={0}
+          total={0}
+          countText="0 of 0"
+          state={{ tone: "neutral", word: "Waiting" }}
+        />
+      </Section>
+      <Section title="Run">
+        <RunView
+          title="Knead the dough"
+          state={{ tone: "good", word: "Working" }}
+          line="In the small kitchen"
+          actions={[
+            { id: "a", label: "Pause", onPress: open },
+            { id: "b", label: "Stop", onPress: open, danger: true },
+          ]}
+          facts={[
+            { label: "Flour used", value: "400 g" },
+            { label: long, value: long },
+          ]}
+          checkpoints={[
+            { id: "a", time: "09:52", text: "Weighed the flour" },
+            { id: "b", time: "10:04", text: long },
+            {
+              id: "c",
+              time: "10:09",
+              text: "Folding the dough",
+              current: true,
+            },
+          ]}
+        />
+        <RunView
+          title="Not begun"
+          state={{ tone: "neutral", word: "Waiting" }}
+          checkpoints={[]}
+        />
+      </Section>
+      <Section title="Log">
+        <ul style={{ margin: 0, padding: 0 }}>
+          <LogLine time="09:52" kind="Oven" text="Heating began" />
+          <LogLine
+            time="09:58"
+            kind="Timer"
+            text="The oven door stayed open"
+            error="Failed"
+            details={`door: open\nheat: 180\n${long}`}
+          />
+          <LogLine time="10:01" kind={long} text={long} details="ok" />
+        </ul>
+      </Section>
+    </div>
+  );
+}

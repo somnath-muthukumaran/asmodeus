@@ -1,0 +1,104 @@
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+  padding: 1rem 1.125rem;
+  background: var(--panel);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  margin: 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: var(--row-pad) 0;
+  border-top: 1px solid var(--line);
+}
+
+.name {
+  min-width: 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.checkpoints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  display: flex;
+  gap: 0.75rem;
+  padding: var(--row-pad) 0;
+}
+
+.time {
+  flex: none;
+  min-width: 2.75rem;
+  color: var(--ink3);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  min-width: 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+.current .text {
+  color: var(--ink);
+  font-weight: 600;
+}

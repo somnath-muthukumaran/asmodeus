@@ -1,0 +1,67 @@
+.signers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1.25rem;
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 1.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.role {
+  color: var(--ink3);
+  font-weight: 400;
+}
+
+.word {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.signed,
+.stoodIn {
+  color: var(--grT);
+}
+
+.waits {
+  color: var(--ink3);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+  min-width: 0;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+  font-weight: 500;
+}

@@ -1,0 +1,141 @@
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(34rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
+.waiting {
+  border-color: var(--emLine);
+}
+
+.kind {
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.yours {
+  color: var(--emT);
+}
+
+.title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3125rem;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0;
+  color: var(--ink2);
+  line-height: 1.3125rem;
+  overflow-wrap: anywhere;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+
+.line {
+  color: var(--ink2);
+  font-size: 0.78125rem;
+}
+
+.far {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Many options go on a second line inside the card. */
+.options {
+  min-width: 0;
+}
+
+.options > [role="radiogroup"] {
+  flex-wrap: wrap;
+  border-radius: var(--radius-12);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-10);
+  background: var(--bg);
+}
+
+.after {
+  color: var(--ink2);
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.choice > .button {
+  max-width: 100%;
+  padding-block: 0.375rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Empty while the card is open, and then takes no room. */
+.quiet {
+  position: absolute;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink2);
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-10);
+  background: var(--chip);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

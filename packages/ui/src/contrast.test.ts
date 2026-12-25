@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cssFiles, rulesOf, source } from "./test/css.ts";
+import { frame } from "./test/pairs/frame.ts";
+import { lists } from "./test/pairs/lists.ts";
+import { read as reading } from "./test/pairs/read.ts";
+import { talk } from "./test/pairs/talk.ts";
+import { work } from "./test/pairs/work.ts";
 
 const read = (file: string) => readFileSync(join(source, file), "utf8");
 
@@ -85,6 +90,11 @@ const textRules: Record<string, string[]> = {
   "tooltip/Tooltip.module.css .tooltip": ["primBg"],
   "view-switch/ViewSwitch.module.css .view": ["chip", "sel"],
   "view-switch/ViewSwitch.module.css .view:disabled": ["chip", "sel"],
+  ...frame,
+  ...lists,
+  ...work,
+  ...talk,
+  ...reading,
 };
 
 const found = cssFiles().flatMap((file) =>

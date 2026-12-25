@@ -11,6 +11,7 @@
   "scripts": {
     "gallery": "vite gallery",
     "test": "vitest run",
+    "test:webkit": "vitest run --config webkit/vitest.config.ts",
     "lint": "tsc"
   },
   "devDependencies": {
@@ -22,6 +23,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "jsdom": "catalog:",
+    "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",

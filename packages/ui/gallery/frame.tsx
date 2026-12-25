@@ -1,0 +1,310 @@
+import { useState } from "react";
+import {
+  Button,
+  FullWindow,
+  MenuEntry,
+  MenuGroup,
+  PageHead,
+  PageState,
+  type PageStateKind,
+  Path,
+  SettingsGroup,
+  SettingsRow,
+  Switch,
+  ViewMenu,
+  ViewSwitch,
+} from "../src/index.ts";
+import local from "./frame.module.css";
+import styles from "./gallery.module.css";
+import { Row, Section, views } from "./section.tsx";
+
+const longName =
+  "Winter vegetables for the raised beds behind the old greenhouse wall";
+const longWord = "Sauerkrautfermentationsgefässdeckelhalterung".repeat(2);
+const many = Array.from({ length: 500 }, (_, at) => `Seed packet ${at + 1}`);
+const steps = ["Soil", "Seeds", "Water", "Light", "Harvest"];
+const kinds: PageStateKind[] = [
+  "loading",
+  "empty",
+  "no_match",
+  "error",
+  "view_only",
+  "offline",
+];
+
+function SideMenu({ collapsed }: { collapsed: boolean }) {
+  const [at, setAt] = useState("Orchard");
+  const entry = (label: string) => ({
+    label,
+    collapsed,
+    current: at === label,
+    onClick: () => setAt(label),
+  });
+  return (
+    <nav
+      aria-label={collapsed ? "Narrow garden menu" : "Garden menu"}
+      className={`${local.side} ${collapsed ? local.narrow : ""}`}
+    >
+      <MenuGroup heading="Outdoors" collapsed={collapsed}>
+        <MenuEntry icon="home" {...entry("Orchard")} />
+        <MenuEntry
+          icon="inbox"
+          {...entry("Letters")}
+          count={{ value: 6, label: "6 to open" }}
+        />
+        <MenuEntry
+          icon="running"
+          {...entry("Sprinklers")}
+          state={{ value: 1, label: "1 running", busy: true }}
+        />
+        <MenuEntry
+          icon="arsenal"
+          {...entry("Shed")}
+          note="Tools and pots"
+          state={{ value: 3, label: "3 asleep" }}
+        />
+        <MenuEntry icon="knowledge" {...entry(longName)} />
+        <MenuEntry
+          icon="settings"
+          label="Almanac"
+          href="#almanac"
+          collapsed={collapsed}
+        />
+      </MenuGroup>
+      <MenuGroup heading="Nothing planted" collapsed={collapsed} />
+    </nav>
+  );
+}
+
+function Window() {
+  const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [at, setAt] = useState(1);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Plant a bed</Button>
+      <FullWindow
+        open={open}
+        onOpenChange={setOpen}
+        title="Kitchen garden · New bed"
+        steps={steps.map((label, step) => ({
+          label,
+          state: step < at ? "done" : step === at ? "now" : "next",
+        }))}
+        {...(at > 0 && { back: { onClick: () => setAt(at - 1) } })}
+        next={{
+          onClick: () => setAt(Math.min(at + 1, steps.length - 1)),
+          disabled: at === steps.length - 1,
+        }}
+        hint={at === steps.length - 1 ? "The bed is ready." : ""}
+      >
+        <h2>{steps[at]}</h2>
+        <p>{longName}</p>
+        <p>{longWord}</p>
+        <Row>
+          <ViewMenu
+            label="Bed options"
+            groups={[
+              {
+                kind: "onOff",
+                heading: "Show",
+                options: [
+                  {
+                    label: "Frost dates",
+                    checked: asking,
+                    onCheckedChange: setAsking,
+                  },
+                ],
+              },
+            ]}
+          />
+        </Row>
+      </FullWindow>
+    </>
+  );
+}
+
+export function Frame() {
+  const [sort, setSort] = useState("kind");
+  const [weeds, setWeeds] = useState(true);
+  const [compost, setCompost] = useState(false);
+  const [state, setState] = useState<PageStateKind | "none">("view_only");
+  const [theme, setTheme] = useState("sun");
+  const viewMenu = (
+    <ViewMenu
+      current={sort === "kind" ? "By kind" : "By month"}
+      groups={[
+        {
+          kind: "one",
+          heading: "Group by",
+          value: sort,
+          onValueChange: setSort,
+          options: [
+            { value: "kind", label: "By kind" },
+            { value: "month", label: "By month" },
+          ],
+        },
+        {
+          kind: "onOff",
+          heading: "Also",
+          options: [
+            { label: "Weeds", checked: weeds, onCheckedChange: setWeeds },
+            {
+              label: "Compost",
+              checked: compost,
+              onCheckedChange: setCompost,
+            },
+          ],
+        },
+      ]}
+    />
+  );
+  return (
+    <div className={styles.sections}>
+      <Section title="Menu entries and groups">
+        <Row>
+          <SideMenu collapsed={false} />
+          <SideMenu collapsed />
+        </Row>
+      </Section>
+      <Section title="Menu with 500 entries, and one">
+        <div className={`${local.side} ${local.long}`}>
+          <MenuGroup heading="Only one">
+            <MenuEntry icon="home" label="Pond" />
+          </MenuGroup>
+          <MenuGroup heading="Every packet">
+            {many.map((name) => (
+              <MenuEntry key={name} icon="tickets" label={name} />
+            ))}
+          </MenuGroup>
+        </div>
+      </Section>
+      <Section title="Page head">
+        <PageHead
+          title="Beds"
+          count="14 beds · 4 are dry"
+          text="Water what was sown. The hose reaches the first ten."
+          back={{ label: "Shed", title: "Back to Shed", onClick: () => {} }}
+          actions={
+            <>
+              {viewMenu}
+              <Button variant="main">New bed</Button>
+            </>
+          }
+        />
+        <PageHead title={longName} count={longWord} text={longWord} />
+        <PageHead title="Pond" back={{ onClick: () => {} }} />
+      </Section>
+      <Section title="Path">
+        <Path
+          steps={[
+            { label: "Garden", onClick: () => {} },
+            { label: "South side", href: "#south" },
+            { label: "Bed 3" },
+          ]}
+          label="Where the bed is"
+        />
+        <Path steps={[{ label: "Garden" }]} label="Top" />
+        <Path steps={[]} label="Nowhere" />
+        <Path
+          steps={[{ label: longName }, { label: longWord }]}
+          label="Long names"
+        />
+        <div className={local.long}>
+          <Path steps={many.map((label) => ({ label }))} label="All packets" />
+        </div>
+      </Section>
+      <Section title="View menu">
+        <Row>
+          {viewMenu}
+          <ViewMenu label="Nothing to pick" groups={[]} />
+          <ViewMenu
+            label="Packets"
+            current={longName}
+            groups={[
+              {
+                kind: "one",
+                heading: "Packet",
+                value: "Seed packet 1",
+                onValueChange: () => {},
+                options: many.map((name) => ({ value: name, label: name })),
+              },
+            ]}
+          />
+        </Row>
+      </Section>
+      <Section title="Full window">
+        <Row>
+          <Window />
+        </Row>
+      </Section>
+      <Section title="Settings rows">
+        <SettingsGroup heading="Greenhouse">
+          <SettingsRow label="Light" text="Applies at once and stays so">
+            <ViewSwitch
+              label="Light"
+              options={views(["sun", "shade", "lamp"])}
+              value={theme}
+              onValueChange={setTheme}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="Open the roof"
+            text="Fresh air, when it is warm enough"
+          >
+            <Switch
+              label="Open the roof"
+              hideLabel
+              checked={weeds}
+              onCheckedChange={setWeeds}
+            />
+          </SettingsRow>
+          <SettingsRow label={longName} text={longWord} />
+        </SettingsGroup>
+        <SettingsGroup>
+          <SettingsRow label="One row alone" />
+        </SettingsGroup>
+        <SettingsGroup heading="Empty box" />
+        <div className={local.long}>
+          <SettingsGroup heading="All packets">
+            {many.map((name) => (
+              <SettingsRow key={name} label={name} />
+            ))}
+          </SettingsGroup>
+        </div>
+      </Section>
+      <Section title="Page states">
+        <Row>
+          {[...kinds, "none" as const].map((kind) => (
+            <Button
+              key={kind}
+              aria-pressed={state === kind}
+              onClick={() => setState(kind)}
+            >
+              {kind}
+            </Button>
+          ))}
+        </Row>
+        <div className={local.block}>
+          <PageState kind={state === "none" ? undefined : state}>
+            <span>Three rows of carrots.</span>
+          </PageState>
+        </div>
+        {kinds.map((kind) => (
+          <div key={kind} className={local.block}>
+            <PageState
+              kind={kind}
+              text="Rain is expected in the evening."
+              action={
+                kind === "loading" ? undefined : <Button>Look again</Button>
+              }
+            >
+              <span>Onions and leeks.</span>
+            </PageState>
+          </div>
+        ))}
+        <PageState kind="error" title={longName} text={longWord} />
+      </Section>
+    </div>
+  );
+}

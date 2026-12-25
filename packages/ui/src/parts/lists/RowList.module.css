@@ -1,0 +1,209 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0 0.875rem;
+}
+
+.head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  min-height: 2.125rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.625rem;
+}
+
+.heading {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.closed {
+  transform: rotate(-90deg);
+}
+
+.groupTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  color: var(--ink3);
+  font-size: 0.78125rem;
+}
+
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.groupNote {
+  margin: 0;
+  padding: 0 0.625rem 0 2.125rem;
+  color: var(--ink3);
+  font-size: 0.78125rem;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  padding-top: var(--row-pad);
+  padding-bottom: var(--row-pad);
+  color: var(--ink);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3.5rem;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+/* What can be pressed inside a row stays above the button that fills it. */
+.row :where(a, button:not(.open), input, select, label) {
+  position: relative;
+  z-index: 1;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.open {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+  scroll-margin-top: 3rem;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.open:focus-visible {
+  outline: 0;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--emD);
+  outline-offset: -2px;
+}
+
+.number {
+  flex: none;
+  color: var(--ink3);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.title {
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--ink3);
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.cell {
+  min-width: 0;
+  color: var(--ink2);
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.end {
+  text-align: end;
+}
+
+.empty {
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  color: var(--ink3);
+}

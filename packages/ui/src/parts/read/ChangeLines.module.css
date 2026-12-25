@@ -1,0 +1,140 @@
+.lines {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.lines:focus-visible {
+  outline-offset: -2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: max(24px, 1.5rem);
+}
+
+.number {
+  width: 1%;
+  min-width: 2.25rem;
+  padding: 0 0.5rem 0 0.25rem;
+  color: var(--ink3);
+  text-align: right;
+  white-space: nowrap;
+  user-select: none;
+  vertical-align: top;
+}
+
+.press {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 3rem;
+  min-height: var(--target);
+  padding: 0 0 0 1.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink3);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.press:hover {
+  color: var(--ink);
+}
+
+.press:focus-visible {
+  outline-offset: -2px;
+}
+
+.plus {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: none;
+  border-radius: var(--radius-6);
+  background: var(--primBg);
+  color: var(--primFg);
+  transform: translateY(-50%);
+}
+
+.plus svg {
+  display: block;
+}
+
+tr:hover .plus,
+.press:focus-visible .plus {
+  display: block;
+}
+
+.sign {
+  width: 1%;
+  min-width: 1rem;
+  text-align: center;
+  user-select: none;
+  vertical-align: top;
+}
+
+.text {
+  padding: 0 1rem 0 0.25rem;
+  white-space: pre;
+}
+
+.added {
+  background: var(--grTint);
+}
+
+.added .sign {
+  color: var(--grT);
+}
+
+.removed {
+  background: var(--reTint);
+}
+
+.removed .sign {
+  color: var(--reT);
+}
+
+.below {
+  padding: 0.5rem 0.875rem;
+  border-block: 1px solid var(--line);
+  background: var(--bg);
+  font-family: var(--font);
+  line-height: 1.125rem;
+  white-space: normal;
+}
+
+.foldCell {
+  padding: 0;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: max(24px, 1.75rem);
+  padding: 0 0.875rem;
+  border: 0;
+  border-block: 1px solid var(--line);
+  background: var(--side);
+  color: var(--ink2);
+  font-family: var(--font);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.fold:focus-visible {
+  outline-offset: -2px;
+}

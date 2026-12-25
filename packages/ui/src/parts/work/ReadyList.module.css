@@ -1,0 +1,35 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  color: var(--ink2);
+}
+
+.item > svg {
+  flex: none;
+  color: var(--grT);
+}
+
+.missing {
+  color: var(--amT);
+  font-weight: 500;
+}
+
+.missing > svg {
+  color: var(--amT);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

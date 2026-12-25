@@ -1,0 +1,117 @@
+.card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
+.waiting {
+  border-color: var(--emLine);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem 1.125rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--ink2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.yours {
+  color: var(--emT);
+}
+
+.since {
+  color: var(--ink3);
+}
+
+.question {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  margin: 0.25rem 0 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+/* Empty while the card is open, and then takes no room. */
+.body > [role="status"]:empty {
+  position: absolute;
+}
+
+.banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-10);
+  overflow-wrap: anywhere;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink2);
+}
+
+.signed {
+  background: var(--blTint);
+  color: var(--blT);
+}
+
+.done {
+  background: var(--grTint);
+  color: var(--grT);
+}
+
+.sentBack,
+.stale,
+.offline {
+  background: var(--amTint);
+  color: var(--amT);
+}
+
+.view {
+  background: var(--chip);
+  color: var(--ink2);
+}
+
+.changes {
+  margin: 0;
+  padding-left: 1.125rem;
+}
+
+.line {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.foot {
+  padding: 0.75rem 1.125rem;
+  border-top: 1px solid var(--line);
+}

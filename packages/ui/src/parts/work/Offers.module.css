@@ -1,0 +1,58 @@
+.offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  min-width: 0;
+}
+
+.offer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.625rem 0.8125rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--input);
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.offer:hover {
+  border-color: var(--ink3);
+}
+
+.offer[aria-busy] {
+  cursor: progress;
+}
+
+.offer:disabled {
+  border-color: var(--chip);
+  background: var(--chip);
+  color: var(--ink3);
+  cursor: default;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.line {
+  color: var(--ink2);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.offer:disabled .line {
+  color: var(--ink3);
+}

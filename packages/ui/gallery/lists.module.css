@@ -1,0 +1,16 @@
+.board {
+  height: 24rem;
+}
+
+.narrow {
+  max-width: 22rem;
+}
+
+.scroll {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.middle {
+  max-width: 44rem;
+}

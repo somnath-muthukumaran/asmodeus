@@ -1,0 +1,604 @@
+import { render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  Board,
+  type BoardColumn,
+  CompareTable,
+  CoverGrid,
+  FilterConditions,
+  type FilterConditionsCondition,
+  type FilterConditionsField,
+  Fold,
+  LoadMore,
+  RowList,
+  type RowListGroup,
+  Tree,
+  type TreeNode,
+} from "./index.ts";
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const long = "Compost".repeat(60);
+
+const rows = (from: number, count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `r${from + i}`,
+    title: `Bed ${from + i}`,
+  }));
+
+describe("RowList", () => {
+  const groups: RowListGroup[] = [
+    {
+      id: "a",
+      title: "North",
+      flags: [{ tone: "you", word: "Needs you" }],
+      rows: [
+        {
+          id: "r1",
+          number: "B-1",
+          title: "Leeks",
+          cells: [
+            <button key="x" type="button">
+              Water
+            </button>,
+          ],
+        },
+        { id: "r2", title: "Kale" },
+      ],
+    },
+    { id: "b", title: "East", rows: [{ id: "r3", title: "Peas" }] },
+    { id: "c", title: "South", rows: [{ id: "r4", title: "Mint" }] },
+  ];
+  const list = (props: Partial<Parameters<typeof RowList>[0]> = {}) => (
+    <RowList
+      label="Beds"
+      titleHeader="Bed"
+      columns={[{ header: "Care", width: "8rem" }]}
+      groups={groups}
+      onOpen={() => {}}
+      {...props}
+    />
+  );
+
+  it("is entered once, moves with the arrows and opens with Enter", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(list({ onOpen, defaultFolded: ["b"] }));
+    await user.tab(); // the fold button of the first group
+    await user.tab();
+    expect(button("B-1 Leeks")).toHaveFocus();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    // The folded group is passed over.
+    expect(button("Mint")).toHaveFocus();
+    await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
+    expect(onOpen).toHaveBeenLastCalledWith("r2");
+    await user.keyboard("{Home}");
+    expect(button("B-1 Leeks")).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(button("Mint")).toHaveFocus();
+    expect(
+      screen
+        .getAllByRole("button")
+        .filter((b) => b.dataset.row !== undefined)
+        .map((b) => b.tabIndex),
+    ).toEqual([-1, -1, 0]);
+  });
+
+  it("keeps inner buttons apart from opening the row", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(list({ onOpen }));
+    await user.click(button("Water"));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("folds, and tells the caller", async () => {
+    const user = userEvent.setup();
+    const onFoldedChange = vi.fn();
+    render(list({ onFoldedChange }));
+    const fold = button("North");
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    await user.click(fold);
+    expect(onFoldedChange).toHaveBeenCalledWith(["a"]);
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Kale" })).toBeNull();
+    expect(screen.getByText("Needs you")).toBeTruthy();
+  });
+
+  it("follows a folded state from outside", async () => {
+    const user = userEvent.setup();
+    render(list({ folded: ["a"] }));
+    await user.click(button("North"));
+    expect(screen.queryByRole("button", { name: "Kale" })).toBeNull();
+  });
+
+  it("draws a group without a title as a flat list", () => {
+    render(
+      list({
+        defaultFolded: ["flat"],
+        groups: [
+          { id: "flat", line: "ignored", rows: [{ id: "r1", title: "Kale" }] },
+        ],
+      }),
+    );
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByText("ignored")).toBeNull();
+    // The only button opens the row: there is nothing to fold with.
+    expect(screen.getAllByRole("button")).toEqual([button("Kale")]);
+    expect(screen.getByRole("list", { name: "Beds" })).toBeTruthy();
+  });
+
+  it("moves between a headless group and a headed one", async () => {
+    const user = userEvent.setup();
+    render(
+      list({
+        groups: [
+          { id: "flat", rows: [{ id: "r1", title: "Kale" }] },
+          { id: "b", title: "East", rows: [{ id: "r2", title: "Peas" }] },
+        ],
+      }),
+    );
+    await user.tab();
+    expect(button("Kale")).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(button("Peas")).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(button("Kale")).toHaveFocus();
+  });
+
+  it("says when a flat list is empty", () => {
+    render(list({ groups: [{ id: "flat", empty: "No rows yet", rows: [] }] }));
+    expect(screen.getByText("No rows yet")).toBeTruthy();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("says when there is nothing", () => {
+    render(list({ groups: [], empty: "No beds yet" }));
+    expect(screen.getByText("No beds yet")).toBeTruthy();
+  });
+
+  it("holds one row, a long word and 500 rows", () => {
+    const { rerender } = render(
+      list({ groups: [{ id: "a", title: long, rows: rows(0, 1) }] }),
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    const before = performance.now();
+    rerender(list({ groups: [{ id: "a", title: "All", rows: rows(0, 500) }] }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(500);
+    expect(performance.now() - before).toBeLessThan(3000);
+  });
+});
+
+describe("Board", () => {
+  const card = (id: string) => ({ id, title: `Card ${id}` });
+  const columns: BoardColumn[] = [
+    { id: "1", title: "Seeds", empty: "None", cards: [card("a"), card("b")] },
+    { id: "2", title: "Pots", empty: "Nothing here", cards: [] },
+    {
+      id: "3",
+      title: "Soil",
+      empty: "None",
+      cards: [
+        {
+          ...card("c"),
+          line: { text: "Needs you: water", waiting: true },
+          actions: <button type="button">Skip</button>,
+        },
+      ],
+    },
+  ];
+
+  it("moves within and between columns and opens", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<Board label="Plants" columns={columns} onOpen={onOpen} />);
+    await user.tab();
+    expect(button("Card a")).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(button("Card b")).toHaveFocus();
+    // Over the empty column, to the only card.
+    await user.keyboard("{ArrowRight}");
+    expect(button("Card c")).toHaveFocus();
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(onOpen).toHaveBeenLastCalledWith("c");
+    await user.keyboard("{ArrowLeft}");
+    expect(button("Card a")).toHaveFocus();
+    await user.click(button("Skip"));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("names columns with their count and empty text", () => {
+    render(<Board label="Plants" columns={columns} onOpen={() => {}} />);
+    expect(screen.getByRole("region", { name: "Pots" }).textContent).toBe(
+      "Pots0Nothing here",
+    );
+    expect(screen.getByText("Needs you: water")).toBeTruthy();
+  });
+
+  it("holds 500 cards", () => {
+    const before = performance.now();
+    render(
+      <Board
+        label="Plants"
+        onOpen={() => {}}
+        columns={[
+          {
+            id: "1",
+            title: long,
+            empty: "",
+            cards: Array.from({ length: 500 }, (_, i) => card(`${i}`)),
+          },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(500);
+    expect(performance.now() - before).toBeLessThan(3000);
+  });
+});
+
+describe("Fold", () => {
+  it("holds its own state", async () => {
+    const user = userEvent.setup();
+    render(
+      <Fold title="Tools" count={{ count: 2, label: "2 tools" }} line="Shed">
+        Spade
+      </Fold>,
+    );
+    expect(screen.queryByText("Spade")).toBeNull();
+    button("Tools").focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Spade")).toBeTruthy();
+    expect(screen.getByText("2 tools")).toBeTruthy();
+  });
+
+  it("follows the caller", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <Fold title="Tools" open={false} onOpenChange={onOpenChange}>
+        Spade
+      </Fold>,
+    );
+    await user.click(button("Tools"));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(screen.queryByText("Spade")).toBeNull();
+  });
+});
+
+describe("Tree", () => {
+  const nodes: TreeNode[] = [
+    {
+      id: "f",
+      label: "Fruit",
+      children: [
+        { id: "p", label: "Plums", word: "Ripe", tone: "good" },
+        { id: "q", label: "Quince" },
+      ],
+    },
+    { id: "h", label: "Herbs", children: [] },
+    { id: "s", label: "Shed" },
+  ];
+  const item = (name: RegExp) => screen.getByRole("treeitem", { name });
+
+  it("behaves like a tree with the keyboard", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <Tree
+        label="Garden"
+        nodes={nodes}
+        onSelect={onSelect}
+        onOpenChange={onOpenChange}
+      />,
+    );
+    await user.tab();
+    expect(item(/^Fruit/)).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(onOpenChange).toHaveBeenLastCalledWith(["f"]);
+    expect(item(/^Fruit/)).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{ArrowRight}");
+    expect(item(/^Plums/)).toHaveFocus();
+    expect(item(/^Plums/).textContent).toContain("Ripe");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(item(/^Herbs/)).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(item(/^Shed/)).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenLastCalledWith("s");
+    await user.keyboard("{Home}{ArrowDown}{ArrowLeft}");
+    expect(item(/^Fruit/)).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(item(/^Fruit/)).toHaveAttribute("aria-expanded", "false");
+    await user.tab();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("starts on the current entry and takes a press", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <Tree
+        label="Garden"
+        nodes={nodes}
+        open={["f"]}
+        current="q"
+        onSelect={onSelect}
+      />,
+    );
+    await user.tab();
+    expect(item(/^Quince/)).toHaveFocus();
+    expect(item(/^Quince/)).toHaveAttribute("aria-current", "page");
+    await user.click(screen.getByText("Plums"));
+    expect(onSelect).toHaveBeenCalledWith("p");
+  });
+
+  it("says when empty and holds 500 entries", () => {
+    const { rerender } = render(
+      <Tree label="Garden" nodes={[]} onSelect={() => {}} empty="No entries" />,
+    );
+    expect(screen.getByText("No entries")).toBeTruthy();
+    const before = performance.now();
+    rerender(
+      <Tree
+        label="Garden"
+        onSelect={() => {}}
+        nodes={Array.from({ length: 500 }, (_, i) => ({
+          id: `${i}`,
+          label: i ? `Entry ${i}` : long,
+        }))}
+      />,
+    );
+    expect(screen.getAllByRole("treeitem")).toHaveLength(500);
+    expect(performance.now() - before).toBeLessThan(3000);
+  });
+});
+
+describe("CompareTable", () => {
+  const options = [
+    { id: "a", name: "Clay pot" },
+    { id: "b", name: "Tin pot" },
+  ];
+
+  it("names the chosen column in words and groups rows", () => {
+    render(
+      <CompareTable
+        label="Pots"
+        options={options}
+        chosen="b"
+        groups={[
+          {
+            title: "Care",
+            rows: [
+              {
+                id: "w",
+                name: "Water",
+                cells: [
+                  "Often",
+                  <button key="b" type="button">
+                    Set
+                  </button>,
+                ],
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Pots" }).tabIndex).toBe(0);
+    expect(
+      screen.getByRole("columnheader", { name: /Tin pot/ }).textContent,
+    ).toBe("Tin potChosen");
+    expect(screen.getByRole("rowheader", { name: "Water" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Care" })).toBeTruthy();
+    expect(button("Set")).toBeTruthy();
+  });
+
+  it("says when empty and holds 500 rows", () => {
+    const { rerender } = render(
+      <CompareTable label="Pots" options={[]} groups={[]} />,
+    );
+    expect(screen.getByText("Nothing to compare")).toBeTruthy();
+    rerender(
+      <CompareTable
+        label="Pots"
+        options={options}
+        groups={[
+          {
+            rows: Array.from({ length: 500 }, (_, i) => ({
+              id: `${i}`,
+              name: `Trait ${i}`,
+              cells: [long, "No"],
+            })),
+          },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(501);
+  });
+});
+
+describe("CoverGrid", () => {
+  const items = [
+    { id: "x", name: "Net" },
+    { id: "y", name: "Fence" },
+  ];
+
+  it("marks what is covered and names what nothing covers", () => {
+    render(
+      <CoverGrid
+        label="Protection"
+        pointsHeader="Plant"
+        items={items}
+        points={[
+          { id: "1", name: "Kale", by: ["x"] },
+          { id: "2", name: "Peas", by: [] },
+        ]}
+      />,
+    );
+    const row = (name: RegExp) => screen.getByRole("row", { name }).textContent;
+    expect(row(/Kale/)).toBe("KaleCovers");
+    expect(row(/Peas/)).toBe("PeasNothing covers this");
+    expect(
+      screen.getByRole("columnheader", { name: /Fence/ }).textContent,
+    ).toBe("FenceCovers nothing");
+  });
+
+  it("says when empty and holds 500 points", () => {
+    const { rerender } = render(
+      <CoverGrid label="P" pointsHeader="Plant" points={[]} items={[]} />,
+    );
+    expect(screen.getByText("Nothing to cover")).toBeTruthy();
+    rerender(
+      <CoverGrid
+        label="P"
+        pointsHeader="Plant"
+        items={items}
+        points={Array.from({ length: 500 }, (_, i) => ({
+          id: `${i}`,
+          name: `Plant ${i}`,
+          by: ["x"],
+        }))}
+      />,
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(501);
+  });
+});
+
+describe("FilterConditions", () => {
+  const fields: FilterConditionsField[] = [
+    {
+      id: "soil",
+      label: "Soil",
+      operators: [
+        { id: "is", label: "is" },
+        { id: "not", label: "is not" },
+      ],
+      values: [
+        { id: "sand", label: "Sandy" },
+        { id: "clay", label: "Heavy" },
+      ],
+    },
+    {
+      id: "name",
+      label: "Name",
+      operators: [{ id: "has", label: "contains" }],
+    },
+  ];
+
+  function Held({ spy }: { spy: (c: FilterConditionsCondition[]) => void }) {
+    const [conditions, set] = useState<FilterConditionsCondition[]>([]);
+    return (
+      <FilterConditions
+        label="Filters"
+        fields={fields}
+        conditions={conditions}
+        onChange={(next) => {
+          spy(next);
+          set(next);
+        }}
+      />
+    );
+  }
+  const box = (name: string) => screen.getByRole("combobox", { name });
+
+  it("adds, changes, removes and clears, and keeps the focus", async () => {
+    const user = userEvent.setup();
+    const spy = vi.fn();
+    render(<Held spy={spy} />);
+    expect(screen.getByText("No filter")).toBeTruthy();
+    button("Add filter").focus();
+    await user.keyboard("{Enter}");
+    expect(box("Field 1")).toHaveFocus();
+    await user.selectOptions(box("Value 1"), "clay");
+    await user.click(button("Add filter"));
+    await user.selectOptions(box("Field 2"), "name");
+    await user.type(screen.getByRole("textbox", { name: "Value 2" }), "ka");
+    expect(spy).toHaveBeenLastCalledWith([
+      { field: "soil", operator: "is", value: "clay" },
+      { field: "name", operator: "has", value: "ka" },
+    ]);
+    await user.click(button("Add filter"));
+    await user.click(button("Remove filter 2"));
+    // The one that moved up.
+    expect(button("Remove filter 2")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(button("Remove filter 1")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(button("Add filter")).toHaveFocus();
+    await user.click(button("Add filter"));
+    await user.click(button("Clear all"));
+    expect(button("Add filter")).toHaveFocus();
+    expect(spy).toHaveBeenLastCalledWith([]);
+  });
+
+  it("is read in words when view only", () => {
+    render(
+      <FilterConditions
+        label="Filters"
+        fields={fields}
+        conditions={[{ field: "soil", operator: "not", value: "sand" }]}
+        onChange={() => {}}
+        readOnly
+      />,
+    );
+    expect(screen.getByText("Soil is not Sandy")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("cannot add without fields", () => {
+    render(
+      <FilterConditions
+        label="Filters"
+        fields={[]}
+        conditions={[]}
+        onChange={() => {}}
+      />,
+    );
+    expect(button("Add filter")).toBeDisabled();
+  });
+});
+
+describe("LoadMore", () => {
+  it("says how many of how many, and keeps the focus to the end", async () => {
+    const user = userEvent.setup();
+    function Held() {
+      const [shown, set] = useState(10);
+      return (
+        <LoadMore shown={shown} total={25} onLoadMore={() => set(shown + 10)} />
+      );
+    }
+    render(<Held />);
+    expect(screen.getByRole("status").textContent).toBe("10 of 25 shown");
+    button("Load more").focus();
+    await user.keyboard("{Enter}");
+    expect(button("Load more")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("status")).toHaveFocus();
+  });
+
+  it("shows busy and error", async () => {
+    const user = userEvent.setup();
+    const onLoadMore = vi.fn();
+    const { rerender } = render(
+      <LoadMore shown={1} total={2} onLoadMore={onLoadMore} busy />,
+    );
+    await user.click(button("Loading"));
+    expect(onLoadMore).not.toHaveBeenCalled();
+    rerender(
+      <LoadMore
+        shown={1}
+        total={2}
+        onLoadMore={onLoadMore}
+        error="The list did not load."
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The list did not load.",
+    );
+    await user.click(button("Try again"));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+  });
+});

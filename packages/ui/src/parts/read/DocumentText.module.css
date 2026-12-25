@@ -1,0 +1,103 @@
+.document {
+  max-width: 42rem;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.625rem;
+  overflow-wrap: anywhere;
+}
+
+.document > :first-child {
+  margin-top: 0;
+}
+
+.document > :last-child {
+  margin-bottom: 0;
+}
+
+.document :where(h1, h2, h3, h4) {
+  margin: 1.5rem 0 0.5rem;
+  font-weight: 650;
+}
+
+.document :where(h1) {
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+}
+
+.document :where(h2) {
+  font-size: 1.1875rem;
+  line-height: 1.5rem;
+}
+
+.document :where(h3) {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+
+.document :where(h4) {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.document :where(p, ul, ol, table, blockquote, pre) {
+  margin: 0 0 0.75rem;
+}
+
+.document :where(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.document :where(a) {
+  color: var(--ink2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.document :where(a:hover) {
+  color: var(--ink);
+}
+
+.document :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.document :where(th, td) {
+  padding: var(--row-pad) 0.625rem;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* A short heading is not broken into letters. */
+.document :where(th) {
+  overflow-wrap: break-word;
+}
+
+.document :where(blockquote) {
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--line);
+  color: var(--ink2);
+}
+
+.document :where(:not(pre) > code) {
+  padding: 0.0625rem 0.3125rem;
+  border-radius: var(--radius-6);
+  background: var(--chip);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.document :where(pre) {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: pre-wrap;
+}
+
+.document :where(img) {
+  max-width: 100%;
+}

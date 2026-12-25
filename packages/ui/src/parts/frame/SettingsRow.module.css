@@ -1,0 +1,61 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  padding: calc(var(--row-pad) + 0.25rem) 1rem;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.words {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  color: var(--ink);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  line-height: 1.1875rem;
+}
+
+.text {
+  color: var(--ink3);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
