@@ -41,9 +41,8 @@ func TestTakeJob(t *testing.T) {
 	renew := contracts.RenewJob{Delivery: 2, Versions: versions}
 	path := "/jobs/" + one.Job.Id + "/renew"
 	r := e.send("POST", path, renew, "Job-Token", again.Token)
-	job := want[contracts.Job](t, r, 200)
-	if !job.LeaseUntil.After(*again.Job.LeaseUntil) {
-		t.Fatal("the lease is not longer")
+	if kept := want[contracts.JobKept](t, r, 200); kept.Job.Id != one.Job.Id || kept.Paused {
+		t.Fatalf("%+v", kept)
 	}
 	// A wrong token, the token of another job, and an old delivery.
 	refused(t, e.send("POST", path, renew, "Job-Token", "wrong"), 403, contracts.ErrorCodeNotAllowed)

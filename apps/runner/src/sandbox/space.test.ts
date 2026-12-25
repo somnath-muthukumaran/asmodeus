@@ -8,6 +8,7 @@ import {
   readFile,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -16,6 +17,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { trySpace } from "./attempts.ts";
+import { createSpaces } from "./launch.ts";
 import { spaceReady } from "./ready.ts";
 import { createSpace, type Space } from "./space.ts";
 import type { SpaceOptions } from "./types.ts";
@@ -347,5 +349,46 @@ os.wait()'; echo started`,
   test("the attempts before work pass here, and are cleaned up", async () => {
     await trySpace("claude", join(base, "attempts-data"));
     expect(readdirSync(join(base, "attempts-data/attempts"))).toEqual([]);
+  }, 30_000);
+
+  test("a new runner ends what a killed one left in its space", async () => {
+    const data = join(base, "left-data");
+    const place = { folder: join(data, "f"), home: join(data, "h"), id: "one" };
+    await mkdir(place.folder, { recursive: true });
+    await mkdir(place.home);
+    const bin = join(data, "bin");
+    await mkdir(bin);
+    await symlink(process.execPath, join(bin, "claude"));
+    const make = () =>
+      createSpaces({
+        data,
+        env: { HOME: join(base, "nobody"), PATH: bin },
+        reach: () => ({
+          readOnly: [],
+          toolchains: [dirname(dirname(process.execPath))],
+          internet: "none",
+          protectedFiles: [],
+        }),
+      });
+    const before = make();
+    const launched = await before.launch(
+      "claude",
+      place,
+      ["-e", "console.log('up'); setTimeout(() => {}, 60000)"],
+      { HOME: place.home },
+    );
+    const child = spawn(launched.command, launched.args, {
+      env: launched.env,
+      cwd: place.folder,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const gone = new Promise((done) => child.once("exit", done));
+    await new Promise((done) => child.stdout.once("data", done));
+    expect(await (await before.space("one"))?.left()).not.toEqual([]);
+    await make().endLeft();
+    await gone;
+    expect(readdirSync(join(data, "spaces"))).toEqual([]);
+    // The one that was killed finds its folder gone.
+    await before.ended(place).catch(() => {});
   }, 30_000);
 });

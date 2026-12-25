@@ -19,21 +19,6 @@ var stageDocument = map[contracts.StageKey]contracts.DocumentType{
 	contracts.StageKeyTests:     contracts.DocumentTypeTests,
 }
 
-// stageAgent does the work of a stage.
-var stageAgent = map[contracts.StageKey]contracts.AgentKey{
-	contracts.StageKeyDiscovery: contracts.AgentKeyShaper,
-	contracts.StageKeyPrd:       contracts.AgentKeyShaper,
-	contracts.StageKeyMap:       contracts.AgentKeyDesigner,
-	contracts.StageKeyScreens:   contracts.AgentKeyDesigner,
-	contracts.StageKeySlicing:   contracts.AgentKeyPlanner,
-	contracts.StageKeyPlan:      contracts.AgentKeyPlanner,
-	contracts.StageKeyTests:     contracts.AgentKeyTester,
-	contracts.StageKeyBuild:     contracts.AgentKeyBuilder,
-	contracts.StageKeyReview:    contracts.AgentKeyReviewer,
-	contracts.StageKeyTesting:   contracts.AgentKeyTester,
-	contracts.StageKeyRelease:   contracts.AgentKeyBuilder,
-}
-
 // finishedRun is one whose result counts, or that was left out.
 func finishedRun(run contracts.StageRun) bool { return ended(run) && !run.SentBack }
 

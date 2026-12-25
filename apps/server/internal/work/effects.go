@@ -378,7 +378,11 @@ func (s *step) unstickJob(it item, card contracts.Decision, choice string) error
 		return err
 	}
 	switch choice {
+	case optionTryAgain:
+		job.Crashes = 0
+		return s.save(&job)
 	case optionSimpler:
+		job.Crashes = 0
 		job.Failures = append(job.Failures, contracts.Failure{Check: "Sent back", Happened: "Make it simpler", Tried: card.Facts})
 		return s.save(&job)
 	case optionSkip:

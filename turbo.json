@@ -12,6 +12,14 @@
       "outputs": ["dist/**"]
     },
     "test": {},
+    "@asmodeus/runner#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/server/**/*.go",
+        "$TURBO_ROOT$/apps/server/go.sum",
+        "$TURBO_ROOT$/packages/contracts/**/*.go"
+      ]
+    },
     "lint": {},
     "format": {
       "cache": false

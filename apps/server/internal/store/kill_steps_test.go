@@ -19,6 +19,32 @@ func init() {
 	scenarios["split"] = scenario{prepare: splitAboutToCome, do: handIn, shows: `"title":"b"`}
 	scenarios["second_of_three_merges"] = scenario{
 		prepare: secondMergeAboutToCome, do: handIn, shows: `"merged":true[^]]*"merged":true`}
+	// The fourth crash, which asks a person.
+	scenarios["broke_off"] = scenario{prepare: fourthCrashAboutToCome, do: brokeOff, shows: `"crashes":4`}
+}
+
+func brokeOff(ctx context.Context, service *work.Service, in input) error {
+	_, err := service.BrokeOff(ctx, in.Person, in.Token, in.Broke)
+	return err
+}
+
+func fourthCrashAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	t.Helper()
+	idea := newIdea(t, s, service, in.Person)
+	start(t, service, in.Person, contracts.ItemKindIdea, idea.Id)
+	for n := 1; ; n++ {
+		d := take(t, service, in.Person)
+		in.Token, in.Broke = d.Token, contracts.BrokeOffCommand{
+			CommandId: fmt.Sprint("crash-", n), JobId: d.Job.Id, Delivery: d.Job.Delivery, Why: contracts.BreakReasonCrashed,
+			Reason: "It stopped", Usage: []contracts.Usage{},
+		}
+		if n > contracts.CrashesAllowed {
+			return
+		}
+		if err := brokeOff(context.Background(), service, *in); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func due(ctx context.Context, service *work.Service, _ input) error { return service.Due(ctx) }

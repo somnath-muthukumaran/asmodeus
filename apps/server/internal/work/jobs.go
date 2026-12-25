@@ -44,6 +44,7 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 		}
 		until := st.Now().UTC().Add(lease)
 		job.Delivery, job.Computer, job.LeaseUntil, job.Versions = job.Delivery+1, &body.Computer, &until, versions
+		job.BrokeOff = nil
 		if err := st.save(job); err != nil {
 			return err
 		}
@@ -125,12 +126,14 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if held {
 			continue
 		}
-		if job.Computer != nil {
-			places[app]++
-		}
 		paused, err := s.jobPaused(job, it)
 		if err != nil {
 			return nil, err
+		}
+		// Paused work makes room. Work that broke off keeps its place, because
+		// started work goes first.
+		if job.Computer != nil && !paused {
+			places[app]++
 		}
 		queue = append(queue, waiting{job, run, app, paused})
 	}
@@ -194,23 +197,133 @@ func (s *step) delivery(jobID string, number int, token string) (contracts.Job, 
 	return job, contracts.Delivery{Number: number, TokenFits: fits}, err
 }
 
-// Renew keeps a job for longer.
-func (s *Service) Renew(ctx context.Context, person contracts.Person, jobID, token string, body contracts.RenewJob) (job contracts.Job, err error) {
+// Renew keeps a job for longer. Runners ask every few seconds, so the lease is
+// only written when half of it is over.
+func (s *Service) Renew(ctx context.Context, person contracts.Person, jobID, token string,
+	body contracts.RenewJob) (kept contracts.JobKept, err error) {
 	// Events know no command of their own for this.
 	err = s.do(ctx, person, contracts.EventCommandTakeJob, func(st *step) error {
-		var delivery contracts.Delivery
-		if job, delivery, err = st.delivery(jobID, body.Delivery, token); err != nil {
+		job, delivery, err := st.delivery(jobID, body.Delivery, token)
+		if err != nil {
 			return err
 		}
 		effect, err := contracts.CheckRenew(job, delivery, body.Versions, versions)
-		if err != nil || effect != contracts.EffectDone {
+		if err != nil {
 			return err
 		}
-		until := st.Now().UTC().Add(lease)
-		job.LeaseUntil = &until
-		return st.save(&job)
+		run, err := store.Get[contracts.StageRun](st, job.StageRunId)
+		if err != nil {
+			return err
+		}
+		it, err := load(st, run.ItemKind, run.ItemId)
+		if err != nil {
+			return err
+		}
+		if kept.Paused, err = st.jobPaused(job, it); err != nil {
+			return err
+		}
+		now := st.Now().UTC()
+		// A request that arrives late does not bring back the lease of a delivery
+		// that broke off.
+		if effect == contracts.EffectDone && !kept.Paused && job.BrokeOff == nil &&
+			(job.LeaseUntil == nil || job.LeaseUntil.Sub(now) < lease/2) {
+			until := now.Add(lease)
+			job.LeaseUntil = &until
+			if err := st.save(&job); err != nil {
+				return err
+			}
+		}
+		kept.Job = job
+		return nil
 	})
-	return job, err
+	return kept, err
+}
+
+// BrokeOff takes the message that a delivery ended without a result.
+func (s *Service) BrokeOff(ctx context.Context, person contracts.Person, token string,
+	cmd contracts.BrokeOffCommand) (contracts.CommandAnswer, error) {
+	return s.run(ctx, person, contracts.CommandNameBrokeOff, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
+		var none contracts.CommandAnswer
+		job, delivery, err := st.delivery(cmd.JobId, cmd.Delivery, token)
+		if err != nil {
+			return none, err
+		}
+		effect, err := contracts.CheckBrokeOff(job, delivery, cmd)
+		if err != nil {
+			return none, err
+		}
+		if effect == contracts.EffectDone {
+			if err := st.breakOff(&job, token, cmd); err != nil {
+				return none, err
+			}
+		}
+		return contracts.CommandAnswer{Effect: effect, Object: contracts.ObjectKindJob, Id: job.Id, Revision: job.Revision}, nil
+	})
+}
+
+// brokeOffReport is where the message about a delivery is kept. It stays apart
+// from the result, which the same delivery may still hand in.
+func brokeOffReport(delivery int) int { return -delivery }
+
+func (s *step) breakOff(job *contracts.Job, token string, cmd contracts.BrokeOffCommand) error {
+	// A job that has ended may say this more than once. The first one is kept.
+	first, err := s.Report(job.Id, brokeOffReport(cmd.Delivery))
+	if err != nil {
+		return err
+	}
+	if first == nil {
+		report, err := json.Marshal(cmd)
+		if err != nil {
+			return err
+		}
+		if err := s.KeepReport(job.Id, brokeOffReport(cmd.Delivery), report); err != nil {
+			return err
+		}
+	}
+	if job.End != nil {
+		return nil
+	}
+	job.BrokeOff, job.LeaseUntil = &cmd.Why, nil
+	if cmd.Why == contracts.BreakReasonCrashed {
+		job.Crashes++
+	}
+	if err := s.save(job); err != nil {
+		return err
+	}
+	if cmd.Why != contracts.BreakReasonCrashed || job.Crashes <= contracts.CrashesAllowed {
+		return nil
+	}
+	facts, err := s.crashes(*job)
+	if err != nil {
+		return err
+	}
+	_, err = s.jobCard(job.Id, cmd.Delivery, token, contracts.TaskStateStuck, crashText, contracts.Decision{
+		Kind: contracts.DecisionKindStuck, Facts: facts, Options: &stuckOptions,
+	})
+	return err
+}
+
+// crashes says what happened each time since a person last looked, oldest first.
+func (s *step) crashes(job contracts.Job) ([]string, error) {
+	facts := []string{}
+	for delivery := job.Delivery; delivery > 0 && len(facts) < job.Crashes; delivery-- {
+		body, err := s.Report(job.Id, brokeOffReport(delivery))
+		if err != nil {
+			return nil, err
+		}
+		if body == nil {
+			continue
+		}
+		var cmd contracts.BrokeOffCommand
+		if err := json.Unmarshal(body, &cmd); err != nil {
+			return nil, err
+		}
+		if cmd.Why == contracts.BreakReasonCrashed {
+			facts = append(facts, cmd.Reason)
+		}
+	}
+	slices.Reverse(facts)
+	return facts, nil
 }
 
 // HandIn takes the result of a job.
@@ -268,7 +381,7 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 		}
 	}
 	end := contracts.JobEndHandedIn
-	job.End, job.ResultCommit = &end, cmd.Commit
+	job.End, job.ResultCommit, job.BrokeOff = &end, cmd.Commit, nil
 	if err := s.save(job); err != nil {
 		return nil, err
 	}

@@ -34,6 +34,10 @@ var (
 		question: "The agent cannot go on. What now?",
 		afterYes: "What you choose happens.", afterNo: "The work stays as it is.",
 	}
+	crashText = cardText{
+		"The agent broke off four times. What now?", "It did not finish any of the four times.",
+		"What you choose happens.", "The work stays as it is.",
+	}
 	triesText = cardText{
 		"The agent used up its tries. What now?", "It was sent back three times.",
 		"What you choose happens.", "The work stays as it is.",

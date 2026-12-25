@@ -191,29 +191,9 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
 
     if (mac) await prepareMac(plan, commandEnv);
     else await prepareLinux(plan, commandEnv);
-    const left = async () => {
-      if (!mac) return stillRunning(plan.dir);
-      const { stdout } = await run(join(nativeFolder(), "left"), [
-        plan.tmp,
-        plan.dir,
-      ]);
-      return stdout.split("\n").filter(Boolean).map(Number);
-    };
+    const left = () => programsIn(plan.dir, plan.tmp);
     // Runs first of all: nothing may be left when the ways out are taken away.
-    closers.push(async () => {
-      for (let round = 0; round < 20; round++) {
-        const still = await left();
-        if (still.length === 0) return;
-        for (const pid of still)
-          try {
-            process.kill(pid, "SIGKILL");
-          } catch {
-            // It ended by itself.
-          }
-        await new Promise((done) => setTimeout(done, 50));
-      }
-      throw new Error("Programs of this run could not be ended.");
-    });
+    closers.push(() => endAll(plan.dir, plan.tmp));
 
     const launch: Launch = async (tool, place, args, env) => {
       if (tool !== plan.tool || (await realpath(place.folder)) !== plan.folder)
@@ -256,6 +236,28 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
     await close();
     throw error;
   }
+}
+
+/** The programs that are still in a space, also one of a runner that is gone. */
+async function programsIn(dir: string, tmp: string): Promise<number[]> {
+  if (process.platform !== "darwin") return stillRunning(dir);
+  const { stdout } = await run(join(nativeFolder(), "left"), [tmp, dir]);
+  return stdout.split("\n").filter(Boolean).map(Number);
+}
+
+export async function endAll(dir: string, tmp: string): Promise<void> {
+  for (let round = 0; round < 20; round++) {
+    const still = await programsIn(dir, tmp);
+    if (still.length === 0) return;
+    for (const pid of still)
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // It ended by itself.
+      }
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  throw new Error("Programs of this run could not be ended.");
 }
 
 async function prepareMac(plan: Plan, env: Record<string, string>) {

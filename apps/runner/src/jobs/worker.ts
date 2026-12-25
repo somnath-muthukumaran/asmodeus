@@ -1,0 +1,697 @@
+// Takes jobs from the server, lets an agent work on each in its closed space,
+// saves the work outside of it, and reports. Everything that must not be lost is
+// on the disk before the next step begins, so it may be killed at any moment.
+import { randomUUID } from "node:crypto";
+import { mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import type { JobDelivery, Usage } from "@asmodeus/contracts";
+import type { Ended, Run, StartOptions, ToolKey } from "../providers/types.ts";
+import type { Internet } from "../sandbox/types.ts";
+import {
+  type Git,
+  itemBranch,
+  jobBranch,
+  NeedsPerson,
+  type Source,
+} from "./git.ts";
+import { type Places, tooMany } from "./places.ts";
+import { Away, Refused, type ServerClient } from "./server.ts";
+import {
+  type BreakReason,
+  openState,
+  type Report,
+  type Result,
+  type Working,
+} from "./state.ts";
+
+export interface Repository extends Source {
+  /** The name of its folder. */
+  name: string;
+}
+
+/** Where one delivery works. */
+export interface Place {
+  folder: string;
+  home: string;
+  /** The other repositories of the app, only to read. */
+  readOnly: string[];
+  protectedFiles: string[];
+}
+
+export interface Brief {
+  tool: ToolKey;
+  model: string;
+  effort?: StartOptions["effort"];
+  coveredByPlan?: boolean;
+  text: string;
+  internet: Internet;
+  /** Folders of the languages that the work needs. */
+  toolchains: string[];
+}
+
+export interface Tools {
+  start(
+    options: StartOptions,
+    reach: Pick<Place, "readOnly" | "protectedFiles"> &
+      Pick<Brief, "internet" | "toolchains">,
+  ): Promise<Run>;
+  /** Ends what a killed runner left behind. */
+  endLeft(): Promise<void>;
+}
+
+export interface WorkerOptions {
+  /** The data folder of the runner. */
+  data: string;
+  /** The name of this computer. */
+  computer: string;
+  server: ServerClient;
+  git: Git;
+  repository(id: string): Promise<Repository>;
+  /** What the agent gets for a job. */
+  brief(given: JobDelivery, place: Place): Promise<Brief>;
+  /** Reads the result from an agent that is ready. */
+  read(given: JobDelivery, run: Run, place: Place): Promise<Result>;
+  tools: Tools;
+  places: Places;
+  log?: (text: string) => void;
+  times?: Partial<typeof usualTimes>;
+  /** For tests: called between any two steps. */
+  at?: (step: string) => void;
+}
+
+export const usualTimes = {
+  /** How often the server is asked if a job is stopped or paused. */
+  ask: 3000,
+  tick: 1000,
+  idle: 2000,
+  longestIdle: 30_000,
+  /** A gap this long between two ticks means that the computer slept. */
+  slept: 15_000,
+  /** A failure this soon after a sleep comes from it. */
+  wakingUp: 5 * 60_000,
+  checkpoint: 5 * 60_000,
+  /** The time an agent may work on one delivery, without sleep. */
+  longest: 2 * 60 * 60_000,
+  /** How long a tool may take to stop by itself. */
+  stop: 10_000,
+};
+
+type Ending =
+  | { result: Result }
+  | { why: BreakReason; reason: string }
+  /** Somebody else has the job now. Nothing is reported. */
+  | { gone: string };
+
+interface Live {
+  end(ending: Ending): void;
+  readonly ended: Promise<Ending>;
+  ending?: Ending;
+  /** All files are in the folder, so what is missing was deleted by the agent. */
+  filled?: boolean;
+  /** Working time without sleep. */
+  awake: number;
+  wokeAt?: number;
+  run?: Run;
+  over: Promise<void>;
+}
+
+const reasonOf = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)) || "Unknown.";
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+const folderName = (name: string) =>
+  name.replace(/[^\w.-]+/g, "-").replace(/^\.+/, "") || "repository";
+
+export async function createWorker(options: WorkerOptions) {
+  const { git, places, server, tools } = options;
+  const times = { ...usualTimes, ...options.times };
+  const log = options.log ?? (() => {});
+  const at = options.at ?? (() => {});
+  const state = await openState(options.data);
+  const change: typeof state.change = async (what) => {
+    at("before the disk");
+    await state.change(what);
+    at("on the disk");
+  };
+  const live = new Map<string, Live>();
+  let closing = false;
+  let waiting = 0;
+  let wake = () => {};
+
+  const sources = new Map<string, Repository>();
+  const repository = async (id: string) => {
+    const one = sources.get(id) ?? (await options.repository(id));
+    sources.set(id, one);
+    return one;
+  };
+
+  /** Makes the folders of a delivery, from the last commit of the work. */
+  const prepare = async (given: JobDelivery, dir: string): Promise<Place> => {
+    const { job, stageRun } = given;
+    const place: Place = {
+      folder: join(dir, "work"),
+      home: join(dir, "home"),
+      readOnly: [],
+      protectedFiles: [],
+    };
+    await mkdir(place.home, { recursive: true, mode: 0o700 });
+    await mkdir(join(dir, "index"), { recursive: true, mode: 0o700 });
+    const starts = new Map(
+      job.startCommits.map((s) => [s.repositoryId, s.commit]),
+    );
+    if (job.repositoryId && !starts.has(job.repositoryId))
+      starts.set(job.repositoryId, "");
+    const names = new Set<string>();
+    for (const [id, start] of starts) {
+      const source = await repository(id);
+      const own = id === job.repositoryId;
+      const commit = await git.start(source, [
+        ...(own ? [jobBranch(job.id)] : []),
+        itemBranch(stageRun.itemId),
+        start || undefined,
+      ]);
+      let name = folderName(source.name);
+      while (names.has(name.toLowerCase())) name += "-2";
+      names.add(name.toLowerCase());
+      // The space may write one folder and all below it, so the others are
+      // never inside of it.
+      const folder = join(dir, own ? "work" : "beside", name);
+      await git.checkOut(id, commit, folder, join(dir, "index", id));
+      if (own) place.folder = folder;
+      else place.readOnly.push(folder);
+      place.protectedFiles.push(...source.protectedFiles);
+    }
+    await mkdir(place.folder, { recursive: true, mode: 0o700 });
+    return place;
+  };
+
+  /** Saves the folder of a delivery. Undefined for a job without code. */
+  const save = async (given: JobDelivery, dir: string) => {
+    const { job, stageRun } = given;
+    if (!job.repositoryId) return undefined;
+    const source = await repository(job.repositoryId);
+    const start = job.startCommits.find((s) => s.repositoryId === source.id);
+    const parent = await git.start(source, [
+      jobBranch(job.id),
+      itemBranch(stageRun.itemId),
+      start?.commit,
+    ]);
+    return git.save({
+      source,
+      jobId: job.id,
+      delivery: job.delivery,
+      parent,
+      folder: join(dir, "work", folderName(source.name)),
+      index: join(dir, "index", source.id),
+    });
+  };
+
+  const sender = ({ job, token }: JobDelivery) => ({
+    jobId: job.id,
+    delivery: job.delivery,
+    token,
+  });
+  const command = ({ job }: JobDelivery) => ({
+    commandId: randomUUID(),
+    jobId: job.id,
+    delivery: job.delivery,
+  });
+  const brokeOff = (
+    from: Pick<Report, "jobId" | "delivery" | "token">,
+    why: BreakReason,
+    reason: string,
+    usage: Usage[],
+  ): Report => ({
+    jobId: from.jobId,
+    delivery: from.delivery,
+    token: from.token,
+    send: "broke-off",
+    body: {
+      commandId: randomUUID(),
+      jobId: from.jobId,
+      delivery: from.delivery,
+      why,
+      reason,
+      usage,
+    },
+  });
+  const blocked = (
+    from: Pick<Report, "jobId" | "delivery" | "token">,
+    reason: string,
+    tried: string[],
+    usage: Usage[],
+  ): Report[] => [
+    {
+      jobId: from.jobId,
+      delivery: from.delivery,
+      token: from.token,
+      send: "blocked",
+      body: {
+        commandId: randomUUID(),
+        jobId: from.jobId,
+        delivery: from.delivery,
+        reason,
+        tried,
+      },
+    },
+    brokeOff(from, "asked", reason, usage),
+  ];
+
+  /** The reports that follow from the end of a delivery. */
+  const reportsOf = async (
+    { given, dir, usage }: Working,
+    ending: Ending,
+    filled: boolean,
+  ): Promise<Report[]> => {
+    const from = sender(given);
+    // After a crash the last commit counts, not what lies in the folder.
+    const crashed = "why" in ending && ending.why === "crashed";
+    const saved =
+      crashed || !filled
+        ? undefined
+        : await save(given, dir).catch((error) => {
+            if ("result" in ending) throw error;
+            log(`The work could not be saved: ${reasonOf(error)}`);
+            return undefined;
+          });
+    if ("gone" in ending) return [];
+    if (saved?.problems.length)
+      return blocked(from, saved.problems.join(" "), [], usage);
+    if ("why" in ending)
+      return [brokeOff(from, ending.why, ending.reason, usage)];
+    const { result } = ending;
+    if (result.kind === "blocked")
+      return blocked(from, result.reason, result.tried, usage);
+    if (result.kind === "ask")
+      return [
+        {
+          ...from,
+          send: "ask",
+          body: {
+            ...command(given),
+            question: result.question,
+            reason: result.reason,
+          },
+        },
+        brokeOff(from, "asked", result.question, usage),
+      ];
+    const { kind: _, ...made } = result;
+    return [
+      {
+        ...from,
+        send: "hand-in",
+        body: { ...made, ...command(given), usage },
+        ...(saved && given.job.repositoryId
+          ? {
+              code: {
+                repositoryId: given.job.repositoryId,
+                itemId: given.stageRun.itemId,
+                commit: saved.commit,
+              },
+            }
+          : {}),
+      },
+    ];
+  };
+
+  /** Turns the end of a delivery into reports, in one step on the disk. */
+  const settle = async (jobId: string, ending: Ending, filled: boolean) => {
+    const working = state.now().working[jobId] as Working;
+    const reports = await reportsOf(working, ending, filled).catch((error) => [
+      brokeOff(
+        sender(working.given),
+        "crashed",
+        reasonOf(error),
+        working.usage,
+      ),
+    ]);
+    at("saved");
+    await change((s) => {
+      delete s.working[jobId];
+      s.outbox.push(...reports);
+    });
+    await rm(working.dir, { recursive: true, force: true });
+    at("folder gone");
+  };
+
+  const keepUsage = async (jobId: string, run: Run) => {
+    const usage = run.usage();
+    const before = state.now().working[jobId]?.usage[0];
+    if (!usage || JSON.stringify(usage) === JSON.stringify(before)) return;
+    await change((s) => {
+      const working = s.working[jobId];
+      if (working) working.usage = [usage];
+    });
+  };
+
+  /** Asks the server again and again if the job still counts. */
+  const watch = async (given: JobDelivery, one: Live) => {
+    const { job, token } = given;
+    while (!one.ending) {
+      try {
+        const kept = await server.renew(job.id, job.delivery, token);
+        if (kept.job.end)
+          one.end({ why: "stopped", reason: "The work was stopped." });
+        else if (kept.paused)
+          one.end({ why: "paused", reason: "The work was paused." });
+      } catch (error) {
+        if (error instanceof Refused)
+          one.end(
+            error.code === "runner_out_of_date"
+              ? { why: "paused", reason: error.message }
+              : { gone: error.message },
+          );
+        // Without the server the agent goes on. The job waits for it.
+      }
+      await Promise.race([one.ended, sleep(times.ask)]);
+    }
+  };
+
+  let last = Date.now();
+  /** Counts the time without sleep, and notices when the computer slept. */
+  const tick = () => {
+    const gap = Date.now() - last;
+    last = Date.now();
+    for (const one of live.values()) {
+      if (gap > times.slept) one.wokeAt = one.awake;
+      else one.awake += gap;
+      if (one.awake > times.longest)
+        one.end({
+          why: "crashed",
+          reason: `The agent took longer than ${Math.round(times.longest / 60_000)} minutes.`,
+        });
+    }
+  };
+
+  const agentEnded = async (
+    given: JobDelivery,
+    run: Run,
+    place: Place,
+    tool: ToolKey,
+    one: Live,
+    ended: Ended,
+  ): Promise<Ending> => {
+    if (ended.outcome === "done") {
+      try {
+        return { result: await options.read(given, run, place) };
+      } catch (error) {
+        return { why: "crashed", reason: reasonOf(error) };
+      }
+    }
+    const reason = ended.reason ?? "The agent ended without a result.";
+    if (tooMany(reason)) {
+      places.refused(tool);
+      return { why: "too_many_requests", reason };
+    }
+    // Connections break when a computer sleeps. That is a pause. The agent may
+    // be faster to notice than the clock.
+    tick();
+    if (one.wokeAt !== undefined && one.awake - one.wokeAt < times.wakingUp)
+      return { why: "paused", reason: "The computer slept." };
+    return { why: "crashed", reason };
+  };
+
+  const work = async (given: JobDelivery, dir: string, one: Live) => {
+    const { job } = given;
+    const place = await prepare(given, dir);
+    one.filled = true;
+    at("folders made");
+    if (one.ending) return;
+    const asked = options.brief(given, place);
+    asked.catch(() => {});
+    const brief = await Promise.race([asked, one.ended.then(() => undefined)]);
+    if (!brief) return;
+    waiting++;
+    try {
+      while (!one.ending && !places.enter(job.id, brief.tool))
+        await Promise.race([one.ended, sleep(times.tick)]);
+    } finally {
+      waiting--;
+    }
+    if (one.ending) return;
+    const run = await tools.start(
+      {
+        tool: brief.tool,
+        model: brief.model,
+        size: job.size,
+        folder: place.folder,
+        home: place.home,
+        text: brief.text,
+        ...(brief.effort ? { effort: brief.effort } : {}),
+        ...(brief.coveredByPlan ? { coveredByPlan: true } : {}),
+      },
+      {
+        readOnly: place.readOnly,
+        protectedFiles: place.protectedFiles,
+        internet: brief.internet,
+        toolchains: brief.toolchains,
+      },
+    );
+    one.run = run;
+    one.awake = 0;
+    at("agent started");
+    const checkpoints = (async () => {
+      let next = times.checkpoint;
+      while (!one.ending) {
+        await Promise.race([one.ended, sleep(times.ask)]);
+        await keepUsage(job.id, run);
+        if (one.ending || one.awake < next) continue;
+        next = one.awake + times.checkpoint;
+        await save(given, dir).catch((error) =>
+          log(`The work could not be saved yet: ${reasonOf(error)}`),
+        );
+      }
+    })().catch((error) => log(reasonOf(error)));
+    const ended = await Promise.race([run.finished, one.ended]);
+    if ("outcome" in ended)
+      one.end(await agentEnded(given, run, place, brief.tool, one, ended));
+    else await Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+    await checkpoints;
+    at("agent ready");
+    // The result first: the agent is paid, and may still have programs running.
+    const ending = await one.ended;
+    const usage = run.usage();
+    await change((s) => {
+      const working = s.working[job.id] as Working;
+      if (usage) working.usage = [usage];
+      if ("result" in ending) working.result = ending.result;
+    });
+  };
+
+  const carryOut = (given: JobDelivery): Live => {
+    const { job } = given;
+    const dir = join(options.data, "work", `${job.id}-${job.delivery}`);
+    let resolve: (ending: Ending) => void;
+    const ended = new Promise<Ending>((done) => {
+      resolve = done;
+    });
+    const one: Live = {
+      ended,
+      awake: 0,
+      end(ending) {
+        if (one.ending) return;
+        one.ending = ending;
+        resolve(ending);
+      },
+      over: Promise.resolve(),
+    };
+    live.set(job.id, one);
+    one.over = (async () => {
+      const watching = watch(given, one);
+      try {
+        await work(given, dir, one);
+      } catch (error) {
+        one.end(
+          error instanceof NeedsPerson
+            ? { result: { kind: "blocked", reason: error.message, tried: [] } }
+            : { why: "crashed", reason: reasonOf(error) },
+        );
+      }
+      await one.run?.close().catch((error) => log(reasonOf(error)));
+      at("agent closed");
+      await watching;
+      await settle(job.id, await one.ended, one.filled ?? false);
+    })()
+      .catch((error) => log(`A job could not be ended: ${reasonOf(error)}`))
+      .finally(() => {
+        places.leave(job.id);
+        live.delete(job.id);
+        wake();
+      });
+    return one;
+  };
+
+  /** What follows for the outbox when the server refuses its first report. */
+  const refused = (
+    report: Report,
+    next: Report | undefined,
+    error: Refused,
+  ) => {
+    const over = error.code === "old_delivery" || error.code === "not_found";
+    if (over || report.send === "broke-off") return [];
+    // The branch of the job keeps the work. What it used still counts.
+    if (report.send === "hand-in")
+      return [
+        brokeOff(
+          report,
+          error.code === "wrong_step" ? "stopped" : "crashed",
+          error.message,
+          report.body.usage,
+        ),
+      ];
+    // Without a card, the job would come back again and again.
+    if (next?.jobId === report.jobId && next.send === "broke-off")
+      next.body.why = error.code === "wrong_step" ? "stopped" : "crashed";
+    return [];
+  };
+
+  /** Sends the reports in their order. False when the server is away. */
+  const flush = async (): Promise<boolean> => {
+    for (;;) {
+      const report = state.now().outbox[0];
+      if (!report) return true;
+      const replace = (reports: Report[]) =>
+        change((s) => void s.outbox.splice(0, 1, ...reports));
+      const code = report.send === "hand-in" ? report.code : undefined;
+      if (code && report.send === "hand-in" && !report.body.commit) {
+        try {
+          const commit = await git.join(
+            code.repositoryId,
+            code.itemId,
+            code.commit,
+            report.jobId,
+          );
+          at("joined");
+          await replace([{ ...report, body: { ...report.body, commit } }]);
+        } catch (error) {
+          await replace(
+            error instanceof NeedsPerson
+              ? blocked(report, error.message, [], report.body.usage)
+              : [
+                  brokeOff(
+                    report,
+                    "crashed",
+                    reasonOf(error),
+                    report.body.usage,
+                  ),
+                ],
+          );
+        }
+        continue;
+      }
+      try {
+        const answer = await server.report(report);
+        at("server answered");
+        if (code && report.send === "hand-in" && !answer.outOfDate) {
+          await git.accept(
+            code.repositoryId,
+            code.itemId,
+            report.body.commit as string,
+          );
+          at("ticket moved");
+        }
+        await replace([]);
+      } catch (error) {
+        if (!(error instanceof Refused)) {
+          log(reasonOf(error));
+          return false;
+        }
+        log(`The server did not take a report: ${error.message}`);
+        // An update of the app is needed. The work waits for it.
+        if (error.code === "runner_out_of_date") return false;
+        await change((s) => {
+          const [first, next] = s.outbox;
+          if (first) s.outbox.splice(0, 1, ...refused(first, next, error));
+        });
+      }
+    }
+  };
+
+  /** Ends what is left of the runner before, and reports it. */
+  const recover = async () => {
+    await tools.endLeft();
+    for (const [jobId, working] of Object.entries(state.now().working)) {
+      const { job } = working.given;
+      if (job.repositoryId) {
+        const lock = `${join(working.dir, "index", job.repositoryId)}.lock`;
+        await rm(lock, { force: true });
+      }
+      await settle(
+        jobId,
+        working.result
+          ? { result: working.result }
+          : { why: "crashed", reason: "The app on this computer broke off." },
+        true,
+      );
+    }
+    await rm(join(options.data, "work"), { recursive: true, force: true });
+  };
+
+  /** Asks for the next job. True when there was one. */
+  const take = async () => {
+    if (waiting > 0 || !(await places.free(live.size))) return false;
+    const { working, outbox } = state.now();
+    const mine = [...Object.keys(working), ...outbox.map((r) => r.jobId)];
+    const given = await server.take(options.computer, [...new Set(mine)]);
+    at("job taken");
+    if (!given) return false;
+    const { id, delivery } = given.job;
+    const dir = join(options.data, "work", `${id}-${delivery}`);
+    await change((s) => {
+      s.working[id] = { given, dir, usage: [] };
+    });
+    carryOut(given);
+    return true;
+  };
+
+  await recover();
+
+  const ticking = setInterval(tick, times.tick);
+
+  const loop = (async () => {
+    let idle = times.idle;
+    while (!closing) {
+      let more = false;
+      try {
+        if (await flush()) {
+          more = !closing && (await take());
+          idle = times.idle;
+        } else idle = Math.min(idle * 2, times.longestIdle);
+      } catch (error) {
+        if (!(error instanceof Away || error instanceof Refused)) throw error;
+        log(error.message);
+        idle = Math.min(idle * 2, times.longestIdle);
+      }
+      if (more || closing) continue;
+      await new Promise<void>((done) => {
+        const timer = setTimeout(done, idle);
+        wake = () => {
+          clearTimeout(timer);
+          done();
+        };
+      });
+    }
+  })();
+
+  loop.catch((error) => log(`No more jobs are taken: ${reasonOf(error)}`));
+
+  return {
+    /** Rejects when the runner cannot go on, for example with a full disk. */
+    stopped: loop,
+    /** The jobs that are being worked on now. */
+    working: () => [...live.keys()],
+    /** Pauses all work, saves it and reports it, if the server is there. */
+    async close() {
+      if (closing) return;
+      closing = true;
+      wake();
+      await loop.catch(() => {});
+      for (const one of live.values())
+        one.end({ why: "paused", reason: "The app was closed." });
+      await Promise.all([...live.values()].map((one) => one.over));
+      clearInterval(ticking);
+      await flush().catch(() => false);
+    },
+  };
+}
+
+export type Worker = Awaited<ReturnType<typeof createWorker>>;

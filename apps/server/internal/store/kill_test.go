@@ -31,6 +31,7 @@ type input struct {
 	Token  string
 	HandIn contracts.HandInCommand
 	Change contracts.ChangeDocumentCommand
+	Broke  contracts.BrokeOffCommand
 	// At is what the clock shows when the scenario is carried out.
 	At time.Time
 }
@@ -219,7 +220,8 @@ func TestKillChild(t *testing.T) {
 
 func TestKilled(t *testing.T) {
 	for _, name := range []string{
-		"start", "cancel", "change_document", "hand_in", "decision_takes_effect", "split", "second_of_three_merges", "timer", "migrate",
+		"start", "cancel", "change_document", "hand_in", "decision_takes_effect", "split", "second_of_three_merges", "timer",
+		"broke_off", "migrate",
 	} {
 		t.Run(name, func(t *testing.T) {
 			base := prepare(t, name)

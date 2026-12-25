@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -22,6 +23,7 @@ type Service struct {
 	Store    store.Store
 	Now      func() time.Time
 	defaults contracts.Defaults
+	agents   agents.Catalog
 }
 
 // New makes a service on a store.
@@ -30,7 +32,11 @@ func New(s store.Store) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{Store: s, Now: time.Now, defaults: defaults}, nil
+	catalog, err := agents.Load()
+	if err != nil {
+		return nil, err
+	}
+	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog}, nil
 }
 
 // Conflict is the answer when somebody else saved first.

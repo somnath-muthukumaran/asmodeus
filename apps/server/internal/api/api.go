@@ -327,9 +327,10 @@ func (a *API) routes() {
 	handle("POST /commands/hand-in", runner(s.HandIn))
 	handle("POST /commands/ask", runner(s.Ask))
 	handle("POST /commands/blocked", runner(s.Blocked))
+	handle("POST /commands/broke-off", runner(s.BrokeOff))
 
 	handle("POST /jobs/take", a.takeJob)
-	handle("POST /jobs/{id}/renew", in(http.StatusOK, func(r *http.Request, body contracts.RenewJob) (contracts.Job, error) {
+	handle("POST /jobs/{id}/renew", in(http.StatusOK, func(r *http.Request, body contracts.RenewJob) (contracts.JobKept, error) {
 		return s.Renew(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
 	}))
 

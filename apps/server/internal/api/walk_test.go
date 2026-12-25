@@ -71,6 +71,10 @@ func (w *walker) runJob() {
 	case w.chance(4):
 		w.post("/commands/blocked", contracts.BlockedCommand{
 			CommandId: id(), JobId: d.Job.Id, Delivery: d.Job.Delivery, Reason: "No", Tried: []string{}}, "Job-Token", d.Token)
+	case w.chance(8):
+		whys := []contracts.BreakReason{"crashed", "crashed", "crashed", "paused", "stopped", "asked", "too_many_requests"}
+		why, _ := pick(w, whys)
+		w.post("/commands/broke-off", brokeOffCommand(d, why), "Job-Token", d.Token)
 	case w.chance(5):
 		// Left open.
 	default:

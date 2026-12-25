@@ -160,8 +160,11 @@ export async function startRun(
       else if (event.type === "question") {
         await pull();
         push({ type: "question", text: event.text });
-      } else if (event.type === "moved") await pull();
-      else {
+      } else if (event.type === "moved") {
+        // After a stop a tool may still say something. It comes with the next
+        // turn, so that the end stays the last step of this one.
+        if (running) await pull();
+      } else {
         if (event.counts) meter.turnEnd(event.counts);
         await pull(true);
         const reason = connection?.program.failure() ?? event.reason;
