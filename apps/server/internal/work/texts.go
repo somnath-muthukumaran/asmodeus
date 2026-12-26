@@ -31,6 +31,7 @@ var (
 	}
 	questionText = cardText{afterYes: "The agent goes on with your answer.", afterNo: "The work stays as it is."}
 	accessText   = cardText{afterYes: "The agent may do exactly this, for this work only.", afterNo: "The agent goes on without it."}
+	fileText     = cardText{afterYes: "You make this change yourself. The agent goes on without the file.", afterNo: "The file stays as it is."}
 	blockedText  = cardText{
 		question: "The agent cannot go on. What now?",
 		afterYes: "What you choose happens.", afterNo: "The work stays as it is.",
