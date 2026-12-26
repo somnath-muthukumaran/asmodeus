@@ -599,3 +599,22 @@ func TestASetupKeepsWhatItStartedWith(t *testing.T) {
 		t.Error("the saved setup gives another text")
 	}
 }
+
+func TestSorting(t *testing.T) {
+	c := catalog(t)
+	sorting := c.Sorting()
+	text := sorting.TextForRunner()
+	for _, want := range []string{"## Locks", "## Base instructions", "## Skill: Sorting messages", "A risky wish is never a quick_fix"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q is missing", want)
+		}
+	}
+	if fmt.Sprint(sorting) != hidden {
+		t.Error("the text is shown")
+	}
+	for _, s := range c.defaults.Agents.Skills {
+		if strings.Contains(strings.ToLower(s.Name), "sorting") {
+			t.Error("sorting is in the list of skills")
+		}
+	}
+}

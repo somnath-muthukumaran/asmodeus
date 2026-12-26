@@ -86,7 +86,7 @@ Each ticket is useful on its own and can be tested.
 # Always
 - Give every check to exactly one ticket.
 - Say which tickets can start now and which wait for screens.
-- Keep a ticket under 15 tasks.
+- Keep a ticket under about 1,500 changed lines. Split a bigger one.
 
 # Never
 - Split by layer, such as one ticket for the database.
@@ -164,7 +164,7 @@ The change does what the ticket asks, and nothing else.
 A hundred small changes are all done the same way.
 
 # Always
-- Change only the file you were given.
+- Change only the files of your group.
 - Follow the example exactly.
 - Report in the same four lines.
 
