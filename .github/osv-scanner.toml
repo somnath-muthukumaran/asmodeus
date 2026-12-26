@@ -1,0 +1,43 @@
+# Known weaknesses that stay for now. All of them come with Paseo, which is fixed
+# to one version and was not built for the next major version of these packages.
+# After the date the check fails again, so that somebody looks once more.
+
+[[PackageOverrides]]
+name = "markdown-it"
+version = "10.0.0"
+ecosystem = "npm"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "Slow on very long text. Repaired only in version 14."
+
+[[PackageOverrides]]
+name = "linkify-it"
+version = "2.2.0"
+ecosystem = "npm"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "Slow on very long text. Repaired only in version 5."
+
+[[PackageOverrides]]
+name = "parse5"
+version = "7.3.0"
+ecosystem = "npm"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "Can hang on broken text. Repaired only in version 8."
+
+[[PackageOverrides]]
+name = "uuid"
+version = "9.0.1"
+ecosystem = "npm"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "Only when a buffer is handed in, for the versions 3, 5 and 6. Repaired only in version 11."
+
+[[PackageOverrides]]
+name = "@ai-sdk/provider-utils"
+version = "3.0.12"
+ecosystem = "npm"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "The repaired version brings an old undici with more weaknesses."

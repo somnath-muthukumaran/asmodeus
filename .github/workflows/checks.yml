@@ -1,0 +1,108 @@
+# Builds, lints and tests every change on Linux and on a Mac. No real coding tool
+# runs here. Turborepo leaves out the parts that a change does not touch.
+name: Checks
+
+on:
+  push:
+    branches: [main, setup]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      # The two private folders stay empty. Everything has to build without them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install what the desktop app and the closed space need
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev bubblewrap
+          sudo tee /etc/apparmor.d/bwrap >/dev/null <<'EOF'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+            include if exists <local/bwrap>
+          }
+          EOF
+          sudo systemctl reload apparmor
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+      - name: Keep results and packages for the next run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .turbo/cache
+            ~/.cargo/registry
+            apps/desktop/src-tauri/target
+          key: checks-${{ matrix.os }}-${{ github.sha }}
+          restore-keys: checks-${{ matrix.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec biome check .
+      # One part after another: the tests start many programs of their own.
+      - name: Lint, test and build
+        run: |
+          set -o pipefail
+          pnpm exec turbo run lint test build --concurrency=1 2>&1 | tee "$RUNNER_TEMP/out.txt"
+      # Logs can only be read by people who are signed in. This can be read by all.
+      - name: Say what failed
+        if: failure()
+        run: |
+          [ -f "$RUNNER_TEMP/out.txt" ] || exit 0
+          sed -E 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/out.txt" | tr -d '\r' |
+            grep -E 'FAIL|[Ee]rror|expected|--- |_test\.go:|❯ .*:[0-9]+|Tests |record' | cut -c1-600 | tail -60 |
+            awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 } END { print "" }' | sed 's/^/::error::/'
+
+  safety:
+    name: Secrets and known weaknesses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for secrets in every commit
+        run: |
+          curl -sSfLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check
+          tar xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+      - name: Look for known weaknesses in the packages
+        if: always()
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/osv-scanner" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          "$RUNNER_TEMP/osv-scanner" scan source --config .github/osv-scanner.toml \
+            --lockfile pnpm-lock.yaml --lockfile apps/server/go.mod \
+            --lockfile packages/contracts/go.mod --lockfile apps/desktop/src-tauri/Cargo.lock
+
+  # The one name that a protected branch has to ask for.
+  all:
+    name: All checks
+    if: always()
+    needs: [test, safety]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.test.result }}" = success && test "${{ needs.safety.result }}" = success
