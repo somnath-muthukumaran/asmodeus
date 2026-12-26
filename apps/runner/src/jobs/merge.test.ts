@@ -7,6 +7,7 @@ import {
   buildServer,
   createWorld,
   handedIn,
+  slow,
   until,
   type World,
 } from "./testing/world.ts";
@@ -19,7 +20,7 @@ let programs: string | undefined;
 let worlds: World[] = [];
 beforeAll(async () => {
   programs = await buildServer();
-}, 120_000);
+}, 120_000 * slow);
 afterEach(async () => {
   await Promise.all(worlds.map((one) => one.close()));
   worlds = [];
@@ -89,7 +90,7 @@ describe("a merge", () => {
       expect(commitsOnMain(w)).toBe(4);
       expect(person(w, "status", "--porcelain")).toBe("");
     },
-    120_000,
+    120_000 * slow,
   );
 
   runs(
@@ -122,7 +123,7 @@ describe("a merge", () => {
       ]);
       expect(report.checks[0]?.failure.log).toContain("broken");
     },
-    60_000,
+    60_000 * slow,
   );
 
   runs(
@@ -142,22 +143,26 @@ describe("a merge", () => {
       expect(person(w, "rev-parse", "main")).toBe(before);
       expect(w.record()).not.toContain("main moved");
     },
-    60_000,
+    60_000 * slow,
   );
 
-  it("makes a card when a file of the person is in the way", async () => {
-    const w = await built();
-    const before = person(w, "rev-parse", "main");
-    const path = `made-${w.ticket.id}.txt`;
-    await writeFile(join(w.root, "person", path), "mine\n");
-    const runner = w.startRunner({ agent: "none" });
-    await w.accept();
-    await until(() => w.cards().some((card) => card.kind !== "accept"));
-    await runner.close();
-    expect(person(w, "rev-parse", "main")).toBe(before);
-    expect(read(w, path)).toBe("mine\n");
-    expect(JSON.stringify(w.cards())).toContain("not saved in Git");
-  }, 60_000);
+  it(
+    "makes a card when a file of the person is in the way",
+    async () => {
+      const w = await built();
+      const before = person(w, "rev-parse", "main");
+      const path = `made-${w.ticket.id}.txt`;
+      await writeFile(join(w.root, "person", path), "mine\n");
+      const runner = w.startRunner({ agent: "none" });
+      await w.accept();
+      await until(() => w.cards().some((card) => card.kind !== "accept"));
+      await runner.close();
+      expect(person(w, "rev-parse", "main")).toBe(before);
+      expect(read(w, path)).toBe("mine\n");
+      expect(JSON.stringify(w.cards())).toContain("not saved in Git");
+    },
+    60_000 * slow,
+  );
 
   runs(
     "tests joined copies again",
@@ -182,71 +187,75 @@ describe("a merge", () => {
         { check: "Tests on the joined parts", outcome: "failed" },
       ]);
     },
-    60_000,
+    60_000 * slow,
   );
 
   // The first merge after a yes, with the runner killed at every step of it.
   for (const work of ["a clean folder", "unsaved work"])
-    it(`survives a kill at every step, with ${work}`, async () => {
-      const names: string[] = [];
-      const one = async (killAt: number) => {
-        const w = await built();
-        const check =
-          work === "unsaved work" ? await unsaved(w) : () => undefined;
-        const old = person(w, "rev-parse", "main");
-        await w.accept();
-        const first = w.startRunner({ agent: "none", killAt });
-        const killed = () =>
-          w
-            .record()
-            .find((line) => line.startsWith("killed "))
-            ?.slice(7);
-        await until(() => killed() || (merged(w) && w.outbox() === 0));
-        const step = killed();
-        if (!step) {
-          await first.close();
-          return false;
+    it(
+      `survives a kill at every step, with ${work}`,
+      async () => {
+        const names: string[] = [];
+        const one = async (killAt: number) => {
+          const w = await built();
+          const check =
+            work === "unsaved work" ? await unsaved(w) : () => undefined;
+          const old = person(w, "rev-parse", "main");
+          await w.accept();
+          const first = w.startRunner({ agent: "none", killAt });
+          const killed = () =>
+            w
+              .record()
+              .find((line) => line.startsWith("killed "))
+              ?.slice(7);
+          await until(() => killed() || (merged(w) && w.outbox() === 0));
+          const step = killed();
+          if (!step) {
+            await first.close();
+            return false;
+          }
+          await first.ended;
+          names.push(step);
+          const name = `${killAt} ${step}`;
+          // The old or the new commit, and the ticket never says more than main.
+          const main = person(w, "rev-parse", "main");
+          if (main === old) expect(merged(w), name).toBe(false);
+          else expect(person(w, "rev-parse", "main^"), name).toBe(old);
+          const second = w.startRunner({ agent: "none" });
+          await until(() => merged(w) && w.outbox() === 0);
+          await second.close();
+          expect(commitsOnMain(w), name).toBe(2);
+          expect(w.commits(`work/${w.ticket.id}`), name).toHaveLength(1);
+          expect(merges(w)[0], name).toMatchObject({
+            resultCommit: person(w, "rev-parse", "main"),
+          });
+          expect(read(w, `made-${w.ticket.id}.txt`), name).toBe("made\n");
+          if (work === "a clean folder")
+            expect(person(w, "status", "--porcelain"), name).toBe("");
+          check();
+          return true;
+        };
+        for (let first = 1; ; first += 4) {
+          const all = await Promise.allSettled(
+            [0, 1, 2, 3].map((more) => one(first + more)),
+          );
+          for (const result of all)
+            if (result.status === "rejected") throw result.reason;
+          if (all.some((r) => r.status === "fulfilled" && !r.value)) break;
+          expect(first).toBeLessThan(60);
         }
-        await first.ended;
-        names.push(step);
-        const name = `${killAt} ${step}`;
-        // The old or the new commit, and the ticket never says more than main.
-        const main = person(w, "rev-parse", "main");
-        if (main === old) expect(merged(w), name).toBe(false);
-        else expect(person(w, "rev-parse", "main^"), name).toBe(old);
-        const second = w.startRunner({ agent: "none" });
-        await until(() => merged(w) && w.outbox() === 0);
-        await second.close();
-        expect(commitsOnMain(w), name).toBe(2);
-        expect(w.commits(`work/${w.ticket.id}`), name).toHaveLength(1);
-        expect(merges(w)[0], name).toMatchObject({
-          resultCommit: person(w, "rev-parse", "main"),
-        });
-        expect(read(w, `made-${w.ticket.id}.txt`), name).toBe("made\n");
-        if (work === "a clean folder")
-          expect(person(w, "status", "--porcelain"), name).toBe("");
-        check();
-        return true;
-      };
-      for (let first = 1; ; first += 4) {
-        const all = await Promise.allSettled(
-          [0, 1, 2, 3].map((more) => one(first + more)),
-        );
-        for (const result of all)
-          if (result.status === "rejected") throw result.reason;
-        if (all.some((r) => r.status === "fulfilled" && !r.value)) break;
-        expect(first).toBeLessThan(60);
-      }
-      for (const step of [
-        "job taken",
-        "planned",
-        "tested",
-        "main moved",
-        "files updated",
-        "merge ready",
-        "saved",
-        "server answered",
-      ])
-        expect(names).toContain(step);
-    }, 300_000);
+        for (const step of [
+          "job taken",
+          "planned",
+          "tested",
+          "main moved",
+          "files updated",
+          "merge ready",
+          "saved",
+          "server answered",
+        ])
+          expect(names).toContain(step);
+      },
+      300_000 * slow,
+    );
 });

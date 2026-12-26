@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -40,15 +40,32 @@ export async function buildServer(): Promise<string> {
   return folder;
 }
 
+/** A computer with few cores gets more time, and so does one of a check. */
+export const slow = process.env.CI || availableParallelism() < 4 ? 4 : 1;
+
+/** What every world of this file looks like, for the error of a test. */
+const worlds = new Map<string, () => unknown>();
+const picture = () =>
+  [...worlds]
+    .map(([root, look]) => {
+      try {
+        return `${root}: ${JSON.stringify(look())}`;
+      } catch (error) {
+        return `${root}: ${error}`;
+      }
+    })
+    .join("\n");
+
 export async function until<T>(
   what: () => T | undefined | false,
   limit = 20_000,
 ): Promise<T> {
-  const end = Date.now() + limit;
+  const end = Date.now() + limit * slow;
   for (;;) {
     const found = what();
     if (found) return found;
-    if (Date.now() > end) throw new Error("This did not happen in time.");
+    if (Date.now() > end)
+      throw new Error(`This did not happen in time: ${what}\n${picture()}`);
     await new Promise((done) => setTimeout(done, 25));
   }
 }
@@ -186,6 +203,14 @@ export async function createWorld(programs: string) {
       ? JSON.parse(readFileSync(at("runner/jobs.json"), "utf8"))
       : { working: {}, outbox: [] };
 
+  worlds.set(root, () => ({
+    record: readFileSync(at("record"), "utf8").trim().split("\n").slice(-12),
+    jobs: objects<Job>("job").map((j) => [j.delivery, j.end, j.brokeOff]),
+    cards: objects<Decision>("decision").map((d) => [d.kind, d.state]),
+    outbox: saved().outbox.map((one) => one.send),
+    working: Object.keys(saved().working),
+  }));
+
   return {
     root,
     outbox: () => saved().outbox.length,
@@ -321,6 +346,7 @@ export async function createWorld(programs: string) {
         }
       }),
     async close() {
+      worlds.delete(root);
       for (const one of processes) one.kill("SIGKILL");
       await rm(root, { recursive: true, force: true, maxRetries: 3 });
     },
