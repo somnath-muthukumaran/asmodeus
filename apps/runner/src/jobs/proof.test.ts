@@ -1,0 +1,479 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type { JobMaterial, Repository } from "@asmodeus/contracts";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { material } from "../briefing/testing.ts";
+import { spaceReady } from "../sandbox/ready.ts";
+import { createGit } from "./git.ts";
+import {
+  type Asked,
+  createProof,
+  failingTests,
+  noTestCommand,
+  nothing,
+  type Ran,
+} from "./proof.ts";
+
+// Commands only run in a closed space, which is not possible everywhere.
+const ready = await spaceReady();
+const runs = it.skipIf(!ready.ready);
+
+let root: string;
+let count = 0;
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "jobs-proof-"));
+});
+afterAll(() => rm(root, { recursive: true, force: true }));
+
+/** A repository, the runner's copy of it, and the proof on it. */
+async function setup(
+  files: Record<string, string>,
+  once?: (asked: Asked) => Promise<Ran>,
+  more: Partial<JobMaterial> = {},
+  command?: number,
+) {
+  const at = join(root, `${++count}`);
+  const place = join(at, "person");
+  const data = join(at, "runner");
+  await mkdir(place, { recursive: true });
+  await mkdir(data, { recursive: true });
+  const run = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=T", "-c", "user.email=t@t.test", ...args],
+      { cwd: place, encoding: "utf8" },
+    ).trim();
+  run("init", "-q", "-b", "main");
+  const git = createGit({ data });
+  const source = {
+    id: "web",
+    name: "web",
+    place,
+    mainBranch: "main",
+    protectedFiles: [],
+  };
+  const commit = async (files: Record<string, string>) => {
+    for (const [path, text] of Object.entries(files)) {
+      await mkdir(dirname(join(place, path)), { recursive: true });
+      await writeFile(join(place, path), text);
+    }
+    run("add", "-A");
+    run("commit", "-q", "--allow-empty", "-m", "Work");
+    return git.main(source);
+  };
+  const base = await commit(files);
+  const own = {
+    id: "web",
+    name: "web",
+    commands: { test: "node --test" },
+  } as unknown as Repository;
+  const given = material({ repositories: [own], ...more });
+  const proof = createProof({
+    data,
+    env: process.env,
+    git,
+    server: { material: async () => given } as never,
+    repository: async () => source,
+    ...(once ? { once } : {}),
+    ...(command ? { limits: { command } } : {}),
+  });
+  const asked = (commit: string): Asked => ({
+    dir: join(at, "job"),
+    material: given,
+    own,
+    all: [{ repository: own, commit }],
+    base,
+    signal: new AbortController().signal,
+  });
+  return { at, data, git, base, own, proof, commit, asked };
+}
+
+const add = (sign: string) => `exports.add = (a, b) => a ${sign} b;\n`;
+const test = (name: string, body: string) =>
+  `require("node:test")("${name}", () => { ${body} });\n`;
+const sums = test(
+  "add gives the sum",
+  'require("node:assert").equal(require("../add.js").add(2, 2), 4);',
+);
+const breaks = (name: string) => test(name, "throw new Error('broken');");
+const newTest = [{ file: "test/add.test.js", failsWith: "add gives the sum" }];
+
+describe("tests on a commit", () => {
+  runs(
+    "prove a new test: it fails before the change and passes after it",
+    async () => {
+      const w = await setup({ "add.js": add("-") });
+      const commit = await w.commit({
+        "add.js": add("+"),
+        "test/add.test.js": sums,
+      });
+      const run = await w.proof.newTests({
+        ...w.asked(commit),
+        newTests: newTest,
+      });
+      expect(run).toMatchObject({ outcome: "passed", commit });
+    },
+    60_000,
+  );
+
+  runs(
+    "refuse a new test that already passes without the change",
+    async () => {
+      const w = await setup({ "add.js": add("+") });
+      const commit = await w.commit({ "test/add.test.js": sums });
+      const run = await w.proof.newTests({
+        ...w.asked(commit),
+        newTests: newTest,
+      });
+      expect(run.failure).toMatchObject({
+        check: "New tests fail before the change",
+        happened: "They already pass without it.",
+      });
+    },
+    60_000,
+  );
+
+  runs(
+    "refuse a new test that fails for another reason",
+    async () => {
+      const w = await setup({ "add.js": add("-") });
+      const commit = await w.commit({ "test/add.test.js": sums });
+      const run = await w.proof.newTests({
+        ...w.asked(commit),
+        newTests: [
+          { file: "./test/add.test.js", failsWith: "no rate for this country" },
+        ],
+      });
+      expect(run.failure?.happened).toBe(
+        "They failed for another reason than “no rate for this country”.",
+      );
+      expect(run.failure?.log).toContain("add gives the sum");
+    },
+    60_000,
+  );
+
+  runs(
+    "name a failing test with its log, and leave out what fails on main",
+    async () => {
+      const w = await setup({ "test/old.test.js": breaks("an old one") });
+      const only = await w.commit({ "a.txt": "x\n" });
+      expect(await w.proof.judge(w.asked(only))).toMatchObject({
+        outcome: "passed",
+        known: ["an old one"],
+      });
+      const commit = await w.commit({
+        "test/new.test.js": breaks("a new one"),
+      });
+      const run = await w.proof.judge(w.asked(commit));
+      expect(run).toMatchObject({ outcome: "failed", known: ["an old one"] });
+      expect(run.failure).toMatchObject({
+        check: "Tests",
+        expected: "Every test passes.",
+        happened: "These tests fail: a new one.",
+        tried: [],
+      });
+      expect(run.failure?.log).toContain("broken");
+    },
+    120_000,
+  );
+});
+
+const failing = (...names: string[]): Ran => ({
+  outcome: "failed",
+  happened: "“t” ended with code 1.",
+  names,
+  log: names.map((n) => `not ok 1 - ${n}`).join("\n") || "boom",
+  command: "t",
+});
+const passing: Ran = { outcome: "passed" };
+
+/** The proof with runs that are made up, one list for each commit. */
+async function played(
+  runs: (commit: "change" | "base", time: number) => Ran,
+  more: Partial<JobMaterial> = {},
+) {
+  const times = { change: 0, base: 0 };
+  const w = await setup(
+    { "a.txt": "one\n" },
+    async (asked) => {
+      const which = asked.all[0]?.commit === asked.base ? "base" : "change";
+      return runs(which, times[which]++);
+    },
+    more,
+  );
+  const commit = await w.commit({ "a.txt": "two\n" });
+  return { ...w, times, commit, judge: () => w.proof.judge(w.asked(commit)) };
+}
+
+describe("what a failed run means", () => {
+  it("is not run twice more when the first run passes", async () => {
+    const w = await played(() => passing);
+    expect((await w.judge()).outcome).toBe("passed");
+    expect(w.times).toEqual({ change: 1, base: 0 });
+  });
+
+  it("does not count a test that fails only sometimes", async () => {
+    const w = await played((_, time) => (time ? passing : failing("flaky")));
+    expect(await w.judge()).toMatchObject({
+      outcome: "passed",
+      unreliable: ["flaky"],
+    });
+    const nameless = await played((_, time) => (time ? passing : failing()));
+    expect(await nameless.judge()).toMatchObject({ unreliable: ["t"] });
+  });
+
+  it("counts only what fails in every run", async () => {
+    const w = await played((which, time) =>
+      which === "base" ? passing : failing("always", `once ${time}`),
+    );
+    expect(await w.judge()).toMatchObject({
+      outcome: "failed",
+      unreliable: ["once 0", "once 1", "once 2"],
+      failure: { happened: "These tests fail: always." },
+    });
+    expect(w.times).toEqual({ change: 3, base: 1 });
+  });
+
+  it("knows no test by name when a run names none", async () => {
+    const w = await played((_, time) => (time ? failing() : failing("a")));
+    expect(await w.judge()).toMatchObject({
+      outcome: "failed",
+      known: [],
+      unreliable: [],
+      failure: {
+        happened:
+          "“t” ended with code 1. The main branch already failed as well, and the output names no tests.",
+      },
+    });
+  });
+
+  it("says when there is nothing to run", async () => {
+    const none = await played(() => ({ outcome: "nothing" }));
+    expect(await none.judge()).toMatchObject({
+      outcome: "not_run",
+      reason: nothing,
+    });
+    const built = await played(() => ({ outcome: "built" }));
+    expect(await built.judge()).toMatchObject({
+      outcome: "not_run",
+      reason: noTestCommand,
+    });
+  });
+
+  it("is kept with the commit, and not run a second time", async () => {
+    const w = await played((which) =>
+      which === "base" ? passing : failing("a"),
+    );
+    const first = await w.judge();
+    expect(await w.judge()).toEqual(first);
+    expect(w.times).toEqual({ change: 3, base: 1 });
+    expect(readdirSync(join(w.data, "proof"))).toHaveLength(2);
+  });
+
+  it("keeps nothing of an install that failed or a run that did not end", async () => {
+    for (const how of [{ installs: true }, { late: true }]) {
+      const w = await played(() => ({ ...failing(), ...how }) as Ran);
+      await w.judge();
+      expect(existsSync(join(w.data, "proof"))).toBe(false);
+    }
+  });
+
+  it("keeps nothing of a run that was aborted", async () => {
+    const stop = new AbortController();
+    const w = await played(() => {
+      stop.abort();
+      return passing;
+    });
+    await expect(
+      w.proof.judge({ ...w.asked(w.commit), signal: stop.signal }),
+    ).rejects.toThrow();
+    expect(existsSync(join(w.data, "proof"))).toBe(false);
+  });
+
+  it("covers a key before it is kept", async () => {
+    const key = "sk-abcdefghijklmnopqrstuvwxyz";
+    const w = await played(() => failing(`uses ${key}`));
+    expect(JSON.stringify(await w.judge())).not.toContain(key);
+    for (const name of readdirSync(join(w.data, "proof")))
+      expect(readFileSync(join(w.data, "proof", name), "utf8")).not.toContain(
+        key,
+      );
+  });
+});
+
+describe("what the runner saw of a job", () => {
+  const prove = async (
+    more: Partial<JobMaterial>,
+    work: { noTest?: string; putBack?: string[] },
+    ran: Ran = passing,
+  ) => {
+    const w = await played(() => ran, more);
+    const [run] = await w.proof.prove(
+      { jobId: "j", token: "t" },
+      {
+        repositoryId: "web",
+        commit: w.commit,
+        stage: "build",
+        starts: [{ repositoryId: "web", commit: w.base }],
+        ...work,
+      },
+      join(w.at, "job"),
+      new AbortController().signal,
+    );
+    return run;
+  };
+
+  it("asks a build for a new test or a reason", async () => {
+    expect((await prove({ needsTest: true }, {}))?.failure).toMatchObject({
+      check: "New tests",
+      happened: "Neither was handed in.",
+    });
+    const given = await prove({ needsTest: true }, { noTest: "A colour" });
+    expect(given?.outcome).toBe("passed");
+  });
+
+  it("says when tests that were changed were put back", async () => {
+    const run = await prove({}, { putBack: ["a.test.js"] }, failing("a"));
+    // It fails on the start as well, so it is known and nothing is wrong.
+    expect(run?.outcome).toBe("passed");
+    const broken = await prove({}, { putBack: ["a.test.js"] }, {
+      ...failing(),
+      outcome: "failed",
+    } as Ran);
+    expect(broken?.failure?.happened).toContain(
+      "before the code: a.test.js. This was put back.",
+    );
+  });
+});
+
+describe("names of failing tests", () => {
+  const esc = String.fromCharCode(27);
+  it.each([
+    [
+      "Go",
+      "--- FAIL: TestSum (0.00s)\n    --- FAIL: TestSum/two (0.00s)\nFAIL\tpkg\t0.1s",
+      ["TestSum", "TestSum/two"],
+    ],
+    [
+      "Vitest",
+      ` ${esc}[31m×${esc}[39m adds 5ms\n FAIL  src/a.test.ts > sum > adds\n${esc}[31m FAIL ${esc}[39m src/a.test.ts > sum > adds`,
+      ["src/a.test.ts > sum > adds"],
+    ],
+    ["Jest", "  ✕ adds (3 ms)\n  ● sum › adds\n  ● Console", ["sum › adds"]],
+    [
+      "pytest",
+      "FAILED tests/test_a.py::test_sum - assert 1 == 2\nFAILED tests/test_a.py::test_x[a b]",
+      ["tests/test_a.py::test_sum", "tests/test_a.py::test_x[a b]"],
+    ],
+    [
+      "TAP and Node",
+      "not ok 1 - adds\n    not ok 2 - takes away # time=3ms\nnot ok 3 - later # TODO\n✖ adds (0.5ms)\n✖ failing tests:",
+      ["adds", "takes away"],
+    ],
+    [
+      "Cargo",
+      "test sum::adds ... FAILED\ntest sum::takes ... ok",
+      ["sum::adds"],
+    ],
+    ["none", "3 errors\n✖ 3 problems (3 errors, 0 warnings)", []],
+  ])("are read from the output of %s", (_, output, names) => {
+    expect(failingTests(output)).toEqual(names);
+  });
+
+  it("are not compared when there are too many", () => {
+    const some = (length: number) =>
+      failingTests(
+        Array.from({ length }, (_, i) => `not ok ${i} - t${i}`).join("\n"),
+      );
+    expect(some(300)).toHaveLength(300);
+    expect(some(5001)).toEqual([]);
+  });
+});
+
+describe("a failure that must not hide behind a known one", () => {
+  it("counts when each run fails for something else", async () => {
+    const w = await played((which, time) =>
+      which === "base" ? failing("old") : failing("old", `at ${time}`),
+    );
+    expect(await w.judge()).toMatchObject({
+      outcome: "failed",
+      known: ["old"],
+      unreliable: [],
+      failure: { happened: "These tests fail: at 0, at 1, at 2." },
+    });
+  });
+
+  it("does not block when one run had only known failures", async () => {
+    const w = await played((which, time) =>
+      which === "change" && time === 0 ? failing("old", "x") : failing("old"),
+    );
+    expect(await w.judge()).toMatchObject({
+      outcome: "passed",
+      known: ["old"],
+      unreliable: ["x"],
+    });
+  });
+
+  it("does not call an install unreliable", async () => {
+    const w = await played((_, time) =>
+      time ? passing : ({ ...failing(), installs: true } as Ran),
+    );
+    expect(await w.judge()).toMatchObject({
+      outcome: "passed",
+      unreliable: [],
+    });
+  });
+
+  it("is no proof that a new test failed before the change", async () => {
+    const w = await setup({ "a.txt": "one\n" }, async () => failing("old"));
+    const commit = await w.commit({ "new.test.js": "x\n" });
+    const run = await w.proof.newTests({
+      ...w.asked(commit),
+      newTests: [{ file: "new.test.js", failsWith: "old" }],
+    });
+    expect(run.failure?.happened).toContain("They already pass without it.");
+  });
+
+  it.each([
+    [
+      "Vitest",
+      " FAIL  src/a.test.ts [ src/a.test.ts ]\nError: no module\n FAIL  src/b.test.ts > old",
+      ["src/a.test.ts", "src/b.test.ts > old"],
+    ],
+    [
+      "Vitest, outside of a test",
+      " FAIL  b.test.ts > old\n⎯⎯ Unhandled Errors ⎯⎯",
+      ["b.test.ts > old", "Unhandled Errors"],
+    ],
+    [
+      "Jest",
+      "FAIL src/a.test.js\n  ● Test suite failed to run\nFAIL src/b.test.js\n  ● old",
+      ["src/a.test.js", "old"],
+    ],
+    [
+      "Go",
+      "--- FAIL: TestOld (0.00s)\nFAIL\nFAIL\tx/a\t0.1s\nFAIL\tx/b\t0.2s\nFAIL\tx/c [build failed]\nok  \tx/d\t0.1s",
+      ["TestOld", "x/b", "x/c [build failed]"],
+    ],
+    ["pytest", "ERROR tests/a.py - no module", ["tests/a.py"]],
+  ])("names a file that could not be run, in %s", (_, output, names) => {
+    expect(failingTests(output)).toEqual(names);
+  });
+
+  runs(
+    "counts a test that never ends",
+    async () => {
+      const w = await setup({ "a.txt": "x\n" }, undefined, {}, 4000);
+      const commit = await w.commit({
+        "test/a.test.js": `${breaks("old")}require("node:test")("hangs", () => new Promise(() => setInterval(() => {}, 1000)));\n`,
+      });
+      const run = await w.proof.judge(w.asked(commit));
+      expect(run.outcome).toBe("failed");
+      expect(run.failure?.happened).toContain("did not finish");
+    },
+    90_000,
+  );
+});

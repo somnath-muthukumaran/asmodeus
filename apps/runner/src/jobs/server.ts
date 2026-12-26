@@ -82,10 +82,15 @@ export function createServerClient(options: {
         working,
         versions,
       } satisfies TakeJob),
-    renew: (jobId: string, delivery: number, token: string) =>
+    /** `read` is how many messages the agent has read. */
+    renew: (jobId: string, delivery: number, token: string, read?: number) =>
       post<JobKept>(
-        `/jobs/${encodeURIComponent(jobId)}/renew`,
-        { delivery, versions } satisfies RenewJob,
+        `${job(jobId)}/renew`,
+        {
+          delivery,
+          versions,
+          ...(read ? { read } : {}),
+        } satisfies RenewJob,
         token,
       ) as Promise<JobKept>,
     report: ({ send, body, token }: Report) =>

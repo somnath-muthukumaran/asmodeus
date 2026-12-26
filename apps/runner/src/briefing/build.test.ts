@@ -172,6 +172,21 @@ describe("a briefing", () => {
   });
 });
 
+it("does not promise a protected file after a yes", () => {
+  const wish = (kind: "file" | "package", what: string) => ({
+    allowed: true,
+    wish: { kind, what },
+  });
+  const { text } = buildBriefing(
+    material({ wishes: [wish("file", ".env"), wish("package", "a@1.0.0")] }),
+    started,
+    stageRun,
+  );
+  expect(text).toContain("A person makes the change of .env.");
+  expect(text).not.toContain("Allowed by a person: file");
+  expect(text).toContain("Allowed by a person: package a@1.0.0");
+});
+
 it("says when a chat is full", () => {
   expect(chatLimit("standard")).toBe(200_000);
   expect(chatLimit("small", 1_000_000)).toBe(100_000);
@@ -199,4 +214,88 @@ it("keeps what was looked for and not found", () => {
       },
     ),
   ).toEqual(["No migration was found for invoices.", "No hit: rg totalPrice"]);
+});
+
+describe("what a job is told about its proof", () => {
+  const told = (
+    more: Parameters<typeof material>[0],
+    of: Parameters<typeof job>[0] = {},
+    stage = stageRun.stage,
+  ) => byKey(buildBriefing(material(more), job(of), { ...stageRun, stage }));
+  const point = (check: string, final?: boolean) => ({
+    check,
+    expected: "E",
+    happened: "H",
+    log: "",
+    tried: [],
+    ...(final ? { final } : {}),
+  });
+
+  it("numbers what failed, and says what can be contested", () => {
+    const entries = told(
+      {},
+      {
+        failures: [point("Tests"), point("Review"), point("Review", true)],
+      },
+    );
+    const text = entries.failure?.text;
+    expect(text).toContain("Point 1\nCheck: Tests");
+    expect(text).toContain("it cannot be contested");
+    expect(text).toContain("what the review found is wrong (point 2)");
+    expect(entries["hand-in"]?.text).toContain('"contested"');
+    expect(entries["hand-in"]?.text).toContain('"looksTheSame"');
+  });
+
+  it("asks for a new test, and names what stays as it is", () => {
+    const entries = byKey(
+      buildBriefing(
+        material({ needsTest: true, newStart: true }),
+        job({
+          messages: [{ personId: "p", text: "Use blue", time: "" }],
+        }),
+        stageRun,
+        { writtenFiles: ["test/a.test.js"] },
+      ),
+    );
+    expect(entries["new-test"]?.text).toContain("fails before your change");
+    expect(entries["new-test"]?.text).toContain("- test/a.test.js");
+    expect(entries["new-start"]?.text).toContain("came back twice");
+    expect(entries.messages?.text).toBe("- Use blue");
+  });
+
+  it("gives a reviewer the change, and only what it has to judge", () => {
+    const entries = byKey(
+      buildBriefing(
+        material({
+          noTest: "A colour",
+          settled: ["The name stays"],
+        }),
+        job(),
+        { ...stageRun, stage: "review" },
+        {
+          patches: [
+            { repository: "web", file: "/b/change-web.patch" },
+            {
+              repository: "web",
+              file: "/b/change-web.patch",
+              since: "/b/new-web.patch",
+            },
+          ],
+        },
+      ),
+    );
+    expect(entries.change?.text).toContain("web: /b/change-web.patch");
+    expect(entries.change?.text).toContain("/b/new-web.patch");
+    expect(entries["no-test"]?.text).toContain("A colour");
+    expect(entries.settled?.text).toBe("- The name stays");
+    expect(entries["hand-in"]?.text).toContain("noTestConfirmed");
+    const one = told(
+      { contested: { point: "It is wrong", reason: "It is wanted" } },
+      { copy: "One point: 1" },
+      "review",
+    );
+    expect(one.contested?.text).toContain("It is wanted");
+    expect(one["hand-in"]?.text).toContain("only at the one point");
+    expect(one["hand-in"]?.text).not.toContain("noTestConfirmed");
+  });
 });

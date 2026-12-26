@@ -1,0 +1,677 @@
+// Tests a commit in fresh folders in a closed space, and says what the result
+// means. Only what the runner has seen here counts as done. Code does all of it,
+// no agent.
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type {
+  Failure,
+  JobMaterial,
+  Repository as Known,
+  NewTest,
+  TestRun,
+} from "@asmodeus/contracts";
+import { createLog } from "../app/log.ts";
+import { createApps, DidNotStart, type Limits, within } from "../app/run.ts";
+import { givePorts } from "../sandbox/ports.ts";
+import { createProgramSpace, endGroup } from "../sandbox/program.ts";
+import { cover, coverAll } from "../sandbox/secrets.ts";
+import type { Git } from "./git.ts";
+import type { ServerClient } from "./server.ts";
+import { type Proving, replace } from "./state.ts";
+import { folderName, type Repository } from "./worker.ts";
+
+type Commands = Known["commands"];
+
+export const nothing = "Nothing was tested: no commands are set.";
+export const noTestCommand = "There is no test command. The build works.";
+
+/** A repository of the app at the commit it is tested at. */
+export interface Tested {
+  repository: Known;
+  commit: string;
+}
+
+interface Failed {
+  outcome: "failed";
+  happened: string;
+  /** The failing tests. Empty when the output names none. */
+  names: string[];
+  log: string;
+  command: string;
+  /** It ended while installing. */
+  installs?: boolean;
+  /** It did not end by itself. */
+  late?: boolean;
+}
+
+/** One run. `built`: all works, and there is no test to run. */
+export type Ran = { outcome: "nothing" | "built" | "passed" } | Failed;
+
+export interface Asked {
+  /** A folder that goes when the delivery goes. */
+  dir: string;
+  material: JobMaterial;
+  /** The repository that is judged. */
+  own: Known;
+  /** All repositories, the judged one at its commit. */
+  all: Tested[];
+  /** Where the judged repository started. */
+  base: string;
+  signal: AbortSignal;
+}
+
+/** What a commit does when it is run often enough. */
+interface Settled {
+  outcome: "nothing" | "built" | "passed" | "failed";
+  /** What failed in every run. */
+  names: string[];
+  /** What failed in each run. Empty when a run named nothing. */
+  runs: string[][];
+  unreliable: string[];
+  happened: string;
+  log: string;
+}
+
+// Built from a number, so that no control character stands in the source.
+const colours = new RegExp(
+  `${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`,
+  "g",
+);
+export const plain = (text: string) => text.replace(colours, "");
+
+// How Go, Vitest and Jest, pytest, TAP and Node, and Cargo name a failed test.
+const patterns = [
+  /^\s*--- FAIL: (\S+)/,
+  /^\s*FAIL\s+(\S.*? > .+)$/,
+  /^\s*● (.+)$/,
+  /^\s*[✕×✖] (.+)$/,
+  /^FAILED\s+(\S.*?::.+?)(?:\s+-\s.*)?$/,
+  /^\s*not ok \d+(?:\s+-)?\s+(.+)$/,
+  /^test (.+?) \.\.\. FAILED\s*$/,
+  // A whole file or package that could not be run.
+  /^\s*FAIL\s+(\S+) \[ .+ \]$/,
+  /^FAIL\s+(\S+ \[(?:build|setup) failed\])/,
+  /^ERROR\s+(\S+)/,
+  /(Unhandled (?:Errors?|Rejection))/,
+];
+const file = /^\s*FAIL\s+(\S+)/;
+const goPackage = /^(FAIL|ok)\s+(\S+)\s+[\d.]+s$/;
+/** More names than this are not compared: a cut list would hide some. */
+const mostNames = 5000;
+/** Lines that look like a test and are none. */
+const noName =
+  /^(failing tests:|\d+ problems?\b|Console$|Test suite failed to run)/;
+const duration =
+  /(\s+\(\d+(\.\d+)?\s*m?s\)|\s+\d+(\.\d+)?\s*m?s|\s+\[.*\d+\s*m?s.*\])$/;
+
+const nameIn = (line: string) => {
+  for (const pattern of patterns) {
+    const found = pattern.exec(line)?.[1]?.trim();
+    if (!found || /#\s*(TODO|SKIP)\b/i.test(found)) continue;
+    const name = found
+      .replace(/\s+#.*$/, "")
+      .replace(duration, "")
+      .trim();
+    if (name && !noName.test(name)) return name;
+  }
+  return undefined;
+};
+
+/**
+ * The failing tests that the output names, each once. A file or a package that
+ * failed without naming a test counts by its own name, so that it is not
+ * overlooked beside a test that is named.
+ */
+export function failingTests(output: string): string[] {
+  const all = new Set<string>();
+  const add = (name: string) => all.add(cover(name).slice(0, 500));
+  let last = "";
+  let named = false;
+  for (const raw of plain(output).split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    const [, ended, name] = goPackage.exec(line) ?? [];
+    if (name) {
+      if (ended === "FAIL" && !named) add(name);
+      named = false;
+      continue;
+    }
+    last = file.exec(line)?.[1] ?? last;
+    if (/^\s*● Test suite failed to run/.test(line)) add(last || "a test file");
+    const found = nameIn(line);
+    if (!found) continue;
+    add(found);
+    named = true;
+  }
+  if (all.size > mostNames) return [];
+  const names = [...all];
+  // Some tools name a test once alone and once with where it lies.
+  const short = new Set(
+    names.flatMap((name) =>
+      [...name.matchAll(/ [>›] /g)].map((at) => name.slice(at.index + 3)),
+    ),
+  );
+  return names.filter((name) => !short.has(name));
+}
+
+const logRoom = 4000;
+/** The part of a log around the first failure, or its end. */
+function excerpt(log: string) {
+  const text = cover(plain(log));
+  if (text.length <= logRoom) return text;
+  let at = 0;
+  for (const line of text.split("\n")) {
+    if (nameIn(line)) {
+      const from = Math.max(0, Math.min(at - 500, text.length - logRoom));
+      return text.slice(from, from + logRoom);
+    }
+    at += line.length + 1;
+  }
+  return text.slice(-logRoom);
+}
+
+const failure = (
+  check: string,
+  expected: string,
+  happened: string,
+  log = "",
+): Failure => ({
+  check,
+  expected,
+  happened: cover(happened),
+  log: excerpt(log),
+  tried: [],
+});
+
+/** The names without the folder, which is another one in each run. */
+const namesIn = (output: string, folder: string) =>
+  failingTests(output.replaceAll(`${folder}/`, ""));
+
+const listed = (names: string[]) =>
+  names.length > 20
+    ? `${names.slice(0, 20).join(", ")} and ${names.length - 20} more`
+    : names.join(", ");
+
+const both = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
+
+/** Two failures as one. Without names for one of them there are none at all. */
+const together = (all: Failed[]): Failed => {
+  const [first] = all as [Failed, ...Failed[]];
+  return {
+    ...first,
+    happened: all.map((one) => one.happened).join(" "),
+    names: all.every((one) => one.names.length)
+      ? all.reduce<string[]>((names, one) => both(names, one.names), [])
+      : [],
+    log: all.map((one) => one.log).join("\n"),
+    installs: all.some((one) => one.installs),
+    late: all.some((one) => one.late),
+  };
+};
+
+export function createProof(options: {
+  data: string;
+  env: NodeJS.ProcessEnv;
+  server: ServerClient;
+  git: Git;
+  repository(id: string): Promise<Repository>;
+  /** Folders of the languages that the commands need. */
+  toolchains?: (material: JobMaterial) => Promise<string[]>;
+  limits?: Partial<Limits>;
+  /** For tests: stands for one run in a closed space. */
+  once?: (asked: Asked) => Promise<Ran>;
+}) {
+  const { data, env, server, git, repository } = options;
+  const limits = { install: 600_000, command: 1_800_000, ...options.limits };
+  const appsWith = (toolchains: string[]) =>
+    createApps({
+      data,
+      env,
+      toolchains,
+      ...(options.limits ? { limits: options.limits } : {}),
+    });
+  const toolchainsFor = async (material: JobMaterial) =>
+    (await options.toolchains?.(material)) ?? [
+      dirname(dirname(process.execPath)),
+    ];
+
+  /**
+   * Installs, builds and tests in a closed space. The registries can only be
+   * reached while it installs.
+   */
+  const run = async (
+    folder: string,
+    beside: string[],
+    commands: Commands,
+    toolchains: string[],
+    signal: AbortSignal,
+  ): Promise<Ran> => {
+    const { install, build, test } = commands;
+    if (!install && !build && !test) return { outcome: "nothing" };
+    // Below the folder of apps, where a runner that was killed is cleaned up.
+    const all = join(await realpath(data), "apps");
+    await mkdir(all, { recursive: true, mode: 0o700 });
+    const own = await mkdtemp(join(all, "r-"));
+    const dir = join(own, "spaces", "0");
+    await mkdir(dir, { recursive: true });
+    await mkdir(join(own, "tmp"));
+    const ports = await givePorts();
+    const space = await createProgramSpace({
+      dir,
+      tmp: join(own, "tmp"),
+      writable: [],
+      readOnly: beside,
+      toolchains,
+      ports: ports.ports,
+      folder,
+    });
+    const halt = () => void space.end().catch(() => {});
+    signal.addEventListener("abort", halt, { once: true });
+    const log = createLog(cover);
+    try {
+      for (const [name, command] of Object.entries({ install, build, test })) {
+        if (!command) continue;
+        signal.throwIfAborted();
+        const installs = name === "install";
+        const child = await space.start(
+          command,
+          {},
+          installs ? { registry: true } : { reaches: ports.ports },
+        );
+        if (signal.aborted) endGroup(child);
+        const program = log.follow(name, child);
+        const limit = installs ? limits.install : limits.command;
+        const code = await within(program.ended, limit);
+        // Also ends what was left with a way out.
+        await space.end();
+        signal.throwIfAborted();
+        if (code === 0) continue;
+        const output = program.output();
+        return {
+          outcome: "failed",
+          happened:
+            code === undefined
+              ? `“${command}” did not finish within ${limit / 1000} seconds.`
+              : `“${command}” ended with code ${code}.`,
+          // What an install or a build writes is not read for names, and of
+          // tests that did not end, nobody knows what else fails.
+          names:
+            name === "test" && code !== undefined
+              ? namesIn(output, folder)
+              : [],
+          log: output,
+          command,
+          installs,
+          late: code === undefined,
+        };
+      }
+      return { outcome: test ? "passed" : "built" };
+    } finally {
+      signal.removeEventListener("abort", halt);
+      await space.end();
+      ports.giveBack();
+      await rm(own, { recursive: true, force: true }).catch(() => {});
+    }
+  };
+
+  /** One run of the repository, with the others beside it. */
+  const inSpace = async (asked: Asked): Promise<Ran> => {
+    const { dir, material, own, all, signal } = asked;
+    const { recipe } = material;
+    const toolchains = await toolchainsFor(material);
+    const apps = appsWith(toolchains);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    // Fresh each time. Their names are those of the repositories.
+    const at = await mkdtemp(join(dir, "test-"));
+    const folders: Record<string, string> = {};
+    for (const { repository, commit } of all) {
+      let name = folderName(repository.name);
+      while (Object.values(folders).includes(join(at, name))) name += "-2";
+      folders[repository.id] = join(at, name);
+      await git.checkOut(
+        repository.id,
+        commit,
+        join(at, name),
+        join(at, `${repository.id}.index`),
+      );
+    }
+    const folder = folders[own.id] as string;
+    const beside = Object.values(folders).filter((one) => one !== folder);
+    const nameOf = (id: string) =>
+      all.find((a) => a.repository.id === id)?.repository.name ?? id;
+    const tested = recipe?.parts.some(
+      (p) => p.repositoryId === own.id && p.tests,
+    );
+    const broken: Failed[] = [];
+    let ran = false;
+    let running: Awaited<ReturnType<typeof apps.open>> | undefined;
+    try {
+      if (recipe) {
+        running = await apps.open({ recipe, folders, signal });
+        for (const part of running.parts())
+          if (part.code)
+            return {
+              outcome: "failed",
+              happened: "A part of the app ended with an error.",
+              names: [],
+              log: part.output ?? running.log(),
+              command: "the app",
+            };
+        const results = await running.tests();
+        signal.throwIfAborted();
+        ran = results.length > 0;
+        for (const one of results.filter((r) => r.code !== 0))
+          broken.push({
+            outcome: "failed",
+            happened: `The tests of ${nameOf(one.repositoryId)} ended with code ${one.code}.`,
+            // Of tests that did not end, nobody knows what else fails.
+            names: one.code === 124 ? [] : namesIn(one.output, at),
+            log: one.output,
+            command: `the tests of ${nameOf(one.repositoryId)}`,
+            late: one.code === 124,
+          });
+      }
+      const found: Ran = tested
+        ? { outcome: "passed" }
+        : await run(folder, beside, own.commands, toolchains, signal);
+      if (found.outcome === "failed") broken.push(found);
+      if (broken.length) return together(broken);
+      if (ran || found.outcome === "passed") return { outcome: "passed" };
+      return { outcome: recipe ? "built" : found.outcome } as Ran;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!(error instanceof DidNotStart)) throw error;
+      const happened = (error.message.split("\n")[0] as string).replace(
+        error.part,
+        nameOf(error.part),
+      );
+      return {
+        outcome: "failed",
+        happened,
+        names: [],
+        log: error.lines.join("\n"),
+        command: "the start of the app",
+        installs: error.step === "install",
+        late: happened.endsWith("It took too long."),
+      };
+    } finally {
+      await running?.stop();
+    }
+  };
+  const once = options.once ?? inSpace;
+
+  /** Where the result of a commit is kept. */
+  const keptAt = ({ material, own, all }: Asked, commit: string) => {
+    const name = createHash("sha256")
+      .update(
+        JSON.stringify([
+          own.id,
+          commit,
+          all
+            .filter((one) => one.repository.id !== own.id)
+            .map((one) => `${one.repository.id} ${one.commit}`)
+            .sort(),
+          own.commands,
+          material.recipe ?? null,
+        ]),
+      )
+      .digest("hex");
+    return join(data, "proof", `${name}.json`);
+  };
+  const at = (asked: Asked, commit: string): Asked => ({
+    ...asked,
+    all: asked.all.map((one) =>
+      one.repository.id === asked.own.id ? { ...one, commit } : one,
+    ),
+  });
+
+  /**
+   * Runs a commit, and again twice when it fails. The result is kept, and used
+   * again instead of running.
+   */
+  const settle = async (asked: Asked, commit: string): Promise<Settled> => {
+    const path = keptAt(asked, commit);
+    const kept = await readFile(path, "utf8")
+      .then((text) => JSON.parse(text) as Settled)
+      .catch(() => undefined);
+    if (kept) return kept;
+    const failed: Failed[] = [];
+    let passed: Ran["outcome"] | undefined;
+    while (failed.length < 3 && !passed) {
+      asked.signal.throwIfAborted();
+      const ran = await once(at(asked, commit));
+      asked.signal.throwIfAborted();
+      if (ran.outcome === "failed") failed.push(ran);
+      else passed = ran.outcome;
+    }
+    const [first] = failed;
+    const all = failed.reduce<string[]>((a, one) => both(a, one.names), []);
+    let settled: Settled = {
+      outcome: passed ?? "failed",
+      names: [],
+      runs: [],
+      unreliable: [],
+      happened: "",
+      log: "",
+    };
+    if (first && passed) {
+      const commands = failed.filter((one) => !one.installs);
+      settled.unreliable = all.length
+        ? all
+        : commands.slice(0, 1).map((one) => cover(one.command));
+    } else if (first) {
+      const named = failed.every((one) => one.names.length);
+      settled = {
+        ...settled,
+        names: named
+          ? all.filter((name) =>
+              failed.every((one) => one.names.includes(name)),
+            )
+          : [],
+        runs: named ? failed.map((one) => one.names) : [],
+        happened: first.happened,
+        log: excerpt(first.log),
+      };
+    }
+    settled = coverAll(settled);
+    const ended = failed.every((one) => !one.installs && !one.late);
+    const worth = settled.outcome === "passed" || settled.outcome === "failed";
+    if (ended && worth) {
+      await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+      // Without it the commit is only run again.
+      await replace(path, JSON.stringify(settled)).catch(() => {});
+    }
+    return settled;
+  };
+
+  const testRun = (
+    { own, all }: Asked,
+    outcome: TestRun["outcome"],
+    more: Partial<TestRun> = {},
+  ): TestRun => ({
+    repositoryId: own.id,
+    commit: all.find((one) => one.repository.id === own.id)?.commit as string,
+    outcome,
+    ...more,
+    known: (more.known ?? []).slice(0, 200),
+    unreliable: (more.unreliable ?? []).slice(0, 200),
+  });
+
+  /** The tests of the repository on its commit, compared with where it began. */
+  const judge = async (asked: Asked): Promise<TestRun> => {
+    const commit = testRun(asked, "passed").commit;
+    const now = await settle(asked, commit);
+    const { unreliable } = now;
+    if (now.outcome === "nothing")
+      return testRun(asked, "not_run", { reason: nothing });
+    if (now.outcome === "built")
+      return testRun(asked, "not_run", { reason: noTestCommand, unreliable });
+    if (now.outcome === "passed")
+      return testRun(asked, "passed", { unreliable });
+    const before =
+      asked.base === commit ? now : await settle(asked, asked.base);
+    const isKnown = (name: string) => before.names.includes(name);
+    const seen = now.runs.reduce<string[]>(both, []);
+    const known = seen.filter(isKnown);
+    const rest = seen.filter((name) => !isKnown(name));
+    // One run without a failure of its own is needed. That each run failed for
+    // something else does not show that the work is right.
+    if (now.runs.some((names) => names.every(isKnown)))
+      return testRun(asked, "passed", { known, unreliable: rest });
+    const always = rest.filter((name) => now.names.includes(name));
+    const wrong = always.length ? always : rest;
+    let happened = wrong.length
+      ? `These tests fail: ${listed(wrong)}.`
+      : now.happened;
+    if (!now.runs.length && before.outcome === "failed")
+      happened +=
+        " The main branch already failed as well, and the output names no tests.";
+    return testRun(asked, "failed", {
+      known,
+      unreliable: rest.filter((name) => !wrong.includes(name)),
+      failure: failure("Tests", "Every test passes.", happened, now.log),
+    });
+  };
+
+  const missing = (asked: Asked) =>
+    testRun(asked, "failed", {
+      failure: failure(
+        "New tests",
+        "A new test, or a reason why none makes sense.",
+        "Neither was handed in.",
+      ),
+    });
+
+  /**
+   * Proves that the tests written for a change fail without it. With
+   * `testsOnly` the commit is nothing but the start and the tests.
+   */
+  const newTests = async (
+    asked: Asked & { newTests: NewTest[]; testsOnly?: boolean },
+  ): Promise<TestRun> => {
+    const { own, base, dir, testsOnly } = asked;
+    const commit = testRun(asked, "passed").commit;
+    if (!asked.newTests.length) return missing(asked);
+    const files = asked.newTests.map((one) => one.file.replace(/^(\.\/)+/, ""));
+    const changed = new Set(
+      (await git.changes(own.id, base, commit))
+        .filter((one) => one.how !== "deleted")
+        .map((one) => one.path),
+    );
+    const wrong = files.filter((file) => !changed.has(file));
+    if (wrong.length)
+      return testRun(asked, "failed", {
+        failure: failure(
+          "New tests",
+          "Each new test is a file of the repository that this change adds or changes.",
+          `Not changed, or not in the repository: ${listed(wrong)}.`,
+        ),
+      });
+    let without = commit;
+    if (!testsOnly) {
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      without = await git.overlay(
+        own.id,
+        base,
+        commit,
+        files,
+        join(dir, "overlay.index"),
+      );
+    }
+    let ran = await once(at(asked, without));
+    // An install can fail because a registry was away.
+    for (let i = 0; i < 2 && ran.outcome === "failed" && ran.installs; i++) {
+      asked.signal.throwIfAborted();
+      ran = await once(at(asked, without));
+    }
+    asked.signal.throwIfAborted();
+    const before = (happened: string, log = "") =>
+      testRun(asked, "failed", {
+        failure: failure(
+          "New tests fail before the change",
+          "They fail without the change, for the reason they name.",
+          happened,
+          log,
+        ),
+      });
+    if (ran.outcome === "passed")
+      return before("They already pass without it.");
+    if (ran.outcome === "failed") {
+      const output = plain(ran.log);
+      if (ran.names.length) {
+        // Another test that already failed says nothing about the new ones.
+        const { names } = await settle(asked, base);
+        if (ran.names.every((name) => names.includes(name)))
+          return before(
+            "They already pass without it. Only tests fail that failed before.",
+            output,
+          );
+      }
+      const words = asked.newTests
+        .map((one) => one.failsWith)
+        .filter((one) => !output.includes(one));
+      if (words.length)
+        return before(
+          `They failed for another reason than ${words.map((one) => `“${one}”`).join(", ")}.`,
+          output,
+        );
+      return testsOnly ? testRun(asked, "passed") : judge(asked);
+    }
+    // There is nothing that could run them.
+    if (!testsOnly) return judge(asked);
+    return testRun(asked, "not_run", {
+      reason: ran.outcome === "nothing" ? nothing : noTestCommand,
+    });
+  };
+
+  /** What the runner saw of the work of a job, on the commit it hands in. */
+  const prove = async (
+    from: { jobId: string; token: string },
+    work: Proving & { repositoryId: string; commit: string },
+    dir: string,
+    signal: AbortSignal,
+  ): Promise<TestRun[]> => {
+    const material = await server.material(from.jobId, from.token, {
+      tools: [],
+    });
+    const own = material.repositories.find((r) => r.id === work.repositoryId);
+    if (!own) throw new Error("The app does not have this repository.");
+    const startOf = async (id: string) => {
+      const source = await repository(id);
+      const start = work.starts.find((s) => s.repositoryId === id)?.commit;
+      return start ? git.start(source, [start]) : git.main(source);
+    };
+    const all: Tested[] = [];
+    let base = "";
+    for (const one of material.repositories) {
+      const start = await startOf(one.id);
+      if (one.id === own.id) base = start;
+      all.push({
+        repository: one,
+        commit: one.id === own.id ? work.commit : start,
+      });
+    }
+    const asked = { dir, material, own, all, base, signal };
+    const written = work.newTests ?? [];
+    let result: TestRun;
+    if (work.stage === "tests")
+      result = await newTests({ ...asked, newTests: written, testsOnly: true });
+    else if (!material.needsTest) result = await judge(asked);
+    else if (written.length)
+      result = await newTests({ ...asked, newTests: written });
+    else result = work.noTest ? await judge(asked) : missing(asked);
+    if (result.failure && work.putBack?.length)
+      result.failure.happened += ` The agent changed tests that were written before the code: ${listed(work.putBack)}. This was put back.`;
+    return [result];
+  };
+
+  return {
+    judge,
+    newTests,
+    prove,
+    /** Ends what a killed runner left of its tests. */
+    endLeft: () => appsWith([]).endLeft(),
+  };
+}
+
+export type Prove = ReturnType<typeof createProof>["prove"];

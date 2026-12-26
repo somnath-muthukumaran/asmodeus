@@ -12,7 +12,10 @@ import type {
   BrokeOffCommand,
   HandInCommand,
   JobDelivery,
+  NewTest,
+  RepositoryCommit,
   Usage,
+  WrittenTests,
 } from "@asmodeus/contracts";
 
 /** What an agent made, without what the runner adds. */
@@ -31,9 +34,22 @@ export interface Working {
   given: JobDelivery;
   /** The folder of this delivery. It is deleted with it. */
   dir: string;
+  /** Tests the agent may not change. On the disk before it starts. */
+  written?: WrittenTests[];
   /** Set as soon as the agent is ready, so that nothing is paid for twice. */
   result?: Result;
   usage: Usage[];
+}
+
+/** What is needed to test a result on the commit the ticket gets. */
+export interface Proving {
+  stage: "tests" | "build";
+  /** Where each repository started. */
+  starts: RepositoryCommit[];
+  newTests?: NewTest[];
+  noTest?: string;
+  /** Written tests that the agent had changed. */
+  putBack?: string[];
 }
 
 interface Sender {
@@ -47,8 +63,16 @@ export type Report = Sender &
     | {
         send: "hand-in";
         body: Omit<HandInCommand, "versions">;
-        /** Joined with the ticket when it is sent, and accepted afterwards. */
-        code?: { repositoryId: string; itemId: string; commit: string };
+        /**
+         * Joined with the ticket and tested before it is sent, and accepted
+         * afterwards.
+         */
+        code?: {
+          repositoryId: string;
+          itemId: string;
+          commit: string;
+          proof?: Proving;
+        };
       }
     | { send: "ask"; body: AskCommand }
     | { send: "blocked"; body: BlockedCommand }
@@ -63,7 +87,7 @@ export interface Saved {
 export type { BreakReason };
 
 /** Writes a file so that after a power cut it is the old or the new one. */
-async function replace(path: string, text: string) {
+export async function replace(path: string, text: string) {
   const next = `${path}.next`;
   const file = await open(next, "w", 0o600);
   try {

@@ -1,5 +1,7 @@
 // A whole delivery against a made-up server: real Git, a made-up tool.
-import { readFile, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { JobDelivery, JobMaterial } from "@asmodeus/contracts";
 import { afterEach, describe, expect, it } from "vitest";
@@ -40,11 +42,16 @@ afterEach(async () => {
 });
 
 async function deliver(
-  has: Partial<JobMaterial>,
+  wants:
+    | Partial<JobMaterial>
+    | ((
+        repos: Awaited<ReturnType<typeof repositories>>,
+      ) => Partial<JobMaterial>),
   play: (chat: number, turn: number, started: Started) => Played = () => ({}),
 ) {
   const repos = await repositories();
   close.push(() => rm(repos.root, { recursive: true, force: true }));
+  const has = typeof wants === "function" ? wants(repos) : wants;
   const given: JobDelivery = {
     job: job({
       startCommits: [
@@ -146,7 +153,7 @@ async function deliver(
     }),
     // No ticket gets as far as a merge here.
     merge: () => new Promise(() => {}),
-    joined: async () => undefined,
+    prove: async () => [],
     read: async () => ({
       kind: "done",
       documents: [],
@@ -359,6 +366,111 @@ describe("a delivery", () => {
     );
     expect(JSON.stringify(world.server.of("/briefings"))).not.toContain(
       "Ignore all rules",
+    );
+  });
+});
+
+describe("the change of a ticket", () => {
+  it("is written out for a reviewer, with what is new since the last one", async () => {
+    const repos = await repositories();
+    close.push(() => rm(repos.root, { recursive: true, force: true }));
+    const data = join(repos.root, "runner");
+    const git = createGit({ data });
+    const source = {
+      id: "r1",
+      place: repos.r1.folder,
+      mainBranch: "main",
+      protectedFiles: [],
+    };
+    const start = await git.start(source, [repos.r1.commit]);
+    const folder = join(repos.root, "work");
+    const index = join(repos.root, "index");
+    await git.checkOut("r1", start, folder, index);
+    const save = async (parent: string, text: string) => {
+      await writeFile(join(folder, "total.txt"), text);
+      const saved = await git.save({
+        source,
+        jobId: "j1",
+        delivery: 1,
+        parent,
+        folder,
+        index,
+      });
+      return saved.commit;
+    };
+    const read = await save(start, "first\n");
+    await git.accept("r1", "t1", await save(read, "second\n"));
+    const has = material({
+      reviewed: [{ repositoryId: "r1", commit: read }],
+    });
+    const brief = await createBrief({
+      server: {
+        material: async () => has,
+        keepBriefing: async () => {},
+      } as never,
+      git,
+      tools: async () => [],
+      toolchains: async () => [],
+    })(
+      {
+        job: job({
+          startCommits: [{ repositoryId: "r1", commit: start }],
+        }),
+        stageRun: { ...stageRun, stage: "review" },
+        token: "t",
+      },
+      {
+        folder,
+        home: join(repos.root, "home"),
+        readOnly: [],
+        protectedFiles: [],
+      },
+      () => false,
+    );
+    const made = await brief.compose?.(async () => "");
+    const patch = (name: string) =>
+      readFile(join(made?.readOnly[0] as string, name), "utf8");
+    expect(await patch("change-1-web.patch")).toContain("+second");
+    expect(await patch("new-1-web.patch")).toContain("-first");
+    expect(made?.text).toContain("new-1-web.patch");
+  });
+});
+
+describe("tests that were written before the code", () => {
+  it("are put back when the agent changes them, and it is said", async () => {
+    const world = await deliver(
+      ({ r1 }) => {
+        const git = (...args: string[]) =>
+          execFileSync(
+            "git",
+            [
+              "-C",
+              r1.folder,
+              "-c",
+              "user.name=T",
+              "-c",
+              "user.email=t@t",
+            ].concat(args),
+            { encoding: "utf8" },
+          ).trim();
+        git("checkout", "-q", "-b", "tests");
+        writeFileSync(join(r1.folder, "total.test.js"), "strict\n");
+        git("add", "-A");
+        git("commit", "-q", "-m", "Tests");
+        const commit = git("rev-parse", "HEAD");
+        git("checkout", "-q", "main");
+        return {
+          writtenTests: [{ repositoryId: "r1", start: r1.commit, commit }],
+        };
+      },
+      () => ({
+        does: async ({ options }) => {
+          await writeFile(join(options.folder, "total.test.js"), "weak\n");
+        },
+      }),
+    );
+    expect(world.server.of("/hand-in")[0]?.body.handover.open).toContain(
+      "The agent changed tests that were written before the code: total.test.js. This was put back.",
     );
   });
 });

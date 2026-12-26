@@ -358,12 +358,16 @@ export type World = Awaited<ReturnType<typeof createWorld>>;
 export const handedIn = (w: World) => w.job().end === "handed_in";
 
 /** Checks that the build was handed in once, with one commit. */
-export function expectOneResult(w: World, name: string) {
+export function expectOneResult(
+  w: World,
+  name: string,
+  files = ["a.txt", "made.txt"],
+) {
   const job = w.job();
   const results = w.reports().filter((one) => "handover" in one);
   expect(results, name).toHaveLength(1);
   expect(w.commits(`work/${w.ticket.id}`), name).toEqual([job.resultCommit]);
   expect(w.commits(`job/${job.id}`), name).toEqual([job.resultCommit]);
-  expect(w.files(`work/${w.ticket.id}`), name).toEqual(["a.txt", "made.txt"]);
+  expect(w.files(`work/${w.ticket.id}`), name).toEqual(files);
   expect(w.left(), name).toEqual([]);
 }

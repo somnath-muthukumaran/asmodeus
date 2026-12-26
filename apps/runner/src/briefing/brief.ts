@@ -4,9 +4,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { JobDelivery, JobMaterial, ToolsHere } from "@asmodeus/contracts";
-import type { Git } from "../jobs/git.ts";
+import { type Git, itemBranch } from "../jobs/git.ts";
 import { Away, type ServerClient } from "../jobs/server.ts";
-import { type Brief, type Place, Waits } from "../jobs/worker.ts";
+import { type Brief, folderName, type Place, Waits } from "../jobs/worker.ts";
 import {
   type Fetch,
   lookUp,
@@ -15,6 +15,7 @@ import {
 } from "../policy/packages.ts";
 import type { ToolKey } from "../providers/types.ts";
 import { noteFromOutside } from "../sandbox/outside.ts";
+import { cover } from "../sandbox/secrets.ts";
 import { buildBriefing, type More } from "./build.ts";
 
 export interface MakingBriefs {
@@ -58,6 +59,62 @@ async function atStart(git: Git, given: JobDelivery, material: JobMaterial) {
     if (text) rules.push({ repository: name, commit, text });
   }
   return { packages: [...packages], rules };
+}
+
+/**
+ * The reviewer and the tester have no history of Git, so the change is written
+ * out for them.
+ */
+async function changeOf(
+  git: Git,
+  given: JobDelivery,
+  material: JobMaterial,
+  folder: string,
+) {
+  const { stage, itemId } = given.stageRun;
+  const patches: NonNullable<More["patches"]> = [];
+  if (stage !== "review" && stage !== "testing") return patches;
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  for (const { repositoryId, commit } of material.ticket?.repositories ?? []) {
+    const tip = (await git.find(repositoryId, itemBranch(itemId))) ?? commit;
+    const start = given.job.startCommits.find(
+      (s) => s.repositoryId === repositoryId,
+    )?.commit;
+    if (!tip || !start) continue;
+    const name =
+      material.repositories.find((r) => r.id === repositoryId)?.name ??
+      repositoryId;
+    const number = patches.length + 1;
+    const write = async (kind: string, patch: string) => {
+      const file = join(folder, `${kind}-${number}-${folderName(name)}.patch`);
+      await writeFile(file, cover(patch), { mode: 0o600 });
+      return file;
+    };
+    const file = await write(
+      "change",
+      await git.patch(repositoryId, start, tip, "branch point"),
+    );
+    const read = material.reviewed?.find(
+      (r) => r.repositoryId === repositoryId,
+    )?.commit;
+    patches.push({ repository: name, file });
+    if (read)
+      patches.push({
+        repository: name,
+        file,
+        since: await write("new", await git.patch(repositoryId, read, tip)),
+      });
+  }
+  return patches;
+}
+
+/** The names of the files of the tests that were written before the code. */
+async function writtenIn(git: Git, material: JobMaterial) {
+  const names: string[] = [];
+  for (const { repositoryId, start, commit } of material.writtenTests ?? [])
+    for (const one of await git.changes(repositoryId, start, commit))
+      names.push(one.path);
+  return [...new Set(names)];
 }
 
 const question = {
@@ -109,6 +166,8 @@ export function createBrief(options: MakingBriefs) {
         dirname(dirname(process.execPath)),
       ],
       protectedFiles: toolRules.protectedFiles,
+      ...(material.writtenTests ? { writtenTests: material.writtenTests } : {}),
+      reviewsNoTest: !!material.noTest,
       writesNothing: material.mode === "plan_only",
       rules: {
         commands: toolRules.commands,
@@ -144,6 +203,8 @@ export function createBrief(options: MakingBriefs) {
           rules,
           outside,
           folder,
+          patches: await changeOf(git, given, material, folder),
+          writtenFiles: await writtenIn(git, material),
         });
         await mkdir(folder, { recursive: true, mode: 0o700 });
         for (const one of built.rest)

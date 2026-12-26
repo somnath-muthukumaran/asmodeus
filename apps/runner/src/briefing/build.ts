@@ -10,6 +10,7 @@ import type {
 } from "@asmodeus/contracts";
 import type { OutsideNote } from "../sandbox/outside.ts";
 import { cover, coverAll } from "../sandbox/secrets.ts";
+import { mayContest, shape, wanted } from "./answer.ts";
 import { entry as limit, signsPerToken, tokensOf, whole } from "./limits.ts";
 
 export interface More {
@@ -19,6 +20,10 @@ export interface More {
   outside?: OutsideNote[];
   /** Where the agent can read the whole of what is cut. */
   folder?: string;
+  /** The change of the ticket as files, and what is new since the last review. */
+  patches?: { repository: string; file: string; since?: string }[];
+  /** The files of the tests that were written before the code. */
+  writtenFiles?: string[];
 }
 
 export interface Built {
@@ -98,33 +103,127 @@ function parts(
     source: "The checks of the ticket, word for word",
     text: list(material.checks.map((c) => `${c.number}: ${c.text}`)),
   });
+  const asked = wanted(job, stageRun.stage, !!material.noTest);
+  const contests = stageRun.stage === "build" && job.failures.some(mayContest);
   part({
     key: "failure",
     title: "What failed before",
     source: "The attempt before",
     marked: true,
-    text: job.failures
-      .map((f) =>
-        lines([
-          `Check: ${f.check}`,
-          `Expected: ${f.expected}`,
-          `Happened: ${f.happened}`,
-          f.log ? `Log:\n${f.log}` : "",
-          f.tried.length ? `Tried:\n${list(f.tried)}` : "",
-        ]),
-      )
-      .join("\n\n"),
+    text: lines([
+      job.failures
+        .map((f, i) =>
+          lines([
+            `Point ${i + 1}`,
+            `Check: ${f.check}`,
+            `Expected: ${f.expected}`,
+            `Happened: ${f.happened}`,
+            f.log ? `Log:\n${f.log}` : "",
+            f.tried.length ? `Tried:\n${list(f.tried)}` : "",
+            f.final
+              ? "This was looked at again. Repair it, it cannot be contested."
+              : "",
+          ]),
+        )
+        .join("\n\n"),
+      contests
+        ? `\nIf what the review found is wrong (${job.failures
+            .flatMap((f, i) => (mayContest(f) ? [`point ${i + 1}`] : []))
+            .join(
+              ", ",
+            )}), leave it as it is, and name its number and your reason in “contested”. No other point can be contested.`
+        : "",
+    ]),
+  });
+  part({
+    key: "new-start",
+    title: "Start anew",
+    source: "Built in",
+    text: material.newStart
+      ? "The same error came back twice. Do not go on as before: look for the cause anew."
+      : "",
+  });
+  part({
+    key: "messages",
+    title: "Messages from a person",
+    source: "A person who may steer this work",
+    text: list((job.messages ?? []).map((m) => m.text)),
+  });
+  part({
+    key: "new-test",
+    title: "New tests",
+    source: "Built in",
+    text: lines([
+      material.needsTest
+        ? "Write a new test that fails before your change and passes after it. Name it in “newTests”, with words of its output that show the expected reason. If none makes sense (a wording, a colour, a document, a setting), say why in “noTest”."
+        : "",
+      more.writtenFiles?.length
+        ? `These tests were written before the code. Do not change them, a change is put back:\n${list(more.writtenFiles)}`
+        : "",
+    ]),
+  });
+  part({
+    key: "no-test",
+    title: "No new test",
+    source: "What the builder says",
+    marked: true,
+    text: material.noTest
+      ? `${material.noTest}\nIs that right? Answer in “noTestConfirmed”.`
+      : "",
+  });
+  part({
+    key: "contested",
+    title: "The one point to look at",
+    source: "The review, and the builder",
+    marked: true,
+    text: material.contested
+      ? `The review found: ${material.contested.point}\nThe builder says it is wrong: ${material.contested.reason}`
+      : "",
+  });
+  part({
+    key: "settled",
+    title: "Left as they are by a person",
+    source: "Do not raise them again",
+    marked: true,
+    text: list(material.settled ?? []),
+  });
+  part({
+    key: "change",
+    title: "The change of the ticket",
+    source: "Git, made by the app",
+    text: lines([
+      ...(more.patches ?? []).map((one) =>
+        one.since
+          ? `${one.repository}, new since the last review: ${one.since}`
+          : `${one.repository}: ${one.file}`,
+      ),
+      more.patches?.some((one) => one.since)
+        ? "Read only what is new since then, and the old findings."
+        : "",
+    ]),
   });
   part({
     key: "hand-in",
     title: "What to hand in",
     source: "Built in",
-    most: limit.other,
     text: lines([
       material.mode === "plan_only"
         ? "Plan only: change nothing. Answer with the plan."
-        : (handIn[stageRun.stage] ?? ""),
-      "End with a handover: what is done, what is open, what the next agent needs.",
+        : material.contested
+          ? "Look only at the one point above. Hand in one finding that blocks if the point is right, or none and say in “done” why not."
+          : asked.second
+            ? "Read the document and hand in what is wrong with it. Change nothing."
+            : (handIn[stageRun.stage] ?? ""),
+      stageRun.stage === "slicing" || stageRun.stage === "plan"
+        ? `Ids of the repositories: ${repositories.map((r) => `${r.name} = ${r.id}`).join(", ")}`
+        : "",
+      stageRun.stage === "slicing"
+        ? `Ids of the screens: ${documents
+            .filter((d) => d.type === "screen")
+            .map((d) => d.id)
+            .join(", ")}`
+        : "",
+      shape(asked),
     ]),
   });
   part({
@@ -177,9 +276,10 @@ function parts(
       ...material.answers.map(
         (a) => `Asked: ${a.question} Answer: ${a.answer}`,
       ),
-      ...material.wishes.map(
-        (w) =>
-          `${w.allowed ? "Allowed" : "Refused"} by a person: ${w.wish.kind} ${w.wish.what}`,
+      ...material.wishes.map((w) =>
+        w.allowed && w.wish.kind === "file"
+          ? `A person makes the change of ${w.wish.what}. You still cannot read or write it. Go on without it.`
+          : `${w.allowed ? "Allowed" : "Refused"} by a person: ${w.wish.kind} ${w.wish.what}`,
       ),
       ...documents.flatMap((d) =>
         d.facts

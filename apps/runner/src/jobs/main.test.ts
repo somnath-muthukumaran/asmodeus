@@ -283,7 +283,7 @@ describe("main", () => {
     const result = await merge(web, await work(web, { "b.txt": "two\n" }));
     expect(result.commit).toBeUndefined();
     expect(result.checks[0]?.failure?.happened).toBe(
-      "“no” ended with code 127.",
+      "“no” ended with code 127. The main branch already failed as well, and the output names no tests.",
     );
     expect(web.head()).toBe(before);
   });

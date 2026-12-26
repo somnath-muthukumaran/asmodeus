@@ -1,0 +1,465 @@
+// What an agent hands in. It ends its last message with one block of JSON. Code
+// checks the shape, and builds the result field by field, so that nothing the
+// agent adds on its own is ever taken over.
+import type {
+  CheckResult,
+  Contested,
+  DocumentType,
+  Failure,
+  Finding,
+  HandedDocument,
+  HandedTask,
+  HandedTicket,
+  Job,
+  JobDelivery,
+  NewTest,
+  StageKey,
+} from "@asmodeus/contracts";
+import type { Result } from "../jobs/state.ts";
+import type { Run, Step } from "../providers/types.ts";
+import { coverAll } from "../sandbox/secrets.ts";
+
+/** What decides which answer is wanted. */
+export interface Wanted {
+  stage: StageKey;
+  /** It only checks a document that another agent wrote. */
+  second: boolean;
+  /** What came back, in the order that the briefing numbers it. */
+  failures: Failure[];
+  /** A review of work that has no new test. */
+  noTest: boolean;
+}
+
+/** Only what a review found can be contested, and only until it is final. */
+export const mayContest = (point: Failure) =>
+  point.check === "Review" && !point.final;
+
+export const wanted = (job: Job, stage: StageKey, noTest: boolean): Wanted => ({
+  stage,
+  second: job.copy === "Second reader",
+  failures: job.failures,
+  // The reviewer of one point looks at nothing else.
+  noTest: noTest && !job.copy?.startsWith("One point:"),
+});
+
+const documents: Partial<Record<StageKey, DocumentType>> = {
+  discovery: "brief",
+  prd: "requirements",
+  map: "screen_map",
+  screens: "screen",
+  slicing: "split",
+  plan: "ticket_plan",
+  tests: "tests",
+  review: "findings",
+  testing: "proof",
+};
+/** Stages whose document the agent writes itself. */
+const writes: StageKey[] = [
+  "discovery",
+  "prd",
+  "map",
+  "screens",
+  "slicing",
+  "plan",
+];
+
+const kinds = ["feature", "bug", "small_change"] as const;
+const sizes = ["small", "standard", "strong"] as const;
+const risks = [
+  "money",
+  "sign_in",
+  "personal_data",
+  "migration",
+  "breaks_agreement",
+] as const;
+const trusts = ["confirmed", "sourced", "assumed"] as const;
+const outcomes = ["passed", "failed", "not_run"] as const;
+
+const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "blocks": true}`;
+
+/** The fields of a stage, as the agent is shown them. */
+function fields({ stage, second, noTest, failures }: Wanted): string[] {
+  if (second) return [`"findings": [${finding}]`];
+  const content = `"content": "the whole document as text", "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
+  const oneOf = (all: readonly string[]) => all.join("|");
+  const seen = `"risks": ["${oneOf(risks)}"]`;
+  const by: Partial<Record<StageKey, string[]>> = {
+    discovery: [content],
+    prd: [
+      content,
+      `"points": [{"number": 1, "text": "..."}]`,
+      `"screensChange": true`,
+    ],
+    map: [content],
+    screens: [content],
+    slicing: [
+      content,
+      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1], "screenIds": [], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": [], "range": {"low": 1, "high": 2}}]`,
+    ],
+    plan: [
+      content,
+      `"tasks": [{"key": "a", "part": "BE", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
+    ],
+    tests: [
+      `"newTests": [{"file": "path in the repository", "failsWith": "words of the output that show the expected reason", "check": "AC1"}]`,
+    ],
+    build: [
+      `"newTests": [{"file": "path in the repository", "failsWith": "words of the output"}] or "noTest": "why no new test makes sense"`,
+      `"looksTheSame": "only when nothing can be seen, such as a clean-up or more speed: what changed, with the numbers before and after" (optional)`,
+      seen,
+      ...(failures.some(mayContest)
+        ? [
+            `"contested": [{"number": 1, "reason": "why that point is wrong"}] (optional)`,
+          ]
+        : []),
+    ],
+    review: [
+      `"findings": [${finding}]`,
+      ...(noTest ? [`"noTestConfirmed": true`] : []),
+      seen,
+    ],
+    testing: [
+      `"checks": [{"check": "AC1", "outcome": "${oneOf(outcomes)}", "expected": "if failed", "happened": "if failed", "log": "if failed", "reason": "if not_run"}]`,
+    ],
+  };
+  return by[stage] ?? [];
+}
+
+export function shape(asked: Wanted): string {
+  const all = [
+    ...fields(asked),
+    `"done": ["..."]`,
+    `"open": ["what is not done or not tested"]`,
+    `"needs": ["what the next agent needs to know"]`,
+  ];
+  return [
+    "End your last message with one block ```json … ``` of this shape:",
+    "```json",
+    `{\n  ${all.join(",\n  ")}\n}`,
+    "```",
+    `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "...", "file": "only when a protected file has to change: its path, and the whole change in the reason"}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
+  ].join("\n");
+}
+
+class Wrong extends Error {}
+type Record_ = Record<string, unknown>;
+
+const object = (value: unknown, at: string): Record_ => {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Wrong(`“${at}” has to be an object.`);
+  return value as Record_;
+};
+const text = (value: unknown, at: string): string => {
+  if (typeof value !== "string" || !value.trim())
+    throw new Wrong(`“${at}” has to be a text.`);
+  return value;
+};
+const boolean = (value: unknown, at: string): boolean => {
+  if (typeof value !== "boolean")
+    throw new Wrong(`“${at}” has to be true or false.`);
+  return value;
+};
+const number = (value: unknown, at: string): number => {
+  if (typeof value !== "number" || !Number.isFinite(value))
+    throw new Wrong(`“${at}” has to be a number.`);
+  return value;
+};
+const whole = (value: unknown, at: string): number => {
+  if (!Number.isInteger(value) || (value as number) < 1)
+    throw new Wrong(`“${at}” has to be a whole number from 1.`);
+  return value as number;
+};
+const oneOf = <T extends string>(
+  value: unknown,
+  all: readonly T[],
+  at: string,
+): T => {
+  if (!all.includes(value as T))
+    throw new Wrong(`“${at}” has to be one of ${all.join(", ")}.`);
+  return value as T;
+};
+const list = <T>(
+  value: unknown,
+  at: string,
+  one: (value: unknown, at: string) => T,
+): T[] => {
+  if (!Array.isArray(value)) throw new Wrong(`“${at}” has to be a list.`);
+  return value.map((each, i) => one(each, `${at}[${i}]`));
+};
+/** A field that may be left out. */
+const maybe = <K extends string, T>(
+  from: Record_,
+  name: K,
+  one: (value: unknown, at: string) => T,
+  at = "",
+): { [key in K]?: T } =>
+  from[name] === undefined || from[name] === null
+    ? {}
+    : ({ [name]: one(from[name], `${at}${name}`) } as { [key in K]: T });
+const texts = (value: unknown, at: string) => list(value, at, text);
+
+const aFinding = (value: unknown, at: string): Finding => {
+  const one = object(value, at);
+  return {
+    text: text(one.text, `${at}.text`),
+    blocks: boolean(one.blocks, `${at}.blocks`),
+    ...maybe(one, "place", text, `${at}.`),
+    ...maybe(one, "howToSee", text, `${at}.`),
+  };
+};
+const aTicket = (value: unknown, at: string): HandedTicket => {
+  const one = object(value, at);
+  const range = (value: unknown, at: string) => {
+    const two = object(value, at);
+    return {
+      low: number(two.low, `${at}.low`),
+      high: number(two.high, `${at}.high`),
+    };
+  };
+  return {
+    key: text(one.key, `${at}.key`),
+    title: text(one.title, `${at}.title`),
+    kind: oneOf(one.kind, kinds, `${at}.kind`),
+    points: list(one.points, `${at}.points`, whole),
+    screenIds: texts(one.screenIds, `${at}.screenIds`),
+    needs: texts(one.needs, `${at}.needs`),
+    repositoryIds: texts(one.repositoryIds, `${at}.repositoryIds`),
+    size: oneOf(one.size, sizes, `${at}.size`),
+    sizeReason: text(one.sizeReason, `${at}.sizeReason`),
+    risks: list(one.risks, `${at}.risks`, (v, a) => oneOf(v, risks, a)),
+    ...maybe(one, "range", range, `${at}.`),
+  };
+};
+const aTask = (value: unknown, at: string): HandedTask => {
+  const one = object(value, at);
+  const part = text(one.part, `${at}.part`);
+  if (!/^[A-Z]{2,4}$/.test(part))
+    throw new Wrong(`“${at}.part” has to be 2 to 4 capital letters.`);
+  return {
+    key: text(one.key, `${at}.key`),
+    part,
+    repositoryId: text(one.repositoryId, `${at}.repositoryId`),
+    files: texts(one.files, `${at}.files`),
+    dependsOn: texts(one.dependsOn, `${at}.dependsOn`),
+  };
+};
+const aCheck = (value: unknown, at: string): CheckResult => {
+  const one = object(value, at);
+  const check = text(one.check, `${at}.check`);
+  const outcome = oneOf(one.outcome, outcomes, `${at}.outcome`);
+  if (outcome === "not_run")
+    return { check, outcome, reason: text(one.reason, `${at}.reason`) };
+  if (outcome === "passed") return { check, outcome };
+  return {
+    check,
+    outcome,
+    failure: {
+      check,
+      expected: text(one.expected, `${at}.expected`),
+      happened: text(one.happened, `${at}.happened`),
+      log: typeof one.log === "string" ? one.log.slice(-4000) : "",
+      tried: one.tried === undefined ? [] : texts(one.tried, `${at}.tried`),
+    },
+  };
+};
+const aTest = (value: unknown, at: string): NewTest => {
+  const one = object(value, at);
+  return {
+    file: text(one.file, `${at}.file`),
+    failsWith: text(one.failsWith, `${at}.failsWith`),
+    ...maybe(one, "check", text, `${at}.`),
+  };
+};
+
+function contested(value: unknown, failures: Failure[]): Contested[] {
+  const seen = new Set<number>();
+  return list(value, "contested", (each, at) => {
+    const one = object(each, at);
+    const n = whole(one.number, `${at}.number`);
+    const point = failures[n - 1];
+    if (!point || seen.has(n))
+      throw new Wrong(`Point ${n} is not one that came back, or is twice.`);
+    if (!mayContest(point))
+      throw new Wrong(`Point ${n} has to be repaired. It cannot be contested.`);
+    seen.add(n);
+    return { number: n, reason: text(one.reason, `${at}.reason`) };
+  });
+}
+
+function build(given: Record_, asked: Wanted): Result {
+  const { stage, second } = asked;
+  if (given.ask !== undefined) {
+    const ask = object(given.ask, "ask");
+    const file = maybe(ask, "file", text, "ask.").file;
+    return {
+      kind: "ask",
+      question: text(ask.question, "ask.question"),
+      reason: text(ask.reason, "ask.reason"),
+      ...(file ? { access: { kind: "file", what: file } } : {}),
+    };
+  }
+  if (given.blocked !== undefined) {
+    const blocked = object(given.blocked, "blocked");
+    return {
+      kind: "blocked",
+      reason: text(blocked.reason, "blocked.reason"),
+      tried: texts(blocked.tried, "blocked.tried"),
+    };
+  }
+  const handover = {
+    done: texts(given.done, "done"),
+    open: texts(given.open, "open"),
+    needs: texts(given.needs, "needs"),
+  };
+  const result: Extract<Result, { kind: "done" }> = {
+    kind: "done",
+    documents: [],
+    handover,
+    checks: [],
+  };
+  const reviews = second || stage === "review";
+  if (reviews) result.findings = list(given.findings, "findings", aFinding);
+
+  const type = second ? "findings" : documents[stage];
+  if (type) {
+    const facts = maybe(given, "facts", (value, at) =>
+      list(value, at, (each, where) => {
+        const fact = object(each, where);
+        return {
+          text: text(fact.text, `${where}.text`),
+          trust: oneOf(fact.trust, trusts, `${where}.trust`),
+          ...maybe(fact, "source", text, `${where}.`),
+        };
+      }),
+    ).facts;
+    const summary = () =>
+      [
+        ...(result.findings ?? []).map(
+          (f) => `${f.blocks ? "Blocks: " : ""}${f.text}`,
+        ),
+        ...handover.done,
+      ]
+        .map((line) => `- ${line}`)
+        .join("\n");
+    const document: HandedDocument = {
+      type,
+      content:
+        !second && writes.includes(stage)
+          ? text(given.content, "content")
+          : (maybe(given, "content", text).content ?? summary()),
+      facts: !second && writes.includes(stage) ? (facts ?? []) : [],
+    };
+    if (!second && stage === "prd")
+      document.points = list(given.points, "points", (each, at) => {
+        const point = object(each, at);
+        return {
+          number: whole(point.number, `${at}.number`),
+          text: text(point.text, `${at}.text`),
+        };
+      });
+    result.documents.push(document);
+  }
+  if (second) return result;
+
+  if (stage === "prd")
+    Object.assign(result, maybe(given, "screensChange", boolean));
+  if (stage === "slicing")
+    result.tickets = list(given.tickets, "tickets", aTicket);
+  if (stage === "plan") result.tasks = list(given.tasks, "tasks", aTask);
+  if (stage === "tests" || stage === "build")
+    Object.assign(
+      result,
+      maybe(given, "newTests", (value, at) => list(value, at, aTest)),
+    );
+  if (stage === "build") {
+    Object.assign(
+      result,
+      maybe(given, "noTest", text),
+      maybe(given, "looksTheSame", text),
+    );
+    if (result.noTest && result.newTests?.length)
+      throw new Wrong("Hand in “newTests” or “noTest”, not both.");
+    if (given.contested !== undefined)
+      result.contested = contested(given.contested, asked.failures);
+  }
+  if (stage === "build" || stage === "review")
+    Object.assign(
+      result,
+      maybe(given, "risks", (value, at) =>
+        list(value, at, (each, where) => oneOf(each, risks, where)),
+      ),
+    );
+  if (stage === "review" && asked.noTest)
+    result.noTestConfirmed = boolean(given.noTestConfirmed, "noTestConfirmed");
+  if (stage === "testing") result.checks = list(given.checks, "checks", aCheck);
+  return result;
+}
+
+/** The result in the last block of JSON of a message, or what is wrong. */
+export function parse(
+  message: string,
+  asked: Wanted,
+): { result: Result } | { problem: string } {
+  // A text inside JSON holds no line break, so no fence inside it starts a line.
+  const starts = [...message.matchAll(/^[ \t]*```json[ \t]*$/gm)];
+  const start = starts.at(-1);
+  if (!start) return { problem: "There is no block ```json … ```." };
+  const rest = message.slice(start.index + start[0].length);
+  const end = /^[ \t]*```[ \t]*$/m.exec(rest);
+  if (!end) return { problem: "The block ```json is not closed." };
+  let given: unknown;
+  try {
+    given = JSON.parse(rest.slice(0, end.index));
+  } catch (error) {
+    return { problem: `The block is not JSON: ${(error as Error).message}` };
+  }
+  try {
+    return {
+      result: coverAll(build(object(given, "the block"), asked)),
+    };
+  } catch (error) {
+    if (!(error instanceof Wrong)) throw error;
+    return { problem: error.message };
+  }
+}
+
+/** The text of the last turn. */
+function lastTurn(steps: Step[]) {
+  const ends = steps.flatMap((s, i) => (s.type === "end" ? [i] : []));
+  if (ends.at(-1) === steps.length - 1) ends.pop();
+  return steps
+    .slice((ends.at(-1) ?? -1) + 1)
+    .flatMap((s) => (s.type === "text" ? [s.text] : []))
+    .join("\n");
+}
+
+/**
+ * Reads the result of an agent that is ready. A wrong answer is told once in the
+ * same chat.
+ */
+export async function read(
+  given: JobDelivery,
+  run: Run,
+  _place: unknown,
+  brief: { reviewsNoTest?: boolean },
+): Promise<Result> {
+  const asked = wanted(given.job, given.stageRun.stage, !!brief.reviewsNoTest);
+  let steps = await run.steps();
+  let found = parse(lastTurn(steps), asked);
+  if ("problem" in found) {
+    const before = steps.length;
+    await run.send(
+      `The app could not take your answer: ${found.problem}\nSend the block again, whole and corrected. Change nothing else.`,
+    );
+    const ended = await run.finished;
+    if (ended.outcome !== "done")
+      throw new Error(ended.reason ?? "The agent ended without a result.");
+    steps = await run.steps();
+    found = parse(lastTurn(steps.slice(before)), asked);
+    if ("problem" in found)
+      throw new Error(
+        `The agent did not hand in a result that can be used: ${found.problem}`,
+      );
+  }
+  return found.result;
+}

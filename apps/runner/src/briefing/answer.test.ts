@@ -1,0 +1,236 @@
+import type { Failure, StageKey } from "@asmodeus/contracts";
+import { describe, expect, it } from "vitest";
+import type { Run, Step } from "../providers/types.ts";
+import { parse, read, shape, type Wanted } from "./answer.ts";
+import { job, stageRun } from "./testing.ts";
+
+const asked = (stage: StageKey, more: Partial<Wanted> = {}): Wanted => ({
+  stage,
+  second: false,
+  failures: [],
+  noTest: false,
+  ...more,
+});
+const block = (value: unknown) =>
+  `Ready.\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\`\n`;
+const handover = { done: ["It"], open: [], needs: [] };
+const finding = { text: "Wrong", place: "a.ts:1", blocks: true };
+const resultOf = (wanted: Wanted, more: object) => {
+  const found = parse(block({ ...handover, ...more }), wanted);
+  if (!("result" in found)) throw new Error(found.problem);
+  return found.result;
+};
+const problemOf = (wanted: Wanted, more: object) => {
+  const found = parse(block({ ...handover, ...more }), wanted);
+  return "problem" in found ? found.problem : undefined;
+};
+
+const ticket = {
+  key: "a",
+  title: "One",
+  kind: "feature",
+  points: [1],
+  screenIds: [],
+  needs: [],
+  repositoryIds: ["r1"],
+  size: "small",
+  sizeReason: "Little",
+  risks: [],
+};
+const task = {
+  key: "a",
+  part: "BE",
+  repositoryId: "r1",
+  files: ["a.ts"],
+  dependsOn: [],
+};
+
+describe("the answer of an agent", () => {
+  it.each<[StageKey, object, string]>([
+    ["discovery", { content: "Text" }, "brief"],
+    [
+      "prd",
+      { content: "Text", points: [{ number: 1, text: "A" }] },
+      "requirements",
+    ],
+    ["map", { content: "Text" }, "screen_map"],
+    ["screens", { content: "Text" }, "screen"],
+    ["slicing", { content: "Text", tickets: [ticket] }, "split"],
+    ["plan", { content: "Text", tasks: [task] }, "ticket_plan"],
+    ["tests", { newTests: [{ file: "a", failsWith: "b" }] }, "tests"],
+    ["review", { findings: [finding] }, "findings"],
+    ["testing", { checks: [{ check: "AC1", outcome: "passed" }] }, "proof"],
+  ])("of the stage %s hands in its document", (stage, more, type) => {
+    const result = resultOf(asked(stage), more);
+    expect(result).toMatchObject({ kind: "done", handover });
+    expect(result.kind === "done" && result.documents[0]?.type).toBe(type);
+  });
+
+  it("of a build names its new tests, or why there is none", () => {
+    expect(
+      resultOf(asked("build"), {
+        noTest: "A colour",
+        looksTheSame: "20 ms before, 5 ms now",
+        risks: ["money"],
+      }),
+    ).toMatchObject({
+      documents: [],
+      noTest: "A colour",
+      looksTheSame: "20 ms before, 5 ms now",
+      risks: ["money"],
+    });
+    expect(
+      problemOf(asked("build"), {
+        noTest: "No",
+        newTests: [{ file: "a", failsWith: "b" }],
+      }),
+    ).toContain("not both");
+  });
+
+  it("of a second reader is findings", () => {
+    const result = resultOf(asked("discovery", { second: true }), {
+      findings: [],
+    });
+    expect(result).toMatchObject({
+      findings: [],
+      documents: [{ type: "findings" }],
+    });
+  });
+
+  it("may ask, or say that it is blocked", () => {
+    expect(
+      parse(
+        block({ ask: { question: "May I?", reason: "R", file: ".env" } }),
+        asked("build"),
+      ),
+    ).toEqual({
+      result: {
+        kind: "ask",
+        question: "May I?",
+        reason: "R",
+        access: { kind: "file", what: ".env" },
+      },
+    });
+    expect(
+      parse(block({ blocked: { reason: "R", tried: ["a"] } }), asked("plan")),
+    ).toEqual({ result: { kind: "blocked", reason: "R", tried: ["a"] } });
+  });
+
+  it("takes nothing that the stage does not have", () => {
+    const result = resultOf(asked("review"), {
+      findings: [],
+      testRuns: [{ outcome: "passed" }],
+      noTestConfirmed: true,
+      noTest: "x",
+      commit: "c",
+      usage: [],
+      tickets: [ticket],
+    });
+    expect(Object.keys(result).sort()).toEqual([
+      "checks",
+      "documents",
+      "findings",
+      "handover",
+      "kind",
+    ]);
+  });
+
+  it("has to say if no test is right, when the builder says so", () => {
+    const wanted = asked("review", { noTest: true });
+    expect(problemOf(wanted, { findings: [] })).toContain("noTestConfirmed");
+    expect(
+      resultOf(wanted, { findings: [], noTestConfirmed: false }),
+    ).toMatchObject({ noTestConfirmed: false });
+    expect(shape(wanted)).toContain("noTestConfirmed");
+  });
+
+  it("can contest only what a review found, until it is final", () => {
+    const point = (check: string, final?: boolean): Failure => ({
+      check,
+      expected: "",
+      happened: "",
+      log: "",
+      tried: [],
+      ...(final ? { final } : {}),
+    });
+    const wanted = asked("build", {
+      failures: [point("Review"), point("Tests"), point("Review", true)],
+    });
+    const contests = (number: number) => ({
+      contested: [{ number, reason: "Wanted" }],
+    });
+    expect(resultOf(wanted, contests(1))).toMatchObject(contests(1));
+    for (const number of [2, 3, 4])
+      expect(problemOf(wanted, contests(number))).toBeDefined();
+  });
+
+  it("is covered before it goes on", () => {
+    const key = "sk-abcdefghijklmnopqrstuvwxyz";
+    const result = resultOf(asked("discovery"), { content: `Key: ${key}` });
+    expect(JSON.stringify(result)).not.toContain(key);
+  });
+
+  it("is the last block, also with a fence inside a text", () => {
+    const content = "```json\n{}\n```";
+    const found = parse(
+      block({ x: 1 }) + block({ ...handover, content }),
+      asked("discovery"),
+    );
+    expect(found).toMatchObject({ result: { documents: [{ content }] } });
+  });
+});
+
+/** An agent that says one thing in each turn. */
+function agent(...says: string[]) {
+  const sent: string[] = [];
+  const steps: Step[] = [];
+  const turn = () => {
+    steps.push({ type: "text", text: says.shift() ?? "", cursor: 0 });
+    steps.push({ type: "end", outcome: "done", cursor: 0 });
+  };
+  turn();
+  const run = {
+    steps: async () => [...steps],
+    async send(text: string) {
+      sent.push(text);
+      turn();
+    },
+    finished: Promise.resolve({ outcome: "done" }),
+  } as unknown as Run;
+  return { run, sent };
+}
+const given = {
+  job: job({ failures: [] }),
+  stageRun: { ...stageRun, stage: "build" as const },
+  token: "t",
+};
+const good = block({ ...handover, noTest: "A colour" });
+
+describe("reading the answer", () => {
+  it.each([
+    ["no block", "I am done."],
+    ["a wrong shape", block({ done: "all" })],
+  ])("asks once more in the same chat after %s", async (_, first) => {
+    const { run, sent } = agent(first, good);
+    expect(await read(given, run, undefined, {})).toMatchObject({
+      kind: "done",
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("could not take your answer");
+  });
+
+  it("gives up after a second wrong answer", async () => {
+    const { run, sent } = agent(block({}), "Still nothing.");
+    await expect(read(given, run, undefined, {})).rejects.toThrow(
+      "that can be used: There is no block",
+    );
+    expect(sent).toHaveLength(1);
+  });
+
+  it("reads the last turn, not an older one", async () => {
+    const { run, sent } = agent(good);
+    await run.send("A message");
+    await read(given, run, undefined, {}).catch(() => {});
+    expect(sent[1]).toContain("There is no block");
+  });
+});

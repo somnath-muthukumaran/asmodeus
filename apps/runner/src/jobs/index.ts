@@ -1,6 +1,7 @@
 // The runner with everything it needs: closed spaces, coding tools and jobs.
 import { join, sep } from "node:path";
 import type { ToolHere } from "@asmodeus/contracts";
+import { read } from "../briefing/answer.ts";
 import { createBrief, type MakingBriefs } from "../briefing/brief.ts";
 import {
   createProviders,
@@ -13,6 +14,7 @@ import { createSpaces, type Reach } from "../sandbox/launch.ts";
 import { createGit } from "./git.ts";
 import { createMerge } from "./merge.ts";
 import { createPlaces } from "./places.ts";
+import { createProof } from "./proof.ts";
 import { createServerClient } from "./server.ts";
 import { createWorker, type Tools, type WorkerOptions } from "./worker.ts";
 
@@ -72,7 +74,7 @@ export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
 export function createRunner(
   options: Omit<
     WorkerOptions,
-    "server" | "git" | "places" | "tools" | "brief" | "merge" | "joined"
+    "server" | "git" | "places" | "tools" | "brief" | "merge" | "prove" | "read"
   > &
     Pick<MakingBriefs, "toolchains" | "fetch"> &
     Parameters<typeof createServerClient>[0] & {
@@ -124,18 +126,20 @@ export function createRunner(
       };
     });
   };
-  const merging = createMerge({
+  const testing = {
     data,
     env,
     server,
     git,
     repository: worker.repository,
     ...(toolchains ? { toolchains } : {}),
-  });
+  };
+  const merging = createMerge(testing);
   return createWorker({
     ...worker,
     merge: merging.merge,
-    joined: merging.joined,
+    prove: createProof(testing).prove,
+    read,
     data,
     server,
     git,

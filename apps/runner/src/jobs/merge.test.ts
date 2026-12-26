@@ -182,9 +182,9 @@ describe("a merge", () => {
         "made.txt",
         "other.txt",
       ]);
-      const report = w.reports()[0] as unknown as { checks: object[] };
-      expect(report.checks).toMatchObject([
-        { check: "Tests on the joined parts", outcome: "failed" },
+      const report = w.reports()[0] as unknown as { testRuns: object[] };
+      expect(report.testRuns).toMatchObject([
+        { outcome: "failed", commit: w.job().resultCommit },
       ]);
     },
     60_000 * slow,

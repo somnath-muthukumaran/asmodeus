@@ -149,8 +149,94 @@ export function createGit(options: { data: string; path?: string }) {
   const isIn = async (id: string, commit: string, later: string) =>
     (await run(id, ["merge-base", "--is-ancestor", commit, later])).code === 0;
 
+  /** The paths that changed between two commits. */
+  const changes = async (
+    id: string,
+    from: string,
+    to: string,
+  ): Promise<Change[]> => {
+    const found = list(
+      await git(id, [
+        "diff-tree",
+        "-r",
+        "-z",
+        "--no-renames",
+        "--name-status",
+        from,
+        to,
+      ]),
+    );
+    const how: Record<string, Change["how"]> = { A: "added", D: "deleted" };
+    return found.flatMap((letter, i) =>
+      i % 2
+        ? []
+        : [
+            {
+              path: readable(found[i + 1] as string),
+              how: how[letter] ?? "changed",
+            },
+          ],
+    );
+  };
+
+  /**
+   * Puts every file that writing the tests changed back into the index, as it
+   * was afterwards. Returns the names of those that differed.
+   */
+  const keepWritten = async (
+    id: string,
+    written: { start: string; commit: string }[],
+    place: Extra,
+    mayKeep: (path: string) => boolean,
+  ) => {
+    // By path: the entry of the commit, or none where the file was deleted.
+    const wanted = new Map<string, string | undefined>();
+    for (const { start, commit } of written) {
+      const paths = new Set(
+        (await changes(id, start, commit)).map((one) => one.path),
+      );
+      const entries = new Map(
+        list(await git(id, ["ls-tree", "-r", "-z", commit])).map((one) => [
+          readable(one.slice(one.indexOf("\t") + 1)),
+          one,
+        ]),
+      );
+      for (const path of paths)
+        if (mayKeep(path)) wanted.set(path, entries.get(path));
+    }
+    if (wanted.size === 0) return [];
+    const now = new Map(
+      list(await git(id, ["ls-files", "-z", "-s"], place)).map((one) => {
+        const [about, path] = one.split("\t") as [string, string];
+        const [mode, hash] = about.split(" ");
+        return [readable(path), { path, is: `${mode} ${hash}` }];
+      }),
+    );
+    const differ = [...wanted].filter(([path, entry]) => {
+      // "mode type hash", a tab, and the name
+      const [mode, , hash] = entry?.split("\t")[0]?.split(" ") ?? [];
+      return now.get(path)?.is !== (entry ? `${mode} ${hash}` : undefined);
+    });
+    await git(id, ["update-index", "-z", "--force-remove", "--stdin"], {
+      ...place,
+      input: lines(
+        differ.flatMap(([path]) => {
+          const there = now.get(path);
+          return there ? [there.path] : [];
+        }),
+      ),
+    });
+    // Also takes away a folder or a link that stands where the file belongs.
+    await git(id, ["update-index", "-z", "--index-info"], {
+      ...place,
+      input: lines(differ.flatMap(([, entry]) => (entry ? [entry] : []))),
+    });
+    return differ.map(([path]) => path);
+  };
+
   return {
     find,
+    changes,
 
     /** The commit a job starts from. Fetches it when it is not here yet. */
     async start(source: Source, names: (string | undefined)[]) {
@@ -210,6 +296,8 @@ export function createGit(options: { data: string; path?: string }) {
       parent: string;
       folder: string;
       index: string;
+      /** Tests that stay as they were written, whatever is in the folder. */
+      written?: { start: string; commit: string }[];
     }) {
       const { source, jobId, parent, folder, index } = options;
       const { id } = source;
@@ -299,14 +387,71 @@ export function createGit(options: { data: string; path?: string }) {
           `The agent changed protected files: ${touched.map(readable).join(", ")}. This was left out.`,
         );
       }
+      // Protected files come first: they stay as they were before.
+      const restored = await keepWritten(
+        id,
+        options.written ?? [],
+        place,
+        (path) => !isProtected(path),
+      );
       const tree = await git(id, ["write-tree"], place);
       if (tree === (await git(id, ["rev-parse", `${parent}^{tree}`])))
-        return { commit: parent, problems };
+        return { commit: parent, problems, restored };
       const commit = await git(id, ["commit-tree", tree, "-p", parent], {
         input: `Save the work of an agent\n\nJob: ${jobId}\nDelivery: ${options.delivery}\n`,
       });
       await git(id, ["update-ref", branch, commit]);
-      return { commit, problems };
+      return { commit, problems, restored };
+    },
+
+    /**
+     * The base commit with only these files as they are in another one. No
+     * branch moves, and the same input gives the same commit.
+     */
+    async overlay(
+      id: string,
+      base: string,
+      commit: string,
+      paths: string[],
+      index: string,
+    ) {
+      await git(id, ["read-tree", base], { index });
+      const wanted = new Set(paths);
+      await git(id, ["update-index", "-z", "--index-info"], {
+        index,
+        input: lines(
+          list(await git(id, ["ls-tree", "-r", "-z", commit])).filter((one) =>
+            wanted.has(readable(one.slice(one.indexOf("\t") + 1))),
+          ),
+        ),
+      });
+      const tree = await git(id, ["write-tree"], { index });
+      const date = await git(id, ["show", "-s", "--format=%cI", commit]);
+      return git(id, ["commit-tree", tree, "-p", base], {
+        input: "The new tests without the change\n",
+        env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
+    },
+
+    /**
+     * The change between two commits as a patch. Binary files are only named.
+     * With `since` set to "branch point" it is what the later one added.
+     */
+    async patch(id: string, from: string, to: string, since?: "branch point") {
+      const range = since ? [`${from}...${to}`] : [from, to];
+      return readable(
+        (
+          await run(id, [
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--no-renames",
+            ...range,
+            "--",
+          ])
+        ).output,
+      );
     },
 
     /**
@@ -460,35 +605,6 @@ export function createGit(options: { data: string; path?: string }) {
       });
       await git(id, ["update-ref", branch, made, tip]);
       return made;
-    },
-
-    /** The paths that changed between two commits. */
-    async changes(id: string, from: string, to: string): Promise<Change[]> {
-      const found = list(
-        await git(id, [
-          "diff-tree",
-          "-r",
-          "-z",
-          "--no-renames",
-          "--name-status",
-          from,
-          to,
-        ]),
-      );
-      const how: Record<string, Change["how"]> = {
-        A: "added",
-        D: "deleted",
-      };
-      return found.flatMap((letter, i) =>
-        i % 2
-          ? []
-          : [
-              {
-                path: readable(found[i + 1] as string),
-                how: how[letter] ?? "changed",
-              },
-            ],
-      );
     },
 
     /**

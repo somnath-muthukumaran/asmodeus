@@ -13,6 +13,7 @@ import type { Ended, Run } from "../../providers/types.ts";
 import { createGit } from "../git.ts";
 import { createMerge } from "../merge.ts";
 import { createPlaces } from "../places.ts";
+import { createProof } from "../proof.ts";
 import { createServerClient } from "../server.ts";
 import type { Result } from "../state.ts";
 import { createWorker } from "../worker.ts";
@@ -35,10 +36,18 @@ export interface Told {
     | "refused"
     | "wakes"
     | "protected"
+    /** Weakens a test that was written before the code. */
+    | "cheats"
     /** Works on every stage, each ticket in a file of its own. */
     | "all"
     /** No tool is signed in. */
     | "none";
+  /** How long one turn of the agent takes. */
+  turn?: number;
+  /** How many copies may run here. One when not set. */
+  most?: number;
+  /** How often the work is saved while the agent runs. */
+  checkpoint?: number;
   /** Commands of the repository. The server has no way to set them yet. */
   commands?: { test?: string };
   /** Another copy of this ticket hands in while the build works. */
@@ -73,13 +82,35 @@ function otherCopy({ repository, item }: NonNullable<Told["otherCopy"]>) {
   git("", "update-ref", `refs/heads/work/${item}`, commit);
 }
 
+/** A commit with one file more than main. The same each time. */
+function writtenTest(repositoryId: string) {
+  const dir = join(told.data, "repositories", `${repositoryId}.git`);
+  const who = { NAME: "T", EMAIL: "t@t.test", DATE: "2026-01-01T00:00:00Z" };
+  const env = { ...process.env };
+  for (const [name, value] of Object.entries(who))
+    for (const role of ["AUTHOR", "COMMITTER"])
+      env[`GIT_${role}_${name}`] = value;
+  const git = (input: string, ...args: string[]) =>
+    execFileSync("git", [`--git-dir=${dir}`, ...args], {
+      input,
+      encoding: "utf8",
+      env,
+    }).trim();
+  const start = git("", "rev-parse", "refs/from/main");
+  const blob = git("strict\n", "hash-object", "-w", "--stdin");
+  const files = git("", "ls-tree", start);
+  const tree = git(`${files}\n100644 blob ${blob}\ttest.txt\n`, "mktree");
+  const commit = git("Tests", "commit-tree", tree, "-p", start);
+  return { repositoryId, start, commit };
+}
+
 const at = (step: string) => {
   if (step === "agent started" && told.otherCopy) {
     otherCopy(told.otherCopy);
     // Once: the ticket is built again when the joined tests fail.
     delete told.otherCopy;
   }
-  if (["planned", "main moved"].includes(step)) note(step);
+  if (["planned", "main moved", "joined", "proved"].includes(step)) note(step);
   // What the test command saw, before its folder is gone.
   if (step === "tested")
     for (const seen of globSync(join(told.data, "work/*/test-*/web/seen")))
@@ -105,11 +136,16 @@ function agent(folder: string, made: string): Run {
   const starts = readFileSync(told.record, "utf8").match(/^start/gm)?.length;
   note("start");
   let resolve: (ended: Ended) => void = () => {};
-  const finished = new Promise<Ended>((done) => {
-    resolve = done;
-  });
+  let finished: Promise<Ended>;
+  const begin = () => {
+    finished = new Promise<Ended>((done) => {
+      resolve = done;
+    });
+  };
+  begin();
   if (made) writeFileSync(join(folder, made), "made\n");
   if (told.agent === "protected") writeFileSync(join(folder, ".env"), "x");
+  if (told.agent === "cheats") writeFileSync(join(folder, "test.txt"), "weak");
   // A server that an agent leaves running.
   const left: ChildProcess = spawn("sleep", ["300"], {
     detached: true,
@@ -128,17 +164,24 @@ function agent(folder: string, made: string): Run {
       last = Date.now();
     }, 20);
   } else if (told.agent !== "long")
-    timer = setTimeout(() => resolve({ outcome: "done" }), 30);
+    timer = setTimeout(() => resolve({ outcome: "done" }), told.turn ?? 30);
   return {
     id: "made-up",
-    finished,
+    get finished() {
+      return finished;
+    },
     usage: () => usage,
     stop: async () => resolve({ outcome: "stopped" }),
     async close() {
       clearInterval(timer);
       left.kill("SIGKILL");
     },
-    send: async () => {},
+    // What a person wrote starts one more turn, a short one.
+    async send(text) {
+      note(`told ${text.replaceAll("\n", " | ")}`);
+      begin();
+      timer = setTimeout(() => resolve({ outcome: "done" }), 30);
+    },
     steps: async () => [],
     onStep: () => () => {},
     reconnect: async () => {},
@@ -167,13 +210,14 @@ const repository = async (id: string) => ({
   mainBranch: "main",
   protectedFiles: [".env*"],
 });
-const merging = createMerge({
+const testing = {
   data: told.data,
   env: process.env,
   server,
   git,
   repository,
-});
+};
+const merging = createMerge(testing);
 
 const worker = await createWorker({
   data: told.data,
@@ -182,7 +226,7 @@ const worker = await createWorker({
   git,
   repository,
   merge: merging.merge,
-  joined: merging.joined,
+  prove: createProof(testing).prove,
   // Only the build is played, and what follows it waits, unless all is.
   brief: (given) => {
     const { stage, itemId } = given.stageRun;
@@ -200,6 +244,9 @@ const worker = await createWorker({
                 : "",
           internet: "none",
           toolchains: [],
+          ...(told.agent === "cheats" && given.job.repositoryId
+            ? { writtenTests: [writtenTest(given.job.repositoryId)] }
+            : {}),
         })
       : new Promise(() => {});
   },
@@ -237,7 +284,7 @@ const worker = await createWorker({
         } catch {}
     },
   },
-  places: createPlaces({ most: 1, memory: async () => 2 ** 40 }),
+  places: createPlaces({ most: told.most ?? 1, memory: async () => 2 ** 40 }),
   log: (text) => note(`log ${text}`),
   times: {
     ask: 50,
@@ -246,6 +293,7 @@ const worker = await createWorker({
     longestIdle: 200,
     slept: 500,
     stop: 500,
+    ...(told.checkpoint ? { checkpoint: told.checkpoint } : {}),
   },
   at,
 });

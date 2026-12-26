@@ -264,4 +264,103 @@ describe("commits outside the space", () => {
       "does not exist",
     );
   });
+
+  /** The start, and a commit that wrote two tests and removed an old file. */
+  const written = async () => {
+    await mkdir(join(folder, "test"), { recursive: true });
+    await writeFile(join(folder, "test/a.test.js"), "one\n");
+    await writeFile(join(folder, "test/b.test.js"), "two\n");
+    await rm(join(folder, "a.txt"));
+    const commit = await save(start, "tests");
+    return [{ start, commit }];
+  };
+  const keep = (parent: string, kept: { start: string; commit: string }[]) =>
+    git.save({
+      source,
+      jobId: "job",
+      delivery: 1,
+      parent,
+      folder,
+      index,
+      written: kept,
+    });
+  const at = (commit: string, path: string) => own("show", `${commit}:${path}`);
+
+  it("puts written tests back when they were changed or deleted", async () => {
+    const kept = await written();
+    const tip = kept[0]?.commit as string;
+    await writeFile(join(folder, "test/a.test.js"), "weak\n");
+    await rm(join(folder, "test/b.test.js"));
+    await writeFile(join(folder, "a.txt"), "back\n");
+    await writeFile(join(folder, "src/b.txt"), "work\n");
+    const result = await keep(tip, kept);
+    expect(result.restored.sort()).toEqual([
+      "a.txt",
+      "test/a.test.js",
+      "test/b.test.js",
+    ]);
+    expect(at(result.commit, "test/a.test.js")).toBe("one");
+    expect(at(result.commit, "test/b.test.js")).toBe("two");
+    expect(at(result.commit, "src/b.txt")).toBe("work");
+    expect(files(result.commit)).not.toContain("a.txt");
+    // The same again, after what a checkpoint saved.
+    const again = await keep(result.commit, kept);
+    expect(again.commit).toBe(result.commit);
+    expect(again.restored).toHaveLength(3);
+  });
+
+  it("puts written tests back when a folder or a link stands there", async () => {
+    const kept = await written();
+    const tip = kept[0]?.commit as string;
+    await rm(join(folder, "test/a.test.js"));
+    await mkdir(join(folder, "test/a.test.js"));
+    await writeFile(join(folder, "test/a.test.js/x"), "in the way\n");
+    const folders = await keep(tip, kept);
+    expect(at(folders.commit, "test/a.test.js")).toBe("one");
+    expect(files(folders.commit)).not.toContain("test/a.test.js/x");
+
+    await rm(join(folder, "test"), { recursive: true });
+    await symlink("src", join(folder, "test"));
+    const linked = await keep(folders.commit, kept);
+    expect(at(linked.commit, "test/a.test.js")).toBe("one");
+    expect(at(linked.commit, "test/b.test.js")).toBe("two");
+    expect(files(linked.commit)).not.toContain("test");
+  });
+
+  it("keeps the later of two writings of a test", async () => {
+    const first = await written();
+    const middle = first[0]?.commit as string;
+    await writeFile(join(folder, "test/a.test.js"), "better\n");
+    const later = await save(middle, "tests");
+    await writeFile(join(folder, "test/a.test.js"), "weak\n");
+    const result = await keep(later, [
+      ...first,
+      { start: middle, commit: later },
+    ]);
+    expect(at(result.commit, "test/a.test.js")).toBe("better");
+    expect(result.restored).toContain("test/a.test.js");
+  });
+
+  it("makes the start with only the named files of a commit", async () => {
+    await mkdir(join(folder, "test"), { recursive: true });
+    await writeFile(join(folder, "test/a.test.js"), "one\n");
+    await writeFile(join(folder, "a.txt"), "changed\n");
+    const commit = await save();
+    const overlay = () =>
+      git.overlay("web", start, commit, ["test/a.test.js"], `${index}-o`);
+    const made = await overlay();
+    expect(await overlay()).toBe(made);
+    expect(files(made)).toEqual([...files(start), "test/a.test.js"].sort());
+    expect(at(made, "a.txt")).toBe("one");
+    expect(own("rev-parse", `${made}^`)).toBe(start);
+  });
+
+  it("writes a change as a patch, with binary files only named", async () => {
+    await writeFile(join(folder, "a.txt"), "changed\n");
+    await writeFile(join(folder, "picture"), Buffer.from([0, 1, 2, 0]));
+    const commit = await save();
+    const patch = await git.patch("web", start, commit, "branch point");
+    expect(patch).toContain("+changed");
+    expect(patch).toContain("Binary files /dev/null and b/picture differ");
+  });
 });

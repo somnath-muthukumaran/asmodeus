@@ -6,9 +6,10 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AccessWish,
-  CheckResult,
   JobDelivery,
+  JobMessage,
   Usage,
+  WrittenTests,
 } from "@asmodeus/contracts";
 import { askForHandover, goOn } from "../briefing/build.ts";
 import { chatLimit } from "../briefing/limits.ts";
@@ -37,6 +38,7 @@ import {
   type Source,
 } from "./git.ts";
 import { type Places, tooMany } from "./places.ts";
+import type { Prove } from "./proof.ts";
 import { Away, Refused, type ServerClient } from "./server.ts";
 import {
   type BreakReason,
@@ -73,6 +75,10 @@ export interface Brief {
   compose?(read: Reader): Promise<{ text: string; readOnly: string[] }>;
   /** More files that are never read or written. */
   protectedFiles?: string[];
+  /** Tests that were written before the code. A change of them is put back. */
+  writtenTests?: WrittenTests[];
+  /** A review that has to say whether no new test is right. */
+  reviewsNoTest?: boolean;
   /** Nothing may be written, only a plan comes back. */
   writesNothing?: boolean;
   /** More addresses that a person has said yes to. */
@@ -138,16 +144,15 @@ export interface WorkerOptions {
   ): Promise<Brief>;
   /** Brings a ticket into main, or takes it back. Code does it, no agent. */
   merge(given: JobDelivery, dir: string, merging: Merging): Promise<Result>;
-  /** Tests the work of a ticket after its copies were joined. */
-  joined(
-    from: { jobId: string; token: string },
-    repositoryId: string,
-    commit: string,
-    dir: string,
-    signal: AbortSignal,
-  ): Promise<CheckResult | undefined>;
+  /** Tests a result on the commit that the ticket gets. */
+  prove: Prove;
   /** Reads the result from an agent that is ready. */
-  read(given: JobDelivery, run: Run, place: Place): Promise<Result>;
+  read(
+    given: JobDelivery,
+    run: Run,
+    place: Place,
+    brief: Brief,
+  ): Promise<Result>;
   tools: Tools;
   places: Places;
   log?: (text: string) => void;
@@ -194,6 +199,13 @@ interface Live {
   /** Set while main is being moved: nothing from outside ends the delivery. */
   sealed?: boolean;
   abort: AbortController;
+  /** From people, as far as the server has said. */
+  messages: JobMessage[];
+  /** How many of them the agent has got, and how many the server knows of. */
+  sent: number;
+  told: number;
+  /** Set at a checkpoint when the agent should get new messages. */
+  deliver?: boolean;
   /** Set while a person is asked for. */
   wish?: Promise<void>;
   /** What the chats before this one used. */
@@ -262,7 +274,13 @@ export async function createWorker(options: WorkerOptions) {
   let closing = false;
   const closed = new AbortController();
   let waiting = 0;
-  let wake = () => {};
+  /** Ends the wait of the loop, also one that is about to begin. */
+  let woken = false;
+  let rouse = () => {};
+  const wake = () => {
+    woken = true;
+    rouse();
+  };
 
   const sources = new Map<string, Repository>();
   const repository = async (id: string) => {
@@ -323,7 +341,16 @@ export async function createWorker(options: WorkerOptions) {
       itemBranch(stageRun.itemId),
       start?.commit,
     ]);
+    const written = state
+      .now()
+      .working[job.id]?.written?.filter((w) => w.repositoryId === source.id);
+    // They have to be here before they can be put back.
+    for (const one of written ?? [])
+      await git
+        .start(source, [one.start])
+        .then(() => git.start(source, [one.commit]));
     return git.save({
+      ...(written ? { written } : {}),
       source,
       jobId: job.id,
       delivery: job.delivery,
@@ -426,17 +453,42 @@ export async function createWorker(options: WorkerOptions) {
         brokeOff(from, "asked", result.question, usage),
       ];
     const { kind: _, ...made } = result;
+    const { stage, itemId } = given.stageRun;
+    const putBack = saved?.restored ?? [];
+    if (putBack.length)
+      made.handover = {
+        ...made.handover,
+        open: [
+          ...made.handover.open,
+          `The agent changed tests that were written before the code: ${putBack.join(", ")}. This was put back.`,
+        ],
+      };
+    const proved = saved && (stage === "tests" || stage === "build");
+    // The proof needs them. A build does not hand them in.
+    const { newTests, ...rest } = made;
+    const body = stage === "build" ? rest : made;
     return [
       {
         ...from,
         send: "hand-in",
-        body: { ...made, ...command(given), usage },
+        body: { ...body, ...command(given), usage },
         ...(saved && given.job.repositoryId
           ? {
               code: {
                 repositoryId: given.job.repositoryId,
-                itemId: given.stageRun.itemId,
+                itemId,
                 commit: saved.commit,
+                ...(proved
+                  ? {
+                      proof: {
+                        stage: stage as "tests" | "build",
+                        starts: given.job.startCommits,
+                        ...(newTests ? { newTests } : {}),
+                        ...(made.noTest ? { noTest: made.noTest } : {}),
+                        ...(putBack.length ? { putBack } : {}),
+                      },
+                    }
+                  : {}),
               },
             }
           : {}),
@@ -481,7 +533,10 @@ export async function createWorker(options: WorkerOptions) {
     const { job, token } = given;
     while (!one.ending) {
       try {
-        const kept = await server.renew(job.id, job.delivery, token);
+        const { sent } = one;
+        const kept = await server.renew(job.id, job.delivery, token, sent);
+        one.told = sent;
+        one.messages = kept.job.messages ?? one.messages;
         if (one.sealed) {
         } else if (kept.job.end)
           one.end({ why: "stopped", reason: "The work was stopped." });
@@ -520,13 +575,21 @@ export async function createWorker(options: WorkerOptions) {
     given: JobDelivery,
     run: Run,
     place: Place,
-    tool: ToolKey,
+    brief: Brief,
     one: Live,
     ended: Ended,
   ): Promise<Ending> => {
+    const { tool } = brief;
     if (ended.outcome === "done") {
       try {
-        return { result: await options.read(given, run, place) };
+        const reading = options.read(given, run, place, brief);
+        reading.catch(() => {});
+        // Asking again takes a turn, and a stop does not wait for it.
+        const result = await Promise.race([
+          reading,
+          one.ended.then(() => undefined),
+        ]);
+        return result ? { result } : (one.ending as Ending);
       } catch (error) {
         return { why: "crashed", reason: reasonOf(error) };
       }
@@ -645,12 +708,15 @@ export async function createWorker(options: WorkerOptions) {
       }
     };
 
-  /** The end of a turn, or "full" when the chat has no more room. */
+  /**
+   * The end of a turn, "full" when the chat has no more room, or "messages" when
+   * a person wrote and a checkpoint is here.
+   */
   const turn = async (
     given: JobDelivery,
     run: Run,
     one: Live,
-  ): Promise<Ended | Ending | "full"> => {
+  ): Promise<Ended | Ending | "full" | "messages"> => {
     let done: Ended | undefined;
     const finished = run.finished.then((ended) => {
       done = ended;
@@ -659,6 +725,7 @@ export async function createWorker(options: WorkerOptions) {
       const context = run.context?.();
       if (context && context.used >= chatLimit(given.job.size, context.window))
         return "full";
+      if (one.deliver) return "messages";
       await Promise.race([one.ended, finished, sleep(times.ask)]);
     }
     return one.ending ?? (done as Ended);
@@ -682,6 +749,17 @@ export async function createWorker(options: WorkerOptions) {
     one.end({ result });
   };
 
+  /** Gives the agent what a person wrote, in the same chat. */
+  const tell = (run: Run, one: Live) => {
+    const news = one.messages.slice(one.sent);
+    one.sent = one.messages.length;
+    return run.send(
+      `A person who may steer this work wrote to you:\n${news.map((m) => `- ${cover(m.text)}`).join("\n")}\nGo on with your work.`,
+    );
+  };
+  const halt = (run: Run) =>
+    Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+
   const work = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
     if (given.stageRun.stage === "release") return merge(given, dir, one);
@@ -694,6 +772,12 @@ export async function createWorker(options: WorkerOptions) {
     const brief = await Promise.race([asked, one.ended.then(() => undefined)]);
     if (!brief) return;
     place.protectedFiles.push(...(brief.protectedFiles ?? []));
+    // On the disk before the agent starts, so that a kill changes nothing.
+    const written = brief.writtenTests;
+    if (given.stageRun.stage === "build" && written?.length)
+      await change((s) => {
+        (s.working[job.id] as Working).written = written;
+      });
     waiting++;
     try {
       while (!one.ending && !places.enter(job.id, brief.tool))
@@ -742,6 +826,7 @@ export async function createWorker(options: WorkerOptions) {
         await save(given, dir).catch((error) =>
           log(`The work could not be saved yet: ${reasonOf(error)}`),
         );
+        if (one.messages.length > one.sent) one.deliver = true;
       }
     };
     let saving: Promise<void> | undefined;
@@ -769,14 +854,32 @@ export async function createWorker(options: WorkerOptions) {
       // On the disk at once: a tool that was started has cost something.
       await keepUsage(job.id, one);
       if (chat === 1) {
+        // The briefing holds what was written before.
+        one.sent = job.messages?.length ?? 0;
         one.awake = 0;
         at("agent started");
         saving = checkpoints().catch((error) => log(reasonOf(error)));
       }
-      const ended = await turn(given, run, one);
+      let ended = await turn(given, run, one);
+      // What a person wrote is read at a checkpoint, or when the turn ends,
+      // and then before the result is.
+      while (ended !== "full") {
+        const atEnd = typeof ended === "object" && "outcome" in ended;
+        if (atEnd) {
+          await one.wish;
+          if ((ended as Ended).outcome !== "done") break;
+        }
+        if (one.ending || (atEnd && one.messages.length === one.sent)) break;
+        if (ended === "messages") await halt(run);
+        else if (!atEnd) break;
+        if (one.ending) break;
+        one.deliver = false;
+        await tell(run, one);
+        ended = await turn(given, run, one);
+      }
       if (ended !== "full") {
         steps.push(...(await run.steps()));
-        if ("outcome" in ended) {
+        if (typeof ended === "object" && "outcome" in ended) {
           // A wish counts before the end of the turn that raised it.
           await one.wish;
           if (!one.ending)
@@ -785,17 +888,16 @@ export async function createWorker(options: WorkerOptions) {
                 given,
                 run,
                 { ...place, home },
-                brief.tool,
+                brief,
                 one,
                 ended,
               ),
             );
-        } else
-          await Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+        } else await halt(run);
         break;
       }
       // The chat is full. The work is saved, and a new one goes on.
-      await Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+      await halt(run);
       await save(given, dir).catch((error) =>
         log(`The work could not be saved yet: ${reasonOf(error)}`),
       );
@@ -812,7 +914,7 @@ export async function createWorker(options: WorkerOptions) {
       const written = await Promise.race([run.finished, one.ended]);
       if (!("outcome" in written)) break;
       if (written.outcome !== "done") {
-        one.end(await agentEnded(given, run, place, brief.tool, one, written));
+        one.end(await agentEnded(given, run, place, brief, one, written));
         break;
       }
       handover = text((await run.steps()).slice(before.length));
@@ -854,6 +956,9 @@ export async function createWorker(options: WorkerOptions) {
       abort: new AbortController(),
       awake: 0,
       used: [],
+      messages: job.messages ?? [],
+      sent: 0,
+      told: 0,
       end(ending) {
         if (one.ending) return;
         one.ending = ending;
@@ -882,6 +987,10 @@ export async function createWorker(options: WorkerOptions) {
       await one.run?.close().catch((error) => log(reasonOf(error)));
       at("agent closed");
       await watching;
+      if (one.sent > one.told)
+        await server
+          .renew(job.id, job.delivery, given.token, one.sent)
+          .catch((error) => log(reasonOf(error)));
       await settle(job.id, await one.ended, one.filled ?? false);
     })()
       .catch((error) => log(`A job could not be ended: ${reasonOf(error)}`))
@@ -912,87 +1021,176 @@ export async function createWorker(options: WorkerOptions) {
         ),
       ];
     // Without a card, the job would come back again and again.
-    if (next?.jobId === report.jobId && next.send === "broke-off")
+    if (next?.send === "broke-off")
       next.body.why = error.code === "wrong_step" ? "stopped" : "crashed";
     return [];
   };
 
+  type HandIn = Extract<Report, { send: "hand-in" }>;
+  const isSame = (a: Report) => (b: Report) =>
+    a.jobId === b.jobId && a.delivery === b.delivery && a.send === b.send;
+  /** Puts reports in the place of one, wherever it is in the outbox now. */
+  const swap = (report: Report, reports: Report[]) =>
+    change((s) => {
+      const place = s.outbox.findIndex(isSame(report));
+      if (place >= 0) s.outbox.splice(place, 1, ...reports);
+    });
+
+  /** The proofs that run beside the loop, each with what ends it. */
+  const proving = new Map<string, Promise<void>>();
+
   /**
-   * Runs the tests on a commit that joined two copies, while the job is kept.
-   * Nobody has run what the two made together.
+   * Renews the job while its result is tested. Returns a signal for when the
+   * server would not take it any more.
    */
-  const testJoined = async (
-    report: Report,
-    repositoryId: string,
-    commit: string,
+  const keeping = ({ jobId, delivery, token }: Report) => {
+    const abort = new AbortController();
+    let why: BreakReason | "gone" | undefined;
+    let timer: NodeJS.Timeout | undefined;
+    let over = false;
+    const end = (reason: BreakReason | "gone") => {
+      why = reason;
+      abort.abort();
+    };
+    const renew = async () => {
+      try {
+        const kept = await server.renew(jobId, delivery, token);
+        if (kept.job.end) end("stopped");
+        else if (kept.paused) end("paused");
+      } catch (error) {
+        if (
+          error instanceof Refused &&
+          (error.code === "old_delivery" || error.code === "not_found")
+        )
+          end("gone");
+        // Without the server the tests go on.
+      }
+      if (!over && !why) timer = setTimeout(renew, times.ask);
+    };
+    void renew();
+    return {
+      signal: AbortSignal.any([closed.signal, abort.signal]),
+      why: () => why,
+      stop() {
+        over = true;
+        clearTimeout(timer);
+      },
+    };
+  };
+
+  /** What follows for a hand in whose tests did not get to an end. */
+  const unproven = (
+    report: HandIn,
+    why: BreakReason | "gone" | undefined,
+    error: unknown,
+  ): Report[] | undefined => {
+    const { usage } = report.body;
+    if (why === "gone") return [];
+    if (why)
+      return [
+        brokeOff(
+          report,
+          why,
+          why === "paused" ? "The work was paused." : "The work was stopped.",
+          usage,
+        ),
+      ];
+    // Tried again later.
+    if (error instanceof Away) return undefined;
+    if (error instanceof Refused)
+      return error.code === "runner_out_of_date"
+        ? undefined
+        : refused(report, undefined, error);
+    return error instanceof NeedsPerson
+      ? blocked(report, error.message, [], usage)
+      : [brokeOff(report, "crashed", cover(reasonOf(error)), usage)];
+  };
+
+  /**
+   * Joins the work with what the ticket has, and tests it there. Until then the
+   * report stays as it is, so after a kill all of it is done again.
+   */
+  const proveAndJoin = async (
+    report: HandIn,
+    code: NonNullable<HandIn["code"]>,
   ) => {
-    const { jobId, delivery, token } = report;
-    const dir = join(options.data, "work", `joined-${jobId}`);
-    const keeping = setInterval(
-      () => void server.renew(jobId, delivery, token).catch(() => {}),
-      times.ask,
-    );
+    const { jobId, delivery } = report;
+    const dir = join(options.data, "work", `proof-${jobId}-${delivery}`);
+    const kept = keeping(report);
     try {
-      return await options.joined(
-        report,
-        repositoryId,
-        commit,
-        dir,
-        closed.signal,
+      const commit = await git.join(
+        code.repositoryId,
+        code.itemId,
+        code.commit,
+        jobId,
       );
+      at("joined");
+      const testRuns =
+        code.proof &&
+        (await options.prove(
+          report,
+          { ...code.proof, repositoryId: code.repositoryId, commit },
+          dir,
+          kept.signal,
+        ));
+      kept.signal.throwIfAborted();
+      await swap(report, [
+        {
+          ...report,
+          body: { ...report.body, commit, ...(testRuns ? { testRuns } : {}) },
+        },
+      ]);
+      at("proved");
+      wake();
+    } catch (error) {
+      if (closed.signal.aborted) return;
+      const reports = unproven(report, kept.why(), error);
+      if (!reports) return log(reasonOf(error));
+      await swap(report, reports);
+      wake();
     } finally {
-      clearInterval(keeping);
+      kept.stop();
       await rm(dir, { recursive: true, force: true });
     }
   };
 
-  /** Sends the reports in their order. False when the server is away. */
+  const startProof = (report: HandIn, code: NonNullable<HandIn["code"]>) => {
+    const key = `${report.jobId}/${report.delivery}`;
+    if (closing || proving.has(key)) return;
+    const done = proveAndJoin(report, code)
+      .catch((error) => log(`A result could not be tested: ${reasonOf(error)}`))
+      .finally(() => proving.delete(key));
+    proving.set(key, done);
+  };
+
+  /**
+   * The first report that may be sent. Reports of one job, and of one ticket in
+   * one repository, keep their order. The tests of those that need them start.
+   */
+  const next = () => {
+    const behind = new Set<string>();
+    for (const report of state.now().outbox) {
+      const code = report.send === "hand-in" ? report.code : undefined;
+      const keys = [
+        report.jobId,
+        ...(code ? [`${code.itemId}/${code.repositoryId}`] : []),
+      ];
+      if (!keys.some((key) => behind.has(key))) {
+        if (report.send !== "hand-in" || !code || report.body.commit)
+          return report;
+        startProof(report, code);
+      }
+      for (const key of keys) behind.add(key);
+    }
+    return undefined;
+  };
+
+  /** Sends the reports that are ready. False when the server is away. */
   const flush = async (): Promise<boolean> => {
     for (;;) {
-      const report = state.now().outbox[0];
+      const report = next();
       if (!report) return true;
-      const replace = (reports: Report[]) =>
-        change((s) => void s.outbox.splice(0, 1, ...reports));
       const code = report.send === "hand-in" ? report.code : undefined;
-      if (code && report.send === "hand-in" && !report.body.commit) {
-        try {
-          const commit = await git.join(
-            code.repositoryId,
-            code.itemId,
-            code.commit,
-            report.jobId,
-          );
-          at("joined");
-          const checks = [...report.body.checks];
-          const before = await git.find(
-            code.repositoryId,
-            itemBranch(code.itemId),
-          );
-          if (commit !== code.commit && commit !== before) {
-            const failed = await testJoined(report, code.repositoryId, commit);
-            if (failed) checks.push(failed);
-          }
-          await replace([
-            { ...report, body: { ...report.body, commit, checks } },
-          ]);
-        } catch (error) {
-          // The tests are run again later.
-          if (error instanceof Away || closed.signal.aborted) return false;
-          await replace(
-            error instanceof NeedsPerson
-              ? blocked(report, error.message, [], report.body.usage)
-              : [
-                  brokeOff(
-                    report,
-                    "crashed",
-                    reasonOf(error),
-                    report.body.usage,
-                  ),
-                ],
-          );
-        }
-        continue;
-      }
       try {
         const answer = await server.report(report);
         at("server answered");
@@ -1004,7 +1202,7 @@ export async function createWorker(options: WorkerOptions) {
           );
           at("ticket moved");
         }
-        await replace([]);
+        await swap(report, []);
       } catch (error) {
         if (!(error instanceof Refused)) {
           log(reasonOf(error));
@@ -1014,8 +1212,13 @@ export async function createWorker(options: WorkerOptions) {
         // An update of the app is needed. The work waits for it.
         if (error.code === "runner_out_of_date") return false;
         await change((s) => {
-          const [first, next] = s.outbox;
-          if (first) s.outbox.splice(0, 1, ...refused(first, next, error));
+          const place = s.outbox.findIndex(isSame(report));
+          const first = s.outbox[place];
+          if (!first) return;
+          const after = s.outbox
+            .slice(place + 1)
+            .find((one) => one.jobId === first.jobId);
+          s.outbox.splice(place, 1, ...refused(first, after, error));
         });
       }
     }
@@ -1044,7 +1247,8 @@ export async function createWorker(options: WorkerOptions) {
   /** Asks for the next job. True when there was one. */
   const take = async () => {
     if (waiting > 0 || Date.now() < notBefore) return false;
-    if (!(await places.free(live.size))) return false;
+    // A proof runs programs too, so it counts as a copy.
+    if (!(await places.free(live.size + proving.size))) return false;
     const { working, outbox } = state.now();
     const mine = [...Object.keys(working), ...outbox.map((r) => r.jobId)];
     const given = await server.take(options.computer, [...new Set(mine)]);
@@ -1067,6 +1271,7 @@ export async function createWorker(options: WorkerOptions) {
     let idle = times.idle;
     while (!closing) {
       let more = false;
+      woken = false;
       try {
         if (await flush()) {
           more = !closing && (await take());
@@ -1077,10 +1282,10 @@ export async function createWorker(options: WorkerOptions) {
         log(error.message);
         idle = Math.min(idle * 2, times.longestIdle);
       }
-      if (more || closing) continue;
+      if (more || closing || woken) continue;
       await new Promise<void>((done) => {
         const timer = setTimeout(done, idle);
-        wake = () => {
+        rouse = () => {
           clearTimeout(timer);
           done();
         };
@@ -1106,6 +1311,7 @@ export async function createWorker(options: WorkerOptions) {
         if (!one.sealed)
           one.end({ why: "paused", reason: "The app was closed." });
       await Promise.all([...live.values()].map((one) => one.over));
+      await Promise.all(proving.values());
       clearInterval(ticking);
       await flush().catch(() => false);
     },
