@@ -43,9 +43,14 @@ function shared(plan: CommandPlan): string[] {
     "(version 1)",
     "(deny default)",
     '(import "system.sb")',
-    "(allow process-fork process-info*)",
+    "(allow process-fork)",
+    // Arguments and settings of other programs can hold secrets. It takes both
+    // rules, here and below, and a session of its own for every space.
+    "(deny process-info*)",
+    "(allow process-info* (target same-sandbox))",
     "(allow signal (target same-sandbox))",
     "(allow sysctl-read)",
+    '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
     "(allow pseudo-tty)",
     '(allow file-ioctl (regex #"^/dev/(tty|pty)"))',
     `(allow file-read* (literal "/") ${system.map(subpath).join(" ")} (literal "/private/var/db/xcode_select_link"))`,

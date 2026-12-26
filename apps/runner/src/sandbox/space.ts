@@ -49,6 +49,12 @@ export interface Space {
 export const nativeFolder = () =>
   process.env.ASMODEUS_NATIVE ?? join(here, "../../dist/native");
 
+/** Starts a space on a Mac, always in a session of its own. */
+export const inSession = (args: string[]) => ({
+  command: join(nativeFolder(), "session"),
+  args: ["/usr/bin/sandbox-exec", ...args],
+});
+
 /** The program that joins ports inside a space on Linux. */
 export const insideScript = () =>
   join(here, `inside${extname(import.meta.url)}`);
@@ -235,8 +241,7 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
           outerProfile(plan, bridge ? [bridge] : [], plugin),
         );
         return {
-          command: "/usr/bin/sandbox-exec",
-          args: ["-f", profile, program, ...args],
+          ...inSession(["-f", profile, program, ...args]),
           env: all,
         };
       }

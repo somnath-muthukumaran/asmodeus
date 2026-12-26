@@ -1,4 +1,4 @@
-// Builds the two small programs that the closed space needs on a Mac.
+// Builds the small programs that the closed space needs on a Mac.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 if (process.platform === "darwin") {
   const at = (path) => fileURLToPath(new URL(path, import.meta.url));
   mkdirSync(at("dist/native"), { recursive: true });
-  for (const name of ["enter", "left"])
+  for (const name of ["enter", "left", "session", "peek"])
     execFileSync("clang", [
       "-Wall",
       "-Wextra",

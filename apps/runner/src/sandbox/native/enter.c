@@ -10,6 +10,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "session.h"
+
 #define NAMES 64
 
 int main(int count, char **given) {
@@ -29,6 +31,10 @@ int main(int count, char **given) {
   snprintf(names, sizeof names, "%s/inner.env", run);
   if (access(profile, R_OK) != 0) {
     fprintf(stderr, "The closed space is missing. Nothing was started.\n");
+    return 126;
+  }
+  if (!own_session()) {
+    fprintf(stderr, "The closed space got no session of its own. Nothing was started.\n");
     return 126;
   }
   char *env[NAMES + 1] = {0};

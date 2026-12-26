@@ -16,6 +16,7 @@ import {
   commandEnvironment,
   developerFolder,
   endAll,
+  inSession,
   insideScript,
   pass,
   programsIn,
@@ -121,8 +122,7 @@ export async function createProgramSpace(options: {
         innerProfile({ ...plan, commandProxy: port }, reaches),
       );
       return {
-        command: "/usr/bin/sandbox-exec",
-        args: ["-f", profile, ...shell],
+        ...inSession(["-f", profile, ...shell]),
         env: full,
       };
     }
