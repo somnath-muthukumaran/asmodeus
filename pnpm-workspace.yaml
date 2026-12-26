@@ -42,3 +42,10 @@ allowBuilds:
   esbuild: false
   msgpackr-extract: false
   node-pty: false
+
+# Repaired versions of packages that come with Paseo. They can go when Paseo asks for them itself.
+overrides:
+  cross-spawn@7: ^7.1.1
+  i18next@26: ^26.3.4
+  qs@6: ^6.16.1
+  semver@7: ^7.8.6
