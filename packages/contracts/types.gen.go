@@ -3116,6 +3116,9 @@ type HandInCommand struct {
 	Handover Handover   `json:"handover"`
 	JobId    string     `json:"jobId"`
 
+	// LooksTheSame Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any
+	LooksTheSame *string `json:"looksTheSame,omitempty"`
+
 	// NewTests Only for the job that writes the tests
 	NewTests *[]NewTest `json:"newTests,omitempty"`
 

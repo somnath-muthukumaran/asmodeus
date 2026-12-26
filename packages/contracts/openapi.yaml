@@ -3323,6 +3323,12 @@ components:
         noTestConfirmed:
           type: boolean
           description: Only for a review of work without a new test
+        looksTheSame:
+          type: string
+          minLength: 1
+          description: >-
+            Only for a build where nothing can be seen, such as a clean-up or more
+            speed. What changed, with the numbers before and after if there are any
         contested:
           type: array
           items: { "$ref": "#/components/schemas/Contested" }

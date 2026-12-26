@@ -2218,6 +2218,8 @@ export interface components {
       noTest?: string;
       /** @description Only for a review of work without a new test */
       noTestConfirmed?: boolean;
+      /** @description Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any */
+      looksTheSame?: string;
       /** @description Only for a build. What came back from a review and is wrong, as the builder sees it */
       contested?: components["schemas"]["Contested"][];
     };
