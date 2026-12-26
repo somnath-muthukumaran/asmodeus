@@ -937,6 +937,137 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/jobs/{id}/material":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: getJobMaterial
+      summary: Everything the runner makes the briefing of a job from
+      description: Changes nothing. The runner says which coding tools can work
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/ToolsHere" } },
+          }
+      responses:
+        "200":
+          description: The material
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/JobMaterial" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/briefings":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: listBriefings
+      summary: What the agent was told in each delivery of a job
+      responses:
+        "200":
+          description: The briefings
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Briefing" },
+                }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: keepBriefing
+      summary: Keeps the briefing of a delivery before the agent starts
+      description: The same delivery sent twice keeps the first one
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/NewBriefing" } },
+          }
+      responses:
+        "200":
+          description: The briefing that is kept
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Briefing" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/costs":
+    get:
+      operationId: getCosts
+      summary: Adds up what work has cost, also work that was stopped
+      parameters:
+        - name: appId
+          in: query
+          schema: { type: string }
+        - name: ideaId
+          in: query
+          schema: { type: string }
+        - name: ticketId
+          in: query
+          schema: { type: string }
+        - name: releaseId
+          in: query
+          schema: { type: string }
+        - name: jobId
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+          description: Not included
+        - name: by
+          in: query
+          schema: { "$ref": "#/components/schemas/CostGroupBy" }
+      responses:
+        "200":
+          description: The sum, and one for each group
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Costs" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/costs/estimate":
+    get:
+      operationId: getCostEstimate
+      summary: What an idea or a ticket will probably still cost
+      parameters:
+        - { "$ref": "#/components/parameters/itemKind" }
+        - { "$ref": "#/components/parameters/itemId" }
+      responses:
+        "200":
+          description: The range, and what is left of the limits
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CostEstimate" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, description: The session of a person }
@@ -1329,6 +1460,7 @@ components:
             storage: { type: string, enum: [local, team_server] }
             logTime: { type: string, description: How long run logs are kept }
             docsPlace: { type: string, description: Where documents are kept }
+            limits: { "$ref": "#/components/schemas/Limits" }
           required:
             - name
             - shortName
@@ -1388,16 +1520,8 @@ components:
               additionalProperties: { "$ref": "#/components/schemas/RoleRule" }
               description: >-
                 Rules that differ for this app, by the kind of decision
-            limits:
-              {
-                type: object,
-                additionalProperties: true,
-                description: Limits of this app,
-              }
-            toolRules:
-              type: object
-              additionalProperties: true
-              description: Tool rules of this app
+            limits: { "$ref": "#/components/schemas/Limits" }
+            toolRules: { "$ref": "#/components/schemas/ToolRules" }
           required: [name, key, strategy, peopleIds, archived]
     RoleRule:
       type: object
@@ -1575,6 +1699,15 @@ components:
             goal: { type: string }
             tries: { "$ref": "#/components/schemas/TriesChoice" }
             until: { "$ref": "#/components/schemas/IdeaUntil" }
+            range:
+              allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+              description: Left out for people who may not see costs
+            limit:
+              type: number
+              format: double
+              description: >-
+                The money that a person accepted for the whole idea. Left out for
+                people who may not see costs
             path:
               allOf: [{ "$ref": "#/components/schemas/IdeaPath" }]
               description: Left out means idea
@@ -2260,19 +2393,320 @@ components:
         coveredByPlan:
           type: boolean
           description: A plan pays for it. The amount is then the list price
+        windows:
+          type: array
+          items: { "$ref": "#/components/schemas/PlanWindow" }
+          description: How much of the plan is used, in the periods of the tool
       required: [provider, model, size, input, output, howKnown, coveredByPlan]
+    PlanWindow:
+      type: object
+      properties:
+        name: { type: string, description: The period as the tool names it }
+        used: { type: number, format: double, minimum: 0, maximum: 1 }
+        resetsAt: { type: string, format: date-time }
+      required: [name, used]
     CostLine:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
         - { "$ref": "#/components/schemas/Usage" }
         - type: object
+          description: What one model used in one delivery of a job
           properties:
-            runId: { type: string }
+            jobId: { type: string }
+            delivery: { type: integer, minimum: 1 }
+            stage: { "$ref": "#/components/schemas/StageKey" }
             appId: { type: string }
+            ideaId: { type: string }
             ticketId: { type: string }
             personId: { type: string }
             time: { type: string, format: date-time }
-          required: [runId, appId, personId, time]
+            countsAs:
+              type: number
+              format: double
+              minimum: 0
+              description: >-
+                What limits count. It is the amount, or a careful estimate when
+                the amount is not known. Left out for people who may not see
+                costs
+            stopped:
+              type: boolean
+              description: The delivery ended without a result
+          required: [jobId, delivery, stage, appId, personId, time, stopped]
+    CostGroupBy:
+      type: string
+      enum: [ticket, idea, app, job, stage, model, day, month]
+    CostSum:
+      type: object
+      properties:
+        usd:
+          type: number
+          format: double
+          description: List prices of what is known. It is not an invoice
+        countsAs: { type: number, format: double }
+        lines: { type: integer }
+        notKnown:
+          type: integer
+          description: Lines without an amount. The sum is then not complete
+        coveredByPlan:
+          type: number
+          format: double
+          description: The part of the amount that a plan pays for
+        input: { type: integer, format: int64 }
+        cacheWrite: { type: integer, format: int64 }
+        cacheRead: { type: integer, format: int64 }
+        output: { type: integer, format: int64 }
+      required:
+        - usd
+        - countsAs
+        - lines
+        - notKnown
+        - coveredByPlan
+        - input
+        - cacheWrite
+        - cacheRead
+        - output
+    CostGroup:
+      type: object
+      properties:
+        key:
+          type: string
+          description: >-
+            An id, a stage, a model, or a day or month in the time zone of the
+            organisation. Empty for work without one
+        sum: { "$ref": "#/components/schemas/CostSum" }
+      required: [key, sum]
+    Costs:
+      type: object
+      properties:
+        sum: { "$ref": "#/components/schemas/CostSum" }
+        groups:
+          type: array
+          items: { "$ref": "#/components/schemas/CostGroup" }
+      required: [sum, groups]
+    CostEstimate:
+      type: object
+      properties:
+        range: { "$ref": "#/components/schemas/PriceRange" }
+        from:
+          type: string
+          enum: [app, comparison]
+          description: >-
+            Earlier work of this app, or the measured runs that come with the app
+        spent: { type: number, format: double, description: What limits count }
+        reserved:
+          type: number
+          format: double
+          description: >-
+            Set aside for work that runs, and for the checks of tickets that were
+            started
+        left:
+          type: number
+          format: double
+          description: The smallest rest of all limits. Left out without a limit
+        reached: { "$ref": "#/components/schemas/LimitKind" }
+      required: [range, from, spent, reserved]
+    LimitKind:
+      type: string
+      enum: [ticket, idea, app_month, organisation_month]
+    Limits:
+      type: object
+      description: Left out means the default, or no limit where there is none
+      properties:
+        ticketUSD: { type: number, format: double, minimum: 0 }
+        ideaUSD: { type: number, format: double, minimum: 0 }
+        monthUSD: { type: number, format: double, minimum: 0 }
+        alertAt:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Share of the month that warns. Left out, it is 0.8
+        copiesAtOnce:
+          type: integer
+          minimum: 1
+          description: For one app
+        agentsPerPerson: { type: integer, minimum: 1 }
+      additionalProperties: false
+    ToolRules:
+      type: object
+      description: What agents may reach. Never wins over ask, ask over run
+      properties:
+        internet: { type: string, enum: [none, registry, any] }
+        protectedFiles: { type: array, items: { type: string } }
+        commands:
+          type: object
+          properties:
+            run: { type: array, items: { type: string } }
+            ask: { type: array, items: { type: string } }
+            never: { type: array, items: { type: string } }
+          required: [run, ask, never]
+      required: [internet, protectedFiles, commands]
+      additionalProperties: false
+    AgentMode:
+      type: string
+      enum: [ask_first, plan_only, auto]
+      description: Auto never skips a decision that needs a person
+    AccessWish:
+      type: object
+      description: Something an agent may not do without a yes
+      properties:
+        kind: { type: string, enum: [command, address, package, file] }
+        what:
+          type: string
+          minLength: 1
+          description: The command, host, package with its version, or file
+        licence: { type: string, description: Of a package }
+      required: [kind, what]
+      additionalProperties: false
+    AnsweredWish:
+      type: object
+      properties:
+        wish: { "$ref": "#/components/schemas/AccessWish" }
+        allowed: { type: boolean }
+      required: [wish, allowed]
+    AnsweredQuestion:
+      type: object
+      properties:
+        question: { type: string }
+        answer: { type: string }
+      required: [question, answer]
+    KnowledgeExtract:
+      type: object
+      properties:
+        title: { type: string }
+        source: { type: string }
+        text: { type: string }
+      required: [title, source, text]
+    OutsideText:
+      type: object
+      description: >-
+        Text from outside the organisation. An agent that writes never gets it,
+        only the note of a reader
+      properties:
+        source: { type: string }
+        text: { type: string }
+      required: [source, text]
+    ToolHere:
+      type: object
+      description: A coding tool on the computer of the runner
+      properties:
+        tool: { type: string }
+        ready:
+          type: boolean
+          description: Installed, signed in, and its closed space passed
+        usedUp:
+          type: boolean
+          description: Its plan takes no more work at the moment
+      required: [tool, ready, usedUp]
+      additionalProperties: false
+    ToolsHere:
+      type: object
+      properties:
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolHere" }
+          description: In the order of the person
+      required: [tools]
+      additionalProperties: false
+    JobMaterial:
+      type: object
+      properties:
+        agent: { type: string }
+        tool: { type: string }
+        model: { type: string }
+        effort: { "$ref": "#/components/schemas/Effort" }
+        coveredByPlan: { type: boolean }
+        waits:
+          type: string
+          description: Why no tool can do the job now. The job is then not started
+        instructions:
+          type: string
+          description: >-
+            For the coding tool only. It is never shown, logged or kept
+        mode: { "$ref": "#/components/schemas/AgentMode" }
+        toolRules: { "$ref": "#/components/schemas/ToolRules" }
+        idea: { "$ref": "#/components/schemas/Idea" }
+        ticket: { "$ref": "#/components/schemas/Ticket" }
+        task: { "$ref": "#/components/schemas/Task" }
+        checks:
+          type: array
+          items: { "$ref": "#/components/schemas/Check" }
+        documents:
+          type: array
+          items: { "$ref": "#/components/schemas/Document" }
+          description: What the job reads, with the text
+        stagesOff:
+          type: array
+          items: { "$ref": "#/components/schemas/StageKey" }
+          description: Stages before this one that the strategy turned off
+        agreements:
+          type: array
+          items: { "$ref": "#/components/schemas/Agreement" }
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/Repository" }
+          description: All of the app. Job.repositoryId says which may be changed
+        answers:
+          type: array
+          items: { "$ref": "#/components/schemas/AnsweredQuestion" }
+        wishes:
+          type: array
+          items: { "$ref": "#/components/schemas/AnsweredWish" }
+        knowledge:
+          type: array
+          items: { "$ref": "#/components/schemas/KnowledgeExtract" }
+        outside:
+          type: array
+          items: { "$ref": "#/components/schemas/OutsideText" }
+      required:
+        - agent
+        - tool
+        - model
+        - effort
+        - coveredByPlan
+        - instructions
+        - mode
+        - toolRules
+        - checks
+        - documents
+        - stagesOff
+        - agreements
+        - repositories
+        - answers
+        - wishes
+        - knowledge
+        - outside
+    BriefingEntry:
+      type: object
+      properties:
+        key: { type: string }
+        title: { type: string }
+        source: { type: string, description: Where it comes from }
+        text: { type: string }
+        tokens: { type: integer, minimum: 0, description: About }
+        shortened:
+          type: boolean
+          description: It was longer than its limit
+      required: [key, title, source, text, tokens, shortened]
+    NewBriefing:
+      type: object
+      properties:
+        delivery: { type: integer, minimum: 1 }
+        entries:
+          type: array
+          items: { "$ref": "#/components/schemas/BriefingEntry" }
+      required: [delivery, entries]
+      additionalProperties: false
+    Briefing:
+      type: object
+      properties:
+        jobId: { type: string }
+        delivery: { type: integer, minimum: 1 }
+        time: { type: string, format: date-time }
+        entries:
+          type: array
+          items: { "$ref": "#/components/schemas/BriefingEntry" }
+      required: [jobId, delivery, time, entries]
     RuleVersions:
       type: object
       description: The versions of the texts and rules a run works with
@@ -2676,6 +3110,10 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Finding" }
           description: Only for a review or a second reader
+        notFound:
+          type: array
+          items: { type: string }
+          description: What the agent looked for and did not find
         screensChange:
           type: boolean
           description: Only for requirements
@@ -2706,6 +3144,9 @@ components:
           type: string
           minLength: 1
           description: Why the agent cannot go on without an answer
+        access:
+          allOf: [{ "$ref": "#/components/schemas/AccessWish" }]
+          description: Set when the agent asks for a permission
       required: [commandId, jobId, delivery, question, reason]
       additionalProperties: false
     BlockedCommand:

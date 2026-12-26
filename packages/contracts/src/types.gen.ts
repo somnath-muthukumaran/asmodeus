@@ -674,6 +674,85 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/jobs/{id}/material": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Everything the runner makes the briefing of a job from
+     * @description Changes nothing. The runner says which coding tools can work
+     */
+    post: operations["getJobMaterial"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/{id}/briefings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** What the agent was told in each delivery of a job */
+    get: operations["listBriefings"];
+    put?: never;
+    /**
+     * Keeps the briefing of a delivery before the agent starts
+     * @description The same delivery sent twice keeps the first one
+     */
+    post: operations["keepBriefing"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/costs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Adds up what work has cost, also work that was stopped */
+    get: operations["getCosts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/costs/estimate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What an idea or a ticket will probably still cost */
+    get: operations["getCostEstimate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1009,6 +1088,7 @@ export interface components {
       logTime: string;
       /** @description Where documents are kept */
       docsPlace: string;
+      limits?: components["schemas"]["Limits"];
     };
     Person: components["schemas"]["Stored"] & {
       name: string;
@@ -1040,14 +1120,8 @@ export interface components {
       decisionRules?: {
         [key: string]: components["schemas"]["RoleRule"];
       };
-      /** @description Limits of this app */
-      limits?: {
-        [key: string]: unknown;
-      };
-      /** @description Tool rules of this app */
-      toolRules?: {
-        [key: string]: unknown;
-      };
+      limits?: components["schemas"]["Limits"];
+      toolRules?: components["schemas"]["ToolRules"];
     };
     /** @description Who takes a kind of decision */
     RoleRule: {
@@ -1155,6 +1229,13 @@ export interface components {
       goal?: string;
       tries?: components["schemas"]["TriesChoice"];
       until?: components["schemas"]["IdeaUntil"];
+      /** @description Left out for people who may not see costs */
+      range?: components["schemas"]["PriceRange"];
+      /**
+       * Format: double
+       * @description The money that a person accepted for the whole idea. Left out for people who may not see costs
+       */
+      limit?: number;
       /** @description Left out means idea */
       path?: components["schemas"]["IdeaPath"];
       /** @description A screen is new or redrawn. Without it there is no screen map, no screens and no gate Look. Left out until it is known */
@@ -1538,16 +1619,228 @@ export interface components {
       howKnown: components["schemas"]["HowKnown"];
       /** @description A plan pays for it. The amount is then the list price */
       coveredByPlan: boolean;
+      /** @description How much of the plan is used, in the periods of the tool */
+      windows?: components["schemas"]["PlanWindow"][];
+    };
+    PlanWindow: {
+      /** @description The period as the tool names it */
+      name: string;
+      /** Format: double */
+      used: number;
+      /** Format: date-time */
+      resetsAt?: string;
     };
     CostLine: components["schemas"]["Stored"] &
       components["schemas"]["Usage"] & {
-        runId: string;
+        jobId: string;
+        delivery: number;
+        stage: components["schemas"]["StageKey"];
         appId: string;
+        ideaId?: string;
         ticketId?: string;
         personId: string;
         /** Format: date-time */
         time: string;
+        /**
+         * Format: double
+         * @description What limits count. It is the amount, or a careful estimate when the amount is not known. Left out for people who may not see costs
+         */
+        countsAs?: number;
+        /** @description The delivery ended without a result */
+        stopped: boolean;
       };
+    /** @enum {string} */
+    CostGroupBy:
+      | "ticket"
+      | "idea"
+      | "app"
+      | "job"
+      | "stage"
+      | "model"
+      | "day"
+      | "month";
+    CostSum: {
+      /**
+       * Format: double
+       * @description List prices of what is known. It is not an invoice
+       */
+      usd: number;
+      /** Format: double */
+      countsAs: number;
+      lines: number;
+      /** @description Lines without an amount. The sum is then not complete */
+      notKnown: number;
+      /**
+       * Format: double
+       * @description The part of the amount that a plan pays for
+       */
+      coveredByPlan: number;
+      /** Format: int64 */
+      input: number;
+      /** Format: int64 */
+      cacheWrite: number;
+      /** Format: int64 */
+      cacheRead: number;
+      /** Format: int64 */
+      output: number;
+    };
+    CostGroup: {
+      /** @description An id, a stage, a model, or a day or month in the time zone of the organisation. Empty for work without one */
+      key: string;
+      sum: components["schemas"]["CostSum"];
+    };
+    Costs: {
+      sum: components["schemas"]["CostSum"];
+      groups: components["schemas"]["CostGroup"][];
+    };
+    CostEstimate: {
+      range: components["schemas"]["PriceRange"];
+      /**
+       * @description Earlier work of this app, or the measured runs that come with the app
+       * @enum {string}
+       */
+      from: "app" | "comparison";
+      /**
+       * Format: double
+       * @description What limits count
+       */
+      spent: number;
+      /**
+       * Format: double
+       * @description Set aside for work that runs, and for the checks of tickets that were started
+       */
+      reserved: number;
+      /**
+       * Format: double
+       * @description The smallest rest of all limits. Left out without a limit
+       */
+      left?: number;
+      reached?: components["schemas"]["LimitKind"];
+    };
+    /** @enum {string} */
+    LimitKind: "ticket" | "idea" | "app_month" | "organisation_month";
+    /** @description Left out means the default, or no limit where there is none */
+    Limits: {
+      /** Format: double */
+      ticketUSD?: number;
+      /** Format: double */
+      ideaUSD?: number;
+      /** Format: double */
+      monthUSD?: number;
+      /**
+       * Format: double
+       * @description Share of the month that warns. Left out, it is 0.8
+       */
+      alertAt?: number;
+      /** @description For one app */
+      copiesAtOnce?: number;
+      agentsPerPerson?: number;
+    };
+    /** @description What agents may reach. Never wins over ask, ask over run */
+    ToolRules: {
+      /** @enum {string} */
+      internet: "none" | "registry" | "any";
+      protectedFiles: string[];
+      commands: {
+        run: string[];
+        ask: string[];
+        never: string[];
+      };
+    };
+    /**
+     * @description Auto never skips a decision that needs a person
+     * @enum {string}
+     */
+    AgentMode: "ask_first" | "plan_only" | "auto";
+    /** @description Something an agent may not do without a yes */
+    AccessWish: {
+      /** @enum {string} */
+      kind: "command" | "address" | "package" | "file";
+      /** @description The command, host, package with its version, or file */
+      what: string;
+      /** @description Of a package */
+      licence?: string;
+    };
+    AnsweredWish: {
+      wish: components["schemas"]["AccessWish"];
+      allowed: boolean;
+    };
+    AnsweredQuestion: {
+      question: string;
+      answer: string;
+    };
+    KnowledgeExtract: {
+      title: string;
+      source: string;
+      text: string;
+    };
+    /** @description Text from outside the organisation. An agent that writes never gets it, only the note of a reader */
+    OutsideText: {
+      source: string;
+      text: string;
+    };
+    /** @description A coding tool on the computer of the runner */
+    ToolHere: {
+      tool: string;
+      /** @description Installed, signed in, and its closed space passed */
+      ready: boolean;
+      /** @description Its plan takes no more work at the moment */
+      usedUp: boolean;
+    };
+    ToolsHere: {
+      /** @description In the order of the person */
+      tools: components["schemas"]["ToolHere"][];
+    };
+    JobMaterial: {
+      agent: string;
+      tool: string;
+      model: string;
+      effort: components["schemas"]["Effort"];
+      coveredByPlan: boolean;
+      /** @description Why no tool can do the job now. The job is then not started */
+      waits?: string;
+      /** @description For the coding tool only. It is never shown, logged or kept */
+      instructions: string;
+      mode: components["schemas"]["AgentMode"];
+      toolRules: components["schemas"]["ToolRules"];
+      idea?: components["schemas"]["Idea"];
+      ticket?: components["schemas"]["Ticket"];
+      task?: components["schemas"]["Task"];
+      checks: components["schemas"]["Check"][];
+      /** @description What the job reads, with the text */
+      documents: components["schemas"]["Document"][];
+      /** @description Stages before this one that the strategy turned off */
+      stagesOff: components["schemas"]["StageKey"][];
+      agreements: components["schemas"]["Agreement"][];
+      /** @description All of the app. Job.repositoryId says which may be changed */
+      repositories: components["schemas"]["Repository"][];
+      answers: components["schemas"]["AnsweredQuestion"][];
+      wishes: components["schemas"]["AnsweredWish"][];
+      knowledge: components["schemas"]["KnowledgeExtract"][];
+      outside: components["schemas"]["OutsideText"][];
+    };
+    BriefingEntry: {
+      key: string;
+      title: string;
+      /** @description Where it comes from */
+      source: string;
+      text: string;
+      /** @description About */
+      tokens: number;
+      /** @description It was longer than its limit */
+      shortened: boolean;
+    };
+    NewBriefing: {
+      delivery: number;
+      entries: components["schemas"]["BriefingEntry"][];
+    };
+    Briefing: {
+      jobId: string;
+      delivery: number;
+      /** Format: date-time */
+      time: string;
+      entries: components["schemas"]["BriefingEntry"][];
+    };
     /** @description The versions of the texts and rules a run works with */
     RuleVersions: {
       /** @description Base instructions */
@@ -1798,6 +2091,8 @@ export interface components {
       tasks?: components["schemas"]["HandedTask"][];
       /** @description Only for a review or a second reader */
       findings?: components["schemas"]["Finding"][];
+      /** @description What the agent looked for and did not find */
+      notFound?: string[];
       /** @description Only for requirements */
       screensChange?: boolean;
       /** @description Seen in the files that were touched */
@@ -1810,6 +2105,8 @@ export interface components {
       question: string;
       /** @description Why the agent cannot go on without an answer */
       reason: string;
+      /** @description Set when the agent asks for a permission */
+      access?: components["schemas"]["AccessWish"];
     };
     BlockedCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -3502,6 +3799,154 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StageRun"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getJobMaterial: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ToolsHere"];
+      };
+    };
+    responses: {
+      /** @description The material */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobMaterial"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  listBriefings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The briefings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Briefing"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  keepBriefing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewBriefing"];
+      };
+    };
+    responses: {
+      /** @description The briefing that is kept */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Briefing"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getCosts: {
+    parameters: {
+      query?: {
+        appId?: string;
+        ideaId?: string;
+        ticketId?: string;
+        releaseId?: string;
+        jobId?: string;
+        from?: string;
+        /** @description Not included */
+        to?: string;
+        by?: components["schemas"]["CostGroupBy"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The sum, and one for each group */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Costs"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getCostEstimate: {
+    parameters: {
+      query: {
+        itemKind: components["parameters"]["itemKind"];
+        itemId: components["parameters"]["itemId"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The range, and what is left of the limits */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CostEstimate"];
         };
       };
       400: components["responses"]["Invalid"];

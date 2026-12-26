@@ -7,6 +7,30 @@ import (
 	"time"
 )
 
+// Defines values for AccessWishKind.
+const (
+	AccessWishKindAddress AccessWishKind = "address"
+	AccessWishKindCommand AccessWishKind = "command"
+	AccessWishKindFile    AccessWishKind = "file"
+	AccessWishKindPackage AccessWishKind = "package"
+)
+
+// Valid indicates whether the value is a known member of the AccessWishKind enum.
+func (e AccessWishKind) Valid() bool {
+	switch e {
+	case AccessWishKindAddress:
+		return true
+	case AccessWishKindCommand:
+		return true
+	case AccessWishKindFile:
+		return true
+	case AccessWishKindPackage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActorKind.
 const (
 	ActorKindAgent  ActorKind = "agent"
@@ -52,6 +76,27 @@ func (e AgentKey) Valid() bool {
 	case AgentKeyShaper:
 		return true
 	case AgentKeyTester:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentMode.
+const (
+	AgentModeAskFirst AgentMode = "ask_first"
+	AgentModeAuto     AgentMode = "auto"
+	AgentModePlanOnly AgentMode = "plan_only"
+)
+
+// Valid indicates whether the value is a known member of the AgentMode enum.
+func (e AgentMode) Valid() bool {
+	switch e {
+	case AgentModeAskFirst:
+		return true
+	case AgentModeAuto:
+		return true
+	case AgentModePlanOnly:
 		return true
 	default:
 		return false
@@ -292,6 +337,60 @@ func (e CommandName) Valid() bool {
 	case CommandNameStartNow:
 		return true
 	case CommandNameTakeBack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostEstimateFrom.
+const (
+	CostEstimateFromApp        CostEstimateFrom = "app"
+	CostEstimateFromComparison CostEstimateFrom = "comparison"
+)
+
+// Valid indicates whether the value is a known member of the CostEstimateFrom enum.
+func (e CostEstimateFrom) Valid() bool {
+	switch e {
+	case CostEstimateFromApp:
+		return true
+	case CostEstimateFromComparison:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostGroupBy.
+const (
+	CostGroupByApp    CostGroupBy = "app"
+	CostGroupByDay    CostGroupBy = "day"
+	CostGroupByIdea   CostGroupBy = "idea"
+	CostGroupByJob    CostGroupBy = "job"
+	CostGroupByModel  CostGroupBy = "model"
+	CostGroupByMonth  CostGroupBy = "month"
+	CostGroupByStage  CostGroupBy = "stage"
+	CostGroupByTicket CostGroupBy = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the CostGroupBy enum.
+func (e CostGroupBy) Valid() bool {
+	switch e {
+	case CostGroupByApp:
+		return true
+	case CostGroupByDay:
+		return true
+	case CostGroupByIdea:
+		return true
+	case CostGroupByJob:
+		return true
+	case CostGroupByModel:
+		return true
+	case CostGroupByMonth:
+		return true
+	case CostGroupByStage:
+		return true
+	case CostGroupByTicket:
 		return true
 	default:
 		return false
@@ -1048,6 +1147,30 @@ func (e Level) Valid() bool {
 	case LevelOn:
 		return true
 	case LevelView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LimitKind.
+const (
+	LimitKindAppMonth          LimitKind = "app_month"
+	LimitKindIdea              LimitKind = "idea"
+	LimitKindOrganisationMonth LimitKind = "organisation_month"
+	LimitKindTicket            LimitKind = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the LimitKind enum.
+func (e LimitKind) Valid() bool {
+	switch e {
+	case LimitKindAppMonth:
+		return true
+	case LimitKindIdea:
+		return true
+	case LimitKindOrganisationMonth:
+		return true
+	case LimitKindTicket:
 		return true
 	default:
 		return false
@@ -1972,6 +2095,27 @@ func (e ToolDefaultKind) Valid() bool {
 	}
 }
 
+// Defines values for ToolRulesInternet.
+const (
+	ToolRulesInternetAny      ToolRulesInternet = "any"
+	ToolRulesInternetNone     ToolRulesInternet = "none"
+	ToolRulesInternetRegistry ToolRulesInternet = "registry"
+)
+
+// Valid indicates whether the value is a known member of the ToolRulesInternet enum.
+func (e ToolRulesInternet) Valid() bool {
+	switch e {
+	case ToolRulesInternetAny:
+		return true
+	case ToolRulesInternetNone:
+		return true
+	case ToolRulesInternetRegistry:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TriesChoice.
 const (
 	TriesChoiceEvery        TriesChoice = "every"
@@ -2055,6 +2199,20 @@ type AccessFeature struct {
 	Needs     *Feature    `json:"needs,omitempty"`
 }
 
+// AccessWish Something an agent may not do without a yes
+type AccessWish struct {
+	Kind AccessWishKind `json:"kind"`
+
+	// Licence Of a package
+	Licence *string `json:"licence,omitempty"`
+
+	// What The command, host, package with its version, or file
+	What string `json:"what"`
+}
+
+// AccessWishKind defines model for AccessWish.Kind.
+type AccessWishKind string
+
 // ActivityEntry defines model for ActivityEntry.
 type ActivityEntry struct {
 	Action    string     `json:"action"`
@@ -2133,6 +2291,9 @@ type AgentDefaults struct {
 // AgentKey defines model for AgentKey.
 type AgentKey string
 
+// AgentMode Auto never skips a decision that needs a person
+type AgentMode string
+
 // AgentPermissions defines model for AgentPermissions.
 type AgentPermissions struct {
 	Net     *PermissionAnswer `json:"net,omitempty"`
@@ -2170,6 +2331,20 @@ type Agreement struct {
 // AgreementKind defines model for AgreementKind.
 type AgreementKind string
 
+// AnsweredQuestion defines model for AnsweredQuestion.
+type AnsweredQuestion struct {
+	Answer   string `json:"answer"`
+	Question string `json:"question"`
+}
+
+// AnsweredWish defines model for AnsweredWish.
+type AnsweredWish struct {
+	Allowed bool `json:"allowed"`
+
+	// Wish Something an agent may not do without a yes
+	Wish AccessWish `json:"wish"`
+}
+
 // App defines model for App.
 type App struct {
 	Archived  bool      `json:"archived"`
@@ -2187,11 +2362,11 @@ type App struct {
 	// Example: PAY
 	Key AppKey `json:"key"`
 
-	// Limits Limits of this app
-	Limits    *map[string]any `json:"limits,omitempty"`
-	Models    *ModelChoices   `json:"models,omitempty"`
-	Name      string          `json:"name"`
-	PeopleIds []string        `json:"peopleIds"`
+	// Limits Left out means the default, or no limit where there is none
+	Limits    *Limits       `json:"limits,omitempty"`
+	Models    *ModelChoices `json:"models,omitempty"`
+	Name      string        `json:"name"`
+	PeopleIds []string      `json:"peopleIds"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int        `json:"revision"`
@@ -2200,9 +2375,9 @@ type App struct {
 	// Strategy Key of the strategy
 	Strategy string `json:"strategy"`
 
-	// ToolRules Tool rules of this app
-	ToolRules *map[string]any `json:"toolRules,omitempty"`
-	UpdatedAt time.Time       `json:"updatedAt"`
+	// ToolRules What agents may reach. Never wins over ask, ask over run
+	ToolRules *ToolRules `json:"toolRules,omitempty"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 }
 
 // AppKey IDEA is reserved, so that ticket and idea numbers never match
@@ -2212,6 +2387,9 @@ type AppKey = string
 
 // AskCommand defines model for AskCommand.
 type AskCommand struct {
+	// Access Set when the agent asks for a permission
+	Access *AccessWish `json:"access,omitempty"`
+
 	// CommandId A UUID that the sender makes up, once for each command
 	//
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
@@ -2280,6 +2458,30 @@ type Brief struct {
 
 	// WhoFor Who it is for
 	WhoFor string `json:"whoFor"`
+}
+
+// Briefing defines model for Briefing.
+type Briefing struct {
+	Delivery int             `json:"delivery"`
+	Entries  []BriefingEntry `json:"entries"`
+	JobId    string          `json:"jobId"`
+	Time     time.Time       `json:"time"`
+}
+
+// BriefingEntry defines model for BriefingEntry.
+type BriefingEntry struct {
+	Key string `json:"key"`
+
+	// Shortened It was longer than its limit
+	Shortened bool `json:"shortened"`
+
+	// Source Where it comes from
+	Source string `json:"source"`
+	Text   string `json:"text"`
+	Title  string `json:"title"`
+
+	// Tokens About
+	Tokens int `json:"tokens"`
 }
 
 // BrokeOffCommand defines model for BrokeOffCommand.
@@ -2464,6 +2666,36 @@ type ContinueCommand struct {
 	ItemKind  ItemKind  `json:"itemKind"`
 }
 
+// CostEstimate defines model for CostEstimate.
+type CostEstimate struct {
+	// From Earlier work of this app, or the measured runs that come with the app
+	From CostEstimateFrom `json:"from"`
+
+	// Left The smallest rest of all limits. Left out without a limit
+	Left    *float64   `json:"left,omitempty"`
+	Range   PriceRange `json:"range"`
+	Reached *LimitKind `json:"reached,omitempty"`
+
+	// Reserved Set aside for work that runs, and for the checks of tickets that were started
+	Reserved float64 `json:"reserved"`
+
+	// Spent What limits count
+	Spent float64 `json:"spent"`
+}
+
+// CostEstimateFrom Earlier work of this app, or the measured runs that come with the app
+type CostEstimateFrom string
+
+// CostGroup defines model for CostGroup.
+type CostGroup struct {
+	// Key An id, a stage, a model, or a day or month in the time zone of the organisation. Empty for work without one
+	Key string  `json:"key"`
+	Sum CostSum `json:"sum"`
+}
+
+// CostGroupBy defines model for CostGroupBy.
+type CostGroupBy string
+
 // CostLine defines model for CostLine.
 type CostLine struct {
 	AppId string `json:"appId"`
@@ -2474,9 +2706,13 @@ type CostLine struct {
 	// CacheWrite Left out when the tool does not say
 	CacheWrite *int64 `json:"cacheWrite,omitempty"`
 
+	// CountsAs What limits count. It is the amount, or a careful estimate when the amount is not known. Left out for people who may not see costs
+	CountsAs *float64 `json:"countsAs,omitempty"`
+
 	// CoveredByPlan A plan pays for it. The amount is then the list price
 	CoveredByPlan bool      `json:"coveredByPlan"`
 	CreatedAt     time.Time `json:"createdAt"`
+	Delivery      int       `json:"delivery"`
 
 	// HowKnown reported: the tool named the amount.
 	// worked_out: from the tokens and the price list.
@@ -2484,9 +2720,11 @@ type CostLine struct {
 	// not_known: there is no amount. Limits count it with a careful estimate.
 	HowKnown HowKnown `json:"howKnown"`
 	Id       string   `json:"id"`
+	IdeaId   *string  `json:"ideaId,omitempty"`
 
 	// Input Tokens of the input without the cache. The runner takes the cache off when a tool counts it in
-	Input int64 `json:"input"`
+	Input int64  `json:"input"`
+	JobId string `json:"jobId"`
 
 	// Model The model that was asked for. The tools do not say when another one answered
 	Model    string `json:"model"`
@@ -2495,15 +2733,46 @@ type CostLine struct {
 	Provider string `json:"provider"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int       `json:"revision"`
-	RunId     string    `json:"runId"`
-	Size      ModelSize `json:"size"`
+	Revision int       `json:"revision"`
+	Size     ModelSize `json:"size"`
+	Stage    StageKey  `json:"stage"`
+
+	// Stopped The delivery ended without a result
+	Stopped   bool      `json:"stopped"`
 	TicketId  *string   `json:"ticketId,omitempty"`
 	Time      time.Time `json:"time"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
 	// Usd Left out when it is not known, and for people who may not see costs. Some tools report 0 when they do not know the price. That is not_known, never 0
 	Usd *float64 `json:"usd,omitempty"`
+
+	// Windows How much of the plan is used, in the periods of the tool
+	Windows *[]PlanWindow `json:"windows,omitempty"`
+}
+
+// CostSum defines model for CostSum.
+type CostSum struct {
+	CacheRead  int64   `json:"cacheRead"`
+	CacheWrite int64   `json:"cacheWrite"`
+	CountsAs   float64 `json:"countsAs"`
+
+	// CoveredByPlan The part of the amount that a plan pays for
+	CoveredByPlan float64 `json:"coveredByPlan"`
+	Input         int64   `json:"input"`
+	Lines         int     `json:"lines"`
+
+	// NotKnown Lines without an amount. The sum is then not complete
+	NotKnown int   `json:"notKnown"`
+	Output   int64 `json:"output"`
+
+	// Usd List prices of what is known. It is not an invoice
+	Usd float64 `json:"usd"`
+}
+
+// Costs defines model for Costs.
+type Costs struct {
+	Groups []CostGroup `json:"groups"`
+	Sum    CostSum     `json:"sum"`
 }
 
 // DecideCommand defines model for DecideCommand.
@@ -2825,6 +3094,9 @@ type HandInCommand struct {
 	Handover Handover   `json:"handover"`
 	JobId    string     `json:"jobId"`
 
+	// NotFound What the agent looked for and did not find
+	NotFound *[]string `json:"notFound,omitempty"`
+
 	// Risks Seen in the files that were touched
 	Risks *[]RiskKind `json:"risks,omitempty"`
 
@@ -2939,6 +3211,9 @@ type Idea struct {
 	Horizon   *Horizon  `json:"horizon,omitempty"`
 	Id        string    `json:"id"`
 
+	// Limit The money that a person accepted for the whole idea. Left out for people who may not see costs
+	Limit *float64 `json:"limit,omitempty"`
+
 	// Number Counted for the whole organisation
 	//
 	// Example: IDEA-7
@@ -2948,6 +3223,9 @@ type Idea struct {
 	// Path Left out means idea
 	Path    *IdeaPath `json:"path,omitempty"`
 	Problem *string   `json:"problem,omitempty"`
+
+	// Range Left out for people who may not see costs
+	Range *PriceRange `json:"range,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
@@ -3097,11 +3375,74 @@ type JobKept struct {
 	Paused bool `json:"paused"`
 }
 
+// JobMaterial defines model for JobMaterial.
+type JobMaterial struct {
+	Agent         string             `json:"agent"`
+	Agreements    []Agreement        `json:"agreements"`
+	Answers       []AnsweredQuestion `json:"answers"`
+	Checks        []Check            `json:"checks"`
+	CoveredByPlan bool               `json:"coveredByPlan"`
+
+	// Documents What the job reads, with the text
+	Documents []Document `json:"documents"`
+	Effort    Effort     `json:"effort"`
+	Idea      *Idea      `json:"idea,omitempty"`
+
+	// Instructions For the coding tool only. It is never shown, logged or kept
+	Instructions string             `json:"instructions"`
+	Knowledge    []KnowledgeExtract `json:"knowledge"`
+
+	// Mode Auto never skips a decision that needs a person
+	Mode    AgentMode     `json:"mode"`
+	Model   string        `json:"model"`
+	Outside []OutsideText `json:"outside"`
+
+	// Repositories All of the app. Job.repositoryId says which may be changed
+	Repositories []Repository `json:"repositories"`
+
+	// StagesOff Stages before this one that the strategy turned off
+	StagesOff []StageKey `json:"stagesOff"`
+	Task      *Task      `json:"task,omitempty"`
+	Ticket    *Ticket    `json:"ticket,omitempty"`
+	Tool      string     `json:"tool"`
+
+	// ToolRules What agents may reach. Never wins over ask, ask over run
+	ToolRules ToolRules `json:"toolRules"`
+
+	// Waits Why no tool can do the job now. The job is then not started
+	Waits  *string        `json:"waits,omitempty"`
+	Wishes []AnsweredWish `json:"wishes"`
+}
+
+// KnowledgeExtract defines model for KnowledgeExtract.
+type KnowledgeExtract struct {
+	Source string `json:"source"`
+	Text   string `json:"text"`
+	Title  string `json:"title"`
+}
+
 // Lands defines model for Lands.
 type Lands string
 
 // Level defines model for Level.
 type Level string
+
+// LimitKind defines model for LimitKind.
+type LimitKind string
+
+// Limits Left out means the default, or no limit where there is none
+type Limits struct {
+	AgentsPerPerson *int `json:"agentsPerPerson,omitempty"`
+
+	// AlertAt Share of the month that warns. Left out, it is 0.8
+	AlertAt *float64 `json:"alertAt,omitempty"`
+
+	// CopiesAtOnce For one app
+	CopiesAtOnce *int     `json:"copiesAtOnce,omitempty"`
+	IdeaUSD      *float64 `json:"ideaUSD,omitempty"`
+	MonthUSD     *float64 `json:"monthUSD,omitempty"`
+	TicketUSD    *float64 `json:"ticketUSD,omitempty"`
+}
 
 // Message defines model for Message.
 type Message struct {
@@ -3133,6 +3474,12 @@ type ModelChoices struct {
 
 // ModelSize defines model for ModelSize.
 type ModelSize string
+
+// NewBriefing defines model for NewBriefing.
+type NewBriefing struct {
+	Delivery int             `json:"delivery"`
+	Entries  []BriefingEntry `json:"entries"`
+}
 
 // Note defines model for Note.
 type Note struct {
@@ -3208,6 +3555,9 @@ type Organisation struct {
 	DocsPlace string `json:"docsPlace"`
 	Id        string `json:"id"`
 
+	// Limits Left out means the default, or no limit where there is none
+	Limits *Limits `json:"limits,omitempty"`
+
 	// LogTime How long run logs are kept
 	LogTime  string   `json:"logTime"`
 	Name     string   `json:"name"`
@@ -3226,6 +3576,12 @@ type Organisation struct {
 
 // OrganisationStorage defines model for Organisation.Storage.
 type OrganisationStorage string
+
+// OutsideText Text from outside the organisation. An agent that writes never gets it, only the note of a reader
+type OutsideText struct {
+	Source string `json:"source"`
+	Text   string `json:"text"`
+}
 
 // Page defines model for Page.
 type Page struct {
@@ -3306,6 +3662,14 @@ type Person struct {
 
 // PersonStatus defines model for Person.Status.
 type PersonStatus string
+
+// PlanWindow defines model for PlanWindow.
+type PlanWindow struct {
+	// Name The period as the tool names it
+	Name     string     `json:"name"`
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+	Used     float64    `json:"used"`
+}
 
 // Point defines model for Point.
 type Point struct {
@@ -4106,6 +4470,36 @@ type ToolDefaults struct {
 	ProtectedFiles []string `json:"protectedFiles"`
 }
 
+// ToolHere A coding tool on the computer of the runner
+type ToolHere struct {
+	// Ready Installed, signed in, and its closed space passed
+	Ready bool   `json:"ready"`
+	Tool  string `json:"tool"`
+
+	// UsedUp Its plan takes no more work at the moment
+	UsedUp bool `json:"usedUp"`
+}
+
+// ToolRules What agents may reach. Never wins over ask, ask over run
+type ToolRules struct {
+	Commands struct {
+		Ask   []string `json:"ask"`
+		Never []string `json:"never"`
+		Run   []string `json:"run"`
+	} `json:"commands"`
+	Internet       ToolRulesInternet `json:"internet"`
+	ProtectedFiles []string          `json:"protectedFiles"`
+}
+
+// ToolRulesInternet defines model for ToolRules.Internet.
+type ToolRulesInternet string
+
+// ToolsHere defines model for ToolsHere.
+type ToolsHere struct {
+	// Tools In the order of the person
+	Tools []ToolHere `json:"tools"`
+}
+
 // TriesChoice defines model for TriesChoice.
 type TriesChoice string
 
@@ -4140,6 +4534,9 @@ type Usage struct {
 
 	// Usd Left out when it is not known, and for people who may not see costs. Some tools report 0 when they do not know the price. That is not_known, never 0
 	Usd *float64 `json:"usd,omitempty"`
+
+	// Windows How much of the plan is used, in the periods of the tool
+	Windows *[]PlanWindow `json:"windows,omitempty"`
 }
 
 // WalkScope defines model for WalkScope.
@@ -4171,6 +4568,26 @@ type NotSignedIn = Error
 
 // Refused defines model for Refused.
 type Refused = Error
+
+// GetCostsParams defines parameters for GetCosts.
+type GetCostsParams struct {
+	AppId     *string    `form:"appId,omitempty" json:"appId,omitempty"`
+	IdeaId    *string    `form:"ideaId,omitempty" json:"ideaId,omitempty"`
+	TicketId  *string    `form:"ticketId,omitempty" json:"ticketId,omitempty"`
+	ReleaseId *string    `form:"releaseId,omitempty" json:"releaseId,omitempty"`
+	JobId     *string    `form:"jobId,omitempty" json:"jobId,omitempty"`
+	From      *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Not included
+	To *time.Time   `form:"to,omitempty" json:"to,omitempty"`
+	By *CostGroupBy `form:"by,omitempty" json:"by,omitempty"`
+}
+
+// GetCostEstimateParams defines parameters for GetCostEstimate.
+type GetCostEstimateParams struct {
+	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
+	ItemId   ItemId   `form:"itemId" json:"itemId"`
+}
 
 // ListDecisionsParams defines parameters for ListDecisions.
 type ListDecisionsParams struct {
@@ -4257,6 +4674,12 @@ type ChangeIdeaJSONRequestBody = IdeaChange
 
 // TakeJobJSONRequestBody defines body for TakeJob for application/json ContentType.
 type TakeJobJSONRequestBody = TakeJob
+
+// KeepBriefingJSONRequestBody defines body for KeepBriefing for application/json ContentType.
+type KeepBriefingJSONRequestBody = NewBriefing
+
+// GetJobMaterialJSONRequestBody defines body for GetJobMaterial for application/json ContentType.
+type GetJobMaterialJSONRequestBody = ToolsHere
 
 // RenewJobJSONRequestBody defines body for RenewJob for application/json ContentType.
 type RenewJobJSONRequestBody = RenewJob
