@@ -4472,6 +4472,13 @@ type ToolDefaults struct {
 
 // ToolHere A coding tool on the computer of the runner
 type ToolHere struct {
+	// Models Its own model for each size, as the tool names it. Without a size it does not take work of that size.
+	Models *struct {
+		Small    *string `json:"small,omitempty"`
+		Standard *string `json:"standard,omitempty"`
+		Strong   *string `json:"strong,omitempty"`
+	} `json:"models,omitempty"`
+
 	// Ready Installed, signed in, and its closed space passed
 	Ready bool   `json:"ready"`
 	Tool  string `json:"tool"`

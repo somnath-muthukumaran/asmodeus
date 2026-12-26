@@ -2597,6 +2597,16 @@ components:
         usedUp:
           type: boolean
           description: Its plan takes no more work at the moment
+        models:
+          type: object
+          description: >-
+            Its own model for each size, as the tool names it. Without a size it
+            does not take work of that size.
+          properties:
+            small: { type: string }
+            standard: { type: string }
+            strong: { type: string }
+          additionalProperties: false
       required: [tool, ready, usedUp]
       additionalProperties: false
     ToolsHere:

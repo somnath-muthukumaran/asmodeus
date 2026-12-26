@@ -1786,6 +1786,12 @@ export interface components {
       ready: boolean;
       /** @description Its plan takes no more work at the moment */
       usedUp: boolean;
+      /** @description Its own model for each size, as the tool names it. Without a size it does not take work of that size. */
+      models?: {
+        small?: string;
+        standard?: string;
+        strong?: string;
+      };
     };
     ToolsHere: {
       /** @description In the order of the person */
