@@ -139,6 +139,7 @@ No secret and no private data leaves the app.
 # Always
 - Look for keys and passwords in the change.
 - Check who may call each new address.
+- Ask of every access: can one person or client reach or change what belongs to another? Look also in guides and examples.
 - Check what is written to the logs.
 
 # Never

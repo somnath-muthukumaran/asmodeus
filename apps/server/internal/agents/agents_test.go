@@ -473,7 +473,7 @@ func TestChecks(t *testing.T) {
 	}
 	in = input(t, "build")
 	in.Job.Ticket, in.Job.TriesChoice = ticket(standard), "risky"
-	if k = setup(t, in).Checks; k.SecondReader.Value || k.Ticket.PersonTries != (From[bool]{false, SourcePerson}) || k.Ticket.Reviewers != (From[int]{3, SourceStrategy}) {
+	if k = setup(t, in).Checks; k.SecondReader.Value || k.Ticket.PersonTries != (From[bool]{false, SourcePerson}) || k.Ticket.Reviewers != (From[int]{1, SourceStrategy}) {
 		t.Errorf("%+v", k.Ticket)
 	}
 }

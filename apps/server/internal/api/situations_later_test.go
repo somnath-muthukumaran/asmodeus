@@ -95,7 +95,7 @@ var laterSituations = []struct {
 		stored := a.ticketNow(ticket.Id)
 		stored.CodeAuthorIds = []string{a.me.Id}
 		testkit.Save(t, a.store, &stored)
-		if count(a, "review") != 3 || ann.Id == "" {
+		if count(a, "review") != 1 || ann.Id == "" {
 			t.Fatal("not reviewed")
 		}
 		refused(t, a.send("POST", "/commands/decide", seen(a.card(contracts.DecisionKindAccept))), 403, contracts.ErrorCodeNotAllowed)
@@ -150,7 +150,7 @@ var laterSituations = []struct {
 		a.yes(contracts.DecisionKindAccept)
 		a.work()
 		// The started ticket kept Production, and so does the one of the same yes.
-		if count(a, "review") != 6 {
+		if count(a, "review") != 2 || count(a, "testing") != 2 {
 			t.Fatal(stages(a))
 		}
 		for _, run := range testkit.List[contracts.StageRun](t, a.store) {
@@ -162,8 +162,8 @@ var laterSituations = []struct {
 		a.ran = nil
 		a.split()
 		a.work()
-		// One reviewer for each of the two tickets of the new split.
-		if count(a, "review") != 2 || count(a, "review:Is it safe?") != 0 {
+		// The Tester does not walk through a normal ticket there.
+		if count(a, "review") != 2 || count(a, "testing") != 0 {
 			t.Fatal(stages(a))
 		}
 	}},

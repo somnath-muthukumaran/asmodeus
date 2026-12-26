@@ -227,7 +227,8 @@ func secondMergeAboutToCome(t *testing.T, s store.Store, service *work.Service, 
 		t.Fatal(err)
 	}
 	start(t, service, in.Person, contracts.ItemKindTicket, ticket.Id)
-	for range 6 {
+	// Three builds and one review.
+	for range 4 {
 		d := take(t, service, in.Person)
 		if _, err := service.HandIn(context.Background(), in.Person, d.Token, result(d, "")); err != nil {
 			t.Fatal(err)

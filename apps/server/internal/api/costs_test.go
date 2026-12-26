@@ -204,13 +204,13 @@ func TestMoneyLimitReached(t *testing.T) {
 		t.Fatalf("%+v", cards)
 	}
 	facts := strings.Join(cards[0].Facts, " ")
-	for _, words := range []string{"limit for this ticket is $5.00", "Spent so far: $0.00", "raises the limit to $9.00", "not an invoice"} {
+	for _, words := range []string{"limit for this ticket is $5.00", "Spent so far: $0.00", "raises the limit to $6.00", "not an invoice"} {
 		if !strings.Contains(facts, words) {
 			t.Error(words, "is missing:", facts)
 		}
 	}
 	a.yes(contracts.DecisionKindBudget)
-	if got := testkit.Get[contracts.Ticket](t, a.store, ticket.Id); got.Limit == nil || *got.Limit != 9 {
+	if got := testkit.Get[contracts.Ticket](t, a.store, ticket.Id); got.Limit == nil || *got.Limit != 6 {
 		t.Fatal(got.Limit)
 	}
 	d, ok := a.takes("mac")
@@ -330,7 +330,7 @@ func TestChecksAreSetAside(t *testing.T) {
 		}
 		a.handIn(d, a.result(d))
 	}
-	if !slices.Contains(a.ran, "review:Is it safe?") || len(a.budgetCards()) != 1 {
+	if !slices.Contains(a.ran, "review") || len(a.budgetCards()) != 1 {
 		t.Fatal(a.ran, a.budgetCards())
 	}
 }

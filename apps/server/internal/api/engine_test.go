@@ -233,7 +233,7 @@ func TestTasksSideBySide(t *testing.T) {
 	a.handIn(second, a.result(second))
 	a.handIn(third, a.result(third))
 	a.work()
-	if count(a, "build") != 5 || count(a, "review") != 3 {
+	if count(a, "build") != 5 || count(a, "review") != 1 {
 		t.Fatal(stages(a))
 	}
 }
@@ -287,6 +287,10 @@ func TestSecondReaderThatBlocks(t *testing.T) {
 func TestFindings(t *testing.T) {
 	a := newAgents(t, "production")
 	ticket := a.quick(contracts.TicketPathQuickFix)
+	// A risk was named, so three look at it.
+	stored := a.ticketNow(ticket.Id)
+	stored.Risks = []contracts.RiskKind{"money"}
+	testkit.Save(t, a.store, &stored)
 	place, how := "a.go:3", "Run it"
 	blocking := true
 	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {

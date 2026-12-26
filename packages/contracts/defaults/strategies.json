@@ -79,7 +79,7 @@
       "tries": "every",
       "documentReader": "always",
       "reviewers": {
-        "normal": 3,
+        "normal": 1,
         "risky": 3,
         "small": 1
       },

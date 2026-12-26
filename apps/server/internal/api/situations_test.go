@@ -64,7 +64,7 @@ var situations = []struct {
 	{"one small fix", "production", func(t *testing.T, a *agents) {
 		ticket := a.quick(contracts.TicketPathQuickFix)
 		a.work()
-		if got := stages(a); got != "build review:Does it do what was asked? review:Is it safe? review:Is it well built?" {
+		if got := stages(a); got != "build review" {
 			t.Fatal(got)
 		}
 		wantState(t, a.ticketNow(ticket.Id).State, contracts.TicketStateInTest)
@@ -91,8 +91,8 @@ var situations = []struct {
 		risky(a, contracts.RiskKindSignIn)
 		a.split()
 		a.work()
-		if count(a, "review") != 3 {
-			t.Fatal(stages(a))
+		if got := stages(a); !strings.Contains(got, "review:Does it do what was asked? review:Is it safe? review:Is it well built?") {
+			t.Fatal(got)
 		}
 		a.yes(contracts.DecisionKindAccept)
 	}},

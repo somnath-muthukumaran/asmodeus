@@ -46,8 +46,8 @@ func TestRulesFor(t *testing.T) {
 		by          AgentKey
 		waits       []GateKey
 	}{
-		{"production", normalTicket, no, ClassNormal, 3, yes, yes, TestScopeAll, AgentKeyTester, all},
-		{"production", normalTicket, yes, ClassNormal, 3, yes, yes, TestScopeAll, AgentKeyTester, all},
+		{"production", normalTicket, no, ClassNormal, 1, yes, yes, TestScopeAll, AgentKeyTester, all},
+		{"production", normalTicket, yes, ClassNormal, 1, yes, yes, TestScopeAll, AgentKeyTester, all},
 		{"production", riskyTicket, no, ClassRisky, 3, yes, yes, TestScopeAll, AgentKeyTester, all},
 		{"production", riskyTicket, yes, ClassRisky, 3, yes, yes, TestScopeAll, AgentKeyTester, all},
 		{"production", smallTicket, no, ClassSmall, 1, yes, no, TestScopeAll, AgentKeyBuilder, all},
