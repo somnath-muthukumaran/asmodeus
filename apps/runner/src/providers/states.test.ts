@@ -67,14 +67,15 @@ it("reports a tool that fails", async () => {
 
 it("reports a tool that hangs", async () => {
   const { checker } = await stub("hangs", [version, "sleep 30"], {
-    statusLimit: 1000,
+    // The same limit holds for the version, which a busy computer needs time for.
+    statusLimit: 5000,
   });
   await expect(checker.check("claude")).resolves.toEqual({
     state: "failed",
     version: "1.2.3",
     reason: "`claude` could not say who is signed in.",
   });
-});
+}, 30_000);
 
 it("keeps what a status command prints to itself", async () => {
   const private_ = ["someone@example.invalid", "sk-made-up-4471"];

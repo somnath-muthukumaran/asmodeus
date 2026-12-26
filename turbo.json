@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/turbo/schema.json",
   "globalDependencies": ["rust-toolchain.toml", "tsconfig.base.json"],
-  "globalPassThroughEnv": ["CARGO_HOME", "RUSTUP_HOME"],
+  "globalPassThroughEnv": ["CARGO_HOME", "CI", "RUSTUP_HOME"],
   "tasks": {
     "start": {
       "cache": false,

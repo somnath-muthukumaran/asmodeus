@@ -329,7 +329,10 @@ if (process.argv[2] !== "install") {
   ])(
     "says the part, the step %s and the last lines",
     async (step, change) => {
-      const from = apps({ limits: { ready: 3000 } });
+      // Only the one that waits needs a short limit. A busy computer can take
+      // seconds until a program has ended.
+      const ready = step === "ready" ? 3000 : 20_000;
+      const from = apps({ limits: { ready } });
       const folders = await repos.checkOut("broken");
       const error = await failure(
         from.open({ recipe: part(change), folders, settings }),
