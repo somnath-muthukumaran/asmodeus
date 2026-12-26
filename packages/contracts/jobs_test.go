@@ -60,6 +60,15 @@ func TestCheckHandIn(t *testing.T) {
 		change(&c)
 		return c
 	}
+	cameBack := job(func(j *Job) { j.Failures = []Failure{{Check: "Review"}, {Check: "Review", Final: ptr(true)}} })
+	contests := func(numbers ...int) HandInCommand {
+		return with(func(c *HandInCommand) {
+			c.Contested = &[]Contested{}
+			for _, n := range numbers {
+				*c.Contested = append(*c.Contested, Contested{Number: n, Reason: "It is wanted"})
+			}
+		})
+	}
 	onlyDocuments := job(func(j *Job) { j.RepositoryId = nil })
 	brief := []HandedDocument{{Type: DocumentTypeBrief, Content: "Text"}}
 
@@ -102,6 +111,41 @@ func TestCheckHandIn(t *testing.T) {
 				}
 				c.Usage = []Usage{{HowKnown: HowKnownNotKnown}}
 			}), EffectDone, "", "",
+		},
+		"tests of another commit": {
+			job(nil), with(func(c *HandInCommand) {
+				c.TestRuns = &[]TestRun{{RepositoryId: "web", Commit: "c0", Outcome: CheckOutcomePassed}}
+			}), "", ErrorCodeInvalid, "did not run on the commit",
+		},
+		"tests of another repository": {
+			job(nil), with(func(c *HandInCommand) {
+				c.TestRuns = &[]TestRun{{RepositoryId: "api", Commit: "c1", Outcome: CheckOutcomePassed}}
+			}), "", ErrorCodeInvalid, "did not run on the commit",
+		},
+		"tests failed without a word": {
+			job(nil), with(func(c *HandInCommand) {
+				c.TestRuns = &[]TestRun{{RepositoryId: "web", Commit: "c1", Outcome: CheckOutcomeFailed}}
+			}), "", ErrorCodeInvalid, "The tests failed. Say what",
+		},
+		"tests not run without a word": {
+			job(nil), with(func(c *HandInCommand) {
+				c.TestRuns = &[]TestRun{{RepositoryId: "web", Commit: "c1", Outcome: CheckOutcomeNotRun}}
+			}), "", ErrorCodeInvalid, "The tests were not run. Say why.",
+		},
+		"tests": {
+			job(nil), with(func(c *HandInCommand) {
+				c.TestRuns = &[]TestRun{{RepositoryId: "web", Commit: "c1", Outcome: CheckOutcomePassed}}
+			}), EffectDone, "", "",
+		},
+		"contested": {cameBack, contests(1), EffectDone, "", ""},
+		"contested without a point": {
+			cameBack, contests(3), "", ErrorCodeInvalid, "Point 3 did not come back from a review.",
+		},
+		"contested in one go twice": {
+			cameBack, contests(1, 1), "", ErrorCodeInvalid, "Point 1 did not come back from a review.",
+		},
+		"contested again": {
+			cameBack, contests(2), "", ErrorCodeInvalid, "Point 2 was looked at once more already. It has to be repaired.",
 		},
 		"wrong usage": {
 			job(nil), with(func(c *HandInCommand) { c.Usage = []Usage{{HowKnown: HowKnownReported}} }),

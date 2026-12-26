@@ -107,6 +107,29 @@ func CheckHandIn(job Job, d Delivery, result HandInCommand, today RuleVersions) 
 			return "", refuse(ErrorCodeInvalid, "“%s” was not run. Say why.", check.Check)
 		}
 	}
+	if result.TestRuns != nil {
+		for _, run := range *result.TestRuns {
+			switch {
+			case run.Outcome == CheckOutcomeFailed && run.Failure == nil:
+				return "", refuse(ErrorCodeInvalid, "The tests failed. Say what was expected and what happened.")
+			case run.Outcome == CheckOutcomeNotRun && (run.Reason == nil || *run.Reason == ""):
+				return "", refuse(ErrorCodeInvalid, "The tests were not run. Say why.")
+			case result.Commit == nil || job.RepositoryId == nil || run.RepositoryId != *job.RepositoryId || run.Commit != *result.Commit:
+				return "", refuse(ErrorCodeInvalid, "The tests did not run on the commit that is handed in.")
+			}
+		}
+	}
+	if result.Contested != nil {
+		for i, c := range *result.Contested {
+			switch {
+			case c.Number < 1 || c.Number > len(job.Failures) ||
+				slices.ContainsFunc((*result.Contested)[:i], func(before Contested) bool { return before.Number == c.Number }):
+				return "", refuse(ErrorCodeInvalid, "Point %d did not come back from a review.", c.Number)
+			case job.Failures[c.Number-1].Final != nil && *job.Failures[c.Number-1].Final:
+				return "", refuse(ErrorCodeInvalid, "Point %d was looked at once more already. It has to be repaired.", c.Number)
+			}
+		}
+	}
 	for _, usage := range result.Usage {
 		if err := CheckUsage(usage); err != nil {
 			return "", err

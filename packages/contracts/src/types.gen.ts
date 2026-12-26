@@ -585,6 +585,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/jobs/{id}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Leaves a message for the agent that works on a job
+     * @description The agent reads it at its next checkpoint. Job.messages says when that
+     *     was. An agent that is stopped or paused takes no messages.
+     */
+    post: operations["messageJob"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/documents": {
     parameters: {
       query?: never;
@@ -1825,8 +1848,28 @@ export interface components {
       knowledge: components["schemas"]["KnowledgeExtract"][];
       outside: components["schemas"]["OutsideText"][];
       merge?: components["schemas"]["MergeWork"];
+      /** @description The builder writes a new test itself, or says why none makes sense */
+      needsTest?: boolean;
+      /** @description The tests that were written before the code. The builder may not change them */
+      writtenTests?: components["schemas"]["WrittenTests"][];
+      /** @description Only for a review. Why the builder says that no new test makes sense */
+      noTest?: string;
+      contested?: components["schemas"]["ContestedPoint"];
+      /** @description Findings that a person left as they are. They are not raised again */
+      settled?: string[];
+      /** @description What the review before this one has read. Only what is new since then and the old findings are left to read */
+      reviewed?: components["schemas"]["RepositoryCommit"][];
+      /** @description The same error came back. The agent looks for the cause anew instead of going on as before */
+      newStart?: boolean;
       /** @description How the app runs. Left out when nobody has set it */
       recipe?: components["schemas"]["RunRecipe"];
+    };
+    WrittenTests: {
+      repositoryId: string;
+      /** @description The commit before the tests */
+      start: string;
+      /** @description The commit with the tests */
+      commit: string;
     };
     /** @description Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with */
     MergeWork: {
@@ -1904,6 +1947,8 @@ export interface components {
       failures: components["schemas"]["Failure"][];
       /** @description A document that the job read has changed. The job finishes, and its result is held */
       outOfDate: boolean;
+      /** @description From people to the agent, the oldest first */
+      messages?: components["schemas"]["JobMessage"][];
       end?: components["schemas"]["JobEnd"];
     };
     /**
@@ -1940,6 +1985,23 @@ export interface components {
     RenewJob: {
       delivery: number;
       versions: components["schemas"]["RuleVersions"];
+      /** @description How many of Job.messages the agent has read */
+      read?: number;
+    };
+    NewJobMessage: {
+      text: string;
+    };
+    /** @description What a person told an agent while it worked */
+    JobMessage: {
+      personId: string;
+      text: string;
+      /** Format: date-time */
+      time: string;
+      /**
+       * Format: date-time
+       * @description Left out until the agent has read it
+       */
+      readAt?: string;
     };
     /** @description What an agent gets when its work comes back */
     Failure: {
@@ -1951,6 +2013,42 @@ export interface components {
       log: string;
       /** @description What was tried before */
       tried: string[];
+      /** @description Somebody looked at it once more, or a person decided. It has to be repaired and cannot be contested again */
+      final?: boolean;
+    };
+    /** @description The tests of a repository on one commit, run by the runner in a new closed space */
+    TestRun: {
+      repositoryId: string;
+      commit: string;
+      outcome: components["schemas"]["CheckOutcome"];
+      /** @description Set when it failed */
+      failure?: components["schemas"]["Failure"];
+      /** @description Set when nothing was run */
+      reason?: string;
+      /** @description Tests that already failed before the ticket. They do not count */
+      known: string[];
+      /** @description Tests that failed and passed on the same commit. They do not count */
+      unreliable: string[];
+    };
+    /** @description A test that failed before the change, for the reason it names */
+    NewTest: {
+      file: string;
+      /** @description Words of the output that show the expected reason */
+      failsWith: string;
+      /** @description The number of the check that it proves */
+      check?: string;
+    };
+    Contested: {
+      /** @description Its place in Job.failures, counted from 1 */
+      number: number;
+      reason: string;
+    };
+    /** @description The one point that this reviewer looks at, and nothing else */
+    ContestedPoint: {
+      /** @description What the review found */
+      point: string;
+      /** @description Why the builder says it is wrong */
+      reason: string;
     };
     /** @enum {string} */
     CheckOutcome: "passed" | "failed" | "not_run";
@@ -2112,6 +2210,16 @@ export interface components {
       screensChange?: boolean;
       /** @description Seen in the files that were touched */
       risks?: components["schemas"]["RiskKind"][];
+      /** @description What the runner saw. An agent never writes this */
+      testRuns?: components["schemas"]["TestRun"][];
+      /** @description Only for the job that writes the tests */
+      newTests?: components["schemas"]["NewTest"][];
+      /** @description Only for a build. Why no new test makes sense. A reviewer has to confirm it */
+      noTest?: string;
+      /** @description Only for a review of work without a new test */
+      noTestConfirmed?: boolean;
+      /** @description Only for a build. What came back from a review and is wrong, as the builder sees it */
+      contested?: components["schemas"]["Contested"][];
     };
     AskCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -3682,6 +3790,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["JobKept"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  messageJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewJobMessage"];
+      };
+    };
+    responses: {
+      /** @description The job with the message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Job"];
         };
       };
       400: components["responses"]["Invalid"];

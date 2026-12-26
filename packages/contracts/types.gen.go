@@ -2656,6 +2656,22 @@ type Conflict struct {
 	Sent map[string]any `json:"sent"`
 }
 
+// Contested defines model for Contested.
+type Contested struct {
+	// Number Its place in Job.failures, counted from 1
+	Number int    `json:"number"`
+	Reason string `json:"reason"`
+}
+
+// ContestedPoint The one point that this reviewer looks at, and nothing else
+type ContestedPoint struct {
+	// Point What the review found
+	Point string `json:"point"`
+
+	// Reason Why the builder says it is wrong
+	Reason string `json:"reason"`
+}
+
 // ContinueCommand defines model for ContinueCommand.
 type ContinueCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -3006,6 +3022,9 @@ type Failure struct {
 	// Check What was checked
 	Check    string `json:"check"`
 	Expected string `json:"expected"`
+
+	// Final Somebody looked at it once more, or a person decided. It has to be repaired and cannot be contested again
+	Final    *bool  `json:"final,omitempty"`
 	Happened string `json:"happened"`
 
 	// Log The part of the log that matters
@@ -3085,7 +3104,10 @@ type HandInCommand struct {
 	CommandId CommandId `json:"commandId"`
 
 	// Commit Left out when the job writes only documents, and when a merge or a take back failed and main did not move
-	Commit    *string          `json:"commit,omitempty"`
+	Commit *string `json:"commit,omitempty"`
+
+	// Contested Only for a build. What came back from a review and is wrong, as the builder sees it
+	Contested *[]Contested     `json:"contested,omitempty"`
 	Delivery  int              `json:"delivery"`
 	Documents []HandedDocument `json:"documents"`
 
@@ -3093,6 +3115,15 @@ type HandInCommand struct {
 	Findings *[]Finding `json:"findings,omitempty"`
 	Handover Handover   `json:"handover"`
 	JobId    string     `json:"jobId"`
+
+	// NewTests Only for the job that writes the tests
+	NewTests *[]NewTest `json:"newTests,omitempty"`
+
+	// NoTest Only for a build. Why no new test makes sense. A reviewer has to confirm it
+	NoTest *string `json:"noTest,omitempty"`
+
+	// NoTestConfirmed Only for a review of work without a new test
+	NoTestConfirmed *bool `json:"noTestConfirmed,omitempty"`
 
 	// NotFound What the agent looked for and did not find
 	NotFound *[]string `json:"notFound,omitempty"`
@@ -3105,6 +3136,9 @@ type HandInCommand struct {
 
 	// Tasks Only for a ticket plan
 	Tasks *[]HandedTask `json:"tasks,omitempty"`
+
+	// TestRuns What the runner saw. An agent never writes this
+	TestRuns *[]TestRun `json:"testRuns,omitempty"`
 
 	// Tickets Only for a split
 	Tickets *[]HandedTicket `json:"tickets,omitempty"`
@@ -3330,6 +3364,9 @@ type Job struct {
 	// LeaseUntil After this the job waits for its computer
 	LeaseUntil *time.Time `json:"leaseUntil,omitempty"`
 
+	// Messages From people to the agent, the oldest first
+	Messages *[]JobMessage `json:"messages,omitempty"`
+
 	// OutOfDate A document that the job read has changed. The job finishes, and its result is held
 	OutOfDate bool `json:"outOfDate"`
 
@@ -3377,11 +3414,14 @@ type JobKept struct {
 
 // JobMaterial defines model for JobMaterial.
 type JobMaterial struct {
-	Agent         string             `json:"agent"`
-	Agreements    []Agreement        `json:"agreements"`
-	Answers       []AnsweredQuestion `json:"answers"`
-	Checks        []Check            `json:"checks"`
-	CoveredByPlan bool               `json:"coveredByPlan"`
+	Agent      string             `json:"agent"`
+	Agreements []Agreement        `json:"agreements"`
+	Answers    []AnsweredQuestion `json:"answers"`
+	Checks     []Check            `json:"checks"`
+
+	// Contested The one point that this reviewer looks at, and nothing else
+	Contested     *ContestedPoint `json:"contested,omitempty"`
+	CoveredByPlan bool            `json:"coveredByPlan"`
 
 	// Documents What the job reads, with the text
 	Documents []Document `json:"documents"`
@@ -3396,8 +3436,17 @@ type JobMaterial struct {
 	Merge *MergeWork `json:"merge,omitempty"`
 
 	// Mode Auto never skips a decision that needs a person
-	Mode    AgentMode     `json:"mode"`
-	Model   string        `json:"model"`
+	Mode  AgentMode `json:"mode"`
+	Model string    `json:"model"`
+
+	// NeedsTest The builder writes a new test itself, or says why none makes sense
+	NeedsTest *bool `json:"needsTest,omitempty"`
+
+	// NewStart The same error came back. The agent looks for the cause anew instead of going on as before
+	NewStart *bool `json:"newStart,omitempty"`
+
+	// NoTest Only for a review. Why the builder says that no new test makes sense
+	NoTest  *string       `json:"noTest,omitempty"`
 	Outside []OutsideText `json:"outside"`
 
 	// Recipe How the app runs. Left out when nobody has set it
@@ -3405,6 +3454,12 @@ type JobMaterial struct {
 
 	// Repositories All of the app. Job.repositoryId says which may be changed
 	Repositories []Repository `json:"repositories"`
+
+	// Reviewed What the review before this one has read. Only what is new since then and the old findings are left to read
+	Reviewed *[]RepositoryCommit `json:"reviewed,omitempty"`
+
+	// Settled Findings that a person left as they are. They are not raised again
+	Settled *[]string `json:"settled,omitempty"`
 
 	// StagesOff Stages before this one that the strategy turned off
 	StagesOff []StageKey `json:"stagesOff"`
@@ -3418,6 +3473,19 @@ type JobMaterial struct {
 	// Waits Why no tool can do the job now. The job is then not started
 	Waits  *string        `json:"waits,omitempty"`
 	Wishes []AnsweredWish `json:"wishes"`
+
+	// WrittenTests The tests that were written before the code. The builder may not change them
+	WrittenTests *[]WrittenTests `json:"writtenTests,omitempty"`
+}
+
+// JobMessage What a person told an agent while it worked
+type JobMessage struct {
+	PersonId string `json:"personId"`
+
+	// ReadAt Left out until the agent has read it
+	ReadAt *time.Time `json:"readAt,omitempty"`
+	Text   string     `json:"text"`
+	Time   time.Time  `json:"time"`
 }
 
 // KnowledgeExtract defines model for KnowledgeExtract.
@@ -3492,6 +3560,21 @@ type ModelSize string
 type NewBriefing struct {
 	Delivery int             `json:"delivery"`
 	Entries  []BriefingEntry `json:"entries"`
+}
+
+// NewJobMessage defines model for NewJobMessage.
+type NewJobMessage struct {
+	Text string `json:"text"`
+}
+
+// NewTest A test that failed before the change, for the reason it names
+type NewTest struct {
+	// Check The number of the check that it proves
+	Check *string `json:"check,omitempty"`
+
+	// FailsWith Words of the output that show the expected reason
+	FailsWith string `json:"failsWith"`
+	File      string `json:"file"`
 }
 
 // Note defines model for Note.
@@ -3792,6 +3875,9 @@ type ReleaseState string
 // RenewJob defines model for RenewJob.
 type RenewJob struct {
 	Delivery int `json:"delivery"`
+
+	// Read How many of Job.messages the agent has read
+	Read *int `json:"read,omitempty"`
 
 	// Versions The versions of the texts and rules a run works with
 	Versions RuleVersions `json:"versions"`
@@ -4337,6 +4423,25 @@ type TaskNumber = string
 // TaskState defines model for TaskState.
 type TaskState string
 
+// TestRun The tests of a repository on one commit, run by the runner in a new closed space
+type TestRun struct {
+	Commit string `json:"commit"`
+
+	// Failure Set when it failed
+	Failure *Failure `json:"failure,omitempty"`
+
+	// Known Tests that already failed before the ticket. They do not count
+	Known   []string     `json:"known"`
+	Outcome CheckOutcome `json:"outcome"`
+
+	// Reason Set when nothing was run
+	Reason       *string `json:"reason,omitempty"`
+	RepositoryId string  `json:"repositoryId"`
+
+	// Unreliable Tests that failed and passed on the same commit. They do not count
+	Unreliable []string `json:"unreliable"`
+}
+
 // TestScope defines model for TestScope.
 type TestScope string
 
@@ -4562,6 +4667,16 @@ type Usage struct {
 // WalkScope defines model for WalkScope.
 type WalkScope string
 
+// WrittenTests defines model for WrittenTests.
+type WrittenTests struct {
+	// Commit The commit with the tests
+	Commit       string `json:"commit"`
+	RepositoryId string `json:"repositoryId"`
+
+	// Start The commit before the tests
+	Start string `json:"start"`
+}
+
 // After defines model for after.
 type After = int64
 
@@ -4700,6 +4815,9 @@ type KeepBriefingJSONRequestBody = NewBriefing
 
 // GetJobMaterialJSONRequestBody defines body for GetJobMaterial for application/json ContentType.
 type GetJobMaterialJSONRequestBody = ToolsHere
+
+// MessageJobJSONRequestBody defines body for MessageJob for application/json ContentType.
+type MessageJobJSONRequestBody = NewJobMessage
 
 // RenewJobJSONRequestBody defines body for RenewJob for application/json ContentType.
 type RenewJobJSONRequestBody = RenewJob

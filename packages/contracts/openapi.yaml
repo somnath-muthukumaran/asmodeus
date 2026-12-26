@@ -842,6 +842,34 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/messages":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: messageJob
+      summary: Leaves a message for the agent that works on a job
+      description: |
+        The agent reads it at its next checkpoint. Job.messages says when that
+        was. An agent that is stopped or paused takes no messages.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/NewJobMessage" } },
+          }
+      responses:
+        "200":
+          description: The job with the message
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Job" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/documents":
     get:
       operationId: listDocuments
@@ -2669,6 +2697,37 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/OutsideText" }
         merge: { "$ref": "#/components/schemas/MergeWork" }
+        needsTest:
+          type: boolean
+          description: >-
+            The builder writes a new test itself, or says why none makes sense
+        writtenTests:
+          type: array
+          items: { "$ref": "#/components/schemas/WrittenTests" }
+          description: >-
+            The tests that were written before the code. The builder may not
+            change them
+        noTest:
+          type: string
+          description: >-
+            Only for a review. Why the builder says that no new test makes sense
+        contested: { "$ref": "#/components/schemas/ContestedPoint" }
+        settled:
+          type: array
+          items: { type: string }
+          description: >-
+            Findings that a person left as they are. They are not raised again
+        reviewed:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: >-
+            What the review before this one has read. Only what is new since then
+            and the old findings are left to read
+        newStart:
+          type: boolean
+          description: >-
+            The same error came back. The agent looks for the cause anew instead of
+            going on as before
         recipe:
           allOf: [{ "$ref": "#/components/schemas/RunRecipe" }]
           description: How the app runs. Left out when nobody has set it
@@ -2690,6 +2749,13 @@ components:
         - wishes
         - knowledge
         - outside
+    WrittenTests:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        start: { type: string, description: The commit before the tests }
+        commit: { type: string, description: The commit with the tests }
+      required: [repositoryId, start, commit]
     MergeWork:
       type: object
       description: >-
@@ -2816,6 +2882,10 @@ components:
               description: >-
                 A document that the job read has changed. The job finishes, and
                 its result is held
+            messages:
+              type: array
+              items: { "$ref": "#/components/schemas/JobMessage" }
+              description: From people to the agent, the oldest first
             end: { "$ref": "#/components/schemas/JobEnd" }
           required:
             - stageRunId
@@ -2869,8 +2939,30 @@ components:
       properties:
         delivery: { type: integer, minimum: 1 }
         versions: { "$ref": "#/components/schemas/RuleVersions" }
+        read:
+          type: integer
+          minimum: 0
+          description: How many of Job.messages the agent has read
       required: [delivery, versions]
       additionalProperties: false
+    NewJobMessage:
+      type: object
+      properties:
+        text: { type: string, minLength: 1, maxLength: 4000 }
+      required: [text]
+      additionalProperties: false
+    JobMessage:
+      type: object
+      description: What a person told an agent while it worked
+      properties:
+        personId: { type: string }
+        text: { type: string }
+        time: { type: string, format: date-time }
+        readAt:
+          type: string
+          format: date-time
+          description: Left out until the agent has read it
+      required: [personId, text, time]
     Failure:
       type: object
       description: What an agent gets when its work comes back
@@ -2883,7 +2975,69 @@ components:
           type: array
           items: { type: string }
           description: What was tried before
+        final:
+          type: boolean
+          description: >-
+            Somebody looked at it once more, or a person decided. It has to be
+            repaired and cannot be contested again
       required: [check, expected, happened, log, tried]
+    TestRun:
+      type: object
+      description: >-
+        The tests of a repository on one commit, run by the runner in a new closed
+        space
+      properties:
+        repositoryId: { type: string }
+        commit: { type: string }
+        outcome: { "$ref": "#/components/schemas/CheckOutcome" }
+        failure:
+          allOf: [{ "$ref": "#/components/schemas/Failure" }]
+          description: Set when it failed
+        reason:
+          type: string
+          description: Set when nothing was run
+        known:
+          type: array
+          items: { type: string }
+          description: Tests that already failed before the ticket. They do not count
+        unreliable:
+          type: array
+          items: { type: string }
+          description: >-
+            Tests that failed and passed on the same commit. They do not count
+      required: [repositoryId, commit, outcome, known, unreliable]
+      additionalProperties: false
+    NewTest:
+      type: object
+      description: A test that failed before the change, for the reason it names
+      properties:
+        file: { type: string }
+        failsWith:
+          type: string
+          minLength: 1
+          description: Words of the output that show the expected reason
+        check:
+          type: string
+          description: The number of the check that it proves
+      required: [file, failsWith]
+      additionalProperties: false
+    Contested:
+      type: object
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          description: Its place in Job.failures, counted from 1
+        reason: { type: string, minLength: 1 }
+      required: [number, reason]
+      additionalProperties: false
+    ContestedPoint:
+      type: object
+      description: The one point that this reviewer looks at, and nothing else
+      properties:
+        point: { type: string, description: What the review found }
+        reason: { type: string, description: Why the builder says it is wrong }
+      required: [point, reason]
     CheckOutcome: { type: string, enum: [passed, failed, not_run] }
     CheckResult:
       type: object
@@ -3152,6 +3306,29 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/RiskKind" }
           description: Seen in the files that were touched
+        testRuns:
+          type: array
+          items: { "$ref": "#/components/schemas/TestRun" }
+          description: What the runner saw. An agent never writes this
+        newTests:
+          type: array
+          items: { "$ref": "#/components/schemas/NewTest" }
+          description: Only for the job that writes the tests
+        noTest:
+          type: string
+          minLength: 1
+          description: >-
+            Only for a build. Why no new test makes sense. A reviewer has to
+            confirm it
+        noTestConfirmed:
+          type: boolean
+          description: Only for a review of work without a new test
+        contested:
+          type: array
+          items: { "$ref": "#/components/schemas/Contested" }
+          description: >-
+            Only for a build. What came back from a review and is wrong, as the
+            builder sees it
       required:
         [
           commandId,
