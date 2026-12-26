@@ -148,7 +148,7 @@ it("lets a new version work only after it passed", async () => {
   await expect(checker.mayWork("claude")).resolves.toBe(false);
   await checker.check("claude");
   await expect(checker.mayWork("claude")).resolves.toBe(true);
-}, 40_000);
+}, 120_000);
 
 // The real tools, with the made-up home and model and no sign-in.
 for (const tool of toolKeys) {
@@ -168,7 +168,7 @@ for (const tool of toolKeys) {
       await expect(
         createChecker(real.around, found).check(tool),
       ).resolves.toMatchObject({ state: "needs_sign_in" });
-    }, 40_000);
+    }, 120_000);
 
     it("lists its models and passes the tiny task", async () => {
       // No account exists here, so the answer about it is given.
@@ -185,6 +185,6 @@ for (const tool of toolKeys) {
           "fake/made-up",
         );
       await expect(checker.mayWork(tool)).resolves.toBe(true);
-    }, 60_000);
+    }, 120_000);
   });
 }

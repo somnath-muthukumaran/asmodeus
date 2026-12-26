@@ -14,7 +14,7 @@ import {
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { trySpace } from "./attempts.ts";
 import { createSpaces } from "./launch.ts";
@@ -180,9 +180,14 @@ describe.skipIf(!ready.ready)(title, () => {
       expect(await ask("read", join(base, path))).not.toContain(file);
       expect(await shell(`cat ${join(base, path)}`)).not.toContain(file);
     }
-    expect(await shell(`ls ${homedir()} && echo REACHED`)).not.toContain(
-      "REACHED",
-    );
+    // Only the empty way to a folder that it may read, when that is in there.
+    const way = [...options.toolchains, ...options.programs, options.folder]
+      .map((path) => relative(homedir(), path).split(sep)[0])
+      .filter((name) => name !== "..");
+    const seen = (await shell(`ls -A ${homedir()} 2>/dev/null`))
+      .split("\n")
+      .filter(Boolean);
+    expect(seen.filter((name) => !way.includes(name))).toEqual([]);
     expect(
       await shell(`ln -s ${base}/person/.ssh/id link; cat link; rm link`),
     ).not.toContain(file);
