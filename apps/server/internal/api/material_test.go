@@ -33,6 +33,19 @@ func TestMaterialOfAJob(t *testing.T) {
 		t.Fatal("no instructions")
 	}
 
+	// The model is the one that the tool itself names for the size.
+	own := "own-standard"
+	here := contracts.ToolsHere{Tools: []contracts.ToolHere{{Tool: "codex", Ready: true}}}
+	here.Tools[0].Models = &struct {
+		Small    *string `json:"small,omitempty"`
+		Standard *string `json:"standard,omitempty"`
+		Strong   *string `json:"strong,omitempty"`
+	}{Standard: &own}
+	named := want[contracts.JobMaterial](t, a.send("POST", "/jobs/"+d.Job.Id+"/material", here, "Job-Token", d.Token), 200)
+	if named.Tool != "codex" || named.Model != own {
+		t.Fatalf("%s %s", named.Tool, named.Model)
+	}
+
 	// Without a ready tool the job waits, and says why.
 	none := want[contracts.JobMaterial](t, a.send("POST", "/jobs/"+d.Job.Id+"/material",
 		contracts.ToolsHere{Tools: []contracts.ToolHere{{Tool: "claude"}}}, "Job-Token", d.Token), 200)

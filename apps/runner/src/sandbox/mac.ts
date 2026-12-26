@@ -36,7 +36,7 @@ function shared(plan: CommandPlan): string[] {
   const writes = [
     plan.tmp,
     ...(plan.writable ?? []),
-    ...(plan.readsOutside ? [] : [plan.folder]),
+    ...(plan.readsOutside || plan.writesNothing ? [] : [plan.folder]),
   ];
   const reads = [plan.folder, ...plan.readOnly, ...plan.toolchains];
   return [
@@ -101,6 +101,13 @@ export function innerProfile(
   return [
     ...shared(plan),
     "(allow process-exec*)",
+    // The guard and what runs it, only to read.
+    ...(plan.guarded
+      ? [
+          `(allow file-read* ${subpath(plan.guarded.folder)} ${literal(plan.guarded.node)})`,
+          `(allow file-read-metadata ${above(plan.guarded.folder)} ${above(plan.guarded.node)})`,
+        ]
+      : []),
     ...(plan.commandProxy ? [local(plan.commandProxy)] : []),
     ...reaches.map(local),
     ...plan.ports.flatMap((port) => [

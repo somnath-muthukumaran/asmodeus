@@ -65,6 +65,31 @@ const usage = {
 };
 let cost = 0;
 
+// As the real one: unless it was told not to, it asks before it runs a command.
+const asks = args.includes("--permission-mode=default");
+const waiting = new Map<string, (answer: unknown) => void>();
+
+async function permitted(input: unknown, id: string) {
+  if (!asks) return undefined;
+  const request_id = randomUUID();
+  const answer = new Promise<unknown>((done) => waiting.set(request_id, done));
+  out({
+    type: "control_request",
+    request_id,
+    request: {
+      subtype: "can_use_tool",
+      tool_name: "Bash",
+      input,
+      tool_use_id: id,
+    },
+  });
+  const { behavior, message } = (await answer) as {
+    behavior: string;
+    message?: string;
+  };
+  return behavior === "allow" ? undefined : (message ?? "Refused.");
+}
+
 async function turn(content: unknown) {
   stopped = false;
   chat.push({ role: "user", content });
@@ -98,7 +123,9 @@ async function turn(content: unknown) {
     });
     chat.push({ role: "assistant", content: [block] });
     if (block.type !== "tool_use") break;
+    const refused = await permitted(block.input, block.id);
     const output = await new Promise<string>((done) => {
+      if (refused !== undefined) return done(refused);
       let text = "";
       running = spawn("sh", ["-c", block.input.command], { detached: true });
       running.stdout?.on("data", (chunk) => {
@@ -138,6 +165,11 @@ let current = Promise.resolve();
 
 createInterface({ input: process.stdin }).on("line", async (line) => {
   const message = JSON.parse(line);
+  if (message.type === "control_response") {
+    const { request_id, response } = message.response;
+    waiting.get(request_id)?.(response);
+    return;
+  }
   if (message.type === "control_request") {
     if (message.request.subtype === "interrupt") {
       stopped = true;

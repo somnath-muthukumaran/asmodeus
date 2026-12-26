@@ -7,6 +7,8 @@ export interface Counts {
   cachedInputTokens?: number;
   outputTokens?: number;
   totalCostUsd?: number;
+  contextWindowUsedTokens?: number;
+  contextWindowMaxTokens?: number;
 }
 
 export interface Meter {
@@ -14,6 +16,8 @@ export interface Meter {
   update(counts: Counts): void;
   /** Numbers that come with the end of a turn. */
   turnEnd(counts: Counts): void;
+  /** The tool was started on the task. From here on it has cost something. */
+  started(): void;
   result(): Usage | undefined;
 }
 
@@ -29,6 +33,7 @@ export function createMeter(asked: {
   let usd = 0;
   let known = false;
   let seen = "";
+  let ran = false;
 
   const add = (counts: Counts) => {
     // Codex counts the cache in the input.
@@ -66,8 +71,12 @@ export function createMeter(asked: {
   return {
     update: (counts) => read(counts, false),
     turnEnd: (counts) => read(counts, true),
+    started() {
+      ran = true;
+    },
     result() {
-      if (!known) return undefined;
+      // A run that was ended before it named any number is still on record.
+      if (!known && !ran) return undefined;
       return {
         provider: tool,
         model: asked.model,

@@ -20,7 +20,14 @@ import type { SpaceOptions } from "./types.ts";
 /** What a run may reach, besides its own folder. */
 export type Reach = Pick<
   SpaceOptions,
-  "readOnly" | "toolchains" | "internet" | "protectedFiles" | "readsOutside"
+  | "readOnly"
+  | "toolchains"
+  | "internet"
+  | "protectedFiles"
+  | "readsOutside"
+  | "writesNothing"
+  | "hosts"
+  | "guard"
 >;
 
 export function createSpaces(options: {

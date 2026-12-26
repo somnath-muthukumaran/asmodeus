@@ -1,6 +1,14 @@
 // The runner with everything it needs: closed spaces, coding tools and jobs.
 import { join, sep } from "node:path";
-import { createProviders, type RunPlace } from "../providers/index.ts";
+import type { ToolHere } from "@asmodeus/contracts";
+import { createBrief, type MakingBriefs } from "../briefing/brief.ts";
+import {
+  createProviders,
+  defaultSizes,
+  type RunPlace,
+  toolKeys,
+} from "../providers/index.ts";
+import type { ToolKey } from "../providers/types.ts";
 import { createSpaces, type Reach } from "../sandbox/launch.ts";
 import { createGit } from "./git.ts";
 import { createPlaces } from "./places.ts";
@@ -61,20 +69,73 @@ export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
 }
 
 export function createRunner(
-  options: Omit<WorkerOptions, "server" | "git" | "places" | "tools"> &
+  options: Omit<
+    WorkerOptions,
+    "server" | "git" | "places" | "tools" | "brief"
+  > &
+    Pick<MakingBriefs, "toolchains" | "fetch"> &
     Parameters<typeof createServerClient>[0] & {
       env: NodeJS.ProcessEnv;
       /** The most copies on this computer. */
       most: number;
+      /** The order in which the person likes the tools. */
+      order?: () => ToolKey[];
     },
 ) {
   const { data, env, most, url, session, versions, ...rest } = options;
+  const { toolchains, fetch, order, ...worker } = rest;
+  const places = createPlaces({ most });
+  const { providers, tools } = createTools({ data, env });
+  const server = createServerClient({ url, session, versions });
+  const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
+  // Asked once: it takes a start of the tool.
+  const named = new Map<ToolKey, Record<string, string>>();
+  const modelsOf = async (tool: ToolKey) => {
+    const before = named.get(tool);
+    if (before) return before;
+    const sizes = defaultSizes(tool, await providers.models(tool));
+    const models = Object.fromEntries(
+      Object.entries(sizes).map(([size, one]) => [size, one.model]),
+    );
+    if (Object.keys(models).length) named.set(tool, models);
+    return models;
+  };
+  const toolsHere = async (): Promise<ToolHere[]> => {
+    const all = await Promise.all(
+      (order?.() ?? toolKeys).map(async (tool) => {
+        // Ready: installed, signed in, its closed space passed here, and it
+        // says which models it has.
+        const models = (await providers.mayWork(tool))
+          ? await modelsOf(tool).catch(() => ({}))
+          : {};
+        const ready = Object.keys(models).length > 0;
+        return { tool, ready, usedUp: places.usedUp(tool), models };
+      }),
+    );
+    // Only Claude Code names a strong model. The usual model of another tool
+    // stands for it only when there is no other tool.
+    const one = all.filter((t) => t.ready).length === 1;
+    return all.map(({ models, ...t }) => {
+      const { strong, ...lower }: Record<string, string> = models;
+      return {
+        ...t,
+        models: t.tool === "claude" || one ? models : lower,
+      };
+    });
+  };
   return createWorker({
-    ...rest,
+    ...worker,
     data,
-    server: createServerClient({ url, session, versions }),
-    git: createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) }),
-    places: createPlaces({ most }),
-    tools: createTools({ data, env }).tools,
+    server,
+    git,
+    brief: createBrief({
+      server,
+      git,
+      tools: toolsHere,
+      ...(toolchains ? { toolchains } : {}),
+      ...(fetch ? { fetch } : {}),
+    }),
+    places,
+    tools,
   });
 }

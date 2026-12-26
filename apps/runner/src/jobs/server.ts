@@ -4,9 +4,12 @@ import type {
   ErrorCode,
   JobDelivery,
   JobKept,
+  JobMaterial,
+  NewBriefing,
   RenewJob,
   RuleVersions,
   TakeJob,
+  ToolsHere,
 } from "@asmodeus/contracts";
 import type { Report } from "./state.ts";
 
@@ -63,7 +66,16 @@ export function createServerClient(options: {
       throw new Away(`The server answered with ${response.status}.`);
     throw new Refused(answer.code, answer.message ?? "Refused.");
   };
+  const job = (id: string) => `/jobs/${encodeURIComponent(id)}`;
   return {
+    material: (jobId: string, token: string, here: ToolsHere) =>
+      post<JobMaterial>(
+        `${job(jobId)}/material`,
+        here,
+        token,
+      ) as Promise<JobMaterial>,
+    keepBriefing: (jobId: string, token: string, body: NewBriefing) =>
+      post(`${job(jobId)}/briefings`, body, token),
     take: (computer: string, working: string[]) =>
       post<JobDelivery>("/jobs/take", {
         computer,

@@ -8,6 +8,7 @@ import { connectService, type Service, type ServiceEvent } from "./service.ts";
 import { prepareHome, rewriteArgs, toolEnv } from "./settings.ts";
 import { createStartProgram, type StartProgram } from "./start-program.ts";
 import type {
+  Context,
   Ended,
   Launch,
   Run,
@@ -44,8 +45,10 @@ export async function connectRun(
   tool: ToolKey,
   asked: RunPlace,
   emit: (event: ServiceEvent) => void,
+  options: Pick<StartOptions, "permit" | "noTools"> = {},
 ): Promise<Connection> {
-  await prepareHome(tool, asked.home, asked.folder);
+  const { permit, noTools } = options;
+  await prepareHome(tool, asked.home, asked.folder, noTools);
   const dir = join(around.data, "runs", asked.id);
   const place: RunPlace =
     tool === "opencode"
@@ -78,6 +81,7 @@ export async function connectRun(
       tool,
       run: place,
       launch: around.launch,
+      ...(noTools ? { noTools } : {}),
     });
     daemon = await startDaemon({
       tool,
@@ -86,7 +90,7 @@ export async function connectRun(
       env: around.env,
     });
     const started = daemon;
-    const service = await connectService(started, tool, emit);
+    const service = await connectService(started, tool, emit, permit);
     return {
       service,
       daemon: started,
@@ -117,10 +121,12 @@ export async function startRun(
     coveredByPlan: options.coveredByPlan ?? false,
   });
   let connection: Connection | undefined;
+  let context: Context | undefined;
   let finished: Promise<Ended>;
   let resolve: (ended: Ended) => void;
   let running = false;
   let closed = false;
+  let sent = false;
   // Processes that were there before the turn: they are not its commands.
   let before: number[] = [];
 
@@ -156,6 +162,11 @@ export async function startRun(
   };
   const emit = (event: ServiceEvent) => {
     next(async () => {
+      if (event.type !== "question" && event.type !== "moved") {
+        const used = event.counts?.contextWindowUsedTokens;
+        const window = event.counts?.contextWindowMaxTokens;
+        if (used) context = { used, ...(window ? { window } : {}) };
+      }
       if (event.type === "usage") meter.update(event.counts);
       else if (event.type === "question") {
         await pull();
@@ -185,6 +196,13 @@ export async function startRun(
     return below(tools);
   };
 
+  /** A task was given to a tool that could be started. */
+  const note = () => {
+    const program = connection?.program;
+    if (sent && program && !program.failure() && program.pids().length > 0)
+      meter.started();
+  };
+
   const fail = (error: unknown) =>
     end({
       outcome: "failed",
@@ -196,19 +214,28 @@ export async function startRun(
     if (running) throw new Error("A turn is still running.");
     newTurn();
     before = commands();
+    sent = true;
     await connection.service.send(text).catch(fail);
+    note();
   };
 
   const close = async () => {
     if (closed) return;
     closed = true;
+    note();
     await connection?.close();
     end({ outcome: "stopped" });
   };
 
   newTurn();
   try {
-    connection = await connectRun(around, tool, { id, folder, home }, emit);
+    connection = await connectRun(
+      around,
+      tool,
+      { id, folder, home },
+      emit,
+      options,
+    );
     connection.daemon.exited.then(() => {
       if (!closed) end({ outcome: "failed", reason: "The service ended." });
     });
@@ -222,6 +249,7 @@ export async function startRun(
   } catch (error) {
     running = true;
     fail(error);
+    note();
     await connection?.close();
     connection = undefined;
   }
@@ -247,7 +275,11 @@ export async function startRun(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    usage: () => meter.result(),
+    usage: () => {
+      note();
+      return meter.result();
+    },
+    context: () => context,
     get finished() {
       return finished;
     },

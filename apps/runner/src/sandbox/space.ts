@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { writeGuard } from "../policy/space.ts";
 import type { Launch, Launched } from "../providers/types.ts";
 import { enterScript, innerArgs, outerArgs, own } from "./linux.ts";
 import { innerProfile, outerProfile, shells } from "./mac.ts";
@@ -92,6 +93,9 @@ export function commandEnvironment(options: {
     ].join(delimiter),
     HOME: join(tmp, "home"),
     TMPDIR: tmp,
+    // zsh writes what stands between “<<EOF” and “EOF” into a file there, and
+    // into /tmp when it is told nothing.
+    TMPPREFIX: join(tmp, "zsh"),
     LANG: mac ? "en_US.UTF-8" : "C.UTF-8",
     TERM: "dumb",
     CI: "1",
@@ -164,6 +168,7 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
   const paths = await realPlan(options);
   await mkdir(paths.tmp, { recursive: true });
   const internet = options.readsOutside ? "none" : options.internet;
+  const hosts = hostsFor(internet);
   const password = randomBytes(18).toString("hex");
   const closers: (() => void | Promise<void>)[] = [];
   const close = async () => {
@@ -183,7 +188,11 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
     });
     closers.push(forTool.close);
     const forCommands = await startProxy({
-      hosts: hostsFor(internet),
+      hosts:
+        hosts === "any" || options.readsOutside
+          ? hosts
+          : [...hosts, ...(options.hosts ?? [])],
+      ...(options.guard ? { asked: options.guard.asked } : {}),
       ...(mac ? {} : { socket: join(sockets, "commands") }),
     });
     closers.push(forCommands.close);
@@ -193,6 +202,12 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
       toolProxy: mac ? forTool.port : 47001,
       commandProxy: mac ? forCommands.port : 47002,
     };
+    if (options.guard)
+      plan.guarded = await writeGuard(
+        plan.dir,
+        { ...options.guard.rules, root: plan.folder },
+        plan.commandProxy,
+      );
     await linkSignIn(plan);
 
     const developer = await developerFolder();
@@ -202,6 +217,8 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
       PORT: String(plan.ports[0]),
       ASMODEUS_PORTS: plan.ports.join(","),
     };
+    if (plan.guarded)
+      commandEnv.PATH = `${plan.guarded.bin}${delimiter}${commandEnv.PATH}`;
     await mkdir(commandEnv.HOME as string, { recursive: true });
     const toolProxy = `http://run:${password}@127.0.0.1:${plan.toolProxy}`;
     const toolEnv = {
@@ -314,7 +331,9 @@ async function prepareLinux(plan: Plan, env: Record<string, string>) {
       .map((arg) => `${arg}\0`)
       .join(""),
   );
-  await writeFile(join(plan.dir, "enter"), enterScript, { mode: 0o500 });
+  await writeFile(join(plan.dir, "enter"), enterScript(plan.guarded?.line), {
+    mode: 0o500,
+  });
   await writeFile(join(plan.dir, "blank"), "", { mode: 0o000 });
 }
 

@@ -148,6 +148,23 @@ export function createGit(options: { data: string; path?: string }) {
       return found;
     },
 
+    /** The paths of the files of a commit. */
+    async paths(id: string, commit: string) {
+      return list(
+        await git(id, ["ls-tree", "-r", "-z", "--name-only", commit]),
+      ).map(readable);
+    },
+
+    /** The text of a file of a commit, if it is there and not too long. */
+    async read(id: string, commit: string, path: string) {
+      const name = `${commit}:${path}`;
+      const size = await run(id, ["cat-file", "-s", name]).catch(
+        () => undefined,
+      );
+      if (size?.code !== 0 || Number(size.output) > 5_000_000) return undefined;
+      return readable((await run(id, ["cat-file", "blob", name])).output);
+    },
+
     /** Writes the files of a commit into a new folder. */
     async checkOut(id: string, commit: string, folder: string, index: string) {
       await mkdir(folder, { recursive: true, mode: 0o700 });

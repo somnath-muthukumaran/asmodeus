@@ -26,6 +26,7 @@ export async function createStartProgram(options: {
   tool: ToolKey;
   run: RunPlace;
   launch: Launch;
+  noTools?: boolean;
 }): Promise<StartProgram> {
   const { dir, tool, run, launch } = options;
   const secret = `/${randomBytes(24).toString("hex")}`;
@@ -47,7 +48,7 @@ export async function createStartProgram(options: {
         const launched = await launch(
           tool,
           run,
-          rewriteArgs(tool, asked.args),
+          rewriteArgs(tool, asked.args, options.noTools),
           toolEnv(tool, asked.env, run.home),
         );
         pids.push(asked.pid);

@@ -3,7 +3,14 @@
 import { randomUUID } from "node:crypto";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { cover, coverAll } from "../sandbox/secrets.ts";
-import type { Effort, Model, Outcome, StepBody, ToolKey } from "./types.ts";
+import type {
+  Effort,
+  Model,
+  Outcome,
+  Permit,
+  StepBody,
+  ToolKey,
+} from "./types.ts";
 import type { Counts } from "./usage.ts";
 
 export type ServiceEvent =
@@ -34,6 +41,13 @@ const modes: Record<ToolKey, string> = {
   codex: "full-access",
   opencode: "build",
 };
+
+/**
+ * The effort to ask for. Each model has its own ones, and a tool refuses any
+ * other. Without a match the model works with its usual one.
+ */
+export const effortFor = (wanted: Effort, offered: string[] = []) =>
+  offered.includes(wanted) ? wanted : undefined;
 
 const progress = {
   running: "running",
@@ -93,7 +107,10 @@ export async function connectService(
   daemon: { url: string; password: string },
   tool: ToolKey,
   emit: (event: ServiceEvent) => void,
+  permit?: Permit,
 ): Promise<Service> {
+  // Only Claude Code was built to be asked this way.
+  const asks = tool === "claude" ? permit : undefined;
   let agentId: string | undefined;
   let after: { epoch: string; seq: number } | undefined;
   let client: DaemonClient;
@@ -109,7 +126,23 @@ export async function connectService(
       if (payload.agentId !== agentId) return;
       const { event } = payload;
       if (event.type === "timeline") emit({ type: "moved" });
-      else if (event.type === "permission_requested")
+      else if (event.type === "permission_requested" && asks) {
+        const { request } = event;
+        asks({ name: request.name, input: request.input ?? {} })
+          // What cannot be judged is not let through.
+          .catch(() => ({ allow: false as const, message: "Not allowed." }))
+          .then((answer) =>
+            client.respondToPermission(
+              agentId as string,
+              request.id,
+              answer.allow
+                ? { behavior: "allow" }
+                : { behavior: "deny", message: answer.message },
+            ),
+          )
+          // The turn may have ended meanwhile.
+          .catch(() => {});
+      } else if (event.type === "permission_requested")
         emit({
           type: "question",
           text: cover(event.request.title ?? event.request.name),
@@ -140,26 +173,36 @@ export async function connectService(
   };
   await connect();
 
+  const models = async (folder: string): Promise<ListedModel[]> => {
+    const listed = await client.listProviderModels(tool, { cwd: folder });
+    if (listed.error) throw new Error(listed.error);
+    return (listed.models ?? []).map((model) => ({
+      key: model.id,
+      name: model.label,
+      about: model.description ?? "",
+      isDefault: model.isDefault === true,
+      efforts: (model.thinkingOptions ?? []).map((option) => option.id),
+    }));
+  };
+
   return {
-    async models(folder) {
-      const listed = await client.listProviderModels(tool, { cwd: folder });
-      if (listed.error) throw new Error(listed.error);
-      return (listed.models ?? []).map((model) => ({
-        key: model.id,
-        name: model.label,
-        about: model.description ?? "",
-        isDefault: model.isDefault === true,
-        efforts: (model.thinkingOptions ?? []).map((option) => option.id),
-      }));
-    },
+    models,
     async open(chat) {
+      const effort =
+        chat.effort &&
+        effortFor(
+          chat.effort,
+          await models(chat.folder)
+            .then((all) => all.find((one) => one.key === chat.model)?.efforts)
+            .catch(() => undefined),
+        );
       const agent = await client.createAgent({
         config: {
           provider: tool,
           cwd: chat.folder,
           model: chat.model,
-          modeId: modes[tool],
-          ...(chat.effort ? { thinkingOptionId: chat.effort } : {}),
+          modeId: asks ? "default" : modes[tool],
+          ...(effort ? { thinkingOptionId: effort } : {}),
         },
       });
       agentId = agent.id;

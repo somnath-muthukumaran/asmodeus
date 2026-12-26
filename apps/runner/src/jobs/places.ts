@@ -70,6 +70,8 @@ export function createPlaces(options: {
       return true;
     },
     leave: (jobId: string) => void running.delete(jobId),
+    /** Whether the plan of a tool refused work a short while ago. */
+    usedUp: (tool: ToolKey) => (limits.get(tool)?.until ?? 0) > now(),
     /** The tool answered “too many requests”: half of the copies, and a wait. */
     refused(tool: ToolKey) {
       const before = limits.get(tool);

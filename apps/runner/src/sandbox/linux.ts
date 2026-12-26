@@ -43,13 +43,17 @@ function work(plan: CommandPlan): string[] {
   const git = join(plan.folder, ".git");
   return [
     ...readable([...plan.toolchains, ...plan.readOnly]),
-    plan.readsOutside ? "--ro-bind" : "--bind",
+    plan.readsOutside || plan.writesNothing ? "--ro-bind" : "--bind",
     plan.folder,
     plan.folder,
     ...(existsSync(git) ? ["--ro-bind", git, git] : []),
     ...(plan.writable ?? []).flatMap((path) => ["--bind", path, path]),
   ];
 }
+
+/** The guard and what runs it, only to read. */
+const guarded = ({ guarded }: CommandPlan) =>
+  guarded ? readable([guarded.folder, guarded.node]) : [];
 
 const variables = (env: Record<string, string>) =>
   Object.entries(env).flatMap(([name, value]) => ["--setenv", name, value]);
@@ -91,7 +95,7 @@ export function innerArgs(plan: Plan, env: Record<string, string>): string[] {
       `${own}/${name}`,
       `/usr/bin/${name}`,
     ]),
-    ...commands(plan, env),
+    ...commands(plan, env, guarded(plan)),
   ];
 }
 
@@ -124,7 +128,7 @@ export function programArgs(options: {
 
 /** The folders between the one of the run and its protected files. */
 function pinned(plan: Plan, hidden: string[]): string[] {
-  if (plan.readsOutside) return [];
+  if (plan.readsOutside || plan.writesNothing) return [];
   const folders = new Set<string>();
   for (const path of hidden) {
     if (!path.startsWith(`${plan.folder}/`)) continue;
@@ -174,6 +178,7 @@ export function outerArgs(options: {
     "--tmpfs",
     "/tmp",
     ...readable([node, inside, ...plan.programs, ...(plugin ? [plugin] : [])]),
+    ...guarded(plan),
     ...work(plan),
     "--bind",
     plan.home,
@@ -202,8 +207,8 @@ export function outerArgs(options: {
 }
 
 /** Stands in place of every shell of the outer space. */
-export const enterScript = `#!${own}/bash -p
+export const enterScript = (line?: string) => `#!${own}/bash -p
 case "\${0##*/}" in zsh) shell=zsh ;; sh | dash) shell=dash ;; *) shell=bash ;; esac
 exec 9<${own}/inner.args || exit 126
-exec /usr/bin/bwrap --args 9 --chdir "$(builtin pwd -P)" -- "/usr/bin/$shell" "$@"
+exec /usr/bin/bwrap --args 9 --chdir "$(builtin pwd -P)" -- ${line ? `/usr/bin/bash -p '${line}' ` : ""}"/usr/bin/$shell" "$@"
 `;

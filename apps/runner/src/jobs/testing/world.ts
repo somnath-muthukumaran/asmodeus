@@ -53,10 +53,16 @@ export async function until<T>(
   }
 }
 
-/** A free port that the system gives to nobody else in the meantime. */
+// Each file of tests has ports of its own, and gives none out twice. So none
+// takes that of a server that is about to start, or to start again.
+let port =
+  20_000 +
+  (Number(process.env.VITEST_POOL_ID ?? 0) % 20) * 500 +
+  Math.floor(Math.random() * 300);
+
 async function freePort(): Promise<number> {
   for (;;) {
-    const port = 20_000 + Math.floor(Math.random() * 10_000);
+    port++;
     const free = await new Promise<boolean>((done) => {
       const server = createServer()
         .once("error", () => done(false))

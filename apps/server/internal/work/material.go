@@ -129,7 +129,13 @@ func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.
 		in.Person = *s.person.Models
 	}
 	for _, t := range here.Tools {
-		in.Tools = append(in.Tools, agents.Tool{Provider: t.Tool, Connected: t.Ready, SignedIn: t.Ready, SpacePassed: t.Ready, UsedUp: t.UsedUp})
+		tool := agents.Tool{Provider: t.Tool, Connected: t.Ready, SignedIn: t.Ready, SpacePassed: t.Ready, UsedUp: t.UsedUp}
+		if t.Models != nil {
+			tool.Models = map[contracts.ModelSize]string{
+				contracts.ModelSizeSmall: text(t.Models.Small), contracts.ModelSizeStandard: text(t.Models.Standard), contracts.ModelSizeStrong: text(t.Models.Strong),
+			}
+		}
+		in.Tools = append(in.Tools, tool)
 	}
 	setup, err := s.agents.For(in)
 	if err != nil {

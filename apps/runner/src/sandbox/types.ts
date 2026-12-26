@@ -1,3 +1,4 @@
+import type { Guard, GuardRules } from "../policy/space.ts";
 import type { ToolKey } from "../providers/types.ts";
 
 /** Nothing, only to install software, or any website. */
@@ -22,6 +23,12 @@ export interface SpaceOptions {
   protectedFiles: string[];
   /** For text from outside: the agent reads, but changes nothing and has no network. */
   readsOutside?: boolean;
+  /** Nothing may be written, as when only a plan is wanted. */
+  writesNothing?: boolean;
+  /** More addresses that commands may reach, after a person said yes. */
+  hosts?: string[];
+  /** The command rules of the run. `asked` hears what a person has to say yes to. */
+  guard?: { rules: Omit<GuardRules, "root">; asked: (body: string) => void };
   /** Where the tool keeps its sign-in. Left out, it is not opened. */
   signIn?: SignInPlace;
 }
@@ -44,6 +51,8 @@ export interface Plan extends SpaceOptions {
   ports: number[];
   toolProxy: number;
   commandProxy: number;
+  /** The guard that was written for this run. */
+  guarded?: Guard;
 }
 
 /** What the space for commands is made from. A running app has nothing more. */
@@ -55,6 +64,8 @@ export type CommandPlan = Pick<
   | "toolchains"
   | "protectedFiles"
   | "readsOutside"
+  | "writesNothing"
+  | "guarded"
   | "ports"
   | "commandProxy"
 > & {

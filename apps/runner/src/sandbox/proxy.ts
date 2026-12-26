@@ -11,6 +11,10 @@ import {
   type Socket,
 } from "node:net";
 import type { ToolKey } from "../providers/types.ts";
+
+/** A name that no computer has. */
+export const wishHost = "wishes.asmodeus.invalid";
+
 import type { Internet } from "./types.ts";
 
 /** What each tool needs to reach its own service. */
@@ -88,6 +92,8 @@ export async function startProxy(options: {
   password?: string;
   socket?: string;
   find?: (host: string) => Promise<string>;
+  /** Hears what the guard inside a space sends. It goes nowhere else. */
+  asked?: (body: string) => void;
 }): Promise<Proxy> {
   const { hosts, password } = options;
   const find = options.find ?? (async (host) => (await lookup(host)).address);
@@ -107,7 +113,18 @@ export async function startProxy(options: {
     socket.on("error", () => socket.destroy());
   };
 
-  const server = createServer((_, response) => {
+  const server = createServer((request, response) => {
+    if (options.asked && request.url === `http://${wishHost}/`) {
+      let body = "";
+      request.on("data", (chunk) => {
+        if (body.length < 4000) body += chunk;
+      });
+      request.on("end", () => {
+        options.asked?.(body);
+        response.writeHead(200).end();
+      });
+      return;
+    }
     response
       .writeHead(403)
       .end("Only encrypted connections to allowed addresses.\n");

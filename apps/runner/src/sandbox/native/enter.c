@@ -49,12 +49,21 @@ int main(int count, char **given) {
   }
   fclose(file);
 
-  char **start = calloc((size_t)count + 4, sizeof *start);
+  char **start = calloc((size_t)count + 8, sizeof *start);
   if (!start) return 126;
   int n = 0;
   start[n++] = "sandbox-exec";
   start[n++] = "-f";
   start[n++] = profile;
+  // With a guard the line is looked at first, inside the space, and then the
+  // same shell is started.
+  char guard[PATH_MAX + 16];
+  snprintf(guard, sizeof guard, "%s/guard/line", run);
+  if (access(guard, F_OK) == 0) {
+    start[n++] = "/bin/bash";
+    start[n++] = "-p";
+    start[n++] = guard;
+  }
   start[n++] = shell;
   for (int i = 1; i < count; i++) start[n++] = given[i];
   execve("/usr/bin/sandbox-exec", start, env);

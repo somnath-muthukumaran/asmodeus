@@ -5,6 +5,7 @@
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
+  AccessWish,
   AskCommand,
   BlockedCommand,
   BreakReason,
@@ -22,7 +23,7 @@ export type Made = Omit<
 
 export type Result =
   | ({ kind: "done" } & Made)
-  | { kind: "ask"; question: string; reason: string }
+  | { kind: "ask"; question: string; reason: string; access?: AccessWish }
   | { kind: "blocked"; reason: string; tried: string[] };
 
 export interface Working {

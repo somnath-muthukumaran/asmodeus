@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { requireVersion } from "./daemon.ts";
 import { defaultSizes, type ListedModel, pickModel } from "./models.ts";
-import { toStep, wholeRows } from "./service.ts";
+import { effortFor, toStep, wholeRows } from "./service.ts";
 import { rewriteArgs, toolEnv } from "./settings.ts";
 import { abilities, toolInfo } from "./tools.ts";
 import { createMeter } from "./usage.ts";
@@ -34,6 +34,14 @@ it("lets only this folder import the library", async () => {
 it("refuses another version of the library", () => {
   expect(() => requireVersion("@getpaseo/server", "0.22.4")).not.toThrow();
   expect(() => requireVersion("@getpaseo/server", "0.22.5")).toThrow(/0.22.4/);
+});
+
+it("asks only for an effort that the model has", () => {
+  const flash = ["default", "low", "high", "max"];
+  expect(effortFor("high", flash)).toBe("high");
+  expect(effortFor("medium", flash)).toBeUndefined();
+  expect(effortFor("medium", [])).toBeUndefined();
+  expect(effortFor("medium")).toBeUndefined();
 });
 
 it("takes names and abilities from where they are written", () => {

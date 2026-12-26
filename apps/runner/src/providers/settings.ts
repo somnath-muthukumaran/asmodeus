@@ -27,7 +27,20 @@ const codexConfig = [
 ];
 
 /** The arguments the tool is started with, made from those the library gives. */
-export function rewriteArgs(tool: ToolKey, args: string[]): string[] {
+export function rewriteArgs(
+  tool: ToolKey,
+  args: string[],
+  noTools?: boolean,
+): string[] {
+  if (
+    noTools &&
+    tool === "claude" &&
+    !(args.length === 1 && args[0] === "--version")
+  )
+    return [
+      ...rewriteArgs(tool, args).filter((arg) => !arg.startsWith("--tools")),
+      "--tools=",
+    ];
   if (tool === "claude") {
     if (args.length === 1 && args[0] === "--version") return args;
     const kept: string[] = [];
@@ -130,6 +143,7 @@ export async function prepareHome(
   tool: ToolKey,
   home: string,
   folder: string,
+  noTools?: boolean,
 ): Promise<void> {
   await mkdir(home, { recursive: true, mode: 0o700 });
   if ((await readdir(home)).length > 0)
@@ -170,6 +184,7 @@ ${projects.join("\n")}`,
       "question",
       // Keeps the tool's own file tools inside its folder.
       "external_directory",
+      ...(noTools ? ["bash", "edit", "read", "glob", "grep", "list"] : []),
     ];
     await writeFile(
       join(dir, "opencode.json"),

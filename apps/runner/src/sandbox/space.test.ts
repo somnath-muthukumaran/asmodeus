@@ -144,6 +144,16 @@ describe.skipIf(!ready.ready)(title, () => {
     expect(text).toContain("?? ");
   });
 
+  test.runIf(mac)(
+    "every shell takes text that stands in the line",
+    async () => {
+      const text = await shell(
+        "for s in zsh bash sh; do $s -c 'cat <<EOF\nhere\nEOF'; done; rm -f b.txt",
+      );
+      expect(text.match(/^here$/gm)).toHaveLength(3);
+    },
+  );
+
   test.runIf(mac)("Git works in a login shell too", async () => {
     const text = await shell(
       "for s in zsh bash sh; do e=$($s -lc 'git --version >/dev/null' 2>&1); echo \"$s $? [$e]\"; done",

@@ -103,6 +103,26 @@ export interface StartOptions {
   text: string;
   effort?: Effort;
   coveredByPlan?: boolean;
+  /**
+   * Answers a tool that asks before it acts. Without it the tool is told not to
+   * ask, and the closed space holds it.
+   */
+  permit?: Permit;
+  /** The agent only reads what it is given, and is offered no tool. */
+  noTools?: boolean;
+}
+
+/** `name` is the tool that wants to act, `input` what it wants to do. */
+export type Permit = (asked: {
+  name: string;
+  input: Record<string, unknown>;
+}) => Promise<{ allow: true } | { allow: false; message: string }>;
+
+/** How full the chat of an agent is, in tokens. */
+export interface Context {
+  used: number;
+  /** What the model can take, when the tool says. */
+  window?: number;
 }
 
 export interface Ended {
@@ -119,6 +139,8 @@ export interface Run {
   onStep(listener: (step: Step) => void): () => void;
   /** Undefined while the tool has not named any numbers. */
   usage(): Usage | undefined;
+  /** Undefined while the tool has not said. */
+  context?(): Context | undefined;
   /** The end of the turn that runs now, or of the last one. */
   readonly finished: Promise<Ended>;
   /** Drops the connection to the tool's service and opens a new one. */

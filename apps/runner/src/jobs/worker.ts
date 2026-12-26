@@ -4,8 +4,25 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { JobDelivery, Usage } from "@asmodeus/contracts";
-import type { Ended, Run, StartOptions, ToolKey } from "../providers/types.ts";
+import type { AccessWish, JobDelivery, Usage } from "@asmodeus/contracts";
+import { askForHandover, goOn } from "../briefing/build.ts";
+import { chatLimit } from "../briefing/limits.ts";
+import { notFound } from "../briefing/notfound.ts";
+import {
+  type Ecosystem,
+  judgeLine,
+  type Rules,
+  refusal,
+} from "../policy/rules.ts";
+import type {
+  Ended,
+  Permit,
+  Run,
+  StartOptions,
+  Step,
+  ToolKey,
+} from "../providers/types.ts";
+import { cover } from "../sandbox/secrets.ts";
 import type { Internet } from "../sandbox/types.ts";
 import {
   type Git,
@@ -47,13 +64,41 @@ export interface Brief {
   internet: Internet;
   /** Folders of the languages that the work needs. */
   toolchains: string[];
+  /** Finishes the text once the job has its place. It may ask a reader first. */
+  compose?(read: Reader): Promise<{ text: string; readOnly: string[] }>;
+  /** More files that are never read or written. */
+  protectedFiles?: string[];
+  /** Nothing may be written, only a plan comes back. */
+  writesNothing?: boolean;
+  /** More addresses that a person has said yes to. */
+  hosts?: string[];
+  /** The command rules. Without them the closed space alone holds the agent. */
+  rules?: Omit<Rules, "root" | "lenient">;
+  /** What a person is shown when the agent needs a yes. */
+  describe?(
+    wish: AccessWish,
+    ecosystem?: Ecosystem,
+    why?: string,
+  ): Promise<{ question: string; reason: string; access: AccessWish }>;
 }
+
+/** Lets an agent that can only read answer about a text. */
+export type Reader = (prompt: string) => Promise<string>;
+
+/** The job cannot be done now. It is not started. */
+export class Waits extends Error {}
 
 export interface Tools {
   start(
     options: StartOptions,
     reach: Pick<Place, "readOnly" | "protectedFiles"> &
-      Pick<Brief, "internet" | "toolchains">,
+      Pick<Brief, "internet" | "toolchains" | "writesNothing" | "hosts"> & {
+        readsOutside?: boolean;
+        guard?: {
+          rules: Omit<Rules, "root" | "lenient"> & { toolAsks: boolean };
+          asked(body: string): void;
+        };
+      },
   ): Promise<Run>;
   /** Ends what a killed runner left behind. */
   endLeft(): Promise<void>;
@@ -68,7 +113,12 @@ export interface WorkerOptions {
   git: Git;
   repository(id: string): Promise<Repository>;
   /** What the agent gets for a job. */
-  brief(given: JobDelivery, place: Place): Promise<Brief>;
+  brief(
+    given: JobDelivery,
+    place: Place,
+    /** True when nobody waits for the brief any more. */
+    over: () => boolean,
+  ): Promise<Brief>;
   /** Reads the result from an agent that is ready. */
   read(given: JobDelivery, run: Run, place: Place): Promise<Result>;
   tools: Tools;
@@ -85,6 +135,8 @@ export const usualTimes = {
   tick: 1000,
   idle: 2000,
   longestIdle: 30_000,
+  /** How long to take nothing after no tool could do a job. */
+  noTool: 60_000,
   /** A gap this long between two ticks means that the computer slept. */
   slept: 15_000,
   /** A failure this soon after a sleep comes from it. */
@@ -112,8 +164,50 @@ interface Live {
   awake: number;
   wokeAt?: number;
   run?: Run;
+  /** Set while a person is asked for. */
+  wish?: Promise<void>;
+  /** What the chats before this one used. */
+  used: Usage[];
   over: Promise<void>;
 }
+
+/** One record for each model. */
+export function together(all: Usage[]): Usage[] {
+  const found = new Map<string, Usage>();
+  for (const one of all) {
+    const key = `${one.provider} ${one.model}`;
+    const before = found.get(key);
+    if (!before) {
+      found.set(key, one);
+      continue;
+    }
+    const sum = (a?: number, b?: number) =>
+      a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0);
+    const cacheRead = sum(before.cacheRead, one.cacheRead);
+    const cacheWrite = sum(before.cacheWrite, one.cacheWrite);
+    // An amount for a part of the work would pass for the whole.
+    const usd =
+      before.usd === undefined || one.usd === undefined
+        ? undefined
+        : before.usd + one.usd;
+    const { usd: _, ...counts } = one;
+    found.set(key, {
+      ...counts,
+      input: before.input + one.input,
+      output: before.output + one.output,
+      ...(cacheRead === undefined ? {} : { cacheRead }),
+      ...(cacheWrite === undefined ? {} : { cacheWrite }),
+      ...(usd === undefined ? {} : { usd }),
+      howKnown: usd === undefined ? "not_known" : one.howKnown,
+    });
+  }
+  return [...found.values()];
+}
+
+/** How many chats one delivery may fill. */
+const mostChats = 10;
+const text = (steps: Step[]) =>
+  steps.flatMap((s) => (s.type === "text" ? [s.text] : [])).join("\n");
 
 const reasonOf = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)) || "Unknown.";
@@ -124,6 +218,8 @@ const folderName = (name: string) =>
 export async function createWorker(options: WorkerOptions) {
   const { git, places, server, tools } = options;
   const times = { ...usualTimes, ...options.times };
+  // The server gives out a job that waits at once again.
+  let notBefore = 0;
   const log = options.log ?? (() => {});
   const at = options.at ?? (() => {});
   const state = await openState(options.data);
@@ -290,6 +386,7 @@ export async function createWorker(options: WorkerOptions) {
             ...command(given),
             question: result.question,
             reason: result.reason,
+            ...(result.access ? { access: result.access } : {}),
           },
         },
         brokeOff(from, "asked", result.question, usage),
@@ -333,13 +430,15 @@ export async function createWorker(options: WorkerOptions) {
     at("folder gone");
   };
 
-  const keepUsage = async (jobId: string, run: Run) => {
-    const usage = run.usage();
-    const before = state.now().working[jobId]?.usage[0];
-    if (!usage || JSON.stringify(usage) === JSON.stringify(before)) return;
+  const keepUsage = async (jobId: string, one: Live) => {
+    const now = one.run?.usage();
+    if (!now) return;
+    const usage = together([...one.used, now]);
+    const before = state.now().working[jobId]?.usage;
+    if (JSON.stringify(usage) === JSON.stringify(before)) return;
     await change((s) => {
       const working = s.working[jobId];
-      if (working) working.usage = [usage];
+      if (working) working.usage = usage;
     });
   };
 
@@ -410,16 +509,137 @@ export async function createWorker(options: WorkerOptions) {
     return { why: "crashed", reason };
   };
 
+  /** Ends the delivery with a card that asks a person for this. */
+  const wishFor = (
+    brief: Brief,
+    one: Live,
+    wish: AccessWish,
+    ecosystem?: Ecosystem,
+    why?: string,
+  ) => {
+    if (one.wish || one.ending || !brief.describe) return;
+    one.wish = brief
+      .describe(wish, ecosystem, why)
+      .then((asked) => one.end({ result: { kind: "ask", ...asked } }))
+      .catch((error) => one.end({ why: "crashed", reason: reasonOf(error) }));
+  };
+
+  /** What the runner answers a tool that asks before it acts. */
+  const permitting =
+    (
+      brief: Brief,
+      place: Place,
+      one: Live,
+      rules: NonNullable<Brief["rules"]>,
+    ): Permit =>
+    async ({ name, input }) => {
+      const no = (message: string) => ({ allow: false as const, message });
+      if (["Read", "Glob", "Grep"].includes(name)) return { allow: true };
+      if (["Edit", "Write", "NotebookEdit"].includes(name))
+        return brief.writesNothing
+          ? no("Plan only: nothing may be written.")
+          : { allow: true };
+      if (name !== "Bash" || typeof input.command !== "string")
+        return no("This is not allowed here.");
+      const found = judgeLine(input.command, { ...rules, root: place.folder });
+      if (found.verdict === "run") return { allow: true };
+      if (found.verdict === "ask")
+        wishFor(
+          brief,
+          one,
+          found.wish,
+          found.ecosystem,
+          typeof input.description === "string" ? input.description : undefined,
+        );
+      return no(refusal(found));
+    };
+
+  /** What the guard inside a space sent. The agent could have sent it too. */
+  const fromGuard = (brief: Brief, one: Live) => (body: string) => {
+    try {
+      const { wish, ecosystem } = JSON.parse(body);
+      const kinds = ["command", "address", "package", "file"];
+      if (!kinds.includes(wish?.kind) || typeof wish.what !== "string") return;
+      if (!wish.what || wish.what.length > 500) return;
+      wishFor(
+        brief,
+        one,
+        { kind: wish.kind, what: wish.what },
+        ["npm", "pypi", "go", "cargo"].includes(ecosystem)
+          ? ecosystem
+          : undefined,
+      );
+    } catch {}
+  };
+
+  /** A run that only reads, for text from outside. */
+  const reader =
+    (given: JobDelivery, brief: Brief, dir: string, one: Live): Reader =>
+    async (prompt) => {
+      const at = join(dir, `reader-${randomUUID()}`);
+      await mkdir(join(at, "folder"), { recursive: true, mode: 0o700 });
+      const run = await tools.start(
+        {
+          tool: brief.tool,
+          model: brief.model,
+          size: given.job.size,
+          folder: join(at, "folder"),
+          home: join(at, "home"),
+          text: prompt,
+          noTools: true,
+          permit: async () => ({ allow: false, message: "Only read." }),
+          ...(brief.coveredByPlan ? { coveredByPlan: true } : {}),
+        },
+        {
+          readOnly: [],
+          protectedFiles: [],
+          internet: "none",
+          toolchains: [],
+          readsOutside: true,
+        },
+      );
+      try {
+        const ended = await Promise.race([run.finished, one.ended]);
+        if (!("outcome" in ended) || ended.outcome !== "done")
+          throw new Error("The text from outside could not be read.");
+        return text(await run.steps());
+      } finally {
+        const usage = run.usage();
+        if (usage) one.used.push(usage);
+        await run.close();
+      }
+    };
+
+  /** The end of a turn, or "full" when the chat has no more room. */
+  const turn = async (
+    given: JobDelivery,
+    run: Run,
+    one: Live,
+  ): Promise<Ended | Ending | "full"> => {
+    let done: Ended | undefined;
+    const finished = run.finished.then((ended) => {
+      done = ended;
+    });
+    while (!done && !one.ending) {
+      const context = run.context?.();
+      if (context && context.used >= chatLimit(given.job.size, context.window))
+        return "full";
+      await Promise.race([one.ended, finished, sleep(times.ask)]);
+    }
+    return one.ending ?? (done as Ended);
+  };
+
   const work = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
     const place = await prepare(given, dir);
     one.filled = true;
     at("folders made");
     if (one.ending) return;
-    const asked = options.brief(given, place);
+    const asked = options.brief(given, place, () => !!one.ending);
     asked.catch(() => {});
     const brief = await Promise.race([asked, one.ended.then(() => undefined)]);
     if (!brief) return;
+    place.protectedFiles.push(...(brief.protectedFiles ?? []));
     waiting++;
     try {
       while (!one.ending && !places.enter(job.id, brief.tool))
@@ -428,51 +648,142 @@ export async function createWorker(options: WorkerOptions) {
       waiting--;
     }
     if (one.ending) return;
-    const run = await tools.start(
-      {
-        tool: brief.tool,
-        model: brief.model,
-        size: job.size,
-        folder: place.folder,
-        home: place.home,
-        text: brief.text,
-        ...(brief.effort ? { effort: brief.effort } : {}),
-        ...(brief.coveredByPlan ? { coveredByPlan: true } : {}),
-      },
-      {
-        readOnly: place.readOnly,
-        protectedFiles: place.protectedFiles,
-        internet: brief.internet,
-        toolchains: brief.toolchains,
-      },
-    );
-    one.run = run;
-    one.awake = 0;
-    at("agent started");
-    const checkpoints = (async () => {
+    let first = brief.text;
+    if (brief.compose) {
+      const composing = brief.compose(reader(given, brief, dir, one));
+      composing.catch(() => {});
+      const made = await Promise.race([
+        composing,
+        one.ended.then(() => undefined),
+      ]);
+      if (!made) return;
+      first = made.text;
+      place.readOnly.push(...made.readOnly);
+    }
+
+    const { rules } = brief;
+    const reach = {
+      readOnly: place.readOnly,
+      protectedFiles: place.protectedFiles,
+      internet: brief.internet,
+      toolchains: brief.toolchains,
+      ...(brief.writesNothing ? { writesNothing: true } : {}),
+      ...(brief.hosts?.length ? { hosts: brief.hosts } : {}),
+      ...(rules
+        ? {
+            guard: {
+              rules: { ...rules, toolAsks: brief.tool === "claude" },
+              asked: fromGuard(brief, one),
+            },
+          }
+        : {}),
+    };
+    const checkpoints = async () => {
       let next = times.checkpoint;
       while (!one.ending) {
         await Promise.race([one.ended, sleep(times.ask)]);
-        await keepUsage(job.id, run);
+        await keepUsage(job.id, one);
         if (one.ending || one.awake < next) continue;
         next = one.awake + times.checkpoint;
         await save(given, dir).catch((error) =>
           log(`The work could not be saved yet: ${reasonOf(error)}`),
         );
       }
-    })().catch((error) => log(reasonOf(error)));
-    const ended = await Promise.race([run.finished, one.ended]);
-    if ("outcome" in ended)
-      one.end(await agentEnded(given, run, place, brief.tool, one, ended));
-    else await Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
-    await checkpoints;
+    };
+    let saving: Promise<void> | undefined;
+    const steps: Step[] = [];
+    let handover: string | undefined;
+    for (let chat = 1; !one.ending; chat++) {
+      const home = chat === 1 ? place.home : `${place.home}-${chat}`;
+      const run = await tools.start(
+        {
+          tool: brief.tool,
+          model: brief.model,
+          size: job.size,
+          folder: place.folder,
+          home,
+          text: handover === undefined ? first : goOn(first, handover),
+          ...(brief.effort ? { effort: brief.effort } : {}),
+          ...(brief.coveredByPlan ? { coveredByPlan: true } : {}),
+          ...(rules && brief.tool === "claude"
+            ? { permit: permitting(brief, place, one, rules) }
+            : {}),
+        },
+        reach,
+      );
+      one.run = run;
+      // On the disk at once: a tool that was started has cost something.
+      await keepUsage(job.id, one);
+      if (chat === 1) {
+        one.awake = 0;
+        at("agent started");
+        saving = checkpoints().catch((error) => log(reasonOf(error)));
+      }
+      const ended = await turn(given, run, one);
+      if (ended !== "full") {
+        steps.push(...(await run.steps()));
+        if ("outcome" in ended) {
+          // A wish counts before the end of the turn that raised it.
+          await one.wish;
+          if (!one.ending)
+            one.end(
+              await agentEnded(
+                given,
+                run,
+                { ...place, home },
+                brief.tool,
+                one,
+                ended,
+              ),
+            );
+        } else
+          await Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+        break;
+      }
+      // The chat is full. The work is saved, and a new one goes on.
+      await Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+      await save(given, dir).catch((error) =>
+        log(`The work could not be saved yet: ${reasonOf(error)}`),
+      );
+      if (chat >= mostChats) {
+        one.end({
+          why: "crashed",
+          reason: "The chat of the agent was full again and again.",
+        });
+        break;
+      }
+      const before = await run.steps();
+      steps.push(...before);
+      await run.send(askForHandover);
+      const written = await Promise.race([run.finished, one.ended]);
+      if (!("outcome" in written)) break;
+      if (written.outcome !== "done") {
+        one.end(await agentEnded(given, run, place, brief.tool, one, written));
+        break;
+      }
+      handover = text((await run.steps()).slice(before.length));
+      const usage = run.usage();
+      if (usage) one.used.push(usage);
+      await run.close();
+      delete one.run;
+    }
+    await saving;
     at("agent ready");
     // The result first: the agent is paid, and may still have programs running.
     const ending = await one.ended;
-    const usage = run.usage();
+    if ("result" in ending && ending.result.kind === "done" && brief.rules) {
+      const found = notFound(
+        steps,
+        ending.result.handover,
+        ending.result.notFound,
+      );
+      if (found.length) ending.result.notFound = found;
+    }
+    const usage = one.run?.usage();
     await change((s) => {
       const working = s.working[job.id] as Working;
-      if (usage) working.usage = [usage];
+      const all = together([...one.used, ...(usage ? [usage] : [])]);
+      if (all.length) working.usage = all;
       if ("result" in ending) working.result = ending.result;
     });
   };
@@ -487,6 +798,7 @@ export async function createWorker(options: WorkerOptions) {
     const one: Live = {
       ended,
       awake: 0,
+      used: [],
       end(ending) {
         if (one.ending) return;
         one.ending = ending;
@@ -500,10 +812,15 @@ export async function createWorker(options: WorkerOptions) {
       try {
         await work(given, dir, one);
       } catch (error) {
+        if (error instanceof Waits) notBefore = Date.now() + times.noTool;
         one.end(
           error instanceof NeedsPerson
             ? { result: { kind: "blocked", reason: error.message, tried: [] } }
-            : { why: "crashed", reason: reasonOf(error) },
+            : {
+                // No tool can do it now: not a crash, and nothing to ask.
+                why: error instanceof Waits ? "paused" : "crashed",
+                reason: cover(reasonOf(error)),
+              },
         );
       }
       await one.run?.close().catch((error) => log(reasonOf(error)));
@@ -628,7 +945,8 @@ export async function createWorker(options: WorkerOptions) {
 
   /** Asks for the next job. True when there was one. */
   const take = async () => {
-    if (waiting > 0 || !(await places.free(live.size))) return false;
+    if (waiting > 0 || Date.now() < notBefore) return false;
+    if (!(await places.free(live.size))) return false;
     const { working, outbox } = state.now();
     const mine = [...Object.keys(working), ...outbox.map((r) => r.jobId)];
     const given = await server.take(options.computer, [...new Set(mine)]);
