@@ -1824,6 +1824,15 @@ export interface components {
       wishes: components["schemas"]["AnsweredWish"][];
       knowledge: components["schemas"]["KnowledgeExtract"][];
       outside: components["schemas"]["OutsideText"][];
+      merge?: components["schemas"]["MergeWork"];
+      /** @description How the app runs. Left out when nobody has set it */
+      recipe?: components["schemas"]["RunRecipe"];
+    };
+    /** @description Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with */
+    MergeWork: {
+      /** @description The commit of the ticket that was accepted. For a take back, the commit that brought it into main */
+      commit: string;
+      takeBack: boolean;
     };
     BriefingEntry: {
       key: string;
@@ -2084,7 +2093,7 @@ export interface components {
       jobId: string;
       delivery: number;
       versions: components["schemas"]["RuleVersions"];
-      /** @description Left out when the job writes only documents */
+      /** @description Left out when the job writes only documents, and when a merge or a take back failed and main did not move */
       commit?: string;
       documents: components["schemas"]["HandedDocument"][];
       handover: components["schemas"]["Handover"];

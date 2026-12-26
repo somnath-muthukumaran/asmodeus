@@ -3084,7 +3084,7 @@ type HandInCommand struct {
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
 
-	// Commit Left out when the job writes only documents
+	// Commit Left out when the job writes only documents, and when a merge or a take back failed and main did not move
 	Commit    *string          `json:"commit,omitempty"`
 	Delivery  int              `json:"delivery"`
 	Documents []HandedDocument `json:"documents"`
@@ -3392,10 +3392,16 @@ type JobMaterial struct {
 	Instructions string             `json:"instructions"`
 	Knowledge    []KnowledgeExtract `json:"knowledge"`
 
+	// Merge Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
+	Merge *MergeWork `json:"merge,omitempty"`
+
 	// Mode Auto never skips a decision that needs a person
 	Mode    AgentMode     `json:"mode"`
 	Model   string        `json:"model"`
 	Outside []OutsideText `json:"outside"`
+
+	// Recipe How the app runs. Left out when nobody has set it
+	Recipe *RunRecipe `json:"recipe,omitempty"`
 
 	// Repositories All of the app. Job.repositoryId says which may be changed
 	Repositories []Repository `json:"repositories"`
@@ -3442,6 +3448,13 @@ type Limits struct {
 	IdeaUSD      *float64 `json:"ideaUSD,omitempty"`
 	MonthUSD     *float64 `json:"monthUSD,omitempty"`
 	TicketUSD    *float64 `json:"ticketUSD,omitempty"`
+}
+
+// MergeWork Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
+type MergeWork struct {
+	// Commit The commit of the ticket that was accepted. For a take back, the commit that brought it into main
+	Commit   string `json:"commit"`
+	TakeBack bool   `json:"takeBack"`
 }
 
 // Message defines model for Message.

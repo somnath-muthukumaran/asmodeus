@@ -89,8 +89,10 @@ func CheckHandIn(job Job, d Delivery, result HandInCommand, today RuleVersions) 
 		return "", err
 	}
 	commit := result.Commit != nil && *result.Commit != ""
+	// A merge that failed has no commit: main did not move.
+	failed := slices.ContainsFunc(result.Checks, func(c CheckResult) bool { return c.Outcome == CheckOutcomeFailed })
 	switch {
-	case job.RepositoryId != nil && !commit:
+	case job.RepositoryId != nil && !commit && (!failed || result.Commit != nil):
 		return "", refuse(ErrorCodeInvalid, "This job changes a repository, so it needs a commit.")
 	case job.RepositoryId == nil && commit:
 		return "", refuse(ErrorCodeInvalid, "This job may not change a repository.")

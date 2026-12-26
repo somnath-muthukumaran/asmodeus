@@ -70,14 +70,18 @@ func TestCheckHandIn(t *testing.T) {
 		code   ErrorCode
 		says   string
 	}{
-		"code":               {job(nil), good, EffectDone, "", ""},
-		"documents":          {onlyDocuments, HandInCommand{Versions: fits, Documents: brief}, EffectDone, "", ""},
-		"twice":              {ended(JobEndHandedIn), good, EffectNothing, "", ""},
-		"cancelled":          {ended(JobEndCancelled), good, "", ErrorCodeWrongStep, "This job was cancelled. Its branch is kept."},
-		"failed":             {ended(JobEndFailed), good, "", ErrorCodeWrongStep, "broke off too often"},
-		"old rules":          {job(nil), with(func(c *HandInCommand) { c.Versions.Rules = "r1" }), "", ErrorCodeRunnerOutOfDate, "safety rules"},
-		"newer skills":       {job(nil), with(func(c *HandInCommand) { c.Versions.Skills = "s2" }), "", ErrorCodeRunnerOutOfDate, "skills"},
-		"no commit":          {job(nil), with(func(c *HandInCommand) { c.Commit = nil }), "", ErrorCodeInvalid, "needs a commit"},
+		"code":         {job(nil), good, EffectDone, "", ""},
+		"documents":    {onlyDocuments, HandInCommand{Versions: fits, Documents: brief}, EffectDone, "", ""},
+		"twice":        {ended(JobEndHandedIn), good, EffectNothing, "", ""},
+		"cancelled":    {ended(JobEndCancelled), good, "", ErrorCodeWrongStep, "This job was cancelled. Its branch is kept."},
+		"failed":       {ended(JobEndFailed), good, "", ErrorCodeWrongStep, "broke off too often"},
+		"old rules":    {job(nil), with(func(c *HandInCommand) { c.Versions.Rules = "r1" }), "", ErrorCodeRunnerOutOfDate, "safety rules"},
+		"newer skills": {job(nil), with(func(c *HandInCommand) { c.Versions.Skills = "s2" }), "", ErrorCodeRunnerOutOfDate, "skills"},
+		"no commit":    {job(nil), with(func(c *HandInCommand) { c.Commit = nil }), "", ErrorCodeInvalid, "needs a commit"},
+		"failed, no commit": {job(nil), with(func(c *HandInCommand) {
+			c.Commit = nil
+			c.Checks = []CheckResult{{Check: "tests", Outcome: CheckOutcomeFailed, Failure: &Failure{Check: "tests", Tried: []string{}}}}
+		}), EffectDone, "", ""},
 		"empty commit":       {job(nil), with(func(c *HandInCommand) { c.Commit = ptr("") }), "", ErrorCodeInvalid, "needs a commit"},
 		"commit not allowed": {onlyDocuments, with(func(c *HandInCommand) { c.Documents = brief }), "", ErrorCodeInvalid, "may not change a repository"},
 		"no document":        {onlyDocuments, HandInCommand{Versions: fits}, "", ErrorCodeInvalid, "none was handed in"},

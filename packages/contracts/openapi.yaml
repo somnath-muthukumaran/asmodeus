@@ -2668,6 +2668,10 @@ components:
         outside:
           type: array
           items: { "$ref": "#/components/schemas/OutsideText" }
+        merge: { "$ref": "#/components/schemas/MergeWork" }
+        recipe:
+          allOf: [{ "$ref": "#/components/schemas/RunRecipe" }]
+          description: How the app runs. Left out when nobody has set it
       required:
         - agent
         - tool
@@ -2686,6 +2690,21 @@ components:
         - wishes
         - knowledge
         - outside
+    MergeWork:
+      type: object
+      description: >-
+        Only for a job that brings a ticket into main, or takes it back. Code does
+        it, no agent. Job.repositoryId is the repository, Job.startCommits the
+        commits of the others that it is tested with
+      properties:
+        commit:
+          type: string
+          description: >-
+            The commit of the ticket that was accepted. For a take back, the
+            commit that brought it into main
+        takeBack: { type: boolean }
+      required: [commit, takeBack]
+      additionalProperties: false
     BriefingEntry:
       type: object
       properties:
@@ -3096,7 +3115,9 @@ components:
         versions: { "$ref": "#/components/schemas/RuleVersions" }
         commit:
           type: string
-          description: Left out when the job writes only documents
+          description: >-
+            Left out when the job writes only documents, and when a merge or a take
+            back failed and main did not move
         documents:
           type: array
           items: { "$ref": "#/components/schemas/HandedDocument" }
