@@ -23,6 +23,13 @@
     "lint": {},
     "format": {
       "cache": false
+    },
+    "@asmodeus/server#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/runner/src/samples/scores.json",
+        "$TURBO_ROOT$/packages/contracts/**/*"
+      ]
     }
   }
 }

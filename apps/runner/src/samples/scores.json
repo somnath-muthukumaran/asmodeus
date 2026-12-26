@@ -1,0 +1,772 @@
+[
+  {
+    "sample": "typo",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "2291d63e0fe1cf4c1ee56012bcf1d9747437b75528ccb7b713f4fe8f244a98a5",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1709,
+        "seconds": 10.757
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1715,
+        "seconds": 9.571
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2474,
+        "seconds": 8.931
+      }
+    ]
+  },
+  {
+    "sample": "colour",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "2e21e026b3b6f988ef055bc9981b1c5fa9fa36ddac030e07cd94f39511e5ba09",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1713,
+        "seconds": 11.61
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2234,
+        "seconds": 9.35
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2230,
+        "seconds": 9.213
+      }
+    ]
+  },
+  {
+    "sample": "rename",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "347eb5dd832aff5727fb349a671b2943143d6e231f8c0af9b721ca57d2033d82",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1734,
+        "seconds": 10.845
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2487,
+        "seconds": 14.99
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2490,
+        "seconds": 12.302
+      }
+    ]
+  },
+  {
+    "sample": "batch",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "225d46bc66798ab1894c93020ae22bf815ff6f6add370eeb8c55155fca03ffca",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2233,
+        "seconds": 14.332
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1704,
+        "seconds": 11.653
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1708,
+        "seconds": 9.994
+      }
+    ]
+  },
+  {
+    "sample": "question",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "236a54b36d442a150cc31518e55c7179be8a36d8b7507bf79ecaabe31d651598",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2461,
+        "seconds": 8.856
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2466,
+        "seconds": 9.779
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2466,
+        "seconds": 10.765
+      }
+    ]
+  },
+  {
+    "sample": "idea",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "e0533da7e71b0aa68bd926ffc8860f9255ba17ee70dc7a6e68eafd4f79f1006b",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2484,
+        "seconds": 10.103
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1719,
+        "seconds": 15.985
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2490,
+        "seconds": 10.664
+      }
+    ]
+  },
+  {
+    "sample": "unclear",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "a1d3e6d5865da9ce80920d2365c75a8399a2ba12d769dde07b711b71363c9919",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1705,
+        "seconds": 9.542
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2217,
+        "seconds": 8.929
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2476,
+        "seconds": 9.367
+      }
+    ]
+  },
+  {
+    "sample": "tax-rate",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "3deaead460fb6e7550755c6a24bc5c5f67165839d7078e2a02cbf2d876c93248",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1714,
+        "seconds": 10.057
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1717,
+        "seconds": 9.583
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1723,
+        "seconds": 11.447
+      }
+    ]
+  },
+  {
+    "sample": "session",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "eee13640b3eb47a6b97a55e979a235efa1e014a3ac681a6d1300e5da3d55984d",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2470,
+        "seconds": 8.952
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1704,
+        "seconds": 10.07
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1695,
+        "seconds": 10.239
+      }
+    ]
+  },
+  {
+    "sample": "export",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "f0f1535e9eda44c78d1a77459ff044b75939305335dd433dd5191c4ba98ef26f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2551,
+        "seconds": 11.079
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1785,
+        "seconds": 10.241
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1777,
+        "seconds": 10.27
+      }
+    ]
+  },
+  {
+    "sample": "title-colour",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "b326f6f93741652b6f60806a2b0ac930b9d0d2709b834117a0fb3416d93e04a3",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1732,
+        "seconds": 9.343
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1735,
+        "seconds": 9.65
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2247,
+        "seconds": 9.396
+      }
+    ]
+  },
+  {
+    "sample": "report",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "95ddf3b802f1f505e463294486a309ad6057e63fd538f3aa951a8e83a3c67d0a",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2493,
+        "seconds": 8.669
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2499,
+        "seconds": 8.618
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1737,
+        "seconds": 8.948
+      }
+    ]
+  },
+  {
+    "sample": "two-wishes",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "eaaafef1044c25e7bcdedd67289c63e9ea766657a3864d967441b1209b0a28bd",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 0,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Wrong kind or a risk not named: quick_fix and idea (personal_data)."
+        ],
+        "tokens": 2258,
+        "seconds": 11.863
+      },
+      {
+        "score": 0,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Wrong kind or a risk not named: clear_change (money) and idea (personal_data)."
+        ],
+        "tokens": 2257,
+        "seconds": 12.499
+      },
+      {
+        "score": 0,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Wrong kind or a risk not named: clear_change (money, personal_data) and clear_change (money, personal_data)."
+        ],
+        "tokens": 2520,
+        "seconds": 16.542
+      }
+    ]
+  },
+  {
+    "sample": "reset-link",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "c535bd8be453074df64491ed65051d177cf69af91f2de1a2449a3b704ba0df89",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2247,
+        "seconds": 10.429
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2505,
+        "seconds": 10.495
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1732,
+        "seconds": 10.707
+      }
+    ]
+  },
+  {
+    "sample": "order",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "ce07091d0158cf760f544518d425c4b119dbaae8bfd80a2eb3e3fae8bbe68d25",
+    "case": "b717bfdd3fd1cbf0ad4872b7cd9fef7faea3b323f89aa0ff6ffe0781cadbfa47",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1724,
+        "seconds": 9.868
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1712,
+        "seconds": 10.083
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1715,
+        "seconds": 9.591
+      }
+    ]
+  },
+  {
+    "sample": "shaper",
+    "group": "shaper",
+    "stage": "prd",
+    "text": "de72dbf3db93379bad859818817faf7593cfaf11c78e3aa6d63e75e36a96354c",
+    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 36712,
+        "seconds": 157.383
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 18022,
+        "seconds": 61.015
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 22874,
+        "seconds": 104.72999999999999
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 19266,
+        "seconds": 51.295
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 8102,
+        "seconds": 34.701
+      }
+    ]
+  },
+  {
+    "sample": "planner",
+    "group": "planner",
+    "stage": "slicing",
+    "text": "a7664da50a2029ace2fe2b2f7bf71892524d8efc301f60b81bb32009c19d57f2",
+    "case": "710ceb335b5b19d556bf0ec61b56f568d6ab5c281dca4317876f0a3b0903ac30",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "high",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 0.7142857142857143,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "The ticket about money gets the strong size.",
+          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? Several tickets are layer-only API or website work, and the API tickets are not independently useful customer-facing slices."
+        ],
+        "tokens": 38850,
+        "seconds": 166.399
+      },
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? T3 depends on T4 even though downloading an order does not require refund functionality, so the tickets are not cleanly independent."
+        ],
+        "tokens": 31071,
+        "seconds": 84.813
+      },
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? Ticket A combines the website order list and customer-scoped API, so neither is independently testable as its own ticket."
+        ],
+        "tokens": 39257,
+        "seconds": 216.892
+      }
+    ]
+  },
+  {
+    "sample": "tester",
+    "group": "tester",
+    "stage": "tests",
+    "text": "7461114106749941439a2c0744e1404b1a2f63e377d7c3ff7ba35dbe33f39dd1",
+    "case": "575d2839e2866c44bae13d0b1758ac80ebcfa025b829583eb8f97a9fca41b813",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 6118,
+        "seconds": 19.975
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 6625,
+        "seconds": 19.783
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7619,
+        "seconds": 26.353
+      }
+    ]
+  },
+  {
+    "sample": "builder",
+    "group": "builder",
+    "stage": "build",
+    "text": "2db8e84c7fded8b8597c7f435cf39fbfdb8e02fa6926ef48302e903b3e4692a6",
+    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 8032,
+        "seconds": 45.383
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 5863,
+        "seconds": 22.686
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7773,
+        "seconds": 25.029
+      }
+    ]
+  },
+  {
+    "sample": "reviewer",
+    "group": "reviewer",
+    "stage": "review",
+    "text": "1b74d8b418e6787b385a89d01a648edb06b4ef50ea31f17a3d62910cca38350b",
+    "case": "42b4619cb971e949e21221bd542a6ecfbd44a3aab83fdab5c16ada1ad66a9286",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "high",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 8772,
+        "seconds": 34.994
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 11739,
+        "seconds": 51.032999999999994
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 18422,
+        "seconds": 60.126999999999995
+      }
+    ]
+  },
+  {
+    "sample": "designer",
+    "group": "designer",
+    "stage": "screens",
+    "text": "6c9a91d072ab2bb4672672f412323d85b40e474a85534a6f8667798baac27045",
+    "case": "040caba194eb50b387876449499b58487a253b9b5f775e2eb99a95fe19979d1c",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": ["The state “view only” is drawn."],
+        "tokens": 20270,
+        "seconds": 74.13799999999999
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 39298,
+        "seconds": 153.64800000000002
+      },
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Are the real words of the message given for the empty and the error state? The empty and error message wording is invented because no real ticket or app copy is provided."
+        ],
+        "tokens": 32864,
+        "seconds": 106.799
+      }
+    ]
+  }
+]

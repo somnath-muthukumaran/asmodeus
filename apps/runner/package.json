@@ -8,7 +8,8 @@
     "start": "node --watch src/main.ts",
     "build": "tsc -p tsconfig.build.json && node native.mjs",
     "test": "node native.mjs && vitest run",
-    "lint": "tsc -p tsconfig.json"
+    "lint": "tsc -p tsconfig.json",
+    "samples": "node native.mjs && node src/samples/main.ts"
   },
   "devDependencies": {
     "@asmodeus/contracts": "workspace:*",
