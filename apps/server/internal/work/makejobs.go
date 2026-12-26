@@ -12,10 +12,6 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 	if err != nil {
 		return err
 	}
-	repositories, err := store.List[contracts.Repository](s, store.Of{})
-	if err != nil {
-		return err
-	}
 	runs, err := runsOf(s, it.kind, it.id())
 	if err != nil {
 		return err
@@ -25,13 +21,37 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 		Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: it.ticket,
 		Tries: triesUsed(runs, run.Stage),
 	})
-	job.Failures, job.StartCommits = failuresOf(runs, run.Stage), []contracts.RepositoryCommit{}
-	for _, r := range repositories {
-		if r.AppId == appID && r.LastGoodCommit != nil {
-			job.StartCommits = append(job.StartCommits, contracts.RepositoryCommit{RepositoryId: r.Id, Commit: *r.LastGoodCommit})
-		}
+	job.Failures = failuresOf(runs, run.Stage)
+	if job.StartCommits, err = s.startCommits(run, appID); err != nil {
+		return err
 	}
 	return s.save(&job)
+}
+
+// startCommits are the last commits of the repositories that worked together. A
+// merge over several repositories is tested with what it has merged so far.
+func (s *step) startCommits(run contracts.StageRun, appID string) ([]contracts.RepositoryCommit, error) {
+	repositories, err := store.List[contracts.Repository](s, store.Of{})
+	if err != nil {
+		return nil, err
+	}
+	moved := map[string]string{}
+	if run.Stage == contracts.StageKeyRelease {
+		if moved, err = s.movedTo(run); err != nil {
+			return nil, err
+		}
+	}
+	commits := []contracts.RepositoryCommit{}
+	for _, r := range repositories {
+		commit := r.LastGoodCommit
+		if to, ok := moved[r.Id]; ok {
+			commit = &to
+		}
+		if r.AppId == appID && commit != nil {
+			commits = append(commits, contracts.RepositoryCommit{RepositoryId: r.Id, Commit: *commit})
+		}
+	}
+	return commits, nil
 }
 
 // repositoryJobs adds one job for each repository of a ticket.

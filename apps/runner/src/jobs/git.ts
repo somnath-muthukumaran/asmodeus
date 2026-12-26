@@ -5,12 +5,12 @@
 // inside the folder.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat, mkdir } from "node:fs/promises";
+import { lstat, mkdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { protects } from "../sandbox/protected.ts";
+import { moveInFolder, NeedsPerson } from "./main.ts";
 
-/** Something in the folder that a person has to look at first. */
-export class NeedsPerson extends Error {}
+export { NeedsPerson };
 
 export interface Source {
   id: string;
@@ -45,6 +45,17 @@ const person = {
 const readable = (name: string) => Buffer.from(name, "latin1").toString("utf8");
 const list = (output: string) => output.split("\0").filter(Boolean);
 const lines = (names: string[]) => names.map((name) => `${name}\0`).join("");
+
+/** The two commits of a merge that are saved before main moves. */
+const mergeRef = (jobId: string, which: "old" | "planned") => {
+  if (!/^[\w-]+$/.test(jobId)) throw new Error("This is not a job.");
+  return `refs/merge/${jobId}/${which}`;
+};
+
+export interface Change {
+  path: string;
+  how: "added" | "changed" | "deleted";
+}
 
 export const jobBranch = (jobId: string) => `refs/heads/job/${jobId}`;
 export const itemBranch = (itemId: string) => `refs/heads/work/${itemId}`;
@@ -98,6 +109,33 @@ export function createGit(options: { data: string; path?: string }) {
     return output.trimEnd();
   };
 
+  /** Makes the repository of the runner, when it is not there yet. */
+  const open = async (id: string) => {
+    if (existsSync(join(at(id), "HEAD"))) return;
+    await mkdir(dirname(at(id)), { recursive: true, mode: 0o700 });
+    await git(id, ["init", "--quiet", "--bare", "--template="]);
+  };
+  const fetch = (source: Source, spec: string) =>
+    git(source.id, [
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "--no-recurse-submodules",
+      "--",
+      source.place,
+      spec,
+    ]);
+  /** The main branch as it is now where it comes from. */
+  const main = async (source: Source) => {
+    await open(source.id);
+    const name = `refs/from/${source.mainBranch}`;
+    await fetch(source, `+refs/heads/${source.mainBranch}:${name}`);
+    const commit = await find(source.id, name);
+    if (!commit) throw new Error("The main branch does not exist.");
+    return commit;
+  };
+
   const find = async (id: string, name: string) => {
     const { code, output } = await run(id, [
       "rev-parse",
@@ -117,10 +155,7 @@ export function createGit(options: { data: string; path?: string }) {
     /** The commit a job starts from. Fetches it when it is not here yet. */
     async start(source: Source, names: (string | undefined)[]) {
       const { id } = source;
-      if (!existsSync(join(at(id), "HEAD"))) {
-        await mkdir(dirname(at(id)), { recursive: true, mode: 0o700 });
-        await git(id, ["init", "--quiet", "--bare", "--template="]);
-      }
+      await open(id);
       const look = async () => {
         for (const name of names) {
           const commit = name && (await find(id, name));
@@ -131,16 +166,7 @@ export function createGit(options: { data: string; path?: string }) {
       const wanted = names.some(Boolean);
       const known = await look();
       if (known) return known;
-      await git(id, [
-        "fetch",
-        "--quiet",
-        "--no-tags",
-        "--no-write-fetch-head",
-        "--no-recurse-submodules",
-        "--",
-        source.place,
-        "+refs/heads/*:refs/from/*",
-      ]);
+      await fetch(source, "+refs/heads/*:refs/from/*");
       const found =
         (await look()) ??
         (wanted ? undefined : await find(id, `refs/from/${source.mainBranch}`));
@@ -316,6 +342,161 @@ export function createGit(options: { data: string; path?: string }) {
       );
       return joined;
     },
+
+    main,
+    isIn,
+
+    /**
+     * Makes the commit that main shall get: the work of a ticket on top of main,
+     * or its opposite. Both are saved before it is returned. The same input gives
+     * the same commit.
+     */
+    async plan(options: {
+      source: Source;
+      jobId: string;
+      main: string;
+      commit: string;
+      takeBack: boolean;
+      message: string;
+    }): Promise<{ commit: string } | { conflicts: string[] }> {
+      const { id } = options.source;
+      const { commit, takeBack } = options;
+      const { code, output } = await run(id, [
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        "--name-only",
+        "-z",
+        ...(takeBack ? [`--merge-base=${commit}`] : []),
+        options.main,
+        takeBack ? `${commit}^` : commit,
+      ]);
+      const [tree, ...names] = list(output) as [string, ...string[]];
+      if (code !== 0) return { conflicts: names.map(readable) };
+      const date = await git(id, ["show", "-s", "--format=%cI", commit]);
+      // One parent only: after a take back the ticket can be merged again.
+      const made = await git(id, ["commit-tree", tree, "-p", options.main], {
+        input: Buffer.from(options.message).toString("latin1"),
+        env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
+      await git(id, ["update-ref", "--stdin"], {
+        input: `update ${mergeRef(options.jobId, "old")} ${options.main}\nupdate ${mergeRef(options.jobId, "planned")} ${made}\n`,
+      });
+      return { commit: made };
+    },
+
+    async planned(id: string, jobId: string) {
+      const old = await find(id, mergeRef(jobId, "old"));
+      const planned = await find(id, mergeRef(jobId, "planned"));
+      return old && planned ? { old, planned } : undefined;
+    },
+
+    /**
+     * Moves main where it comes from, only if it is still where it was. Called
+     * again after it was moved, it finishes what is left.
+     */
+    async moveMain(
+      source: Source,
+      jobId: string,
+      old: string,
+      planned: string,
+      moved?: () => void,
+    ): Promise<"moved" | "changed"> {
+      const { id, place, mainBranch } = source;
+      const folder = await stat(place).then(
+        (s) => s.isDirectory(),
+        () => false,
+      );
+      if (folder)
+        return moveInFolder({
+          place,
+          branch: mainBranch,
+          from: { repository: at(id), ref: mergeRef(jobId, "planned") },
+          through: `refs/asmodeus/${jobId}`,
+          old,
+          planned,
+          ...(options.path ? { path: options.path } : {}),
+          ...(moved ? { moved } : {}),
+        });
+      const there = async () => {
+        const now = await main(source);
+        return now === planned || (await isIn(id, planned, now));
+      };
+      if (await there()) return "moved";
+      try {
+        await git(id, [
+          "push",
+          "--quiet",
+          "--no-recurse-submodules",
+          `--force-with-lease=refs/heads/${mainBranch}:${old}`,
+          "--",
+          place,
+          `${planned}:refs/heads/${mainBranch}`,
+        ]);
+      } catch (error) {
+        if (await there()) return "moved";
+        if ((await main(source)) !== old) return "changed";
+        throw new NeedsPerson(
+          `The main branch at “${place}” did not take the change. Look if it may be written there.`,
+          { cause: error },
+        );
+      }
+      moved?.();
+      return "moved";
+    },
+
+    /**
+     * Puts the files of an earlier commit on top of the branch of the ticket.
+     * Nothing is thrown away.
+     */
+    async goBack(id: string, itemId: string, commit: string) {
+      const branch = itemBranch(itemId);
+      const tip = await find(id, branch);
+      if (!tip) throw new Error("This ticket has no work yet.");
+      const tree = await git(id, ["rev-parse", `${commit}^{tree}`]);
+      if (tree === (await git(id, ["rev-parse", `${tip}^{tree}`]))) return tip;
+      const made = await git(id, ["commit-tree", tree, "-p", tip], {
+        input: "Go back to an earlier commit\n",
+      });
+      await git(id, ["update-ref", branch, made, tip]);
+      return made;
+    },
+
+    /** The paths that changed between two commits. */
+    async changes(id: string, from: string, to: string): Promise<Change[]> {
+      const found = list(
+        await git(id, [
+          "diff-tree",
+          "-r",
+          "-z",
+          "--no-renames",
+          "--name-status",
+          from,
+          to,
+        ]),
+      );
+      const how: Record<string, Change["how"]> = {
+        A: "added",
+        D: "deleted",
+      };
+      return found.flatMap((letter, i) =>
+        i % 2
+          ? []
+          : [
+              {
+                path: readable(found[i + 1] as string),
+                how: how[letter] ?? "changed",
+              },
+            ],
+      );
+    },
+
+    /**
+     * Keeps the commit that the folder of a job was made from. The branch of the
+     * ticket may move while the agent works, and its work is not on top of that.
+     */
+    begin: (id: string, jobId: string, commit: string) =>
+      git(id, ["update-ref", jobBranch(jobId), commit]),
 
     /** Moves the branch of the ticket, after the server has taken the work. */
     accept: (id: string, itemId: string, commit: string) =>

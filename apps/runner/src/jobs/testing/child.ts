@@ -1,15 +1,17 @@
 // A runner of its own with a made-up agent, for the tests that kill it or the
 // server at every step. It gets what to do as JSON.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
+  globSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import type { Ended, Run } from "../../providers/types.ts";
 import { createGit } from "../git.ts";
+import { createMerge } from "../merge.ts";
 import { createPlaces } from "../places.ts";
 import { createServerClient } from "../server.ts";
 import type { Result } from "../state.ts";
@@ -32,7 +34,15 @@ export interface Told {
     | "asks"
     | "refused"
     | "wakes"
-    | "protected";
+    | "protected"
+    /** Works on every stage, each ticket in a file of its own. */
+    | "all"
+    /** No tool is signed in. */
+    | "none";
+  /** Commands of the repository. The server has no way to set them yet. */
+  commands?: { test?: string };
+  /** Another copy of this ticket hands in while the build works. */
+  otherCopy?: { repository: string; item: string };
 }
 
 const told: Told = JSON.parse(process.argv[2] as string);
@@ -40,7 +50,40 @@ const note = (text: string) => appendFileSync(told.record, `${text}\n`);
 const sleepers = join(told.data, "sleepers");
 
 let steps = 0;
+/** Another copy puts a file on the branch of the ticket. */
+function otherCopy({ repository, item }: NonNullable<Told["otherCopy"]>) {
+  const dir = join(told.data, "repositories", `${repository}.git`);
+  const git = (input: string, ...args: string[]) =>
+    execFileSync("git", [`--git-dir=${dir}`, ...args], {
+      input,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "T",
+        GIT_AUTHOR_EMAIL: "t@t.test",
+        GIT_COMMITTER_NAME: "T",
+        GIT_COMMITTER_EMAIL: "t@t.test",
+      },
+    }).trim();
+  const start = git("", "rev-parse", "refs/from/main");
+  const blob = git("other\n", "hash-object", "-w", "--stdin");
+  const files = git("", "ls-tree", start);
+  const tree = git(`${files}\n100644 blob ${blob}\tother.txt\n`, "mktree");
+  const commit = git("Other", "commit-tree", tree, "-p", start);
+  git("", "update-ref", `refs/heads/work/${item}`, commit);
+}
+
 const at = (step: string) => {
+  if (step === "agent started" && told.otherCopy) {
+    otherCopy(told.otherCopy);
+    // Once: the ticket is built again when the joined tests fail.
+    delete told.otherCopy;
+  }
+  if (["planned", "main moved"].includes(step)) note(step);
+  // What the test command saw, before its folder is gone.
+  if (step === "tested")
+    for (const seen of globSync(join(told.data, "work/*/test-*/web/seen")))
+      note(`tested ${readFileSync(seen, "utf8").trim()}`);
   if (++steps !== told.killAt) return;
   note(`killed ${step}`);
   process.kill(told.killServer ?? process.pid, "SIGKILL");
@@ -58,14 +101,14 @@ const usage = {
   coveredByPlan: false,
 };
 
-function agent(folder: string): Run {
+function agent(folder: string, made: string): Run {
   const starts = readFileSync(told.record, "utf8").match(/^start/gm)?.length;
   note("start");
   let resolve: (ended: Ended) => void = () => {};
   const finished = new Promise<Ended>((done) => {
     resolve = done;
   });
-  writeFileSync(join(folder, "made.txt"), "made\n");
+  if (made) writeFileSync(join(folder, made), "made\n");
   if (told.agent === "protected") writeFileSync(join(folder, ".env"), "x");
   // A server that an agent leaves running.
   const left: ChildProcess = spawn("sleep", ["300"], {
@@ -102,45 +145,91 @@ function agent(folder: string): Run {
   };
 }
 
+const client = createServerClient({
+  url: told.url,
+  session: async () => readFileSync(told.session, "utf8"),
+  versions: { base: "1", skills: "1", rules: "1" },
+});
+const server: typeof client = {
+  ...client,
+  async material(...given) {
+    const material = await client.material(...given);
+    for (const one of material.repositories)
+      Object.assign(one.commands, told.commands);
+    return material;
+  },
+};
+const git = createGit({ data: told.data });
+const repository = async (id: string) => ({
+  id,
+  name: "web",
+  place: told.place,
+  mainBranch: "main",
+  protectedFiles: [".env*"],
+});
+const merging = createMerge({
+  data: told.data,
+  env: process.env,
+  server,
+  git,
+  repository,
+});
+
 const worker = await createWorker({
   data: told.data,
   computer: "test",
-  server: createServerClient({
-    url: told.url,
-    session: async () => readFileSync(told.session, "utf8"),
-    versions: { base: "1", skills: "1", rules: "1" },
-  }),
-  git: createGit({ data: told.data }),
-  repository: async (id) => ({
-    id,
-    name: "web",
-    place: told.place,
-    mainBranch: "main",
-    protectedFiles: [".env*"],
-  }),
-  // Only the build is played. What follows it waits.
-  brief: (given) =>
-    given.stageRun.stage === "build"
+  server,
+  git,
+  repository,
+  merge: merging.merge,
+  joined: merging.joined,
+  // Only the build is played, and what follows it waits, unless all is.
+  brief: (given) => {
+    const { stage, itemId } = given.stageRun;
+    if (told.agent === "none") throw new Error("No tool is signed in.");
+    return stage === "build" || told.agent === "all"
       ? Promise.resolve({
           tool: "claude",
           model: "made-up",
-          text: "",
+          // For the made-up agent: the file that it writes.
+          text:
+            told.agent !== "all"
+              ? "made.txt"
+              : stage === "build"
+                ? `made-${itemId}.txt`
+                : "",
           internet: "none",
           toolchains: [],
         })
-      : new Promise(() => {}),
-  read: async (): Promise<Result> =>
+      : new Promise(() => {});
+  },
+  read: async (given): Promise<Result> =>
     told.agent === "asks"
       ? { kind: "ask", question: "Which one?", reason: "There are two." }
       : {
           kind: "done",
-          documents: [{ type: "handover", content: "Done", facts: [] }],
+          documents: [
+            {
+              type:
+                given.stageRun.stage === "review"
+                  ? "findings"
+                  : given.stageRun.stage === "testing"
+                    ? "proof"
+                    : "handover",
+              content: "Done",
+              facts: [],
+            },
+          ],
           handover: { done: ["All"], open: [], needs: [] },
           checks: [],
         },
   tools: {
-    start: async ({ folder }) => agent(folder),
+    async start({ folder, text }) {
+      if (told.agent === "none") throw new Error("No tool is signed in.");
+      return agent(folder, text);
+    },
     async endLeft() {
+      await merging.endLeft();
       if (!existsSync(sleepers)) return;
       for (const pid of readFileSync(sleepers, "utf8").split("\n"))
         try {

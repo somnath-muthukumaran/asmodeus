@@ -46,6 +46,20 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 		until := st.Now().UTC().Add(lease)
 		job.Delivery, job.Computer, job.LeaseUntil, job.Versions = job.Delivery+1, &body.Computer, &until, versions
 		job.BrokeOff = nil
+		if run.Stage == contracts.StageKeyRelease {
+			// Other merges have moved main since this job was made.
+			it, err := load(st, run.ItemKind, run.ItemId)
+			if err != nil {
+				return err
+			}
+			app, err := it.appID(st)
+			if err != nil {
+				return err
+			}
+			if job.StartCommits, err = st.startCommits(run, app); err != nil {
+				return err
+			}
+		}
 		if err := st.save(job); err != nil {
 			return err
 		}
@@ -140,6 +154,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		}
 		queue = append(queue, waiting{job, run, app, paused})
 	}
+	queue = oneMerge(queue)
 	slices.SortStableFunc(queue, func(a, b waiting) int { return priority(a.run.Stage) - priority(b.run.Stage) })
 	org, _, err := organisation(s)
 	if err != nil {
@@ -202,6 +217,33 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		}
 	}
 	return nil, nil
+}
+
+// oneMerge leaves only one ticket of each app to be merged or taken back: the one
+// that a computer has, or that has begun, or that came first. Each one is tested
+// with the main that it lands on.
+func oneMerge(queue []waiting) []waiting {
+	rank := func(w waiting) int {
+		switch {
+		case w.job.Computer != nil:
+			return 0
+		case w.run.State == contracts.StageRunStateRunning:
+			return 1
+		}
+		return 2
+	}
+	first := map[string]waiting{}
+	for _, w := range queue {
+		if w.run.Stage != contracts.StageKeyRelease || w.paused {
+			continue
+		}
+		if before, ok := first[w.app]; !ok || rank(w) < rank(before) {
+			first[w.app] = w
+		}
+	}
+	return slices.DeleteFunc(queue, func(w waiting) bool {
+		return w.run.Stage == contracts.StageKeyRelease && !w.paused && w.job.StageRunId != first[w.app].job.StageRunId
+	})
 }
 
 func lower(value int, limits *contracts.Limits, of func(contracts.Limits) *int) int {
@@ -452,10 +494,29 @@ func checkHanded(run contracts.StageRun, job contracts.Job, cmd contracts.HandIn
 	return nil
 }
 
+// checkCommit refuses a merge that says both that it failed and that it moved
+// main. Any other work on code always has a commit.
+func checkCommit(run contracts.StageRun, job contracts.Job, cmd contracts.HandInCommand) error {
+	if job.RepositoryId == nil {
+		return nil
+	}
+	failed := slices.ContainsFunc(cmd.Checks, func(c contracts.CheckResult) bool { return c.Outcome == contracts.CheckOutcomeFailed })
+	switch {
+	case run.Stage != contracts.StageKeyRelease && cmd.Commit == nil:
+		return invalid("This job changes a repository, so it needs a commit.")
+	case run.Stage == contracts.StageKeyRelease && failed && cmd.Commit != nil:
+		return invalid("A merge that failed has no commit.")
+	}
+	return nil
+}
+
 // takeResult returns the decisions that are no longer valid.
 func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]string, error) {
 	run, err := store.Get[contracts.StageRun](s, job.StageRunId)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkCommit(run, *job, cmd); err != nil {
 		return nil, err
 	}
 	if !job.OutOfDate {

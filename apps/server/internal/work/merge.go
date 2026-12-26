@@ -92,22 +92,25 @@ func (s *step) mergeRun(w ticketWork, run contracts.StageRun) error {
 	return s.afterMerge(*ticket, run)
 }
 
-// afterMerge keeps the last commit that works, and opens Try and accept again for
-// tickets that change the same files.
-func (s *step) afterMerge(ticket contracts.Ticket, run contracts.StageRun) error {
+// movedTo is the commit that main got from this run, for each repository.
+func (s *step) movedTo(run contracts.StageRun) (map[string]string, error) {
 	jobs, err := jobsOf(s, run.Id)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	// The commit that main got, for each repository.
-	merged := map[string]string{}
+	moved := map[string]string{}
 	for _, job := range jobs {
 		if job.RepositoryId != nil && job.ResultCommit != nil {
-			merged[*job.RepositoryId] = *job.ResultCommit
+			moved[*job.RepositoryId] = *job.ResultCommit
 		}
 	}
+	return moved, nil
+}
+
+// keepGood writes down the commits that were tested together.
+func (s *step) keepGood(ticket contracts.Ticket, moved map[string]string) error {
 	for _, r := range ticket.Repositories {
-		commit, ok := merged[r.RepositoryId]
+		commit, ok := moved[r.RepositoryId]
 		if !ok {
 			continue
 		}
@@ -119,6 +122,55 @@ func (s *step) afterMerge(ticket contracts.Ticket, run contracts.StageRun) error
 		if err := s.save(&repository); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// mergeWork is what a merge or a take back of this job is about, or nothing.
+func (s *step) mergeWork(it item, run contracts.StageRun, job contracts.Job) (*contracts.MergeWork, error) {
+	if run.Stage != contracts.StageKeyRelease || it.ticket == nil || job.RepositoryId == nil {
+		return nil, nil
+	}
+	if job.Copy == nil || *job.Copy != copyTakeBack {
+		for _, r := range it.ticket.Repositories {
+			if r.RepositoryId == *job.RepositoryId && r.Commit != nil {
+				return &contracts.MergeWork{Commit: *r.Commit}, nil
+			}
+		}
+		return nil, nil
+	}
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return nil, err
+	}
+	// The last merge of this ticket that moved main.
+	var work *contracts.MergeWork
+	for _, before := range runs {
+		if before.Stage != contracts.StageKeyRelease {
+			continue
+		}
+		jobs, err := jobsOf(s, before.Id)
+		if err != nil {
+			return nil, err
+		}
+		for _, j := range jobs {
+			if j.Copy == nil && j.ResultCommit != nil && j.RepositoryId != nil && *j.RepositoryId == *job.RepositoryId {
+				work = &contracts.MergeWork{Commit: *j.ResultCommit, TakeBack: true}
+			}
+		}
+	}
+	return work, nil
+}
+
+// afterMerge keeps the last commit that works, and opens Try and accept again for
+// tickets that change the same files.
+func (s *step) afterMerge(ticket contracts.Ticket, run contracts.StageRun) error {
+	merged, err := s.movedTo(run)
+	if err != nil {
+		return err
+	}
+	if err := s.keepGood(ticket, merged); err != nil {
+		return err
 	}
 	mine, err := s.tasksOf(ticket.Id)
 	if err != nil {
@@ -195,6 +247,16 @@ func (s *step) takeBackRun(w ticketWork, run contracts.StageRun) error {
 		if r.Merged && !slices.Contains(m.done, r.RepositoryId) {
 			label := copyTakeBack
 			return s.newJob(w.item, run, contracts.Job{RepositoryId: &r.RepositoryId, Copy: &label})
+		}
+	}
+	// Once: while a person tries it, other tickets may move main on.
+	if run.State == contracts.StageRunStateRunning {
+		moved, err := s.movedTo(run)
+		if err != nil {
+			return err
+		}
+		if err := s.keepGood(*w.ticket, moved); err != nil {
+			return err
 		}
 	}
 	if err := s.toChecking(&run); err != nil {

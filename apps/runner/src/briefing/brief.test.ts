@@ -144,6 +144,9 @@ async function deliver(
         json: async () => ({ version: "4.0.0", license: "MIT" }),
       }),
     }),
+    // No ticket gets as far as a merge here.
+    merge: () => new Promise(() => {}),
+    joined: async () => undefined,
     read: async () => ({
       kind: "done",
       documents: [],

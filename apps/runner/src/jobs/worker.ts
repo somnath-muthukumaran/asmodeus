@@ -4,7 +4,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { AccessWish, JobDelivery, Usage } from "@asmodeus/contracts";
+import type {
+  AccessWish,
+  CheckResult,
+  JobDelivery,
+  Usage,
+} from "@asmodeus/contracts";
 import { askForHandover, goOn } from "../briefing/build.ts";
 import { chatLimit } from "../briefing/limits.ts";
 import { notFound } from "../briefing/notfound.ts";
@@ -85,6 +90,18 @@ export interface Brief {
 /** Lets an agent that can only read answer about a text. */
 export type Reader = (prompt: string) => Promise<string>;
 
+/** What a merge needs from the delivery it is part of. */
+export interface Merging {
+  /** Set when nobody waits for the merge any more. */
+  signal: AbortSignal;
+  /**
+   * From here on a stop or a pause does not end it, so that what was done to main
+   * is reported. False gives this up again.
+   */
+  seal(on: boolean): void;
+  at(step: string): void;
+}
+
 /** The job cannot be done now. It is not started. */
 export class Waits extends Error {}
 
@@ -119,6 +136,16 @@ export interface WorkerOptions {
     /** True when nobody waits for the brief any more. */
     over: () => boolean,
   ): Promise<Brief>;
+  /** Brings a ticket into main, or takes it back. Code does it, no agent. */
+  merge(given: JobDelivery, dir: string, merging: Merging): Promise<Result>;
+  /** Tests the work of a ticket after its copies were joined. */
+  joined(
+    from: { jobId: string; token: string },
+    repositoryId: string,
+    commit: string,
+    dir: string,
+    signal: AbortSignal,
+  ): Promise<CheckResult | undefined>;
   /** Reads the result from an agent that is ready. */
   read(given: JobDelivery, run: Run, place: Place): Promise<Result>;
   tools: Tools;
@@ -164,6 +191,9 @@ interface Live {
   awake: number;
   wokeAt?: number;
   run?: Run;
+  /** Set while main is being moved: nothing from outside ends the delivery. */
+  sealed?: boolean;
+  abort: AbortController;
   /** Set while a person is asked for. */
   wish?: Promise<void>;
   /** What the chats before this one used. */
@@ -212,7 +242,7 @@ const text = (steps: Step[]) =>
 const reasonOf = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)) || "Unknown.";
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-const folderName = (name: string) =>
+export const folderName = (name: string) =>
   name.replace(/[^\w.-]+/g, "-").replace(/^\.+/, "") || "repository";
 
 export async function createWorker(options: WorkerOptions) {
@@ -230,6 +260,7 @@ export async function createWorker(options: WorkerOptions) {
   };
   const live = new Map<string, Live>();
   let closing = false;
+  const closed = new AbortController();
   let waiting = 0;
   let wake = () => {};
 
@@ -272,6 +303,7 @@ export async function createWorker(options: WorkerOptions) {
       // never inside of it.
       const folder = join(dir, own ? "work" : "beside", name);
       await git.checkOut(id, commit, folder, join(dir, "index", id));
+      if (own) await git.begin(id, job.id, commit);
       if (own) place.folder = folder;
       else place.readOnly.push(folder);
       place.protectedFiles.push(...source.protectedFiles);
@@ -361,8 +393,10 @@ export async function createWorker(options: WorkerOptions) {
     const from = sender(given);
     // After a crash the last commit counts, not what lies in the folder.
     const crashed = "why" in ending && ending.why === "crashed";
+    // A merge has no folder of an agent.
+    const merges = given.stageRun.stage === "release";
     const saved =
-      crashed || !filled
+      crashed || !filled || merges
         ? undefined
         : await save(given, dir).catch((error) => {
             if ("result" in ending) throw error;
@@ -448,12 +482,13 @@ export async function createWorker(options: WorkerOptions) {
     while (!one.ending) {
       try {
         const kept = await server.renew(job.id, job.delivery, token);
-        if (kept.job.end)
+        if (one.sealed) {
+        } else if (kept.job.end)
           one.end({ why: "stopped", reason: "The work was stopped." });
         else if (kept.paused)
           one.end({ why: "paused", reason: "The work was paused." });
       } catch (error) {
-        if (error instanceof Refused)
+        if (error instanceof Refused && !one.sealed)
           one.end(
             error.code === "runner_out_of_date"
               ? { why: "paused", reason: error.message }
@@ -473,7 +508,7 @@ export async function createWorker(options: WorkerOptions) {
     for (const one of live.values()) {
       if (gap > times.slept) one.wokeAt = one.awake;
       else one.awake += gap;
-      if (one.awake > times.longest)
+      if (one.awake > times.longest && !one.sealed)
         one.end({
           why: "crashed",
           reason: `The agent took longer than ${Math.round(times.longest / 60_000)} minutes.`,
@@ -629,8 +664,27 @@ export async function createWorker(options: WorkerOptions) {
     return one.ending ?? (done as Ended);
   };
 
+  /** A merge has no agent, no tool and no folder of work to save. */
+  const merge = async (given: JobDelivery, dir: string, one: Live) => {
+    const result = await options.merge(given, dir, {
+      signal: one.abort.signal,
+      seal: (on) => {
+        one.abort.signal.throwIfAborted();
+        one.sealed = on;
+      },
+      at,
+    });
+    at("merge ready");
+    await change((s) => {
+      const working = s.working[given.job.id] as Working;
+      working.result = result;
+    });
+    one.end({ result });
+  };
+
   const work = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
+    if (given.stageRun.stage === "release") return merge(given, dir, one);
     const place = await prepare(given, dir);
     one.filled = true;
     at("folders made");
@@ -797,11 +851,13 @@ export async function createWorker(options: WorkerOptions) {
     });
     const one: Live = {
       ended,
+      abort: new AbortController(),
       awake: 0,
       used: [],
       end(ending) {
         if (one.ending) return;
         one.ending = ending;
+        if (!("result" in ending)) one.abort.abort();
         resolve(ending);
       },
       over: Promise.resolve(),
@@ -861,6 +917,35 @@ export async function createWorker(options: WorkerOptions) {
     return [];
   };
 
+  /**
+   * Runs the tests on a commit that joined two copies, while the job is kept.
+   * Nobody has run what the two made together.
+   */
+  const testJoined = async (
+    report: Report,
+    repositoryId: string,
+    commit: string,
+  ) => {
+    const { jobId, delivery, token } = report;
+    const dir = join(options.data, "work", `joined-${jobId}`);
+    const keeping = setInterval(
+      () => void server.renew(jobId, delivery, token).catch(() => {}),
+      times.ask,
+    );
+    try {
+      return await options.joined(
+        report,
+        repositoryId,
+        commit,
+        dir,
+        closed.signal,
+      );
+    } finally {
+      clearInterval(keeping);
+      await rm(dir, { recursive: true, force: true });
+    }
+  };
+
   /** Sends the reports in their order. False when the server is away. */
   const flush = async (): Promise<boolean> => {
     for (;;) {
@@ -878,8 +963,21 @@ export async function createWorker(options: WorkerOptions) {
             report.jobId,
           );
           at("joined");
-          await replace([{ ...report, body: { ...report.body, commit } }]);
+          const checks = [...report.body.checks];
+          const before = await git.find(
+            code.repositoryId,
+            itemBranch(code.itemId),
+          );
+          if (commit !== code.commit && commit !== before) {
+            const failed = await testJoined(report, code.repositoryId, commit);
+            if (failed) checks.push(failed);
+          }
+          await replace([
+            { ...report, body: { ...report.body, commit, checks } },
+          ]);
         } catch (error) {
+          // The tests are run again later.
+          if (error instanceof Away || closed.signal.aborted) return false;
           await replace(
             error instanceof NeedsPerson
               ? blocked(report, error.message, [], report.body.usage)
@@ -1001,10 +1099,12 @@ export async function createWorker(options: WorkerOptions) {
     async close() {
       if (closing) return;
       closing = true;
+      closed.abort();
       wake();
       await loop.catch(() => {});
       for (const one of live.values())
-        one.end({ why: "paused", reason: "The app was closed." });
+        if (!one.sealed)
+          one.end({ why: "paused", reason: "The app was closed." });
       await Promise.all([...live.values()].map((one) => one.over));
       clearInterval(ticking);
       await flush().catch(() => false);

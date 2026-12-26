@@ -131,9 +131,13 @@ export async function createWorld(programs: string) {
   };
   let serverPid = await startServer();
 
-  const post = async <T>(path: string, body: unknown): Promise<T> => {
+  const post = async <T>(
+    path: string,
+    body: unknown,
+    method = "POST",
+  ): Promise<T> => {
     const response = await fetch(url + path, {
-      method: "POST",
+      method,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${readFileSync(at("server/session"), "utf8").trim()}`,
@@ -144,13 +148,15 @@ export async function createWorld(programs: string) {
     if (!response.ok) throw new Error(text);
     return JSON.parse(text);
   };
-  const ticket = await post<Ticket>("/tickets", {
-    appId: app,
-    title: "A fix",
-    kind: "bug",
-    path: "quick_fix",
-    note: { text: "It is wrong", where: "a.txt", howToCheck: "Look" },
-  });
+  const fix = () =>
+    post<Ticket>("/tickets", {
+      appId: app,
+      title: "A fix",
+      kind: "bug",
+      path: "quick_fix",
+      note: { text: "It is wrong", where: "a.txt", howToCheck: "Look" },
+    });
+  const ticket = await fix();
   const command = (name: string, more: Record<string, unknown> = {}) =>
     post(`/commands/${name}`, {
       commandId: randomUUID(),
@@ -196,6 +202,33 @@ export async function createWorld(programs: string) {
     url,
     ticket,
     command,
+    repository: repository as string,
+    /** One more ticket like the first. */
+    async add() {
+      const one = await fix();
+      await command("start", { itemId: one.id });
+      return one;
+    },
+    /** Says yes to every ticket that waits to be accepted. */
+    async accept() {
+      for (const card of objects<Decision>("decision")) {
+        if (card.state !== "waiting" || card.kind !== "accept") continue;
+        await post("/commands/decide", {
+          commandId: randomUUID(),
+          decisionId: card.id,
+          answer: "yes",
+          note: "Checked",
+          versions: card.versions,
+          commits: card.commits,
+        });
+        await post("/commands/start-now", {
+          commandId: randomUUID(),
+          decisionId: card.id,
+        });
+      }
+    },
+    jobs: () => objects<Job>("job"),
+    tickets: () => objects<Ticket>("ticket"),
     git,
     get serverPid() {
       return serverPid;

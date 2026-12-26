@@ -101,6 +101,8 @@ export interface Asked {
   folders: Record<string, string>;
   /** Values the person gave. */
   settings?: Record<string, string>;
+  /** Ends the programs at once, also while the app is still starting. */
+  signal?: AbortSignal;
 }
 
 interface Part {
@@ -150,6 +152,11 @@ export function createApps(options: {
       let stopping: Promise<void> | undefined;
       let stopped = false;
 
+      const halt = () => {
+        for (const one of parts) void one.space.end().catch(() => {});
+      };
+      asked.signal?.addEventListener("abort", halt, { once: true });
+
       const takeAway = async () => {
         stopped = true;
         await Promise.all(parts.map((one) => one.space.end()));
@@ -177,7 +184,10 @@ export function createApps(options: {
         set: Record<string, string>,
         how: How,
       ) => {
+        asked.signal?.throwIfAborted();
         const child = await one.space.start(command(one, text), set, how);
+        // It was started while the others were being ended.
+        if (asked.signal?.aborted) endGroup(child);
         return { child, ...log.follow(one.part.repositoryId, child) };
       };
       const reaches = (one: Part) => [
@@ -545,7 +555,7 @@ async function remove(path: string) {
   await rm(path, { recursive: true, force: true });
 }
 
-async function within<T>(wait: Promise<T>, limit: number) {
+export async function within<T>(wait: Promise<T>, limit: number) {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<undefined>((done) => {
     timer = setTimeout(() => done(undefined), limit);

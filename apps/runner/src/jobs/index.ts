@@ -11,6 +11,7 @@ import {
 import type { ToolKey } from "../providers/types.ts";
 import { createSpaces, type Reach } from "../sandbox/launch.ts";
 import { createGit } from "./git.ts";
+import { createMerge } from "./merge.ts";
 import { createPlaces } from "./places.ts";
 import { createServerClient } from "./server.ts";
 import { createWorker, type Tools, type WorkerOptions } from "./worker.ts";
@@ -71,7 +72,7 @@ export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
 export function createRunner(
   options: Omit<
     WorkerOptions,
-    "server" | "git" | "places" | "tools" | "brief"
+    "server" | "git" | "places" | "tools" | "brief" | "merge" | "joined"
   > &
     Pick<MakingBriefs, "toolchains" | "fetch"> &
     Parameters<typeof createServerClient>[0] & {
@@ -123,8 +124,18 @@ export function createRunner(
       };
     });
   };
+  const merging = createMerge({
+    data,
+    env,
+    server,
+    git,
+    repository: worker.repository,
+    ...(toolchains ? { toolchains } : {}),
+  });
   return createWorker({
     ...worker,
+    merge: merging.merge,
+    joined: merging.joined,
     data,
     server,
     git,
@@ -136,6 +147,12 @@ export function createRunner(
       ...(fetch ? { fetch } : {}),
     }),
     places,
-    tools,
+    tools: {
+      start: tools.start,
+      async endLeft() {
+        await tools.endLeft();
+        await merging.endLeft();
+      },
+    },
   });
 }

@@ -22,7 +22,8 @@ export type Made = Omit<
 >;
 
 export type Result =
-  | ({ kind: "done" } & Made)
+  /** `commit` is only set by a merge, when it has moved main. */
+  | ({ kind: "done"; commit?: string } & Made)
   | { kind: "ask"; question: string; reason: string; access?: AccessWish }
   | { kind: "blocked"; reason: string; tried: string[] };
 

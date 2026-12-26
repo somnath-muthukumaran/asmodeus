@@ -54,6 +54,8 @@ export async function createProgramSpace(options: {
   /** A folder for HOME and TMPDIR, kept from one launch to the next. */
   tmp: string;
   writable: string[];
+  /** More folders it may read, such as the other repositories of the app. */
+  readOnly?: string[];
   toolchains: string[];
   /** Its own ports, given before anything starts. */
   ports: number[];
@@ -70,7 +72,7 @@ export async function createProgramSpace(options: {
     writable: await all(options.writable),
     toolchains: await all(options.toolchains),
     ports: options.ports,
-    readOnly: [],
+    readOnly: await all(options.readOnly ?? []),
     // The folder is a fresh checkout and the app may use what is in it.
     protectedFiles: [],
     commandProxy: 0,

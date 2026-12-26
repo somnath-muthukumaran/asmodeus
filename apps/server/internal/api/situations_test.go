@@ -228,6 +228,7 @@ var situations = []struct {
 		cmd := a.result(d)
 		cmd.Checks = []contracts.CheckResult{{Check: "tests", Outcome: contracts.CheckOutcomeFailed,
 			Failure: &contracts.Failure{Check: "tests", Expected: "pass", Happened: "fail", Tried: []string{}}}}
+		cmd.Commit = nil
 		a.handIn(d, cmd)
 		card := a.card(contracts.DecisionKindStuck)
 		got := a.ticketNow(ticket.Id)
