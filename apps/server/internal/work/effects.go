@@ -20,6 +20,13 @@ func (s *step) apply(card contracts.Decision) error {
 			return err
 		}
 	}
+	// Money for a month holds for all work, so it does not matter what happened
+	// to the item of the card.
+	if card.Kind == contracts.DecisionKindBudget && card.State == contracts.DecisionStateDone {
+		if err := s.allowMoney(card); err != nil {
+			return err
+		}
+	}
 	it, err := load(s, contracts.ItemKind(card.ItemKind), card.ItemId)
 	if err != nil || closedState(it.state()) {
 		return err

@@ -1,0 +1,98 @@
+{
+ "note": "What one job costs in US dollars at list prices, before an app has its own history. Every number is an estimate, not a measurement: the true number can be half or double.",
+ "ticketsPerIdea": 5,
+ "stages": {
+  "discovery": {
+   "standard": {
+    "low": 0.2,
+    "high": 0.8,
+    "estimate": true
+   }
+  },
+  "prd": {
+   "standard": {
+    "low": 0.3,
+    "high": 1,
+    "estimate": true
+   }
+  },
+  "map": {
+   "standard": {
+    "low": 0.2,
+    "high": 0.8,
+    "estimate": true
+   }
+  },
+  "screens": {
+   "standard": {
+    "low": 0.4,
+    "high": 1.5,
+    "estimate": true
+   }
+  },
+  "slicing": {
+   "strong": {
+    "low": 0.8,
+    "high": 2.5,
+    "estimate": true
+   }
+  },
+  "plan": {
+   "strong": {
+    "low": 0.4,
+    "high": 1.5,
+    "estimate": true
+   }
+  },
+  "tests": {
+   "standard": {
+    "low": 0.3,
+    "high": 1,
+    "estimate": true
+   }
+  },
+  "build": {
+   "small": {
+    "low": 0.15,
+    "high": 0.6,
+    "estimate": true
+   },
+   "standard": {
+    "low": 0.6,
+    "high": 1.8,
+    "estimate": true
+   },
+   "strong": {
+    "low": 1.5,
+    "high": 4,
+    "estimate": true
+   }
+  },
+  "review": {
+   "standard": {
+    "low": 0.2,
+    "high": 0.8,
+    "estimate": true
+   },
+   "strong": {
+    "low": 0.4,
+    "high": 1.5,
+    "estimate": true
+   }
+  },
+  "testing": {
+   "standard": {
+    "low": 0.3,
+    "high": 1.2,
+    "estimate": true
+   }
+  },
+  "release": {
+   "standard": {
+    "low": 0.05,
+    "high": 0.3,
+    "estimate": true
+   }
+  }
+ }
+}

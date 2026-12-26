@@ -56,6 +56,11 @@ func describe(object any) (description, error) {
 	case *contracts.Job:
 		d = description{kind: contracts.ObjectKindJob, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
 			of: Of{string(contracts.ObjectKindStageRun), o.StageRunId}}
+	case *contracts.Organisation:
+		d = description{kind: contracts.ObjectKindOrganisation, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt}
+	case *contracts.CostLine:
+		d = description{kind: contracts.ObjectKindCostLine, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			of: Of{string(contracts.ObjectKindJob), o.JobId}}
 	default:
 		return d, fmt.Errorf("the store does not keep %T", object)
 	}

@@ -30,6 +30,7 @@ var (
 		"The ticket is out of main and can be changed.", "The ticket stays in main.",
 	}
 	questionText = cardText{afterYes: "The agent goes on with your answer.", afterNo: "The work stays as it is."}
+	accessText   = cardText{afterYes: "The agent may do exactly this, for this work only.", afterNo: "The agent goes on without it."}
 	blockedText  = cardText{
 		question: "The agent cannot go on. What now?",
 		afterYes: "What you choose happens.", afterNo: "The work stays as it is.",

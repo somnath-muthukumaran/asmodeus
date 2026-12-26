@@ -297,3 +297,43 @@ func TestTheEngineOnBoth(t *testing.T) {
 		})
 	}
 }
+
+// Cost lines and what a budget card asks for are kept by both databases.
+func TestCostsOnBoth(t *testing.T) {
+	onEveryStore(t, func(t *testing.T, open func() store.Store) {
+		s := open()
+		service, err := work.New(s)
+		must(t, err)
+		person := testkit.Person(t, s, "Ana", contracts.RoleOwner)
+		idea := newIdea(t, s, service, person)
+		app := testkit.Get[contracts.App](t, s, idea.AppId)
+		app.Limits = &contracts.Limits{MonthUSD: new(1.0)}
+		testkit.Save(t, s, &app)
+		start(t, service, person, contracts.ItemKindIdea, idea.Id)
+		d := take(t, service, person)
+		cmd := result(d, "")
+		usd := 2.5
+		cmd.Usage = []contracts.Usage{{
+			Provider: "claude", Model: "claude-sonnet-5-6", Size: "standard", Input: 5, Output: 5, Usd: &usd, HowKnown: "reported",
+		}}
+		_, err = service.HandIn(context.Background(), person, d.Token, cmd)
+		must(t, err)
+		ask := contracts.TakeJob{Computer: "mac", Versions: d.Job.Versions}
+		if job, err := service.TakeJob(context.Background(), person, ask); err != nil || job != nil {
+			t.Fatal(job, err)
+		}
+		in := input{Person: person}
+		decide(t, s, service, &in, contracts.DecisionKindBudget, true)
+		s = open()
+		if lines := testkit.List[contracts.CostLine](t, s); len(lines) != 1 || *lines[0].CountsAs != 2.5 {
+			t.Fatalf("%+v", lines)
+		}
+		// The yes holds for this month, so the work goes on.
+		if job, err := service.TakeJob(context.Background(), person, ask); err != nil || job == nil {
+			t.Fatal(job, err)
+		}
+		if found, err := service.Costs(work.CostQuery{AppID: app.Id}); err != nil || found.Sum.Usd != 2.5 {
+			t.Fatal(found, err)
+		}
+	})
+}

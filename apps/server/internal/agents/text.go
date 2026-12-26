@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
 const baseText = `1. Do only your task. Read the briefing first.
@@ -75,10 +73,10 @@ func information(text Text) string {
 	return informationStart + "\n> " + strings.ReplaceAll(body, "\n", "\n> ") + "\n" + informationEnd
 }
 
-func (c Catalog) locks(strategy contracts.Strategy) string {
+func (c Catalog) locks() string {
 	lines := append(slices.Clone(c.defaults.Tools.AlwaysOn),
 		"Never run: "+strings.Join(c.defaults.Tools.Commands.Never, ", "),
-		"One ticket asks before it costs more than $"+strconv.FormatFloat(strategy.TicketBudgetUSD, 'f', -1, 64),
+		"A ticket asks before it costs more than its limit",
 		"Decisions belong to people",
 		"The server refuses a step that breaks its rules")
 	return "- " + strings.Join(lines, "\n- ")
@@ -92,7 +90,7 @@ func (c Catalog) layers(in Input, own OwnAgent, skills []Skill) []Layer {
 			all = append(all, Layer{number, title, source, body})
 		}
 	}
-	add(1, "Locks", SourceBuiltIn, c.locks(in.Strategy))
+	add(1, "Locks", SourceBuiltIn, c.locks())
 	for _, skill := range skills {
 		if skill.Baseline {
 			add(3, "Skill: "+skill.Name, SourceBuiltIn, baselineTexts[skill.Key])

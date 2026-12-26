@@ -1,0 +1,274 @@
+package work
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// running is a job of a runner that has its token. The instructions of an agent
+// and what is kept about a delivery are for nobody else.
+func (s *step) running(jobID string, number int, token string) (contracts.Job, error) {
+	job, delivery, err := s.delivery(jobID, number, token)
+	if err != nil {
+		return job, err
+	}
+	if number == 0 {
+		delivery.Number = job.Delivery
+	}
+	effect, err := contracts.CheckRenew(job, delivery, job.Versions, versions)
+	if err == nil && effect != contracts.EffectDone {
+		err = refuse(contracts.ErrorCodeWrongStep, "This job has ended.")
+	}
+	return job, err
+}
+
+// Material is all that the runner makes the briefing of a job from.
+func (s *Service) Material(ctx context.Context, person contracts.Person, jobID, token string,
+	here contracts.ToolsHere) (material contracts.JobMaterial, err error) {
+	err = s.do(ctx, person, contracts.EventCommandTakeJob, func(st *step) error {
+		job, err := st.running(jobID, 0, token)
+		if err != nil {
+			return err
+		}
+		material, err = st.material(job, here)
+		return err
+	})
+	return material, err
+}
+
+func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.JobMaterial, error) {
+	m := contracts.JobMaterial{
+		Mode: contracts.AgentModeAskFirst, Checks: []contracts.Check{}, Documents: []contracts.Document{},
+		StagesOff: []contracts.StageKey{}, Agreements: []contracts.Agreement{}, Repositories: []contracts.Repository{},
+		Answers: []contracts.AnsweredQuestion{}, Wishes: []contracts.AnsweredWish{},
+		Knowledge: []contracts.KnowledgeExtract{}, Outside: []contracts.OutsideText{},
+	}
+	run, err := store.Get[contracts.StageRun](s, job.StageRunId)
+	if err != nil {
+		return m, err
+	}
+	it, err := load(s, run.ItemKind, run.ItemId)
+	if err != nil {
+		return m, err
+	}
+	appID, err := it.appID(s)
+	if err != nil {
+		return m, err
+	}
+	app, err := store.Get[contracts.App](s, appID)
+	if err != nil {
+		return m, err
+	}
+	if job.TaskId != nil {
+		task, err := store.Get[contracts.Task](s, *job.TaskId)
+		if err != nil {
+			return m, err
+		}
+		m.Task = &task
+	}
+	m.Ticket, m.Idea = it.ticket, it.idea
+	if it.ticket != nil && it.ticket.IdeaId != nil {
+		idea, err := store.Get[contracts.Idea](s, *it.ticket.IdeaId)
+		if err != nil {
+			return m, err
+		}
+		m.Idea = &idea
+	}
+	if err := s.setup(&m, job, run, app, here); err != nil {
+		return m, err
+	}
+	// The versions that the run started with. A job whose document changed since
+	// is held when it hands in.
+	for _, ref := range run.Reads {
+		document, err := store.Get[contracts.Document](s, ref.DocumentId)
+		if err != nil {
+			return m, err
+		}
+		m.Documents = append(m.Documents, document)
+	}
+	if m.StagesOff, err = s.stagesOff(it, m.Idea, run); err != nil {
+		return m, err
+	}
+	repositories, err := store.List[contracts.Repository](s, store.Of{})
+	if err != nil {
+		return m, err
+	}
+	for _, r := range repositories {
+		if r.AppId == appID {
+			m.Repositories = append(m.Repositories, r)
+		}
+	}
+	return m, s.answered(&m, it)
+}
+
+// setup chooses the agent, its tool and model, and its instructions.
+func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.StageRun, app contracts.App,
+	here contracts.ToolsHere) error {
+	runs, err := runsOf(s, run.ItemKind, run.ItemId)
+	if err != nil {
+		return err
+	}
+	in := agents.Input{
+		Job: agents.Job{
+			Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: m.Ticket, Tries: triesUsed(runs, run.Stage),
+		},
+		StrategyKey: run.StrategyKey, Strategy: run.Strategy,
+	}
+	if m.Idea != nil && m.Idea.Tries != nil {
+		in.Job.TriesChoice = *m.Idea.Tries
+	}
+	if app.Models != nil {
+		in.App.Models = *app.Models
+	}
+	if s.person.Models != nil {
+		in.Person = *s.person.Models
+	}
+	for _, t := range here.Tools {
+		in.Tools = append(in.Tools, agents.Tool{Provider: t.Tool, Connected: t.Ready, SignedIn: t.Ready, SpacePassed: t.Ready, UsedUp: t.UsedUp})
+	}
+	setup, err := s.agents.For(in)
+	if err != nil {
+		return err
+	}
+	m.Agent, m.Tool, m.Model, m.Effort = setup.Agent.Value, setup.Tool.Value, setup.Model.Value, setup.Effort.Value
+	if setup.Waits != "" {
+		m.Waits = &setup.Waits
+	}
+	m.Instructions = setup.Instructions().TextForRunner()
+	if app.ToolRules != nil {
+		m.ToolRules = *app.ToolRules
+		return nil
+	}
+	rules := s.defaults.Tools
+	m.ToolRules.Internet = contracts.ToolRulesInternet(rules.Internet.Default)
+	m.ToolRules.ProtectedFiles = rules.ProtectedFiles
+	m.ToolRules.Commands.Run, m.ToolRules.Commands.Ask, m.ToolRules.Commands.Never = rules.Commands.Run, rules.Commands.Ask, rules.Commands.Never
+	return nil
+}
+
+// stagesOff are the stages before this one that were left out on purpose, so
+// that no agent looks for their documents.
+func (s *step) stagesOff(it item, idea *contracts.Idea, run contracts.StageRun) ([]contracts.StageKey, error) {
+	off := []contracts.StageKey{}
+	if idea != nil {
+		for _, stage := range ideaOrder {
+			if it.ticket == nil && stage == run.Stage {
+				return off, nil
+			}
+			if !ideaStageOn(*idea, run.Strategy, stage) {
+				off = append(off, stage)
+			}
+		}
+	}
+	if it.ticket == nil {
+		return off, nil
+	}
+	w, err := s.ticketWork(it.ticket.Id)
+	if err != nil {
+		return off, err
+	}
+	for _, stage := range ticketOrder {
+		if stage == run.Stage {
+			break
+		}
+		if !w.stageOn(stage) {
+			off = append(off, stage)
+		}
+	}
+	return off, nil
+}
+
+func wishKey(cardID string) string { return "wish/" + cardID }
+
+// answered adds what people have answered about this item, the oldest first.
+func (s *step) answered(m *contracts.JobMaterial, it item) error {
+	cards, err := decisionsOf(s, it.kind, it.id())
+	if err != nil {
+		return err
+	}
+	for _, card := range cards {
+		wait, err := unsettled(s, card)
+		if err != nil {
+			return err
+		}
+		done := card.State == contracts.DecisionStateDone && card.Answer != nil
+		if wait || !done && card.State != contracts.DecisionStateSentBack {
+			continue
+		}
+		if card.Kind == contracts.DecisionKindQuestions && done {
+			m.Answers = append(m.Answers, contracts.AnsweredQuestion{Question: card.Question, Answer: *card.Answer})
+		}
+		if card.Kind != contracts.DecisionKindAccess {
+			continue
+		}
+		body, err := s.Report(wishKey(card.Id), 0)
+		if err != nil {
+			return err
+		}
+		if body == nil {
+			continue
+		}
+		wish := contracts.AnsweredWish{Allowed: done && *card.Answer == "yes"}
+		if err := json.Unmarshal(body, &wish.Wish); err != nil {
+			return err
+		}
+		m.Wishes = append(m.Wishes, wish)
+	}
+	return nil
+}
+
+func briefingKey(jobID string) string { return "briefing/" + jobID }
+
+// KeepBriefing keeps what an agent was told, before it starts. Sent twice, the
+// first one stays.
+func (s *Service) KeepBriefing(ctx context.Context, person contracts.Person, jobID, token string,
+	body contracts.NewBriefing) (kept contracts.Briefing, err error) {
+	err = s.do(ctx, person, contracts.EventCommandTakeJob, func(st *step) error {
+		if _, err := st.running(jobID, body.Delivery, token); err != nil {
+			return err
+		}
+		before, err := st.Report(briefingKey(jobID), body.Delivery)
+		if err != nil {
+			return err
+		}
+		if before != nil {
+			return json.Unmarshal(before, &kept)
+		}
+		kept = contracts.Briefing{JobId: jobID, Delivery: body.Delivery, Time: st.Now().UTC(), Entries: body.Entries}
+		encoded, err := json.Marshal(kept)
+		if err != nil {
+			return err
+		}
+		return st.KeepReport(briefingKey(jobID), body.Delivery, encoded)
+	})
+	return kept, err
+}
+
+// Briefings lists what the agent was told in each delivery of a job.
+func (s *Service) Briefings(jobID string) ([]contracts.Briefing, error) {
+	job, err := store.Get[contracts.Job](s.Store, jobID)
+	if err != nil {
+		return nil, err
+	}
+	all := []contracts.Briefing{}
+	for number := range job.Delivery {
+		body, err := s.Store.Report(briefingKey(jobID), number+1)
+		if err != nil {
+			return nil, err
+		}
+		if body == nil {
+			continue
+		}
+		var one contracts.Briefing
+		if err := json.Unmarshal(body, &one); err != nil {
+			return nil, err
+		}
+		all = append(all, one)
+	}
+	return slices.Clip(all), nil
+}

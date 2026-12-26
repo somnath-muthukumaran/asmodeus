@@ -71,6 +71,10 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), contextKey{}, who))
+		// The live connection sends events, which name no amounts.
+		if r.URL.Path != "/live" && !maySeeCosts(who, a.work.Defaults().Access) {
+			w = blind{w}
+		}
 	}
 	if _, pattern := a.mux.Handler(r); pattern == "" {
 		fail(w, &contracts.Refusal{Code: contracts.ErrorCodeNotFound, Message: "There is nothing at this address."})
@@ -101,6 +105,9 @@ func protocolSession(r *http.Request) string {
 
 func reply(w http.ResponseWriter, status int, body any) {
 	encoded, err := json.Marshal(body)
+	if _, hidden := w.(blind); hidden && err == nil {
+		encoded, err = withoutMoney(encoded)
+	}
 	if err != nil {
 		log.Printf("could not encode an answer: %v", err)
 		status, encoded = http.StatusInternalServerError, []byte(`{"code":"internal","message":"Something went wrong."}`)
@@ -293,15 +300,17 @@ func (a *API) routes() {
 	})
 	handle("GET /events", a.events)
 	handle("GET /live", a.watch)
+	handle("GET /costs", a.costs)
+	handle("GET /costs/estimate", a.estimate)
 
-	handle("GET /ideas", all[contracts.Idea](a))
+	handle("GET /ideas", allItems[contracts.Idea](a))
 	handle("POST /ideas", create(s.CreateIdea))
-	handle("GET /ideas/{id}", one[contracts.Idea](a))
-	handle("PATCH /ideas/{id}", change(s.ChangeIdea))
-	handle("GET /tickets", all[contracts.Ticket](a))
+	handle("GET /ideas/{id}", oneItem[contracts.Idea](a))
+	handle("PATCH /ideas/{id}", change(pricedChange(a, s.ChangeIdea)))
+	handle("GET /tickets", allItems[contracts.Ticket](a))
 	handle("POST /tickets", create(s.CreateTicket))
-	handle("GET /tickets/{id}", one[contracts.Ticket](a))
-	handle("PATCH /tickets/{id}", change(s.ChangeTicket))
+	handle("GET /tickets/{id}", oneItem[contracts.Ticket](a))
+	handle("PATCH /tickets/{id}", change(pricedChange(a, s.ChangeTicket)))
 	handle("GET /releases", all[contracts.Release](a))
 	handle("POST /releases", create(s.CreateRelease))
 	handle("GET /releases/{id}", one[contracts.Release](a))
@@ -333,6 +342,16 @@ func (a *API) routes() {
 	handle("POST /jobs/{id}/renew", in(http.StatusOK, func(r *http.Request, body contracts.RenewJob) (contracts.JobKept, error) {
 		return s.Renew(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
 	}))
+	handle("POST /jobs/{id}/material", in(http.StatusOK, func(r *http.Request, body contracts.ToolsHere) (contracts.JobMaterial, error) {
+		return s.Material(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+	}))
+	handle("POST /jobs/{id}/briefings", in(http.StatusOK, func(r *http.Request, body contracts.NewBriefing) (contracts.Briefing, error) {
+		return s.KeepBriefing(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+	}))
+	handle("GET /jobs/{id}/briefings", func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Briefings(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 
 	handle("GET /documents", ofItem(a, func(d *contracts.Document) { d.Content = nil }))
 	handle("GET /documents/{id}", one[contracts.Document](a))

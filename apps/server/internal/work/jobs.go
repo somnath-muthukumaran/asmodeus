@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"math"
 	"slices"
 	"time"
 
@@ -102,6 +103,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		return nil, err
 	}
 	places := map[string]int{}
+	given := map[string]contracts.Job{}
 	var queue []waiting
 	for _, job := range jobs {
 		if job.End != nil {
@@ -134,22 +136,100 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		// started work goes first.
 		if job.Computer != nil && !paused {
 			places[app]++
+			given[job.Id] = job
 		}
 		queue = append(queue, waiting{job, run, app, paused})
 	}
 	slices.SortStableFunc(queue, func(a, b waiting) int { return priority(a.run.Stage) - priority(b.run.Stage) })
+	org, _, err := organisation(s)
+	if err != nil {
+		return nil, err
+	}
+	// mine is only counted when something limits it.
+	mine := -1
+	var money *ledger
+	// affordable asks for money where a job does not fit in a limit.
+	affordable := func(job contracts.Job) (bool, error) {
+		if money == nil {
+			if money, err = s.ledger(); err != nil {
+				return false, err
+			}
+			if err := money.reserve(); err != nil {
+				return false, err
+			}
+		}
+		short, run, err := money.fits(job)
+		if err != nil || short == nil {
+			return err == nil, err
+		}
+		return false, s.engine().askForMoney(run, *short)
+	}
 	for _, w := range queue {
 		own := w.job.Computer != nil && *w.job.Computer == body.Computer && !slices.Contains(body.Working, w.job.Id)
 		if own && !w.paused {
-			return &w.job, nil
+			if ok, err := affordable(w.job); ok || err != nil {
+				return &w.job, err
+			}
 		}
 	}
 	for _, w := range queue {
-		if w.job.Computer == nil && !w.paused && places[w.app] < w.run.Strategy.CopiesAtOnce {
-			return &w.job, nil
+		if w.job.Computer != nil || w.paused {
+			continue
+		}
+		app, err := store.Get[contracts.App](s, w.app)
+		if err != nil {
+			return nil, err
+		}
+		copies := w.run.Strategy.CopiesAtOnce
+		copies = lower(copies, app.Limits, func(l contracts.Limits) *int { return l.CopiesAtOnce })
+		ofPerson := func(l contracts.Limits) *int { return l.AgentsPerPerson }
+		most := lower(lower(math.MaxInt, org.Limits, ofPerson), app.Limits, ofPerson)
+		if places[w.app] >= copies {
+			continue
+		}
+		if most < math.MaxInt {
+			if mine < 0 {
+				if mine, err = s.agentsOf(given); err != nil {
+					return nil, err
+				}
+			}
+			if mine >= most {
+				continue
+			}
+		}
+		if ok, err := affordable(w.job); ok || err != nil {
+			return &w.job, err
 		}
 	}
 	return nil, nil
+}
+
+func lower(value int, limits *contracts.Limits, of func(contracts.Limits) *int) int {
+	if limits == nil || of(*limits) == nil {
+		return value
+	}
+	return min(value, *of(*limits))
+}
+
+// agentsOf counts the jobs that this person works on. Who took a job last is in
+// its events.
+func (s *step) agentsOf(given map[string]contracts.Job) (mine int, err error) {
+	for id := range given {
+		history, err := s.History(contracts.ObjectKindJob, id)
+		if err != nil {
+			return 0, err
+		}
+		for _, event := range slices.Backward(history) {
+			if event.Command != contracts.EventCommandTakeJob || event.Actor.Kind != contracts.ActorKindPerson {
+				continue
+			}
+			if event.Actor.Id != nil && *event.Actor.Id == s.person.Id {
+				mine++
+			}
+			break
+		}
+	}
+	return mine, nil
 }
 
 func (s *step) held(it item, job contracts.Job) (bool, error) {
@@ -280,6 +360,9 @@ func (s *step) breakOff(job *contracts.Job, token string, cmd contracts.BrokeOff
 			return err
 		}
 	}
+	if err := s.spend(*job, cmd.Delivery, cmd.Usage, true); err != nil {
+		return err
+	}
 	if job.End != nil {
 		return nil
 	}
@@ -392,6 +475,9 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 	if err := s.KeepReport(job.Id, cmd.Delivery, report); err != nil {
 		return nil, err
 	}
+	if err := s.spend(*job, cmd.Delivery, cmd.Usage, false); err != nil {
+		return nil, err
+	}
 	// An out of date result stays in the report, so that it never replaces the
 	// text of a person.
 	var voided []string
@@ -493,9 +579,20 @@ func (s *step) record(run contracts.StageRun, job contracts.Job, cmd contracts.H
 // Ask opens a card with a question of an agent.
 func (s *Service) Ask(ctx context.Context, person contracts.Person, token string, cmd contracts.AskCommand) (contracts.CommandAnswer, error) {
 	return s.run(ctx, person, contracts.CommandNameAsk, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
-		return st.jobCard(cmd.JobId, cmd.Delivery, token, contracts.TaskStateWaiting, questionText, contracts.Decision{
-			Kind: contracts.DecisionKindQuestions, Question: cmd.Question, Reason: cmd.Reason,
-		})
+		card := contracts.Decision{Kind: contracts.DecisionKindQuestions, Question: cmd.Question, Reason: cmd.Reason}
+		texts := questionText
+		if cmd.Access != nil {
+			card.Kind, texts = contracts.DecisionKindAccess, accessText
+		}
+		answer, err := st.jobCard(cmd.JobId, cmd.Delivery, token, contracts.TaskStateWaiting, texts, card)
+		if err != nil || cmd.Access == nil || answer.Effect != contracts.EffectDone {
+			return answer, err
+		}
+		wish, err := json.Marshal(cmd.Access)
+		if err != nil {
+			return answer, err
+		}
+		return answer, st.KeepReport(wishKey(answer.Id), 0, wish)
 	})
 }
 

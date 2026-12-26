@@ -21,6 +21,11 @@ func init() {
 		prepare: secondMergeAboutToCome, do: handIn, shows: `"merged":true[^]]*"merged":true`}
 	// The fourth crash, which asks a person.
 	scenarios["broke_off"] = scenario{prepare: fourthCrashAboutToCome, do: brokeOff, shows: `"crashes":4`}
+	// The cost lines and the warning about the month are part of the result.
+	scenarios["result_with_cost"] = scenario{prepare: costAboutToCome, do: handIn, shows: `"countsAs":9`}
+	scenarios["broke_off_with_cost"] = scenario{prepare: stoppedCostAboutToCome, do: brokeOff, shows: `"stopped":true`}
+	// The card about money, with what it asks for.
+	scenarios["budget_card"] = scenario{prepare: noMoneyLeft, do: takeNothing, shows: `budget/`}
 }
 
 func brokeOff(ctx context.Context, service *work.Service, in input) error {
@@ -45,6 +50,46 @@ func fourthCrashAboutToCome(t *testing.T, s store.Store, service *work.Service, 
 			t.Fatal(err)
 		}
 	}
+}
+
+var used = []contracts.Usage{{
+	Provider: "claude", Model: "claude-sonnet-5-6", Size: "standard", Input: 5, Output: 5, Usd: new(9.0), HowKnown: "reported",
+}}
+
+// monthOf gives the app of an idea a monthly budget, and starts it.
+func monthOf(t *testing.T, s store.Store, service *work.Service, in *input, usd float64) {
+	t.Helper()
+	idea := newIdea(t, s, service, in.Person)
+	app := testkit.Get[contracts.App](t, s, idea.AppId)
+	app.Limits = &contracts.Limits{MonthUSD: &usd}
+	testkit.Save(t, s, &app)
+	start(t, service, in.Person, contracts.ItemKindIdea, idea.Id)
+}
+
+func costAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	monthOf(t, s, service, in, 10)
+	d := take(t, service, in.Person)
+	in.Token, in.HandIn = d.Token, result(d, "")
+	in.HandIn.Usage = used
+}
+
+func stoppedCostAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	monthOf(t, s, service, in, 10)
+	d := take(t, service, in.Person)
+	in.Token, in.Broke = d.Token, contracts.BrokeOffCommand{
+		CommandId: "stopped", JobId: d.Job.Id, Delivery: d.Job.Delivery, Why: contracts.BreakReasonCrashed,
+		Reason: "It stopped", Usage: used,
+	}
+}
+
+func noMoneyLeft(t *testing.T, s store.Store, service *work.Service, in *input) {
+	monthOf(t, s, service, in, 0)
+}
+
+func takeNothing(ctx context.Context, service *work.Service, in input) error {
+	_, err := service.TakeJob(ctx, in.Person,
+		contracts.TakeJob{Computer: "mac", Versions: contracts.RuleVersions{Base: "1", Skills: "1", Rules: "1"}})
+	return err
 }
 
 func due(ctx context.Context, service *work.Service, _ input) error { return service.Due(ctx) }
