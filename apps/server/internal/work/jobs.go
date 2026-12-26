@@ -345,12 +345,15 @@ func (s *Service) Renew(ctx context.Context, person contracts.Person, jobID, tok
 			return err
 		}
 		now := st.Now().UTC()
+		read := effect == contracts.EffectDone && st.markRead(&job, body.Read)
 		// A request that arrives late does not bring back the lease of a delivery
 		// that broke off.
 		if effect == contracts.EffectDone && !kept.Paused && job.BrokeOff == nil &&
 			(job.LeaseUntil == nil || job.LeaseUntil.Sub(now) < lease/2) {
 			until := now.Add(lease)
-			job.LeaseUntil = &until
+			job.LeaseUntil, read = &until, true
+		}
+		if read {
 			if err := st.save(&job); err != nil {
 				return err
 			}
@@ -523,6 +526,9 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 		if err := checkHanded(run, *job, cmd); err != nil {
 			return nil, err
 		}
+		if err := s.checkProof(run, *job, cmd); err != nil {
+			return nil, err
+		}
 	}
 	end := contracts.JobEndHandedIn
 	job.End, job.ResultCommit, job.BrokeOff = &end, cmd.Commit, nil
@@ -587,7 +593,10 @@ func (s *step) record(run contracts.StageRun, job contracts.Job, cmd contracts.H
 		}
 		return nil, nil
 	}
-	if job.TaskId != nil && len(problems([]report{{HandInCommand: cmd}})) == 0 {
+	if err := s.proposeTickets(it, cmd); err != nil {
+		return nil, err
+	}
+	if job.TaskId != nil && len(failures([]report{{HandInCommand: cmd}})) == 0 {
 		if err := s.setTask(*job.TaskId, contracts.TaskStateDone); err != nil {
 			return nil, err
 		}
@@ -598,6 +607,18 @@ func (s *step) record(run contracts.StageRun, job contracts.Job, cmd contracts.H
 		for i, r := range it.ticket.Repositories {
 			if r.RepositoryId != *job.RepositoryId || r.Commit != nil && *r.Commit == *cmd.Commit {
 				continue
+			}
+			if run.Stage == contracts.StageKeyTests {
+				// What the tests were written on: the start, or earlier work.
+				start := text(r.Commit)
+				for _, c := range job.StartCommits {
+					if start == "" && c.RepositoryId == r.RepositoryId {
+						start = c.Commit
+					}
+				}
+				if err := s.keep(startKey(job.Id), start); err != nil {
+					return nil, err
+				}
 			}
 			it.ticket.Repositories[i].Commit, changed = cmd.Commit, true
 			cards, err := decisionsOf(s, it.kind, it.id())

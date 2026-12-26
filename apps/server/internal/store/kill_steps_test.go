@@ -19,6 +19,8 @@ func init() {
 	scenarios["split"] = scenario{prepare: splitAboutToCome, do: handIn, shows: `"title":"b"`}
 	scenarios["second_of_three_merges"] = scenario{
 		prepare: secondMergeAboutToCome, do: handIn, shows: `"merged":true[^]]*"merged":true`}
+	// The ticket goes back to its agent, and another one is proposed.
+	scenarios["failed_tests"] = scenario{prepare: failedTestsAboutToCome, do: handIn, shows: `"title":"Unreliable test: sometimes"`}
 	// The fourth crash, which asks a person.
 	scenarios["broke_off"] = scenario{prepare: fourthCrashAboutToCome, do: brokeOff, shows: `"crashes":4`}
 	// The cost lines and the warning about the month are part of the result.
@@ -116,6 +118,9 @@ func result(d contracts.JobDelivery, repositoryID string) contracts.HandInComman
 	if d.Job.RepositoryId != nil {
 		commit := "commit-" + d.Job.Id
 		cmd.Commit = &commit
+		cmd.TestRuns = &[]contracts.TestRun{{
+			RepositoryId: *d.Job.RepositoryId, Commit: commit, Outcome: contracts.CheckOutcomePassed, Known: []string{}, Unreliable: []string{},
+		}}
 	}
 	switch d.StageRun.Stage {
 	case contracts.StageKeyPrd:
@@ -203,6 +208,25 @@ func splitAboutToCome(t *testing.T, s store.Store, service *work.Service, in *in
 	repository := testkit.List[contracts.Repository](t, s)[0].Id
 	d := until(t, service, in, contracts.StageKeySlicing, repository)
 	in.Token, in.HandIn = d.Token, result(d, repository)
+}
+
+func failedTestsAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	t.Helper()
+	app, _ := testkit.App(t, s, "PAY", "production")
+	path := contracts.TicketPathQuickFix
+	ticket, err := service.CreateTicket(context.Background(), in.Person, contracts.TicketNew{
+		AppId: app.Id, Title: "A fix", Kind: contracts.TicketKindBug, Path: &path,
+		Note: &contracts.NoteText{Text: "Wrong", Where: "Here", HowToCheck: "Look"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start(t, service, in.Person, contracts.ItemKindTicket, ticket.Id)
+	d := take(t, service, in.Person)
+	in.Token, in.HandIn = d.Token, result(d, "")
+	run := &(*in.HandIn.TestRuns)[0]
+	run.Outcome, run.Unreliable = contracts.CheckOutcomeFailed, []string{"sometimes"}
+	run.Failure = &contracts.Failure{Check: "Tests", Expected: "Every test passes.", Happened: "“always” failed", Tried: []string{}}
 }
 
 func secondMergeAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {

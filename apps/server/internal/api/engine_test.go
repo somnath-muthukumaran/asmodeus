@@ -265,7 +265,7 @@ func TestSecondReaderThatBlocks(t *testing.T) {
 	place, how := "Section 2", "Read it"
 	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
 		if d.Job.Copy != nil && d.StageRun.Stage == contracts.StageKeyPrd {
-			cmd.Findings = &[]contracts.Finding{{Text: "The total is missing", Place: &place, HowToSee: &how, Blocks: true}}
+			cmd.Findings = &[]contracts.Finding{{Text: "The total is missing in version " + id(), Place: &place, HowToSee: &how, Blocks: true}}
 		}
 	}
 	a.started("Pay later")

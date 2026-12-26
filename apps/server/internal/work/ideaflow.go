@@ -249,7 +249,7 @@ func (s *step) ideaRun(it item, run contracts.StageRun) error {
 				return err
 			}
 			if len(problems) > 0 {
-				return s.retry(it, run.Stage, problems)
+				return s.retry(it, run.Stage, sentBackWith(problems))
 			}
 		}
 	}
@@ -278,7 +278,7 @@ func (s *step) checkDocument(it item, run contracts.StageRun, jobs []contracts.J
 		return s.newJob(it, run, contracts.Job{Copy: &reader})
 	}
 	second := slices.DeleteFunc(slices.Clone(reports), func(r report) bool { return !r.reader() })
-	if found := problems(second); len(found) > 0 {
+	if found := failures(second); len(found) > 0 {
 		return s.retry(it, run.Stage, found)
 	}
 	switch {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,10 +90,41 @@ func (w *walker) runJob() {
 		if w.chance(5) {
 			cmd.Risks = &[]contracts.RiskKind{contracts.RiskKindMoney}
 		}
+		w.proof(d, &cmd)
 		if w.chance(20) {
 			w.post("/commands/change-document", w.change())
 		}
 		w.post("/commands/hand-in", cmd, "Job-Token", d.Token)
+	}
+}
+
+// proof lets tests fail, once in a while always with the same error, and lets
+// builders contest what came back.
+func (w *walker) proof(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+	if cmd.TestRuns != nil && w.chance(10) {
+		tested(d, cmd, contracts.CheckOutcomeFailed)
+		if w.chance(50) {
+			(*cmd.TestRuns)[0].Failure.Happened += id()
+		}
+	}
+	if cmd.TestRuns != nil && w.chance(5) {
+		(*cmd.TestRuns)[0].Unreliable = []string{"sometimes"}
+	}
+	switch d.StageRun.Stage {
+	case contracts.StageKeyBuild:
+		if w.chance(20) {
+			cmd.NoTest = ptr("A word")
+		}
+		for i, f := range d.Job.Failures {
+			if f.Check == "Review" && f.Final == nil && cmd.Contested == nil && w.chance(60) {
+				cmd.Contested = &[]contracts.Contested{{Number: i + 1, Reason: "It is wanted"}}
+			}
+		}
+	case contracts.StageKeyReview:
+		cmd.NoTestConfirmed = ptr(w.chance(90))
+		if d.Job.Copy != nil && strings.HasPrefix(*d.Job.Copy, "One point") && w.chance(50) {
+			cmd.Findings = blocks("It is wrong")
+		}
 	}
 }
 

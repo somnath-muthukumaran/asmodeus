@@ -114,6 +114,9 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 			m.Repositories = append(m.Repositories, r)
 		}
 	}
+	if err := s.proofMaterial(&m, it, run, job, app); err != nil {
+		return m, err
+	}
 	return m, s.answered(&m, it)
 }
 

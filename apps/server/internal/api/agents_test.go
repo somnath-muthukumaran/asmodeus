@@ -62,6 +62,7 @@ func (a *agents) result(d contracts.JobDelivery) contracts.HandInCommand {
 		a.commits++
 		commit := fmt.Sprintf("commit-%d", a.commits)
 		cmd.Commit = &commit
+		tested(d, &cmd, contracts.CheckOutcomePassed)
 	}
 	switch {
 	case d.Job.Copy != nil && *d.Job.Copy == "Second reader":
@@ -246,6 +247,7 @@ func (a *agents) secondRepository(name string) contracts.Repository {
 		AppId: a.app.Id, Name: name, Place: "/" + name, MainBranch: "main", Languages: []string{},
 		ProtectedFiles: []string{}, LastGoodCommit: &commit,
 	}
+	r.Commands = a.repo.Commands
 	testkit.Save(a.t, a.store, &r)
 	return r
 }

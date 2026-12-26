@@ -44,6 +44,7 @@ var laterSituations = []struct {
 		a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
 			if failing && d.StageRun.Stage == contracts.StageKeyBuild {
 				failed(cmd)
+				cmd.Checks[0].Failure.Happened += id()
 			}
 		}
 		a.work()

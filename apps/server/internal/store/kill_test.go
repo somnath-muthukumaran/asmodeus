@@ -220,7 +220,7 @@ func TestKillChild(t *testing.T) {
 
 func TestKilled(t *testing.T) {
 	for _, name := range []string{
-		"start", "cancel", "change_document", "hand_in", "decision_takes_effect", "split", "second_of_three_merges", "timer",
+		"start", "cancel", "change_document", "hand_in", "decision_takes_effect", "split", "second_of_three_merges", "failed_tests", "timer",
 		"broke_off", "result_with_cost", "broke_off_with_cost", "budget_card", "migrate",
 	} {
 		t.Run(name, func(t *testing.T) {

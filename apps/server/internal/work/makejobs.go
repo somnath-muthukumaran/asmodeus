@@ -21,7 +21,15 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 		Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: it.ticket,
 		Tries: triesUsed(runs, run.Stage),
 	})
-	job.Failures = failuresOf(runs, run.Stage)
+	back, err := s.failuresOf(runs, run.Stage)
+	if err != nil {
+		return err
+	}
+	job.Failures = back.Failures
+	if contests(job) {
+		// It looks at one point, with a mind of its own.
+		job.Failures = []contracts.Failure{}
+	}
 	if job.StartCommits, err = s.startCommits(run, appID); err != nil {
 		return err
 	}

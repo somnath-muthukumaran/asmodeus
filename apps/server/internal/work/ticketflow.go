@@ -3,6 +3,7 @@ package work
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -31,6 +32,8 @@ type ticketWork struct {
 	key      string
 	strategy contracts.Strategy
 	rules    contracts.TicketRules
+	// untested is set when a repository that it changes has no tests to run.
+	untested bool
 }
 
 // quickPath marks a ticket with a note and no plan.
@@ -54,7 +57,9 @@ func (w ticketWork) stageOn(stage contracts.StageKey) bool {
 	return true
 }
 
-func (w ticketWork) personTries() bool { return quickPath(*w.ticket) || w.rules.PersonTries }
+func (w ticketWork) personTries() bool {
+	return quickPath(*w.ticket) || w.rules.PersonTries || w.untested && w.strategy.Lands == contracts.LandsMain
+}
 
 // ticketWork loads a ticket with its idea and works out its rules.
 func (s *step) ticketWork(id string) (ticketWork, error) {
@@ -98,7 +103,25 @@ func (s *step) ticketWork(id string) (ticketWork, error) {
 		}
 	}
 	w.rules = contracts.RulesFor(w.strategy, *w.ticket, tries, last)
+	w.untested, err = s.untested(*w.ticket)
+	if err != nil {
+		return w, err
+	}
 	return w, nil
+}
+
+func (s *step) untested(ticket contracts.Ticket) (bool, error) {
+	app, err := store.Get[contracts.App](s, ticket.AppId)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range ticket.Repositories {
+		repository, err := store.Get[contracts.Repository](s, r.RepositoryId)
+		if err != nil || !hasTests(app, repository) {
+			return true, err
+		}
+	}
+	return len(ticket.Repositories) == 0, nil
 }
 
 // over marks a ticket that nothing more happens to.
@@ -193,6 +216,11 @@ func (s *step) beginTicketStage(w ticketWork, stage contracts.StageKey) error {
 	if err != nil {
 		return err
 	}
+	if stage == contracts.StageKeyReview || stage == contracts.StageKeyTesting {
+		if err := s.keep(reviewedKey(run.Id), commitsOf(*w.ticket)); err != nil {
+			return err
+		}
+	}
 	switch stage {
 	case contracts.StageKeyTests:
 		return s.repositoryJobs(w.item, run)
@@ -215,7 +243,7 @@ func (s *step) beginTicketStage(w ticketWork, stage contracts.StageKey) error {
 				return err
 			}
 		}
-		return nil
+		return s.beginContested(w.item, run)
 	}
 	return s.newJob(w.item, run, contracts.Job{})
 }
@@ -264,10 +292,14 @@ func (s *step) ticketRun(w ticketWork, run contracts.StageRun) error {
 			return err
 		}
 		if len(found) > 0 {
-			return s.retry(w.item, run.Stage, found)
+			return s.retry(w.item, run.Stage, sentBackWith(found))
 		}
-	case contracts.StageKeyBuild:
-		if found := problems(reports); len(found) > 0 {
+	case contracts.StageKeyTests, contracts.StageKeyBuild:
+		tests, err := s.testFailures(w.item, reports)
+		if err != nil {
+			return err
+		}
+		if found := withoutDoubles(append(tests, failures(reports)...)); len(found) > 0 {
 			return s.retry(w.item, run.Stage, found)
 		}
 	}
@@ -315,8 +347,19 @@ func (s *step) judgeWork(it item) error {
 		}
 		return s.sendBackStages(it, riskFound, missing...)
 	}
-	if found := problems(all); len(found) > 0 {
-		return s.retry(it, contracts.StageKeyBuild, found, contracts.StageKeyReview, contracts.StageKeyTesting)
+	v, err := s.weigh(it, runs, all)
+	switch {
+	case err != nil || v.waits:
+		return err
+	case v.person:
+		// The word of a person is not a try of the agent.
+		if err := s.keepCameBack(runs, v.found); err != nil {
+			return err
+		}
+		return s.sendBackStages(it, sentBack+strings.Join(linesOf(v.found), "\n"),
+			contracts.StageKeyBuild, contracts.StageKeyReview, contracts.StageKeyTesting)
+	case len(v.found) > 0:
+		return s.retry(it, contracts.StageKeyBuild, v.found, contracts.StageKeyReview, contracts.StageKeyTesting)
 	}
 	for _, run := range open {
 		if err := s.advanceRun(&run, contracts.StageRunStateDone); err != nil {
@@ -338,6 +381,7 @@ func (s *step) checksMissing(it item, runs []contracts.StageRun) ([]contracts.St
 		if err != nil {
 			return nil, err
 		}
+		jobs = slices.DeleteFunc(jobs, contests)
 		if len(jobs) < w.rules.Reviewers {
 			missing = append(missing, contracts.StageKeyReview)
 		}
@@ -373,8 +417,22 @@ func (s *step) mergeWhenAccepted(id string) error {
 	if ok && !release.SentBack {
 		return nil
 	}
+	if void, err := s.reviewVoid(w); err != nil || void {
+		if err != nil {
+			return err
+		}
+		return s.sendBackStages(w.item, codeChanged, contracts.StageKeyReview, contracts.StageKeyTesting)
+	}
 	if w.personTries() {
-		yes, err := s.accepted(w.item, gateTexts[contracts.DecisionKindAccept])
+		facts, same, err := s.proofFacts(w)
+		if err != nil {
+			return err
+		}
+		texts := gateTexts[contracts.DecisionKindAccept]
+		if same {
+			texts.reason = "Everything should look the same as before."
+		}
+		yes, err := s.accepted(w.item, texts, facts...)
 		if err != nil || !yes {
 			return err
 		}
@@ -407,7 +465,7 @@ func (s *step) mergeWhenAccepted(id string) error {
 }
 
 // accepted says whether there is a yes for the code as it is, and asks if not.
-func (s *step) accepted(it item, texts cardText) (bool, error) {
+func (s *step) accepted(it item, texts cardText, facts ...string) (bool, error) {
 	commits := commitsOf(*it.ticket)
 	_, yes, held, err := s.gateCard(it, contracts.DecisionKindAccept, commits)
 	if err != nil || yes || held {
@@ -434,7 +492,7 @@ func (s *step) accepted(it item, texts cardText) (bool, error) {
 		}
 		reports = append(reports, found...)
 	}
-	card := contracts.Decision{Kind: contracts.DecisionKindAccept, Commits: commits}
+	card := contracts.Decision{Kind: contracts.DecisionKindAccept, Commits: commits, Facts: facts}
 	if missing := notRun(reports); missing != "" {
 		card.NotReadyBecause = &missing
 	}

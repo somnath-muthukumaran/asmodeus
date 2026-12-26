@@ -71,9 +71,9 @@ func (s *step) sendBackStages(it item, reason string, stages ...contracts.StageK
 	if err != nil {
 		return err
 	}
-	for _, stage := range stages {
+	for i, stage := range stages {
 		run, ok := latestRun(runs, stage)
-		if !ok || run.SentBack {
+		if !ok || run.SentBack || slices.Contains(stages[:i], stage) {
 			continue
 		}
 		jobs, err := jobsOf(s, run.Id)
@@ -92,19 +92,6 @@ func (s *step) sendBackStages(it item, reason string, stages ...contracts.StageK
 		}
 	}
 	return nil
-}
-
-// retry sends a stage back to its agent with what has to change. After three
-// extra tries a person is asked. also names the stages that run again with it.
-func (s *step) retry(it item, stage contracts.StageKey, problems []string, also ...contracts.StageKey) error {
-	runs, err := runsOf(s, it.kind, it.id())
-	if err != nil {
-		return err
-	}
-	if triesUsed(runs, stage) >= extraTries {
-		return s.stuck(it, triesText, stuckOptions, problems)
-	}
-	return s.sendBackStages(it, rework+strings.Join(problems, "\n"), append([]contracts.StageKey{stage}, also...)...)
 }
 
 // newRun creates the next attempt of a stage, without jobs. A gate that the
@@ -171,23 +158,3 @@ func triesUsed(runs []contracts.StageRun, stage contracts.StageKey) int {
 }
 
 const extraTries = 3
-
-// failuresOf turns the reason of the run before into what the agent gets back.
-func failuresOf(runs []contracts.StageRun, stage contracts.StageKey) []contracts.Failure {
-	latest, ok := latestRun(runs, stage)
-	var before contracts.StageRun
-	for _, run := range runs {
-		if ok && run.Stage == stage && run.Attempt == latest.Attempt-1 {
-			before = run
-		}
-	}
-	failures := []contracts.Failure{}
-	if before.Reason == nil || !before.SentBack {
-		return failures
-	}
-	text := strings.TrimPrefix(strings.TrimPrefix(*before.Reason, rework), sentBack)
-	for line := range strings.SplitSeq(text, "\n") {
-		failures = append(failures, contracts.Failure{Check: "Sent back", Happened: line, Tried: []string{}})
-	}
-	return failures
-}

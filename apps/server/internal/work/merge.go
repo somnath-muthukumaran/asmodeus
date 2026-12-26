@@ -13,7 +13,7 @@ import (
 type mergeStep struct {
 	open   bool
 	done   []string
-	failed []string
+	failed []contracts.Failure
 }
 
 func (s *step) mergeJobs(run contracts.StageRun) (mergeStep, error) {
@@ -28,7 +28,7 @@ func (s *step) mergeJobs(run contracts.StageRun) (mergeStep, error) {
 	}
 	m.open = slices.ContainsFunc(jobs, func(j contracts.Job) bool { return j.End == nil })
 	for i, r := range reports {
-		switch found := problems(reports[i : i+1]); {
+		switch found := failures(reports[i : i+1]); {
 		case len(found) == 0:
 			m.done = append(m.done, *r.job.RepositoryId)
 			m.failed = nil
@@ -76,7 +76,7 @@ func (s *step) mergeRun(w ticketWork, run contracts.StageRun) error {
 			contracts.StageKeyReview, contracts.StageKeyTesting, contracts.StageKeyRelease)
 	case m.failed != nil:
 		fact := strconv.Itoa(count) + " of " + strconv.Itoa(len(ticket.Repositories)) + " merged"
-		return s.stuck(w.item, mergeText, mergeOptions, append([]string{fact}, m.failed...))
+		return s.stuck(w.item, mergeText, mergeOptions, append([]string{fact}, linesOf(m.failed)...))
 	}
 	for _, r := range ticket.Repositories {
 		if !r.Merged {
@@ -241,7 +241,7 @@ func (s *step) takeBackRun(w ticketWork, run contracts.StageRun) error {
 		return err
 	}
 	if m.failed != nil {
-		return s.stuck(w.item, mergeText, mergeOptions[:1], m.failed)
+		return s.stuck(w.item, mergeText, mergeOptions[:1], linesOf(m.failed))
 	}
 	for _, r := range slices.Backward(w.ticket.Repositories) {
 		if r.Merged && !slices.Contains(m.done, r.RepositoryId) {

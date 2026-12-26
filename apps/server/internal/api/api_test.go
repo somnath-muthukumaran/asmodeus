@@ -241,8 +241,21 @@ func handInCommand(d contracts.JobDelivery) contracts.HandInCommand {
 	if d.Job.RepositoryId != nil {
 		commit := "def456"
 		cmd.Commit = &commit
+		tested(d, &cmd, contracts.CheckOutcomePassed)
 	}
 	return cmd
+}
+
+// tested adds what the runner saw when it ran the tests on the commit.
+func tested(d contracts.JobDelivery, cmd *contracts.HandInCommand, outcome contracts.CheckOutcome) {
+	if d.StageRun.Stage != contracts.StageKeyTests && d.StageRun.Stage != contracts.StageKeyBuild {
+		return
+	}
+	run := contracts.TestRun{RepositoryId: *d.Job.RepositoryId, Commit: *cmd.Commit, Outcome: outcome, Known: []string{}, Unreliable: []string{}}
+	if outcome == contracts.CheckOutcomeFailed {
+		run.Failure = &contracts.Failure{Check: "Tests", Expected: "Every test passes.", Happened: "“pays in parts” failed", Log: "1 is not 2", Tried: []string{}}
+	}
+	cmd.TestRuns = &[]contracts.TestRun{run}
 }
 
 func (e *env) stageRuns(kind contracts.ItemKind, itemID string) []contracts.StageRun {

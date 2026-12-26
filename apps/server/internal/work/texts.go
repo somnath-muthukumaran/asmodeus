@@ -43,6 +43,14 @@ var (
 		"The agent used up its tries. What now?", "It was sent back three times.",
 		"What you choose happens.", "The work stays as it is.",
 	}
+	sameText = cardText{
+		"The same error came three times. What now?", "Starting anew did not help.",
+		"What you choose happens.", "The work stays as it is.",
+	}
+	disagreeText = cardText{
+		"Two agents disagree. Should this be repaired?", "The builder and a second reviewer do not see what the review found.",
+		"What you choose happens.", "The work stays as it is.",
+	}
 	mergeText = cardText{
 		"The merge did not work in every repository. What now?", "What was merged stays in main.",
 		"What you choose happens.", "The work stays as it is.",
@@ -65,6 +73,8 @@ const (
 	optionSplitAgain = "split_again"
 	optionCancelIdea = "cancel_idea"
 	optionTakeBack   = "take_back"
+	optionRepair     = "repair"
+	optionLeave      = "leave"
 )
 
 var (
@@ -72,6 +82,7 @@ var (
 		{Key: optionTryAgain, Text: "Try again"}, {Key: optionSimpler, Text: "Make it simpler"},
 		{Key: optionSkip, Text: "Skip it"}, {Key: optionHelp, Text: "Get help"},
 	}
+	disagreeOptions  = []contracts.DecisionOption{{Key: optionRepair, Text: "Repair it"}, {Key: optionLeave, Text: "Leave it as it is"}}
 	mergeOptions     = []contracts.DecisionOption{{Key: optionTryAgain, Text: "Try again"}, {Key: optionTakeBack, Text: "Take it back"}}
 	noTicketsOptions = []contracts.DecisionOption{{Key: optionSplitAgain, Text: "Split again"}, {Key: optionCancelIdea, Text: "Cancel the idea"}}
 )
@@ -88,6 +99,9 @@ const (
 	riskFound     = "A risk was found, so more has to be checked."
 	copyReader    = "Second reader"
 	copyTakeBack  = "Take back"
+	copyContested = "One point: "
+	reviewCheck   = "Review"
+	codeChanged   = "The code has changed since it was reviewed."
 	splitAnswers  = "Answers"
 	cutInTwo      = "These are more than 12 tickets. The idea could be cut in two."
 	leftOutOfWork = "This step was left out on purpose."

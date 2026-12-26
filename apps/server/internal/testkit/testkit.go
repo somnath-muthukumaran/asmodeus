@@ -66,6 +66,8 @@ func App(t testing.TB, s store.Store, key, strategy string) (contracts.App, cont
 		AppId: app.Id, Name: "server", Place: "/code", MainBranch: "main", Languages: []string{},
 		ProtectedFiles: []string{}, LastGoodCommit: &commit,
 	}
+	test := "npm test"
+	repository.Commands.Test = &test
 	Save(t, s, &repository)
 	return app, repository
 }

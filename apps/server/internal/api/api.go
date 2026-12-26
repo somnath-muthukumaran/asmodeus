@@ -345,6 +345,9 @@ func (a *API) routes() {
 	handle("POST /jobs/{id}/material", in(http.StatusOK, func(r *http.Request, body contracts.ToolsHere) (contracts.JobMaterial, error) {
 		return s.Material(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
 	}))
+	handle("POST /jobs/{id}/messages", in(http.StatusOK, func(r *http.Request, body contracts.NewJobMessage) (contracts.Job, error) {
+		return s.Message(r.Context(), person(r), r.PathValue("id"), body)
+	}))
 	handle("POST /jobs/{id}/briefings", in(http.StatusOK, func(r *http.Request, body contracts.NewBriefing) (contracts.Briefing, error) {
 		return s.KeepBriefing(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
 	}))

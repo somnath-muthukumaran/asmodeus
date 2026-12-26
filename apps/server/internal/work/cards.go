@@ -162,6 +162,10 @@ func (s *step) voidGate(it item, stage contracts.StageKey) error {
 		return err
 	}
 	_, err = s.void(slices.DeleteFunc(cards, func(c contracts.Decision) bool {
+		// A question about a review of the old code is over. An answer stays.
+		if c.Kind == contracts.DecisionKindConflict && kind == contracts.DecisionKindAccept {
+			return !isOpen(c)
+		}
 		return c.Kind != kind || !isOpen(c) && c.State != contracts.DecisionStateDone
 	}))
 	return err
