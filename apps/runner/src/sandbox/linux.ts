@@ -2,7 +2,7 @@
 // where every shell is replaced by a script that starts the inner one.
 import { existsSync, lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Plan } from "./types.ts";
+import type { CommandPlan, Plan } from "./types.ts";
 
 /** Where our own things are inside the outer space. */
 export const own = "/run/asmodeus";
@@ -39,7 +39,7 @@ function system(): string[] {
 const readable = (paths: string[]) =>
   paths.flatMap((path) => ["--ro-bind", path, path]);
 
-function work(plan: Plan): string[] {
+function work(plan: CommandPlan): string[] {
   const git = join(plan.folder, ".git");
   return [
     ...readable([...plan.toolchains, ...plan.readOnly]),
@@ -47,11 +47,34 @@ function work(plan: Plan): string[] {
     plan.folder,
     plan.folder,
     ...(existsSync(git) ? ["--ro-bind", git, git] : []),
+    ...(plan.writable ?? []).flatMap((path) => ["--bind", path, path]),
   ];
 }
 
 const variables = (env: Record<string, string>) =>
   Object.entries(env).flatMap(([name, value]) => ["--setenv", name, value]);
+
+/** What every space for commands holds. `before` goes ahead of its folders. */
+function commands(
+  plan: CommandPlan,
+  env: Record<string, string>,
+  before: string[] = [],
+): string[] {
+  return [
+    "--proc",
+    "/proc",
+    "--dev",
+    "/dev",
+    "--tmpfs",
+    "/tmp",
+    ...before,
+    ...work(plan),
+    "--bind",
+    plan.tmp,
+    plan.tmp,
+    ...variables(env),
+  ];
+}
 
 /** The space for commands. It is made from what the outer one can see. */
 export function innerArgs(plan: Plan, env: Record<string, string>): string[] {
@@ -68,17 +91,34 @@ export function innerArgs(plan: Plan, env: Record<string, string>): string[] {
       `${own}/${name}`,
       `/usr/bin/${name}`,
     ]),
-    "--proc",
-    "/proc",
-    "--dev",
-    "/dev",
-    "--tmpfs",
-    "/tmp",
-    ...work(plan),
-    "--bind",
-    plan.tmp,
-    plan.tmp,
-    ...variables(env),
+    ...commands(plan, env),
+  ];
+}
+
+/**
+ * A space for commands that no other space is around. It has a network of its
+ * own. Its ways in and out are sockets that the runner made and that nothing
+ * inside can change.
+ */
+export function programArgs(options: {
+  plan: CommandPlan;
+  sockets: string;
+  node: string;
+  inside: string;
+  env: Record<string, string>;
+}): string[] {
+  const { plan, sockets, node, inside, env } = options;
+  return [
+    "--unshare-all",
+    "--die-with-parent",
+    "--clearenv",
+    ...system(),
+    "--ro-bind",
+    sockets,
+    `${own}/sockets`,
+    ...commands(plan, env, readable([node, inside])),
+    "--chdir",
+    plan.folder,
   ];
 }
 

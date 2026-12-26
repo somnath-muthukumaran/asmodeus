@@ -3,7 +3,7 @@
 // shell moves every command into the inner one.
 import { join } from "node:path";
 import { expressions, foldersAbove } from "./protected.ts";
-import type { Plan } from "./types.ts";
+import type { CommandPlan, Plan } from "./types.ts";
 
 const text = (value: string) => JSON.stringify(value);
 const literal = (path: string) => `(literal ${text(path)})`;
@@ -32,8 +32,12 @@ const system = [
   "/private/var/db/timezone",
 ];
 
-function shared(plan: Plan): string[] {
-  const writes = [plan.tmp, ...(plan.readsOutside ? [] : [plan.folder])];
+function shared(plan: CommandPlan): string[] {
+  const writes = [
+    plan.tmp,
+    ...(plan.writable ?? []),
+    ...(plan.readsOutside ? [] : [plan.folder]),
+  ];
   const reads = [plan.folder, ...plan.readOnly, ...plan.toolchains];
   return [
     "(version 1)",
@@ -56,7 +60,7 @@ function shared(plan: Plan): string[] {
 }
 
 /** Comes last, because the last rule that fits counts. */
-function closed(plan: Plan): string[] {
+function closed(plan: CommandPlan): string[] {
   const repositories = [plan.folder, ...plan.readOnly];
   const files = repositories.flatMap((root) =>
     expressions(plan.protectedFiles).map((e) => regex(root, e)),
@@ -65,6 +69,9 @@ function closed(plan: Plan): string[] {
     regex(plan.folder, e),
   );
   return [
+    // A login shell would put the folders of the system first, and the Git that
+    // is found there does not work in a space.
+    '(deny file-read* file-test-existence process-exec* (literal "/usr/libexec/path_helper"))',
     `(deny file-write* ${literal(join(plan.folder, ".git"))} ${subpath(join(plan.folder, ".git"))})`,
     // Moving the folder itself would move it away from under its rules.
     `(deny file-write-unlink ${literal(plan.folder)})`,
@@ -77,12 +84,20 @@ function closed(plan: Plan): string[] {
   ];
 }
 
-/** The space for commands. It knows nothing of the tool or its sign-in. */
-export function innerProfile(plan: Plan): string {
+/**
+ * The space for commands. It knows nothing of the tool or its sign-in.
+ * `reaches` are ports of this computer it may call besides its own. Without a
+ * port for the proxy it has no way out.
+ */
+export function innerProfile(
+  plan: CommandPlan,
+  reaches: number[] = [],
+): string {
   return [
     ...shared(plan),
     "(allow process-exec*)",
-    local(plan.commandProxy),
+    ...(plan.commandProxy ? [local(plan.commandProxy)] : []),
+    ...reaches.map(local),
     ...plan.ports.flatMap((port) => [
       local(port),
       `(allow network-bind network-inbound (local ip "localhost:${port}"))`,

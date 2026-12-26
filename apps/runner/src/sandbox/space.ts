@@ -49,8 +49,63 @@ export interface Space {
 export const nativeFolder = () =>
   process.env.ASMODEUS_NATIVE ?? join(here, "../../dist/native");
 
+/** The program that joins ports inside a space on Linux. */
+export const insideScript = () =>
+  join(here, `inside${extname(import.meta.url)}`);
+
 const bins = (toolchains: string[]) =>
   toolchains.map((path) => join(path, "bin"));
+
+// Git of the Mac is found through a slow search that the space would block.
+export const developerFolder = () =>
+  process.platform === "darwin"
+    ? run("/usr/bin/xcode-select", ["-p"]).then(
+        ({ stdout }) => stdout.trim(),
+        () => "",
+      )
+    : Promise.resolve("");
+
+/** What every command in a space finds in its environment. */
+export function commandEnvironment(options: {
+  toolchains: string[];
+  tmp: string;
+  developer: string;
+}): Record<string, string> {
+  const { toolchains, tmp, developer } = options;
+  const mac = process.platform === "darwin";
+  return {
+    PATH: [
+      ...bins(toolchains),
+      ...(mac ? ["/opt/homebrew/bin"] : []),
+      ...(developer ? [join(developer, "usr/bin")] : []),
+      "/usr/local/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin",
+    ].join(delimiter),
+    HOME: join(tmp, "home"),
+    TMPDIR: tmp,
+    LANG: mac ? "en_US.UTF-8" : "C.UTF-8",
+    TERM: "dumb",
+    CI: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GOTOOLCHAIN: "local",
+    ...(developer ? { DEVELOPER_DIR: developer } : {}),
+  };
+}
+
+export const proxyEnvironment = (port: number): Record<string, string> => {
+  const proxy = `http://127.0.0.1:${port}`;
+  return {
+    HTTPS_PROXY: proxy,
+    HTTP_PROXY: proxy,
+    https_proxy: proxy,
+    http_proxy: proxy,
+    NO_PROXY: "127.0.0.1,localhost",
+    no_proxy: "127.0.0.1,localhost",
+  };
+};
 
 async function realPlan(
   options: SpaceOptions,
@@ -134,41 +189,12 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
     };
     await linkSignIn(plan);
 
-    // Git of the Mac is found through a slow search that the space would block.
-    const developer = mac
-      ? await run("/usr/bin/xcode-select", ["-p"]).then(
-          ({ stdout }) => stdout.trim(),
-          () => "",
-        )
-      : "";
-    const proxy = `http://127.0.0.1:${plan.commandProxy}`;
+    const developer = await developerFolder();
     const commandEnv: Record<string, string> = {
-      PATH: [
-        ...bins(plan.toolchains),
-        ...(mac ? ["/opt/homebrew/bin"] : []),
-        ...(developer ? [join(developer, "usr/bin")] : []),
-        "/usr/local/bin",
-        "/usr/bin",
-        "/bin",
-        "/usr/sbin",
-        "/sbin",
-      ].join(delimiter),
-      HOME: join(plan.tmp, "home"),
-      TMPDIR: plan.tmp,
-      LANG: mac ? "en_US.UTF-8" : "C.UTF-8",
-      TERM: "dumb",
-      CI: "1",
-      GIT_TERMINAL_PROMPT: "0",
-      GOTOOLCHAIN: "local",
-      HTTPS_PROXY: proxy,
-      HTTP_PROXY: proxy,
-      https_proxy: proxy,
-      http_proxy: proxy,
-      NO_PROXY: "127.0.0.1,localhost",
-      no_proxy: "127.0.0.1,localhost",
+      ...commandEnvironment({ ...plan, developer }),
+      ...proxyEnvironment(plan.commandProxy),
       PORT: String(plan.ports[0]),
       ASMODEUS_PORTS: plan.ports.join(","),
-      ...(developer ? { DEVELOPER_DIR: developer } : {}),
     };
     await mkdir(commandEnv.HOME as string, { recursive: true });
     const toolProxy = `http://run:${password}@127.0.0.1:${plan.toolProxy}`;
@@ -239,7 +265,7 @@ export async function createSpace(options: SpaceOptions): Promise<Space> {
 }
 
 /** The programs that are still in a space, also one of a runner that is gone. */
-async function programsIn(dir: string, tmp: string): Promise<number[]> {
+export async function programsIn(dir: string, tmp: string): Promise<number[]> {
   if (process.platform !== "darwin") return stillRunning(dir);
   const { stdout } = await run(join(nativeFolder(), "left"), [tmp, dir]);
   return stdout.split("\n").filter(Boolean).map(Number);
@@ -333,9 +359,7 @@ async function launchLinux(
       ),
     )
   ).flat();
-  const script = join(here, `inside${extname(import.meta.url)}`);
-  // Read from a file, because everybody on the computer can see arguments.
-  const file = join(plan.dir, `outer-${randomBytes(6).toString("hex")}.args`);
+  const script = insideScript();
   const space = outerArgs({
     plan,
     hidden,
@@ -345,6 +369,29 @@ async function launchLinux(
     env,
     ...(plugin ? { plugin } : {}),
   });
+  return {
+    ...(await bubblewrap(plan.dir, "outer", space, [
+      process.execPath,
+      script,
+      JSON.stringify({ out, into }),
+      program,
+      ...args,
+    ])),
+    env: { PATH: "/usr/bin:/bin" },
+    // Bubblewrap twice, and the program that joins the ports.
+    levels: 3,
+  };
+}
+
+/** Starts a space so that the runner, also the next one, finds it again. */
+export async function bubblewrap(
+  dir: string,
+  name: string,
+  space: string[],
+  command: string[],
+) {
+  // Read from a file, because everybody on the computer can see arguments.
+  const file = join(dir, `${name}-${randomBytes(6).toString("hex")}.args`);
   await writeFile(file, space.map((arg) => `${arg}\0`).join(""), {
     mode: 0o600,
   });
@@ -356,15 +403,8 @@ async function launchLinux(
       'echo $$ >"$1.pid" && exec 9<"$1" || exit 126; shift; exec /usr/bin/bwrap --args 9 -- "$@"',
       "sh",
       file,
-      process.execPath,
-      script,
-      JSON.stringify({ out, into }),
-      program,
-      ...args,
+      ...command,
     ],
-    env: { PATH: "/usr/bin:/bin" },
-    // Bubblewrap twice, and the program that joins the ports.
-    levels: 3,
   };
 }
 
@@ -384,7 +424,7 @@ async function stillRunning(dir: string): Promise<number[]> {
 }
 
 /** Joins a port or socket outside with one of the space. */
-async function pass(
+export async function pass(
   from: string | number,
   to: string | number,
 ): Promise<Server> {

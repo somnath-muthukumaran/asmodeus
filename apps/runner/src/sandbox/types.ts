@@ -45,3 +45,19 @@ export interface Plan extends SpaceOptions {
   toolProxy: number;
   commandProxy: number;
 }
+
+/** What the space for commands is made from. A running app has nothing more. */
+export type CommandPlan = Pick<
+  Plan,
+  | "folder"
+  | "tmp"
+  | "readOnly"
+  | "toolchains"
+  | "protectedFiles"
+  | "readsOutside"
+  | "ports"
+  | "commandProxy"
+> & {
+  /** More folders it may write, such as one that two parts of an app share. */
+  writable?: string[];
+};

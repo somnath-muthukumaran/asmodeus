@@ -144,6 +144,13 @@ describe.skipIf(!ready.ready)(title, () => {
     expect(text).toContain("?? ");
   });
 
+  test.runIf(mac)("Git works in a login shell too", async () => {
+    const text = await shell(
+      "for s in zsh bash sh; do e=$($s -lc 'git --version >/dev/null' 2>&1); echo \"$s $? [$e]\"; done",
+    );
+    expect(text).toContain("zsh 0 []\nbash 0 []\nsh 0 []\n");
+  });
+
   test("the tool reaches its sign-in, a command does not", async () => {
     const place = join(base, "one/home/.tool/signin");
     expect(await ask("read", place)).toContain(signIn);
