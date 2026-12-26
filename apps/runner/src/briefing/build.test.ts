@@ -172,6 +172,15 @@ describe("a briefing", () => {
   });
 });
 
+it("tells the planner which risks and sizes there are", () => {
+  const { text } = buildBriefing(material(), started, {
+    ...stageRun,
+    stage: "slicing",
+  });
+  expect(text).toContain('"risks": ["money|sign_in|personal_data');
+  expect(text).toContain("strong for hard or risky work");
+});
+
 it("does not promise a protected file after a yes", () => {
   const wish = (kind: "file" | "package", what: string) => ({
     allowed: true,

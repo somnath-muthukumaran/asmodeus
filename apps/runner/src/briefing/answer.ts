@@ -94,7 +94,7 @@ function fields({ stage, second, noTest, failures }: Wanted): string[] {
     screens: [content],
     slicing: [
       content,
-      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1], "screenIds": [], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": [], "range": {"low": 1, "high": 2}}]`,
+      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1], "screenIds": [], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}}]`,
     ],
     plan: [
       content,
@@ -433,6 +433,10 @@ function lastTurn(steps: Step[]) {
     .join("\n");
 }
 
+/** What an agent is told when its answer cannot be used. */
+export const again = (problem: string) =>
+  `The app could not take your answer: ${problem}\nSend the block again, whole and corrected. Change nothing else.`;
+
 /**
  * Reads the result of an agent that is ready. A wrong answer is told once in the
  * same chat.
@@ -448,9 +452,7 @@ export async function read(
   let found = parse(lastTurn(steps), asked);
   if ("problem" in found) {
     const before = steps.length;
-    await run.send(
-      `The app could not take your answer: ${found.problem}\nSend the block again, whole and corrected. Change nothing else.`,
-    );
+    await run.send(again(found.problem));
     const ended = await run.finished;
     if (ended.outcome !== "done")
       throw new Error(ended.reason ?? "The agent ended without a result.");

@@ -50,7 +50,8 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   prd: "The requirements, with numbered points and checks.",
   map: "The screen map.",
   screens: "The screens with all their states.",
-  slicing: "The tickets, their order, what waits for what, size and price.",
+  slicing:
+    "The tickets, their order, what waits for what, size and price. Each point of the requirements is in a ticket. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
   plan: "The tasks of this ticket with the files of each, and the agreements.",
   tests: "One test for each check. Each fails now for the expected reason.",
   build:
