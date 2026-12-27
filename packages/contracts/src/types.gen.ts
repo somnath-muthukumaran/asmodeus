@@ -641,6 +641,53 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/pass-on": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Passes an open card on to somebody who may decide it too
+     * @description Allowed when: this person may decide the card, and so may the other one.
+     *     The card then waits for the other person and no longer for this one, who
+     *     may still decide it.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["passOn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/remind": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reminds this person of an open card later
+     * @description Allowed when: this person may decide the card. The card stays where it
+     *     is. One reminder for each person: a new time takes the place of the old.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["remind"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/cancel": {
     parameters: {
       query?: never;
@@ -1948,6 +1995,19 @@ export interface components {
       afterYes: string;
       /** @description What happens after a no */
       afterNo: string;
+      /** @description The stages that the work can be sent back to. The last one is where it goes without a choice */
+      backTo?: components["schemas"]["StageKey"][];
+      /** @description Left out for people who may not see costs */
+      money?: components["schemas"]["DecisionMoney"];
+      /**
+       * Format: double
+       * @description The limit that a person set with the answer. Left out for people who may not see costs
+       */
+      limit?: number;
+      /** @description Which tickets a person tries, set with the answer */
+      tries?: components["schemas"]["TriesChoice"];
+      passedOn?: components["schemas"]["PassedOn"][];
+      reminders?: components["schemas"]["CardReminder"][];
       state: components["schemas"]["DecisionState"];
     };
     Page: components["schemas"]["Stored"] & {
@@ -2554,6 +2614,48 @@ export interface components {
       /** @description Does not count without a place and how to see it */
       blocks: boolean;
     };
+    /** @description The amounts of a card about a limit that is reached */
+    DecisionMoney: {
+      /** Format: double */
+      limit: number;
+      /** Format: double */
+      spent: number;
+      /** Format: double */
+      needed: number;
+      /**
+       * Format: double
+       * @description The limit after a yes, when the person names no other
+       */
+      proposed: number;
+    };
+    PassedOn: {
+      byId: string;
+      toId: string;
+      /** Format: date-time */
+      at: string;
+    };
+    CardReminder: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      /** @description The time has come */
+      due?: boolean;
+    };
+    PassOnCommand: {
+      commandId: components["schemas"]["CommandId"];
+      decisionId: string;
+      /** @description Who should decide */
+      personId: string;
+    };
+    RemindCommand: {
+      commandId: components["schemas"]["CommandId"];
+      decisionId: string;
+      /**
+       * Format: date-time
+       * @description Not more than 31 days ahead
+       */
+      at: string;
+    };
     DecisionOption: {
       /** @description What decide sends as the answer */
       key: string;
@@ -2584,6 +2686,13 @@ export interface components {
       versions: components["schemas"]["DocumentRef"][];
       /** @description The commits the person has seen */
       commits: components["schemas"]["RepositoryCommit"][];
+      /**
+       * Format: double
+       * @description Another limit than the one on the card. Only for a card about a price or a limit, and only from people who see costs
+       */
+      limit?: number;
+      /** @description Which tickets a person tries. Only for the price of an idea */
+      tries?: components["schemas"]["TriesChoice"];
     };
     SendBackCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -2830,6 +2939,8 @@ export interface components {
       | "send_back"
       | "take_back"
       | "start_now"
+      | "pass_on"
+      | "remind"
       | "cancel"
       | "pause"
       | "continue"
@@ -2852,6 +2963,8 @@ export interface components {
       | "send_back"
       | "take_back"
       | "start_now"
+      | "pass_on"
+      | "remind"
       | "cancel"
       | "pause"
       | "continue"
@@ -3126,6 +3239,10 @@ export interface components {
       /** @description Key of the strategy */
       strategy: string;
       archived: boolean;
+      /** @description Who takes a kind of decision, where it differs from the default */
+      decisionRules?: {
+        [key: string]: components["schemas"]["RoleRule"];
+      };
     };
     AccessDefaults: {
       roles: components["schemas"]["Role"][];
@@ -4651,6 +4768,64 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["StartNowCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  passOn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PassOnCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  remind: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RemindCommand"];
       };
     };
     responses: {

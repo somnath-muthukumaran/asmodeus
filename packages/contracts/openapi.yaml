@@ -895,6 +895,65 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/pass-on":
+    post:
+      operationId: passOn
+      summary: Passes an open card on to somebody who may decide it too
+      description: |
+        Allowed when: this person may decide the card, and so may the other one.
+        The card then waits for the other person and no longer for this one, who
+        may still decide it.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/PassOnCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/remind":
+    post:
+      operationId: remind
+      summary: Reminds this person of an open card later
+      description: |
+        Allowed when: this person may decide the card. The card stays where it
+        is. One reminder for each person: a new time takes the place of the old.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/RemindCommand" } },
+          }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/CommandAnswer" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/cancel":
     post:
       operationId: cancel
@@ -2752,6 +2811,30 @@ components:
               description: The job that waits for the answer
             afterYes: { type: string, description: What happens after a yes }
             afterNo: { type: string, description: What happens after a no }
+            backTo:
+              type: array
+              items: { "$ref": "#/components/schemas/StageKey" }
+              description: >-
+                The stages that the work can be sent back to. The last one is
+                where it goes without a choice
+            money:
+              allOf: [{ "$ref": "#/components/schemas/DecisionMoney" }]
+              description: Left out for people who may not see costs
+            limit:
+              type: number
+              format: double
+              description: >-
+                The limit that a person set with the answer. Left out for people
+                who may not see costs
+            tries:
+              allOf: [{ "$ref": "#/components/schemas/TriesChoice" }]
+              description: Which tickets a person tries, set with the answer
+            passedOn:
+              type: array
+              items: { "$ref": "#/components/schemas/PassedOn" }
+            reminders:
+              type: array
+              items: { "$ref": "#/components/schemas/CardReminder" }
             state: { "$ref": "#/components/schemas/DecisionState" }
           required:
             - kind
@@ -3726,6 +3809,54 @@ components:
           description: Does not count without a place and how to see it
       required: [text, blocks]
       additionalProperties: false
+    DecisionMoney:
+      type: object
+      description: The amounts of a card about a limit that is reached
+      properties:
+        limit: { type: number, format: double }
+        spent: { type: number, format: double }
+        needed: { type: number, format: double }
+        proposed:
+          type: number
+          format: double
+          description: The limit after a yes, when the person names no other
+      required: [limit, spent, needed, proposed]
+      additionalProperties: false
+    PassedOn:
+      type: object
+      properties:
+        byId: { type: string }
+        toId: { type: string }
+        at: { type: string, format: date-time }
+      required: [byId, toId, at]
+      additionalProperties: false
+    CardReminder:
+      type: object
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        due: { type: boolean, description: The time has come }
+      required: [personId, at]
+      additionalProperties: false
+    PassOnCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        decisionId: { type: string }
+        personId: { type: string, description: Who should decide }
+      required: [commandId, decisionId, personId]
+      additionalProperties: false
+    RemindCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        decisionId: { type: string }
+        at:
+          type: string
+          format: date-time
+          description: Not more than 31 days ahead
+      required: [commandId, decisionId, at]
+      additionalProperties: false
     DecisionOption:
       type: object
       properties:
@@ -3771,6 +3902,15 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/RepositoryCommit" }
           description: The commits the person has seen
+        limit:
+          type: number
+          format: double
+          description: >-
+            Another limit than the one on the card. Only for a card about a price
+            or a limit, and only from people who see costs
+        tries:
+          allOf: [{ "$ref": "#/components/schemas/TriesChoice" }]
+          description: Which tickets a person tries. Only for the price of an idea
       required: [commandId, decisionId, answer, versions, commits]
       additionalProperties: false
     SendBackCommand:
@@ -4172,6 +4312,8 @@ components:
         - send_back
         - take_back
         - start_now
+        - pass_on
+        - remind
         - cancel
         - pause
         - continue
@@ -4194,6 +4336,8 @@ components:
         - send_back
         - take_back
         - start_now
+        - pass_on
+        - remind
         - cancel
         - pause
         - continue
@@ -4571,6 +4715,11 @@ components:
         key: { "$ref": "#/components/schemas/AppKey" }
         strategy: { type: string, description: Key of the strategy }
         archived: { type: boolean }
+        decisionRules:
+          type: object
+          additionalProperties: { "$ref": "#/components/schemas/RoleRule" }
+          description: >-
+            Who takes a kind of decision, where it differs from the default
       required: [id, name, key, strategy, archived]
     AccessDefaults:
       type: object

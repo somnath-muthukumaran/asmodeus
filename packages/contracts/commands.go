@@ -317,15 +317,86 @@ func WaitsFor(card Decision, person Person, people []Person, authors []string) b
 		return false
 	}
 	signs, _, err := signatures(card, person, people, authors)
-	if err != nil || len(signs) == 0 {
+	if err != nil || len(signs) == 0 || passedOn(card, person, people, authors) {
 		return false
 	}
-	if WorksAlone(people) || slices.ContainsFunc(signs, func(s Signature) bool { return slices.Contains(person.Roles, s.Role) }) {
+	if WorksAlone(people) || holds(card, person) || slices.ContainsFunc(signs, func(s Signature) bool { return slices.Contains(person.Roles, s.Role) }) {
 		return true
 	}
 	return !slices.ContainsFunc(people, func(p Person) bool {
 		return p.Status == PersonStatusActive && slices.ContainsFunc(card.MayDecide, func(r Role) bool { return slices.Contains(p.Roles, r) })
 	})
+}
+
+// maySign says whether a person could answer an open card now.
+func maySign(card Decision, person Person, people []Person, authors []string) bool {
+	signs, _, err := signatures(card, person, people, authors)
+	return err == nil && len(signs) > 0
+}
+
+func passes(card Decision) []PassedOn {
+	if card.PassedOn == nil {
+		return nil
+	}
+	return *card.PassedOn
+}
+
+// holds says whether somebody passed the card on to this person.
+func holds(card Decision, person Person) bool {
+	return slices.ContainsFunc(passes(card), func(p PassedOn) bool { return p.ToId == person.Id })
+}
+
+// passedOn says whether somebody after this person has the card now and can
+// still answer it.
+func passedOn(card Decision, person Person, people []Person, authors []string) bool {
+	all, at := passes(card), person.Id
+	for range all {
+		next := slices.IndexFunc(all, func(p PassedOn) bool { return p.ById == at })
+		if next < 0 {
+			return false
+		}
+		at = all[next].ToId
+		i := slices.IndexFunc(people, func(p Person) bool { return p.Id == at })
+		if i >= 0 && at != person.Id && maySign(card, people[i], people, authors) {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckPassOn judges the command pass on and returns what is passed on after it.
+// It gives nobody a right that they do not have.
+func CheckPassOn(card Decision, person Person, toID string, people []Person, authors []string, now time.Time) ([]PassedOn, error) {
+	if !isOpen(card) {
+		return nil, refuse(ErrorCodeWrongStep, "This has been decided already.")
+	}
+	if _, _, err := signatures(card, person, people, authors); err != nil {
+		return nil, err
+	}
+	if !maySign(card, person, people, authors) {
+		return nil, refuse(ErrorCodeWrongStep, "You have signed this already.")
+	}
+	i := slices.IndexFunc(people, func(p Person) bool { return p.Id == toID })
+	if i < 0 || toID == person.Id || !maySign(card, people[i], people, authors) {
+		return nil, refuse(ErrorCodeInvalid, "Choose somebody who may decide this.")
+	}
+	// Who gets it has it, also after having passed it on.
+	rest := slices.DeleteFunc(slices.Clone(passes(card)), func(p PassedOn) bool { return p.ById == person.Id || p.ById == toID })
+	return append(rest, PassedOn{ById: person.Id, ToId: toID, At: now}), nil
+}
+
+// CheckRemind judges the command remind.
+func CheckRemind(card Decision, person Person, at time.Time, people []Person, authors []string, now time.Time) error {
+	if !isOpen(card) {
+		return refuse(ErrorCodeWrongStep, "This has been decided already.")
+	}
+	if _, _, err := signatures(card, person, people, authors); err != nil {
+		return err
+	}
+	if !at.After(now) || at.After(now.Add(31*24*time.Hour)) {
+		return refuse(ErrorCodeInvalid, "A reminder comes within the next 31 days.")
+	}
+	return nil
 }
 
 func sameSet[T comparable](a, b []T) bool {

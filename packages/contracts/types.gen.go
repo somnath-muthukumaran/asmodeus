@@ -350,7 +350,9 @@ const (
 	CommandNameContinue       CommandName = "continue"
 	CommandNameDecide         CommandName = "decide"
 	CommandNameHandIn         CommandName = "hand_in"
+	CommandNamePassOn         CommandName = "pass_on"
 	CommandNamePause          CommandName = "pause"
+	CommandNameRemind         CommandName = "remind"
 	CommandNameSendBack       CommandName = "send_back"
 	CommandNameStart          CommandName = "start"
 	CommandNameStartNow       CommandName = "start_now"
@@ -376,7 +378,11 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameHandIn:
 		return true
+	case CommandNamePassOn:
+		return true
 	case CommandNamePause:
+		return true
+	case CommandNameRemind:
 		return true
 	case CommandNameSendBack:
 		return true
@@ -737,7 +743,9 @@ const (
 	EventCommandDecide         EventCommand = "decide"
 	EventCommandHandIn         EventCommand = "hand_in"
 	EventCommandNextStep       EventCommand = "next_step"
+	EventCommandPassOn         EventCommand = "pass_on"
 	EventCommandPause          EventCommand = "pause"
+	EventCommandRemind         EventCommand = "remind"
 	EventCommandSendBack       EventCommand = "send_back"
 	EventCommandStart          EventCommand = "start"
 	EventCommandStartNow       EventCommand = "start_now"
@@ -770,7 +778,11 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandNextStep:
 		return true
+	case EventCommandPassOn:
+		return true
 	case EventCommandPause:
+		return true
+	case EventCommandRemind:
 		return true
 	case EventCommandSendBack:
 		return true
@@ -2492,8 +2504,11 @@ type AppKey = string
 
 // AppShort defines model for AppShort.
 type AppShort struct {
-	Archived bool   `json:"archived"`
-	Id       string `json:"id"`
+	Archived bool `json:"archived"`
+
+	// DecisionRules Who takes a kind of decision, where it differs from the default
+	DecisionRules *map[string]RoleRule `json:"decisionRules,omitempty"`
+	Id            string               `json:"id"`
 
 	// Key IDEA is reserved, so that ticket and idea numbers never match
 	//
@@ -2702,6 +2717,15 @@ type CancelCommand struct {
 	ItemId    string    `json:"itemId"`
 	ItemKind  ItemKind  `json:"itemKind"`
 	Reason    *string   `json:"reason,omitempty"`
+}
+
+// CardReminder defines model for CardReminder.
+type CardReminder struct {
+	At time.Time `json:"at"`
+
+	// Due The time has come
+	Due      *bool  `json:"due,omitempty"`
+	PersonId string `json:"personId"`
 }
 
 // ChangeDocumentCommand defines model for ChangeDocumentCommand.
@@ -3020,8 +3044,14 @@ type DecideCommand struct {
 	Commits    []RepositoryCommit `json:"commits"`
 	DecisionId string             `json:"decisionId"`
 
+	// Limit Another limit than the one on the card. Only for a card about a price or a limit, and only from people who see costs
+	Limit *float64 `json:"limit,omitempty"`
+
 	// Note Needed when the person decides about their own work
 	Note *string `json:"note,omitempty"`
+
+	// Tries Which tickets a person tries. Only for the price of an idea
+	Tries *TriesChoice `json:"tries,omitempty"`
 
 	// Versions The versions the person has seen
 	Versions []DocumentRef `json:"versions"`
@@ -3037,6 +3067,9 @@ type Decision struct {
 	Answer   *string `json:"answer,omitempty"`
 	AppId    *string `json:"appId,omitempty"`
 
+	// BackTo The stages that the work can be sent back to. The last one is where it goes without a choice
+	BackTo *[]StageKey `json:"backTo,omitempty"`
+
 	// Commits The commits the answer covers
 	Commits   []RepositoryCommit `json:"commits"`
 	CreatedAt time.Time          `json:"createdAt"`
@@ -3049,23 +3082,34 @@ type Decision struct {
 	ItemKind    ObjectKind `json:"itemKind"`
 
 	// JobId The job that waits for the answer
-	JobId           *string      `json:"jobId,omitempty"`
-	Kind            DecisionKind `json:"kind"`
-	MayDecide       []Role       `json:"mayDecide"`
-	NotReadyBecause *string      `json:"notReadyBecause,omitempty"`
+	JobId *string      `json:"jobId,omitempty"`
+	Kind  DecisionKind `json:"kind"`
+
+	// Limit The limit that a person set with the answer. Left out for people who may not see costs
+	Limit     *float64 `json:"limit,omitempty"`
+	MayDecide []Role   `json:"mayDecide"`
+
+	// Money Left out for people who may not see costs
+	Money           *DecisionMoney `json:"money,omitempty"`
+	NotReadyBecause *string        `json:"notReadyBecause,omitempty"`
 
 	// Options What can be answered. Left out when it is a yes, or free text for questions
 	Options    *[]DecisionOption `json:"options,omitempty"`
+	PassedOn   *[]PassedOn       `json:"passedOn,omitempty"`
 	Question   string            `json:"question"`
 	Reason     string            `json:"reason"`
 	RemindedAt *time.Time        `json:"remindedAt,omitempty"`
+	Reminders  *[]CardReminder   `json:"reminders,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision   int           `json:"revision"`
 	Rule       DecisionRule  `json:"rule"`
 	Signatures []Signature   `json:"signatures"`
 	State      DecisionState `json:"state"`
-	UpdatedAt  time.Time     `json:"updatedAt"`
+
+	// Tries Which tickets a person tries, set with the answer
+	Tries     *TriesChoice `json:"tries,omitempty"`
+	UpdatedAt time.Time    `json:"updatedAt"`
 
 	// Versions The document versions the answer covers
 	Versions []DocumentRef `json:"versions"`
@@ -3089,6 +3133,16 @@ type DecisionDefaults struct {
 
 // DecisionKind defines model for DecisionKind.
 type DecisionKind string
+
+// DecisionMoney The amounts of a card about a limit that is reached
+type DecisionMoney struct {
+	Limit  float64 `json:"limit"`
+	Needed float64 `json:"needed"`
+
+	// Proposed The limit after a yes, when the person names no other
+	Proposed float64 `json:"proposed"`
+	Spent    float64 `json:"spent"`
+}
 
 // DecisionOption defines model for DecisionOption.
 type DecisionOption struct {
@@ -4114,6 +4168,25 @@ type PartOfTicket struct {
 	Tasks int       `json:"tasks"`
 }
 
+// PassOnCommand defines model for PassOnCommand.
+type PassOnCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DecisionId string    `json:"decisionId"`
+
+	// PersonId Who should decide
+	PersonId string `json:"personId"`
+}
+
+// PassedOn defines model for PassedOn.
+type PassedOn struct {
+	At   time.Time `json:"at"`
+	ById string    `json:"byId"`
+	ToId string    `json:"toId"`
+}
+
 // PauseCommand defines model for PauseCommand.
 type PauseCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -4295,6 +4368,18 @@ type ReleaseNumber = string
 
 // ReleaseState defines model for ReleaseState.
 type ReleaseState string
+
+// RemindCommand defines model for RemindCommand.
+type RemindCommand struct {
+	// At Not more than 31 days ahead
+	At time.Time `json:"at"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DecisionId string    `json:"decisionId"`
+}
 
 // RenewJob defines model for RenewJob.
 type RenewJob struct {
@@ -5313,8 +5398,14 @@ type DecideJSONRequestBody = DecideCommand
 // HandInJSONRequestBody defines body for HandIn for application/json ContentType.
 type HandInJSONRequestBody = HandInCommand
 
+// PassOnJSONRequestBody defines body for PassOn for application/json ContentType.
+type PassOnJSONRequestBody = PassOnCommand
+
 // PauseJSONRequestBody defines body for Pause for application/json ContentType.
 type PauseJSONRequestBody = PauseCommand
+
+// RemindJSONRequestBody defines body for Remind for application/json ContentType.
+type RemindJSONRequestBody = RemindCommand
 
 // SendBackJSONRequestBody defines body for SendBack for application/json ContentType.
 type SendBackJSONRequestBody = SendBackCommand
