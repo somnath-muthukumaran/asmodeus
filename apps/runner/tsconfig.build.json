@@ -6,5 +6,5 @@
     "outDir": "dist",
     "rewriteRelativeImportExtensions": true
   },
-  "exclude": ["src/**/*.test.ts", "src/samples"]
+  "exclude": ["src/**/*.test.ts", "src/samples", "src/command"]
 }

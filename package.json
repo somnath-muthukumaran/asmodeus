@@ -16,6 +16,7 @@
     "start": "turbo run start",
     "build": "turbo run build",
     "test": "turbo run test",
+    "ticket": "node apps/runner/native.mjs && node apps/runner/src/command/main.ts",
     "lint": "biome check . && turbo run lint",
     "format": "biome check --write . && turbo run format"
   },
