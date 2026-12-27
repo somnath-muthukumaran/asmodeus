@@ -3,6 +3,39 @@
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 
+/**
+ * Files that set rules for agents, tests and pipelines. An agent may read them,
+ * but what it changes in them is never saved.
+ */
+export const ruleFiles = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  ".claude/**",
+  ".codex/**",
+  ".opencode/**",
+  "opencode.json*",
+  ".mcp.json",
+  "vitest.config.*",
+  "vitest.workspace.*",
+  "jest.config.*",
+  "playwright.config.*",
+  "cypress.config.*",
+  "karma.conf.*",
+  ".mocharc.*",
+  "pytest.ini",
+  "tox.ini",
+  ".husky/**",
+  ".githooks/**",
+  "lefthook.y*ml",
+  ".pre-commit-config.y*ml",
+  "**/.github/workflows/**",
+  "**/.github/actions/**",
+  ".gitlab-ci.yml",
+  "**/.circleci/**",
+  "Jenkinsfile",
+  "azure-pipelines.yml",
+];
+
 function source(pattern: string): string {
   let text = "";
   for (let i = 0; i < pattern.length; i++) {

@@ -26,20 +26,32 @@ export interface Wanted {
   second: boolean;
   /** What came back, in the order that the briefing numbers it. */
   failures: Failure[];
-  /** A review of work that has no new test. */
-  noTest: boolean;
+  /** What a review has to say yes or no to. */
+  confirms: Confirms;
+}
+
+/** What the builder says, and a reviewer confirms or not. */
+export interface Confirms {
+  /** No new test makes sense. */
+  noTest?: boolean;
+  /** Nothing can be seen. */
+  looksTheSame?: boolean;
 }
 
 /** Only what a review found can be contested, and only until it is final. */
 export const mayContest = (point: Failure) =>
   point.check === "Review" && !point.final;
 
-export const wanted = (job: Job, stage: StageKey, noTest: boolean): Wanted => ({
+export const wanted = (
+  job: Job,
+  stage: StageKey,
+  confirms: Confirms = {},
+): Wanted => ({
   stage,
   second: job.copy === "Second reader",
   failures: job.failures,
   // The reviewer of one point looks at nothing else.
-  noTest: noTest && !job.copy?.startsWith("One point:"),
+  confirms: job.copy?.startsWith("One point:") ? {} : confirms,
 });
 
 const documents: Partial<Record<StageKey, DocumentType>> = {
@@ -78,7 +90,7 @@ const outcomes = ["passed", "failed", "not_run"] as const;
 const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "blocks": true}`;
 
 /** The fields of a stage, as the agent is shown them. */
-function fields({ stage, second, noTest, failures }: Wanted): string[] {
+function fields({ stage, second, confirms, failures }: Wanted): string[] {
   if (second) return [`"findings": [${finding}]`];
   const content = `"content": "the whole document as text", "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
   const oneOf = (all: readonly string[]) => all.join("|");
@@ -105,7 +117,7 @@ function fields({ stage, second, noTest, failures }: Wanted): string[] {
     ],
     build: [
       `"newTests": [{"file": "path in the repository", "failsWith": "words of the output"}] or "noTest": "why no new test makes sense"`,
-      `"looksTheSame": "only when nothing can be seen, such as a clean-up or more speed: what changed, with the numbers before and after" (optional)`,
+      `"looksTheSame": "whenever nobody can see a difference on a screen, such as a clean-up or more speed: what changed, with the numbers before and after. Leave it out when anything looks or behaves differently for a person"`,
       seen,
       ...(failures.some(mayContest)
         ? [
@@ -115,7 +127,8 @@ function fields({ stage, second, noTest, failures }: Wanted): string[] {
     ],
     review: [
       `"findings": [${finding}]`,
-      ...(noTest ? [`"noTestConfirmed": true`] : []),
+      ...(confirms.noTest ? [`"noTestConfirmed": true`] : []),
+      ...(confirms.looksTheSame ? [`"looksTheSameConfirmed": true`] : []),
       seen,
     ],
     testing: [
@@ -137,7 +150,7 @@ export function shape(asked: Wanted): string {
     "```json",
     `{\n  ${all.join(",\n  ")}\n}`,
     "```",
-    `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "...", "file": "only when a protected file has to change: its path, and the whole change in the reason"}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
+    `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "...", "file": "only when a file has to change that you may not change: its path, and the whole change in the reason"}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
   ].join("\n");
 }
 
@@ -389,8 +402,13 @@ function build(given: Record_, asked: Wanted): Result {
         list(value, at, (each, where) => oneOf(each, risks, where)),
       ),
     );
-  if (stage === "review" && asked.noTest)
+  if (stage === "review" && asked.confirms.noTest)
     result.noTestConfirmed = boolean(given.noTestConfirmed, "noTestConfirmed");
+  if (stage === "review" && asked.confirms.looksTheSame)
+    result.looksTheSameConfirmed = boolean(
+      given.looksTheSameConfirmed,
+      "looksTheSameConfirmed",
+    );
   if (stage === "testing") result.checks = list(given.checks, "checks", aCheck);
   return result;
 }
@@ -445,9 +463,9 @@ export async function read(
   given: JobDelivery,
   run: Run,
   _place: unknown,
-  brief: { reviewsNoTest?: boolean },
+  brief: { confirms?: Confirms },
 ): Promise<Result> {
-  const asked = wanted(given.job, given.stageRun.stage, !!brief.reviewsNoTest);
+  const asked = wanted(given.job, given.stageRun.stage, brief.confirms);
   let steps = await run.steps();
   let found = parse(lastTurn(steps), asked);
   if ("problem" in found) {

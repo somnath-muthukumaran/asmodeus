@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { protects } from "../sandbox/protected.ts";
+import { protects, ruleFiles } from "../sandbox/protected.ts";
 import { moveInFolder, NeedsPerson } from "./main.ts";
 
 export { NeedsPerson };
@@ -368,40 +368,51 @@ export function createGit(options: { data: string; path?: string }) {
         ).output,
       );
       const isProtected = protects(source.protectedFiles);
+      const isRule = protects(ruleFiles);
       const touched = changed.filter((path) => isProtected(readable(path)));
-      if (touched.length > 0) {
+      const rules = changed.filter(
+        (path) => isRule(readable(path)) && !touched.includes(path),
+      );
+      const back = [...touched, ...rules];
+      if (back.length > 0) {
         await git(id, ["update-index", "-z", "--force-remove", "--stdin"], {
           ...place,
-          input: lines(touched),
+          input: lines(back),
         });
         const before = await git(id, ["ls-tree", "-r", "-z", parent]);
         await git(id, ["update-index", "-z", "--index-info"], {
           ...place,
           input: lines(
             list(before).filter((one) =>
-              touched.includes(one.slice(one.indexOf("\t") + 1)),
+              back.includes(one.slice(one.indexOf("\t") + 1)),
             ),
           ),
         });
+      }
+      if (touched.length > 0)
         problems.push(
           `The agent changed protected files: ${touched.map(readable).join(", ")}. This was left out.`,
         );
-      }
       // Protected files come first: they stay as they were before.
       const restored = await keepWritten(
         id,
         options.written ?? [],
         place,
-        (path) => !isProtected(path),
+        (path) => !isProtected(path) && !isRule(path),
       );
       const tree = await git(id, ["write-tree"], place);
       if (tree === (await git(id, ["rev-parse", `${parent}^{tree}`])))
-        return { commit: parent, problems, restored };
+        return {
+          commit: parent,
+          problems,
+          restored,
+          rules: rules.map(readable),
+        };
       const commit = await git(id, ["commit-tree", tree, "-p", parent], {
         input: `Save the work of an agent\n\nJob: ${jobId}\nDelivery: ${options.delivery}\n`,
       });
       await git(id, ["update-ref", branch, commit]);
-      return { commit, problems, restored };
+      return { commit, problems, restored, rules: rules.map(readable) };
     },
 
     /**

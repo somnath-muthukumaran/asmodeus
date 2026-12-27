@@ -57,8 +57,10 @@ func (w ticketWork) stageOn(stage contracts.StageKey) bool {
 	return true
 }
 
-func (w ticketWork) personTries() bool {
-	return quickPath(*w.ticket) || w.rules.PersonTries || w.untested && w.strategy.Lands == contracts.LandsMain
+// personTries says whether the ticket waits for a person. What can be seen, and
+// what no test can prove, never gets into main by itself.
+func (w ticketWork) personTries(same bool) bool {
+	return quickPath(*w.ticket) || w.rules.PersonTries || w.strategy.Lands == contracts.LandsMain && (w.untested || !same)
 }
 
 // ticketWork loads a ticket with its idea and works out its rules.
@@ -423,11 +425,11 @@ func (s *step) mergeWhenAccepted(id string) error {
 		}
 		return s.sendBackStages(w.item, codeChanged, contracts.StageKeyReview, contracts.StageKeyTesting)
 	}
-	if w.personTries() {
-		facts, same, err := s.proofFacts(w)
-		if err != nil {
-			return err
-		}
+	facts, same, err := s.proofFacts(w)
+	if err != nil {
+		return err
+	}
+	if w.personTries(same) {
 		texts := gateTexts[contracts.DecisionKindAccept]
 		if same {
 			texts.reason = "Everything should look the same as before."

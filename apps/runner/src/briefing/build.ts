@@ -10,7 +10,7 @@ import type {
 } from "@asmodeus/contracts";
 import type { OutsideNote } from "../sandbox/outside.ts";
 import { cover, coverAll } from "../sandbox/secrets.ts";
-import { mayContest, shape, wanted } from "./answer.ts";
+import { type Confirms, mayContest, shape, wanted } from "./answer.ts";
 import { entry as limit, signsPerToken, tokensOf, whole } from "./limits.ts";
 
 export interface More {
@@ -25,6 +25,12 @@ export interface More {
   /** The files of the tests that were written before the code. */
   writtenFiles?: string[];
 }
+
+/** What a review of this has to confirm. */
+export const confirmsOf = (material: JobMaterial): Confirms => ({
+  noTest: !!material.noTest,
+  looksTheSame: !!material.looksTheSame,
+});
 
 export interface Built {
   entries: BriefingEntry[];
@@ -104,7 +110,7 @@ function parts(
     source: "The checks of the ticket, word for word",
     text: list(material.checks.map((c) => `${c.number}: ${c.text}`)),
   });
-  const asked = wanted(job, stageRun.stage, !!material.noTest);
+  const asked = wanted(job, stageRun.stage, confirmsOf(material));
   const contests = stageRun.stage === "build" && job.failures.some(mayContest);
   part({
     key: "failure",
@@ -170,6 +176,15 @@ function parts(
     marked: true,
     text: material.noTest
       ? `${material.noTest}\nIs that right? Answer in “noTestConfirmed”.`
+      : "",
+  });
+  part({
+    key: "same",
+    title: "Nothing can be seen",
+    source: "What the builder says",
+    marked: true,
+    text: material.looksTheSame
+      ? `${material.looksTheSame}\nIs it right that nobody can see a difference on a screen? Answer in “looksTheSameConfirmed”. When in doubt, no: then a person looks at it.`
       : "",
   });
   part({
@@ -266,6 +281,15 @@ function parts(
         : "",
       "When a command is refused, do not look for a way around it.",
     ]),
+  });
+  part({
+    key: "rule-files",
+    title: "Files with rules",
+    source: "Built in",
+    text:
+      stageRun.stage === "build" || stageRun.stage === "tests"
+        ? "You may read AGENTS.md, CLAUDE.md, the settings of tests, hooks and pipelines, but a change of them is left out. When one has to change, name the file and the whole new text under “open”. If you cannot go on without it, ask."
+        : "",
   });
   part({
     key: "decisions",

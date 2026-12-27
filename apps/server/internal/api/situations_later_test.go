@@ -161,6 +161,7 @@ var laterSituations = []struct {
 		}
 		// After a new yes the next split is made the new way.
 		a.ran = nil
+		a.unseen(true)
 		a.split()
 		a.work()
 		// The Tester does not walk through a normal ticket there.

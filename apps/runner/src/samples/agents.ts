@@ -79,7 +79,7 @@ async function handIn(
     { ...stageRun, stage },
     task.more,
   );
-  const asked = wanted(given, stage, false);
+  const asked = wanted(given, stage);
   const read = (answer: string) => parse(answer, asked);
   // The app asks once more as well.
   const answer = await use.ask({

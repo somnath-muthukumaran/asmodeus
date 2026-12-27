@@ -16,7 +16,7 @@ import {
 import type { ToolKey } from "../providers/types.ts";
 import { noteFromOutside } from "../sandbox/outside.ts";
 import { cover } from "../sandbox/secrets.ts";
-import { buildBriefing, type More } from "./build.ts";
+import { buildBriefing, confirmsOf, type More } from "./build.ts";
 
 export interface MakingBriefs {
   server: ServerClient;
@@ -167,7 +167,7 @@ export function createBrief(options: MakingBriefs) {
       ],
       protectedFiles: toolRules.protectedFiles,
       ...(material.writtenTests ? { writtenTests: material.writtenTests } : {}),
-      reviewsNoTest: !!material.noTest,
+      confirms: confirmsOf(material),
       writesNothing: material.mode === "plan_only",
       rules: {
         commands: toolRules.commands,

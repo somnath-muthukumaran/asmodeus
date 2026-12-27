@@ -107,7 +107,11 @@ describe("pulling the plug", () => {
       .reports()
       .filter((one) => "testRuns" in one) as unknown as {
       testRuns: { outcome: string; commit: string }[];
+      handover: { open: string[] };
     }[];
+    expect(report?.handover.open.join(), name).toContain(
+      "files with rules: AGENTS.md",
+    );
     expect(report?.testRuns, name).toMatchObject([
       { outcome: "passed", commit: w.git(copy, "rev-parse", branch) },
     ]);

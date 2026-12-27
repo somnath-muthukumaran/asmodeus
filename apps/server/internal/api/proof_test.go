@@ -343,6 +343,58 @@ func TestNewCodeVoidsAReview(t *testing.T) {
 	}
 }
 
+// unseen lets every builder say that nothing can be seen, and every reviewer agree
+// or not.
+func (a *agents) unseen(agree bool) {
+	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+		switch d.StageRun.Stage {
+		case contracts.StageKeyBuild:
+			cmd.LooksTheSame = ptr("A clean-up")
+		case contracts.StageKeyReview:
+			cmd.LooksTheSameConfirmed = &agree
+		}
+	}
+}
+
+// Whatever a strategy says, what can be seen gets into main only after a person
+// looked at it.
+func TestWhatCanBeSeenWaitsForAPerson(t *testing.T) {
+	const doubt = "The builder says that nothing can be seen. The review does not confirm it."
+	for name, prepare := range map[string]func(a *agents){
+		"seen":          func(a *agents) {},
+		"not confirmed": func(a *agents) { a.unseen(false) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAgents(t, "mvp")
+			a.screens = false
+			prepare(a)
+			a.split()
+			a.work()
+			card := a.card(contracts.DecisionKindAccept)
+			if count(a, "release") != 0 || slices.Contains(card.Facts, doubt) != (name == "not confirmed") {
+				t.Fatal(stages(a), card.Facts)
+			}
+		})
+	}
+	a := newAgents(t, "mvp")
+	a.screens = false
+	a.unseen(true)
+	a.split()
+	review := a.until(contracts.StageKeyReview)
+	if m := a.material(review); m.LooksTheSame == nil || *m.LooksTheSame != "A clean-up" {
+		t.Fatalf("%+v", m.LooksTheSame)
+	}
+	cmd := a.result(review)
+	cmd.LooksTheSameConfirmed = nil
+	refused(t, a.send("POST", "/commands/hand-in", cmd, "Job-Token", review.Token), 400, contracts.ErrorCodeInvalid)
+	a.handIn(review, a.result(review))
+	a.work()
+	// It goes on by itself until the last ticket, as this strategy says.
+	if count(a, "release") != 1 {
+		t.Fatal(stages(a))
+	}
+}
+
 func TestWithoutTestCommandsAPersonTries(t *testing.T) {
 	for _, strategy := range []string{"mvp", "production"} {
 		t.Run(strategy, func(t *testing.T) {
@@ -369,6 +421,7 @@ func TestWithoutTestCommandsAPersonTries(t *testing.T) {
 	// The same idea with tests goes on by itself until the last ticket.
 	a := newAgents(t, "mvp")
 	a.screens = false
+	a.unseen(true)
 	a.split()
 	a.work()
 	if count(a, "release") != 1 {
@@ -436,8 +489,11 @@ var proofSituations = []struct {
 	{"clean-up, nothing to see", "production", func(t *testing.T, a *agents) {
 		a.quick(contracts.TicketPathQuickFix)
 		a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
-			if d.StageRun.Stage == contracts.StageKeyBuild {
+			switch d.StageRun.Stage {
+			case contracts.StageKeyBuild:
 				cmd.LooksTheSame = ptr("The list opens in 80 ms. Before it took 900 ms.")
+			case contracts.StageKeyReview:
+				cmd.LooksTheSameConfirmed = ptr(true)
 			}
 		}
 		a.work()

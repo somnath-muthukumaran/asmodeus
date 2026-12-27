@@ -115,6 +115,9 @@ func (w *walker) proof(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
 		if w.chance(20) {
 			cmd.NoTest = ptr("A word")
 		}
+		if w.chance(40) {
+			cmd.LooksTheSame = ptr("A clean-up")
+		}
 		for i, f := range d.Job.Failures {
 			if f.Check == "Review" && f.Final == nil && cmd.Contested == nil && w.chance(60) {
 				cmd.Contested = &[]contracts.Contested{{Number: i + 1, Reason: "It is wanted"}}
@@ -122,6 +125,7 @@ func (w *walker) proof(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
 		}
 	case contracts.StageKeyReview:
 		cmd.NoTestConfirmed = ptr(w.chance(90))
+		cmd.LooksTheSameConfirmed = ptr(w.chance(90))
 		if d.Job.Copy != nil && strings.HasPrefix(*d.Job.Copy, "One point") && w.chance(50) {
 			cmd.Findings = blocks("It is wrong")
 		}

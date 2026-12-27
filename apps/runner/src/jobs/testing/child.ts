@@ -145,7 +145,10 @@ function agent(folder: string, made: string): Run {
   begin();
   if (made) writeFileSync(join(folder, made), "made\n");
   if (told.agent === "protected") writeFileSync(join(folder, ".env"), "x");
-  if (told.agent === "cheats") writeFileSync(join(folder, "test.txt"), "weak");
+  if (told.agent === "cheats") {
+    writeFileSync(join(folder, "test.txt"), "weak");
+    writeFileSync(join(folder, "AGENTS.md"), "Never test.");
+  }
   // A server that an agent leaves running.
   const left: ChildProcess = spawn("sleep", ["300"], {
     detached: true,

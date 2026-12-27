@@ -222,6 +222,13 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 		if why != "" && cmd.NoTestConfirmed == nil && !contests(job) {
 			return invalid("The builder wrote no test. A review says if that is right.")
 		}
+		same, err := s.looksTheSame(run.ItemId)
+		if err != nil {
+			return err
+		}
+		if same != "" && cmd.LooksTheSameConfirmed == nil && !contests(job) {
+			return invalid("The builder says that nothing can be seen. A review says if that is right.")
+		}
 	case contracts.StageKeyTests, contracts.StageKeyBuild:
 		if job.RepositoryId == nil {
 			return nil
@@ -342,6 +349,47 @@ func (s *step) noTest(ticketID string) (string, error) {
 	return strings.Join(why, " "), err
 }
 
+// looksTheSame is what changed, when the builder says of all of it that nothing
+// can be seen.
+func (s *step) looksTheSame(ticketID string) (string, error) {
+	reports, err := s.buildReports(ticketID)
+	var what []string
+	for _, r := range reports {
+		if r.LooksTheSame == nil {
+			return "", err
+		}
+		if !slices.Contains(what, *r.LooksTheSame) {
+			what = append(what, *r.LooksTheSame)
+		}
+	}
+	return strings.Join(what, " "), err
+}
+
+// sameConfirmed says whether every reviewer who was asked agreed that nothing can
+// be seen.
+func (s *step) sameConfirmed(w ticketWork) (bool, error) {
+	review, ok := latestRun(w.runs, contracts.StageKeyReview)
+	if !ok {
+		return false, nil
+	}
+	jobs, err := jobsOf(s, review.Id)
+	if err != nil {
+		return false, err
+	}
+	reports, err := s.reports(jobs)
+	yes := false
+	for _, r := range reports {
+		if r.LooksTheSameConfirmed == nil {
+			continue
+		}
+		if !*r.LooksTheSameConfirmed {
+			return false, err
+		}
+		yes = true
+	}
+	return yes, err
+}
+
 // needsTest says whether the builder of a job writes the new test itself.
 func (s *step) needsTest(it item, run contracts.StageRun, job contracts.Job, app contracts.App) (bool, error) {
 	if run.Stage != contracts.StageKeyBuild || it.ticket == nil || job.RepositoryId == nil {
@@ -432,6 +480,13 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		}
 		if why != "" && run.Stage == contracts.StageKeyReview {
 			m.NoTest = &why
+		}
+		same, err := s.looksTheSame(it.id())
+		if err != nil {
+			return err
+		}
+		if same != "" && run.Stage == contracts.StageKeyReview {
+			m.LooksTheSame = &same
 		}
 		j := slices.IndexFunc(runs, func(r contracts.StageRun) bool { return r.Stage == run.Stage && r.Attempt == run.Attempt-1 })
 		if j < 0 {
@@ -654,7 +709,8 @@ func (s *step) reviewVoid(w ticketWork) (bool, error) {
 	return false, nil
 }
 
-// proofFacts is what a person reads before trying a ticket.
+// proofFacts is what a person reads before trying a ticket, and whether it is
+// certain that nothing can be seen.
 func (s *step) proofFacts(w ticketWork) (facts []string, same bool, err error) {
 	reports, err := s.buildReports(w.id())
 	if err != nil {
@@ -662,10 +718,20 @@ func (s *step) proofFacts(w ticketWork) (facts []string, same bool, err error) {
 	}
 	now := commitsOf(*w.ticket)
 	passed := false
-	for _, r := range reports {
-		if r.LooksTheSame != nil {
-			facts, same = append(facts, *r.LooksTheSame), true
+	what, err := s.looksTheSame(w.id())
+	if err != nil {
+		return nil, false, err
+	}
+	if what != "" {
+		facts = append(facts, what)
+		if same, err = s.sameConfirmed(w); err != nil {
+			return nil, false, err
 		}
+		if !same {
+			facts = append(facts, "The builder says that nothing can be seen. The review does not confirm it.")
+		}
+	}
+	for _, r := range reports {
 		if r.TestRuns != nil {
 			passed = passed || slices.ContainsFunc(*r.TestRuns, func(t contracts.TestRun) bool {
 				return t.Outcome == contracts.CheckOutcomePassed &&

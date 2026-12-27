@@ -8,7 +8,7 @@ const asked = (stage: StageKey, more: Partial<Wanted> = {}): Wanted => ({
   stage,
   second: false,
   failures: [],
-  noTest: false,
+  confirms: {},
   ...more,
 });
 const block = (value: unknown) =>
@@ -136,12 +136,22 @@ describe("the answer of an agent", () => {
   });
 
   it("has to say if no test is right, when the builder says so", () => {
-    const wanted = asked("review", { noTest: true });
+    const wanted = asked("review", { confirms: { noTest: true } });
     expect(problemOf(wanted, { findings: [] })).toContain("noTestConfirmed");
     expect(
       resultOf(wanted, { findings: [], noTestConfirmed: false }),
     ).toMatchObject({ noTestConfirmed: false });
     expect(shape(wanted)).toContain("noTestConfirmed");
+  });
+
+  it("has to say if nothing can be seen, when the builder says so", () => {
+    const wanted = asked("review", { confirms: { looksTheSame: true } });
+    expect(problemOf(wanted, { findings: [] })).toContain(
+      "looksTheSameConfirmed",
+    );
+    expect(
+      resultOf(wanted, { findings: [], looksTheSameConfirmed: false }),
+    ).toMatchObject({ looksTheSameConfirmed: false });
   });
 
   it("can contest only what a review found, until it is final", () => {

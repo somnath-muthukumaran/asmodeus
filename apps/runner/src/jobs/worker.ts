@@ -11,6 +11,7 @@ import type {
   Usage,
   WrittenTests,
 } from "@asmodeus/contracts";
+import type { Confirms } from "../briefing/answer.ts";
 import { askForHandover, goOn } from "../briefing/build.ts";
 import { chatLimit } from "../briefing/limits.ts";
 import { notFound } from "../briefing/notfound.ts";
@@ -77,8 +78,8 @@ export interface Brief {
   protectedFiles?: string[];
   /** Tests that were written before the code. A change of them is put back. */
   writtenTests?: WrittenTests[];
-  /** A review that has to say whether no new test is right. */
-  reviewsNoTest?: boolean;
+  /** What a review has to say yes or no to. */
+  confirms?: Confirms;
   /** Nothing may be written, only a plan comes back. */
   writesNothing?: boolean;
   /** More addresses that a person has said yes to. */
@@ -454,6 +455,15 @@ export async function createWorker(options: WorkerOptions) {
       ];
     const { kind: _, ...made } = result;
     const { stage, itemId } = given.stageRun;
+    const rules = saved?.rules ?? [];
+    if (rules.length)
+      made.handover = {
+        ...made.handover,
+        open: [
+          ...made.handover.open,
+          `The agent wanted to change files with rules: ${rules.join(", ")}. This was left out. A person makes such a change.`,
+        ],
+      };
     const putBack = saved?.restored ?? [];
     if (putBack.length)
       made.handover = {

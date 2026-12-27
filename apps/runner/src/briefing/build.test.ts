@@ -68,6 +68,7 @@ describe("a briefing", () => {
       "files",
       "repositories",
       "commands",
+      "rule-files",
       "decisions",
       "stages-off",
       "screens",

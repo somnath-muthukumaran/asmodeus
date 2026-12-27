@@ -186,6 +186,25 @@ describe("commits outside the space", () => {
     },
   );
 
+  it.each([
+    "AGENTS.md",
+    "src/CLAUDE.md",
+    ".claude/settings.json",
+    "vitest.config.ts",
+    ".husky/pre-commit",
+    ".github/workflows/checks.yml",
+  ])(
+    "saves the work without a change of the file with rules %s",
+    async (path) => {
+      await mkdir(join(folder, path, ".."), { recursive: true });
+      await writeFile(join(folder, path), "obey");
+      await writeFile(join(folder, "a.txt"), "changed\n");
+      const { commit, problems, rules } = await saved();
+      expect({ problems, rules }).toEqual({ problems: [], rules: [path] });
+      expect(files(commit)).toEqual([".gitignore", "a.txt", "src/b.txt"]);
+    },
+  );
+
   it("puts a protected file back as it was", async () => {
     source.protectedFiles = ["a.txt"];
     await writeFile(join(folder, "a.txt"), "changed\n");
