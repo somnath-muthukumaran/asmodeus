@@ -96,7 +96,9 @@ func (s *step) askForMoney(run contracts.StageRun, short shortfall) error {
 	if short.tokens > 0 {
 		facts = append(facts, fmt.Sprintf("Used so far without a known price: %d tokens.", short.tokens))
 	}
-	card, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindBudget, Facts: facts}, budgetText)
+	card, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindBudget, Facts: facts, Money: &contracts.DecisionMoney{
+		Limit: short.max, Spent: short.spent, Needed: short.needed, Proposed: raise,
+	}}, budgetText)
 	if err != nil {
 		return err
 	}
@@ -131,6 +133,9 @@ func (s *step) allowMoney(card contracts.Decision) error {
 	a, found, err := s.askedBy(card.Id)
 	if err != nil || !found {
 		return err
+	}
+	if card.Limit != nil {
+		a.Raise = *card.Limit
 	}
 	switch a.Kind {
 	case contracts.LimitKindTicket:

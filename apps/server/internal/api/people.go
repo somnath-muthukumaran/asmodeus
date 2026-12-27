@@ -53,7 +53,7 @@ func (a *API) apps(w http.ResponseWriter, _ *http.Request) {
 	all, err := store.List[contracts.App](a.work.Store, store.Of{})
 	short := make([]contracts.AppShort, len(all))
 	for i, app := range all {
-		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived}
+		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived, DecisionRules: app.DecisionRules}
 	}
 	answer(w, http.StatusOK, short, err)
 }

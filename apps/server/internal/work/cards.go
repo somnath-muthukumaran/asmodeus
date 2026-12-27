@@ -11,6 +11,7 @@ import (
 const (
 	timerEffect   = "effect"
 	timerReminder = "reminder"
+	timerRemindMe = "remind_me"
 	remindAfter   = 24 * time.Hour
 )
 
@@ -58,11 +59,32 @@ func (s *step) openCard(it item, card contracts.Decision, texts cardText) (contr
 	if card.Commits == nil {
 		card.Commits = []contracts.RepositoryCommit{}
 	}
+	if card.BackTo, err = s.stagesBack(it, card.Kind); err != nil {
+		return card, err
+	}
 	card.Signatures, card.State = []contracts.Signature{}, contracts.DecisionStateWaiting
 	if err := s.save(&card); err != nil {
 		return card, err
 	}
 	return card, s.AddTimer(store.Timer{Kind: timerReminder, ID: card.Id, Due: s.Now().Add(remindAfter)})
+}
+
+// stagesBack are the stages of an item that a gate can send the work back to.
+func (s *step) stagesBack(it item, kind contracts.DecisionKind) (*[]contracts.StageKey, error) {
+	if gateStages[kind] == nil {
+		return nil, nil
+	}
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return nil, err
+	}
+	stages := slices.DeleteFunc(slices.Clone(gateStages[kind]), func(stage contracts.StageKey) bool { return !mayGoBackTo(runs, stage) })
+	return &stages, nil
+}
+
+func mayGoBackTo(runs []contracts.StageRun, stage contracts.StageKey) bool {
+	run, ran := latestRun(runs, stage)
+	return ran && run.State != contracts.StageRunStateSkipped
 }
 
 func isOpen(card contracts.Decision) bool {

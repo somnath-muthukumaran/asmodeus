@@ -1,6 +1,7 @@
 package work
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -127,6 +128,12 @@ func (s *step) passGate(it item, card contracts.Decision) error {
 		}
 		if err := s.sign(it, gate); err != nil {
 			return err
+		}
+		if it.idea != nil && (card.Limit != nil || card.Tries != nil) {
+			it.idea.Limit, it.idea.Tries = cmp.Or(card.Limit, it.idea.Limit), cmp.Or(card.Tries, it.idea.Tries)
+			if err := s.save(it.idea); err != nil {
+				return err
+			}
 		}
 		return s.advanceRun(&run, contracts.StageRunStateDone)
 	}

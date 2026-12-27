@@ -423,6 +423,12 @@ func (a *API) routes() {
 	handle("POST /commands/start-now", byBody, command(func(who access.Asker, c contracts.StartNowCommand) error {
 		return who.See(contracts.ObjectKindDecision, c.DecisionId)
 	}, s.StartNow))
+	handle("POST /commands/pass-on", byBody, command(func(who access.Asker, c contracts.PassOnCommand) error {
+		return who.See(contracts.ObjectKindDecision, c.DecisionId)
+	}, s.PassOn))
+	handle("POST /commands/remind", byBody, command(func(who access.Asker, c contracts.RemindCommand) error {
+		return who.See(contracts.ObjectKindDecision, c.DecisionId)
+	}, s.Remind))
 	handle("PUT /apps/{id}/decision-rules/{kind}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.DecisionRuleChange],
 		func(r *http.Request, body contracts.DecisionRuleChange) (contracts.App, error) {
 			kind := contracts.DecisionKind(r.PathValue("kind"))

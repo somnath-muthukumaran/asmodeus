@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 	"math"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -45,7 +47,8 @@ func (s *Service) fire(ctx context.Context, timer store.Timer) error {
 		if err := tx.RemoveTimer(timer.Kind, timer.ID); err != nil {
 			return err
 		}
-		card, err := store.Get[contracts.Decision](tx, timer.ID)
+		id, personID, _ := strings.Cut(timer.ID, "/")
+		card, err := store.Get[contracts.Decision](tx, id)
 		if err != nil {
 			return err
 		}
@@ -59,6 +62,19 @@ func (s *Service) fire(ctx context.Context, timer store.Timer) error {
 			}
 			now := s.Now().UTC()
 			card.RemindedAt = &now
+			return st.save(&card)
+		case timerRemindMe:
+			if !isOpen(card) || card.Reminders == nil {
+				return nil
+			}
+			reminders := slices.Clone(*card.Reminders)
+			for i := range reminders {
+				if reminders[i].PersonId == personID {
+					due := true
+					reminders[i].Due = &due
+				}
+			}
+			card.Reminders = &reminders
 			return st.save(&card)
 		}
 		return nil

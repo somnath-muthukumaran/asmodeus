@@ -1,6 +1,7 @@
 package work
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -87,6 +88,9 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 		if card.NotReadyBecause != nil && strings.TrimSpace(note) == "" {
 			return none, invalid("This is not ready. A yes needs a note that says why it is right.")
 		}
+		if err := st.setPrice(&card, cmd); err != nil {
+			return none, err
+		}
 		st.signCard(&card, decided.Signatures)
 		card.State, card.Answer = contracts.DecisionStateSignedByOne, &cmd.Answer
 		if decided.Complete {
@@ -100,6 +104,54 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 		}
 		return cardAnswer(contracts.EffectDone, card), nil
 	})
+}
+
+// setPrice keeps the limit and the tickets to try that come with an answer.
+// Everybody who signs a card signs the same price.
+func (s *step) setPrice(card *contracts.Decision, cmd contracts.DecideCommand) error {
+	if cmd.Limit == nil && cmd.Tries == nil {
+		return nil
+	}
+	price := card.Kind == contracts.DecisionKindPlanPrice
+	if cmd.Tries != nil && (!price || card.ItemKind != contracts.ObjectKindIdea || !cmd.Tries.Valid()) {
+		return invalid("Which tickets a person tries is chosen with the price of an idea.")
+	}
+	if cmd.Limit != nil {
+		if !price && card.Kind != contracts.DecisionKindBudget {
+			return invalid("This card has no limit.")
+		}
+		who, err := s.asker()
+		if err != nil {
+			return err
+		}
+		if err := who.Need(contracts.FeatureCosts, contracts.LevelView, false); err != nil {
+			return err
+		}
+		if *cmd.Limit <= 0 || card.Money != nil && *cmd.Limit <= card.Money.Limit {
+			return invalid("The new limit is too low.")
+		}
+	}
+	if price {
+		it, err := load(s, contracts.ItemKind(card.ItemKind), card.ItemId)
+		if err != nil {
+			return err
+		}
+		limit, tries := card.Limit, card.Tries
+		if it.idea != nil {
+			limit, tries = cmp.Or(limit, it.idea.Limit), cmp.Or(tries, it.idea.Tries)
+		} else if it.ticket != nil {
+			limit = cmp.Or(limit, it.ticket.Limit)
+		}
+		if len(card.Signatures) > 0 && (differs(cmd.Limit, limit) || differs(cmd.Tries, tries)) {
+			return refuse(contracts.ErrorCodeWrongStep, "Somebody has signed this price already. Ask for changes instead.")
+		}
+	}
+	card.Limit, card.Tries = cmp.Or(cmd.Limit, card.Limit), cmp.Or(cmd.Tries, card.Tries)
+	return nil
+}
+
+func differs[T comparable](wanted, now *T) bool {
+	return wanted != nil && (now == nil || *wanted != *now)
 }
 
 // sendBackTo checks the stage a card is sent back to.
@@ -122,9 +174,8 @@ func (s *step) sendBackTo(card contracts.Decision, stage *contracts.StageKey) (*
 	if stage != nil {
 		target = *stage
 	}
-	run, ran := latestRun(runs, target)
 	// A card that no engine work led to has no stages to choose from.
-	if len(runs) > 0 && (!slices.Contains(stages, target) || !ran || run.State == contracts.StageRunStateSkipped) {
+	if len(runs) > 0 && (!slices.Contains(stages, target) || !mayGoBackTo(runs, target)) {
 		return nil, refuse(contracts.ErrorCodeWrongStep, "Work cannot be sent back to that stage from here.")
 	}
 	answer := string(target)
@@ -201,6 +252,57 @@ func (s *Service) TakeBack(ctx context.Context, person contracts.Person, cmd con
 	})
 }
 
+// PassOn lets a card wait for somebody else who may decide it.
+func (s *Service) PassOn(ctx context.Context, person contracts.Person, cmd contracts.PassOnCommand) (contracts.CommandAnswer, error) {
+	return s.run(ctx, person, contracts.CommandNamePassOn, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
+		return st.handleCard(cmd.DecisionId, func(card *contracts.Decision, people []contracts.Person, authors []string) error {
+			passed, err := contracts.CheckPassOn(*card, person, cmd.PersonId, people, authors, st.Now().UTC())
+			card.PassedOn = &passed
+			return err
+		})
+	})
+}
+
+// Remind reminds a person of a card at a time.
+func (s *Service) Remind(ctx context.Context, person contracts.Person, cmd contracts.RemindCommand) (contracts.CommandAnswer, error) {
+	return s.run(ctx, person, contracts.CommandNameRemind, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
+		return st.handleCard(cmd.DecisionId, func(card *contracts.Decision, people []contracts.Person, authors []string) error {
+			if err := contracts.CheckRemind(*card, person, cmd.At, people, authors, st.Now()); err != nil {
+				return err
+			}
+			reminders := []contracts.CardReminder{}
+			if card.Reminders != nil {
+				reminders = slices.DeleteFunc(*card.Reminders, func(r contracts.CardReminder) bool { return r.PersonId == person.Id })
+			}
+			reminders = append(reminders, contracts.CardReminder{PersonId: person.Id, At: cmd.At.UTC()})
+			card.Reminders = &reminders
+			return st.AddTimer(store.Timer{Kind: timerRemindMe, ID: card.Id + "/" + person.Id, Due: cmd.At})
+		})
+	})
+}
+
+// handleCard changes who has a card, not what is decided.
+func (s *step) handleCard(id string, change func(*contracts.Decision, []contracts.Person, []string) error) (contracts.CommandAnswer, error) {
+	var none contracts.CommandAnswer
+	card, err := store.Get[contracts.Decision](s, id)
+	if err != nil {
+		return none, err
+	}
+	people, err := store.List[contracts.Person](s, store.Of{})
+	if err != nil {
+		return none, err
+	}
+	authors, err := authorsOf(s, card)
+	if err != nil {
+		return none, err
+	}
+	if err := change(&card, people, authors); err != nil {
+		return none, err
+	}
+	err = s.save(&card)
+	return cardAnswer(contracts.EffectDone, card), err
+}
+
 func (s *step) takeBackDecision(id, reason string) (contracts.CommandAnswer, error) {
 	var none contracts.CommandAnswer
 	card, err := store.Get[contracts.Decision](s, id)
@@ -220,6 +322,12 @@ func (s *step) takeBackDecision(id, reason string) (contracts.CommandAnswer, err
 	card.Signatures = slices.DeleteFunc(card.Signatures, func(g contracts.Signature) bool { return g.PersonId == s.person.Id })
 	if err := s.save(&card); err != nil {
 		return none, err
+	}
+	if len(card.Signatures) == 0 && (card.Limit != nil || card.Tries != nil) {
+		card.Limit, card.Tries = nil, nil
+		if err := s.save(&card); err != nil {
+			return none, err
+		}
 	}
 	if len(card.Signatures) > 0 {
 		card.State = contracts.DecisionStateSignedByOne

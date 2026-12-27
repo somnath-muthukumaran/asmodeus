@@ -462,7 +462,7 @@ func TestNoAmountForWhoMayNotSeeCosts(t *testing.T) {
 		bodies["live"] += string(event)
 	}
 	for where, body := range bodies {
-		for _, money := range []string{"$", `"usd"`, `"countsAs"`, `"cost":`, `"spend"`, `"limit":`, `"range"`, `USD":`} {
+		for _, money := range []string{"$", `"usd"`, `"countsAs"`, `"cost":`, `"spend"`, `"limit":`, `"range"`, `"money"`, `USD":`} {
 			if strings.Contains(body, money) {
 				t.Errorf("%s shows %s: %s", where, money, body)
 			}
