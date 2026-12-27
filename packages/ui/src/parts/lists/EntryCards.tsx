@@ -106,6 +106,7 @@ export function EntryCards({
                   className={cx(
                     styles.card,
                     card.waiting && styles.waiting,
+                    card.waiting && group.tone === "you" && styles.urged,
                     card.quiet && styles.quiet,
                   )}
                   aria-current={card.id === current || undefined}
@@ -136,7 +137,7 @@ export function EntryCards({
                     ))
                   )}{" "}
                   <span className={styles.foot}>
-                    {card.status && <Status {...card.status} />}{" "}
+                    {card.status && <Status {...card.status} plain />}{" "}
                     {card.mark && (
                       <Mark
                         size="small"

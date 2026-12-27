@@ -65,7 +65,7 @@ export const lists: Record<string, string[]> = {
   "parts/lists/EntryCards.module.css .note": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .card": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .kind": ["bg", "panel"],
-  "parts/lists/EntryCards.module.css .waiting .kind": ["bg", "panel"],
+  "parts/lists/EntryCards.module.css .urged .kind": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .kind .age": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .text, .line": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .id": ["bg", "panel"],

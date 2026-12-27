@@ -36,6 +36,12 @@
   text-transform: uppercase;
 }
 
+/* On cards and in the head of an item. In tables it stands in capitals. */
+.plain {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 .flag {
   min-height: 1.25rem;
   border-radius: var(--radius-full);

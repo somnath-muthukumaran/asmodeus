@@ -5,9 +5,16 @@ import type { Tone } from "./tone.ts";
 
 export type StatusProps = { tone: Tone; word: string };
 
-export function Status({ tone, word }: StatusProps) {
+export function Status({
+  tone,
+  word,
+  plain,
+}: StatusProps & {
+  /** Not in capitals. */
+  plain?: boolean;
+}) {
   return (
-    <span className={cx(styles.status, styles[tone])}>
+    <span className={cx(styles.status, plain && styles.plain, styles[tone])}>
       {requireWord(word, "Status")}
     </span>
   );
