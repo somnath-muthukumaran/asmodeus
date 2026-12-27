@@ -9,6 +9,10 @@ export type Prefs = {
   technical: boolean;
   /** Mine or Team, one choice for all lists. Unset until the person chooses. */
   scope?: "mine" | "team";
+  /** The id of the app that is open. Unset is all apps together. */
+  app?: string | undefined;
+  /** What pops up on this computer. */
+  desktop?: "all" | "decisions" | "none";
 };
 
 const standard: Prefs = { theme: "system", collapsed: false, technical: false };

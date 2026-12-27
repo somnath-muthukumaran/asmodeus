@@ -17,6 +17,8 @@ export type Parts = {
   me: Me;
   address: string;
   go: (to: string, replace?: boolean) => void;
+  /** The way to the page before, for the head of a page. */
+  back?: { label: string; title: string; onClick: () => void } | undefined;
   /** For big actions: asks first. */
   ask: (question: Question) => void;
   /** For small actions: says what was done, and offers to take it back. */

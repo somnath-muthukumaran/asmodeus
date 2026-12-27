@@ -40,9 +40,10 @@ export function ListHead({
   onRetrySave,
   ...head
 }: ListHeadProps) {
-  const { me } = useParts();
+  const { me, back } = useParts();
   return (
     <PageHead
+      {...(back && { back })}
       {...head}
       actions={
         <>

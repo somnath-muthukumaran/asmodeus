@@ -20,8 +20,9 @@ import { useEffect, useRef } from "react";
 import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
 import { useAsking } from "../parts/asking.tsx";
-import { PartsContext } from "../parts/context.ts";
+import { PartsContext, useParts } from "../parts/context.ts";
 import { watchLinks } from "../shell/index.ts";
+import { content } from "./content.tsx";
 import styles from "./Frame.module.css";
 import {
   type Found,
@@ -178,6 +179,10 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
               me,
               address: router.address,
               go: router.go,
+              back:
+                !back || found.page.settings
+                  ? undefined
+                  : { ...back, title: `Back to ${back.label}` },
               ask: asking.ask,
               done: asking.done,
             }}
@@ -298,14 +303,7 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
                 tabIndex={-1}
                 className={styles.main}
               >
-                <Content
-                  found={found}
-                  back={
-                    !back || found.page.settings
-                      ? undefined
-                      : { ...back, title: `Back to ${back.label}` }
-                  }
-                />
+                <Content found={found} />
               </main>
             </div>
           </PartsContext>
@@ -375,14 +373,11 @@ function Menu({
   );
 }
 
-/** The pages themselves come later. Each one has its head and says so. */
-function Content({
-  found: { page, title },
-  back,
-}: {
-  found: Found;
-  back: { label: string; title: string; onClick: () => void } | undefined;
-}) {
+/** A page that is not built yet has its head and says so. */
+function Content({ found: { page, title } }: { found: Found }) {
+  const { back } = useParts();
+  const Page = content[page.path];
+  if (Page) return <Page />;
   return (
     <>
       <PageHead title={title} {...(back && { back })} />
