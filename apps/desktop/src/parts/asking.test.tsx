@@ -106,6 +106,28 @@ describe("asking before a big action", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("does not hold the person when the connection breaks after the yes", async () => {
+    const user = userEvent.setup();
+    const work = held();
+    const { breaks } = show(<Ask run={() => work.promise} />);
+    await user.click(button("Open"));
+    await user.click(button("Delete"));
+    breaks();
+    await wait();
+    expect(dialog()).toBeNull();
+    await message("This is sent as soon as the connection is back.");
+    await work.end(new ApiError("out_of_date", "The card is older."));
+    await message("The card is older.");
+  });
+
+  it("keeps a question that was not answered when the connection breaks", async () => {
+    const { breaks } = show(<Ask run={() => {}} />);
+    await userEvent.setup().click(button("Open"));
+    breaks();
+    await wait();
+    expect(dialog()).not.toBeNull();
+  });
+
   it("takes the dialog away with the page, and still says what failed", async () => {
     const user = userEvent.setup();
     const slow = held();

@@ -9,12 +9,20 @@ import {
   type Appearance,
   applyAppearance,
   Button,
+  PageState,
   Switch,
+  TextField,
   ViewSwitch,
 } from "@asmodeus/ui";
 import { type ReactNode, useEffect, useState } from "react";
+import type { Api } from "../../app/api.ts";
 import { useRouter } from "../../app/router.ts";
 import { roleNames } from "../../app/words.ts";
+import { connectionOf } from "../../lib/connection.ts";
+import { useDraft } from "../../lib/drafts.ts";
+import { Outbox } from "../../lib/outbox.ts";
+import { type Session, SessionContext } from "../../lib/session.ts";
+import { ActButton } from "../ActButton.tsx";
 import { Aside, type AsideEvent } from "../Aside.tsx";
 import { useAsking } from "../asking.tsx";
 import { PartsContext, useParts } from "../context.ts";
@@ -310,6 +318,52 @@ function Panels() {
   );
 }
 
+const noApi = {} as Api;
+const connections = {
+  online: { online: true, server: true },
+  "server away": { online: true, server: false },
+  offline: { online: false, server: false },
+  "offline, server here": { online: false, server: true },
+};
+
+function Connections() {
+  const { me } = useParts();
+  const [state, setState] = useState("online");
+  const draft = useDraft(me.person.id, "gallery", "");
+  const session: Session = {
+    api: noApi,
+    connection: connectionOf({
+      ...connections[state as keyof typeof connections],
+      alone: me.alone,
+    }),
+    outbox: new Outbox(noApi, "gallery", () => {}),
+    listen: () => () => {},
+    last: new Map(),
+  };
+  const { title, text } = session.connection;
+  return (
+    <SessionContext value={session}>
+      <Section title="Drafts and connection">
+        <TextField
+          label="A note, kept while you type"
+          value={draft.value}
+          onChange={(event) => draft.change(event.target.value)}
+        />
+        <ViewSwitch
+          label="Connection"
+          options={pick(Object.keys(connections))}
+          value={state}
+          onValueChange={setState}
+        />
+        {title && <PageState kind="offline" title={title} text={text ?? ""} />}
+        <div className={styles.row}>
+          <ActButton variant="main">Yes, plant it</ActButton>
+        </div>
+      </Section>
+    </SessionContext>
+  );
+}
+
 export function Gallery() {
   const router = useRouter(() => null);
   const asking = useAsking(router.address.split("?", 1)[0] ?? "");
@@ -385,6 +439,7 @@ export function Gallery() {
             onCheckedChange={setAlone}
           />
         </div>
+        <Connections />
         <Asking />
         <List />
         <Owners />

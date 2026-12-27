@@ -5,8 +5,14 @@ import { ApiError } from "../app/api.ts";
 import type { Parts, Question } from "./context.ts";
 
 /** A sentence for a person, never the inside of an error. */
-export const plain = (error: unknown) =>
-  error instanceof ApiError ? error.message : "That did not work.";
+export const plain = (error: unknown) => {
+  if (error instanceof ApiError) return error.message;
+  // What `fetch` says without an answer.
+  return error instanceof TypeError ||
+    (error instanceof DOMException && error.name === "TimeoutError")
+    ? "The server does not answer."
+    : "That did not work.";
+};
 
 type Asked = {
   id: number;
@@ -23,8 +29,11 @@ type Message = {
 
 let made = 0;
 
-/** Leaving the page (`path`) takes the question away with it. */
-export function useAsking(path: string) {
+/**
+ * Leaving the page (`path`) takes the question away with it. So does a break of
+ * the connection (`away`), once the person has said yes.
+ */
+export function useAsking(path: string, away = false) {
   const [asked, setAsked] = useState<Asked>();
   const [message, setMessage] = useState<Message>();
   /** The question that is open, and the one that is being done. */
@@ -51,6 +60,14 @@ export function useAsking(path: string) {
     close();
   }, [path, close]);
 
+  useEffect(() => {
+    if (!away || !running.current || running.current !== current.current) {
+      return;
+    }
+    close();
+    done("This is sent as soon as the connection is back.");
+  }, [away, close, done]);
+
   const confirm = async () => {
     const id = current.current;
     // A second press finds the first one still under way.
@@ -61,6 +78,7 @@ export function useAsking(path: string) {
     set({ busy: true, error: undefined });
     try {
       await asked.question.run();
+      running.current = 0;
       if (current.current === id) close();
     } catch (error) {
       running.current = 0;

@@ -178,7 +178,8 @@ describe("a page that may not be seen", () => {
     await title("Home");
     expect(location.pathname).toBe("/");
     const shown = () => screen.queryAllByText(text("Design workspace")).length;
-    expect(shown()).toBeGreaterThan(0);
+    // The message comes right after the page.
+    await screen.findAllByText(text("Design workspace"));
     await act(() => vi.advanceTimersByTimeAsync(5500));
     expect(shown()).toBe(0);
   });
@@ -383,13 +384,13 @@ describe("the connection", () => {
     server.down = true;
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open();
-    await screen.findByText("Next try in 1 second.");
+    await screen.findByText(/Next try in 1 second\./);
     screen.getByText("The server does not answer.");
     screen.getByText("Loading…");
     let before = 1;
     for (const seconds of [2, 4, 8, 16, 30, 30]) {
       await act(() => vi.advanceTimersByTimeAsync(before * 1000));
-      await screen.findByText(`Next try in ${seconds} seconds.`);
+      await screen.findByText(new RegExp(`Next try in ${seconds} seconds`));
       before = seconds;
     }
     server.down = false;
@@ -406,11 +407,57 @@ describe("the connection", () => {
     await title("Inbox");
     server.asked = [];
     act(() => Socket.all[0]?.close());
-    await screen.findByText("Next try in 1 second.");
+    await screen.findByText(/Next try in 1 second\./);
     await title("Inbox");
     await wait(1100);
     expect(screen.queryByText("The server does not answer.")).toBeNull();
     expect(server.asked.sort()).toEqual(["/counts", "/me"]);
+  });
+
+  const network = (on: boolean) => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(on);
+    act(() => void window.dispatchEvent(new Event(on ? "online" : "offline")));
+  };
+
+  it("tells the team server from this computer, and says when all is well again", async () => {
+    start();
+    open();
+    await title("Home");
+    network(false);
+    screen.getByText("This computer is offline.");
+    screen.getByText(/Approving and team settings have to wait\./);
+    network(true);
+    await screen.findByText("Connected again.");
+    expect(screen.queryByText("This computer is offline.")).toBeNull();
+    act(() => Socket.all.at(-1)?.close());
+    await screen.findByText("The team server does not answer.");
+    screen.getByText(/your own agents go on/);
+  });
+
+  it("does not speak of a team to a person who works alone", async () => {
+    start();
+    server.me = person(["owner"], { alone: true });
+    open();
+    await title("Home");
+    network(false);
+    screen.getByText(/You can read, write and decide\./);
+    // Their server is on this computer, so there is nothing to try again.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    network(true);
+  });
+
+  it("sends what waited from before, and says so", async () => {
+    start();
+    localStorage.setItem(
+      "asmodeus.outbox.p1",
+      JSON.stringify([
+        { id: "a", method: "POST", path: "/ideas", body: {}, what: "The idea" },
+      ]),
+    );
+    open();
+    await screen.findByText("The idea is sent now.");
+    expect(server.asked).toContain("/ideas");
+    expect(localStorage.getItem("asmodeus.outbox.p1")).toBeNull();
   });
 });
 

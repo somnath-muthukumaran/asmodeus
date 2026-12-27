@@ -18,3 +18,10 @@
 .quiet {
   color: var(--ink3);
 }
+
+.act {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

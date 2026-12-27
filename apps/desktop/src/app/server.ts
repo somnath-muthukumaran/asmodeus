@@ -1,6 +1,7 @@
 // What the frame knows from the server: who the person is and what waits.
 import type { Counts, Event, Me } from "@asmodeus/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Listen } from "../lib/session.ts";
 import { ApiError, createApi } from "./api.ts";
 
 /** Events this close together lead to one request. */
@@ -19,9 +20,13 @@ export type Server = {
 export function useServer(url: string, secret: string) {
   const [server, setServer] = useState<Server>({});
   const again = useRef(() => {});
+  const api = useMemo(() => createApi(url, secret), [url, secret]);
+  const hearers = useRef(new Set<Parameters<Listen>[0]>());
 
   useEffect(() => {
-    const api = createApi(url, secret);
+    const tell = (event?: Event) => {
+      for (const hear of hearers.current) hear(event);
+    };
     let ended = false;
     let socket: WebSocket | undefined;
     let next: ReturnType<typeof setTimeout> | undefined;
@@ -75,11 +80,15 @@ export function useServer(url: string, secret: string) {
               ...(me && { me }),
               ...(counts && { counts }),
             }));
+            // Something may have been missed during the break.
+            tell();
           }
         }, failed(ws));
       };
       ws.onmessage = ({ data }) => {
-        const { object } = JSON.parse(String(data)) as Event;
+        const event = JSON.parse(String(data)) as Event;
+        const { object } = event;
+        tell(event);
         if (object === "organisation" || object === "person") meSoon(ws);
         if (
           object === "decision" ||
@@ -107,7 +116,15 @@ export function useServer(url: string, secret: string) {
       clearTimeout(next);
       socket?.close();
     };
-  }, [url, secret]);
+  }, [api]);
 
-  return { ...server, retry: useCallback(() => again.current(), []) };
+  return {
+    ...server,
+    api,
+    listen: useCallback<Listen>((hear) => {
+      hearers.current.add(hear);
+      return () => hearers.current.delete(hear);
+    }, []),
+    retry: useCallback(() => again.current(), []),
+  };
 }

@@ -14,9 +14,11 @@ function Keep() {
   return null;
 }
 
-function Frame({ me, children }: { me: Me; children: ReactNode }) {
+type Props = { me: Me; children: ReactNode; away?: boolean };
+
+function Frame({ me, children, away = false }: Props) {
   const router = useRouter(() => null);
-  const asking = useAsking(router.address.split("?", 1)[0] ?? "");
+  const asking = useAsking(router.address.split("?", 1)[0] ?? "", away);
   return (
     <PartsContext
       value={{
@@ -42,6 +44,13 @@ export function show(children: ReactNode, me: Me = robin) {
   return {
     ...view,
     as: (next: Me) => view.rerender(<Frame me={next}>{children}</Frame>),
+    /** The connection breaks. */
+    breaks: () =>
+      view.rerender(
+        <Frame me={me} away>
+          {children}
+        </Frame>,
+      ),
   };
 }
 

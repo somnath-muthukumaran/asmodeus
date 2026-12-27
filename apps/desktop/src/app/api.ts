@@ -3,21 +3,35 @@ import type { Error as ServerError } from "@asmodeus/contracts";
 /** What the server answered when it said no. */
 export class ApiError extends Error {
   readonly code: ServerError["code"] | undefined;
+  /** What the server has, when somebody else saved first. */
+  readonly saved: unknown;
 
-  constructor(code: ServerError["code"] | undefined, message: string) {
+  constructor(
+    code: ServerError["code"] | undefined,
+    message: string,
+    saved?: unknown,
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
+    this.saved = saved;
   }
 }
 
 function answerOf<T>(status: number, value: unknown): T {
   if (status >= 200 && status < 300) return value as T;
-  const no = value as Partial<ServerError> | undefined;
-  throw new ApiError(no?.code, no?.message ?? `The server answered ${status}.`);
+  const no = value as (Partial<ServerError> & { saved?: unknown }) | undefined;
+  throw new ApiError(
+    no?.code,
+    no?.message ?? `The server answered ${status}.`,
+    no?.saved,
+  );
 }
 
 export type Api = ReturnType<typeof createApi>;
+
+/** Milliseconds after which a request counts as not answered. */
+const patience = 30_000;
 
 /**
  * The requests to the server of the app. The secret stays in this closure: it
@@ -36,8 +50,17 @@ export function createApi(url: string, secret: string) {
           ...(body !== undefined && { "Content-Type": "application/json" }),
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
+        // Without a network a request may hang and never fail.
+        signal: AbortSignal.timeout(patience),
       });
-      const value: unknown = await answer.json().catch(() => undefined);
+      const text = await answer.text();
+      let value: unknown;
+      try {
+        value = text ? JSON.parse(text) : undefined;
+      } catch (reason) {
+        // An answer that broke off is none, but a page of a proxy says no.
+        if (answer.ok) throw reason;
+      }
       return answerOf<T>(answer.status, value);
     },
 
