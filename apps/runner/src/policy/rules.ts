@@ -500,7 +500,8 @@ function manager(found: Found, words: string[], cwd: string, level: number) {
     if (named.length === 0 || verb === "ci") written(found, found.rules.root);
   } else if (verb === "workspace") {
     manager(found, [name, ...args.slice(1), ...extra], folder, level + 1);
-  } else if (!builtIn.has(verb) && name !== "npm") {
+    // Without a verb, as in “pnpm -v”, nothing is started.
+  } else if (verb && !builtIn.has(verb) && name !== "npm") {
     if (folders.some((one) => manifest(found, one)?.scripts?.[verb]))
       runScript(found, folders, verb, [...args, ...extra], level);
     // It may also be a program of an installed package.

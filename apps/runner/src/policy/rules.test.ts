@@ -211,6 +211,21 @@ describe("what is asked about", () => {
     });
   });
 
+  it.each([
+    "pnpm -v",
+    "pnpm --version; yarn --version; bun -v",
+    "which pnpm node npm; node -v; pnpm -v 2>/dev/null; ls /somewhere/ 2>/dev/null",
+  ])("does not ask for a look at what is there: %s", (line) => {
+    expect(of(line)).toBe("run");
+  });
+
+  it.each(["pnpm $WHAT", "pnpm -v; git push -f", "pnpm -v $(git push -f)"])(
+    "still sees what stands beside it: %s",
+    (line) => {
+      expect(of(line)).not.toBe("run");
+    },
+  );
+
   it("lets a yes count for that wish only", () => {
     const allowed = [
       { kind: "command" as const, what: "prisma migrate deploy" },
