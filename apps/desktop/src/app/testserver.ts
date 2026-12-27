@@ -65,7 +65,9 @@ export class Socket {
 
 export const server = {
   me: person(["owner"]),
-  counts: { decisions: 0, agents: 0 } as Counts,
+  counts: { decisions: 0, agents: 0, decisionsByApp: {} } as Counts,
+  /** What other paths answer, by path and query. Without one it is an empty list. */
+  answers: {} as Record<string, unknown>,
   down: false,
   /** Every path that was asked for. */
   asked: [] as string[],
@@ -87,7 +89,8 @@ export function start(at = "/") {
   cleanup();
   Object.assign(server, {
     me: person(["owner"]),
-    counts: { decisions: 0, agents: 0 },
+    counts: { decisions: 0, agents: 0, decisionsByApp: {} },
+    answers: {},
     down: false,
     asked: [],
     headers: [],
@@ -101,11 +104,16 @@ export function start(at = "/") {
   }
   vi.stubGlobal("WebSocket", Socket);
   vi.stubGlobal("fetch", async (url: string, init: { headers: unknown }) => {
-    const path = new URL(url).pathname;
+    const { pathname: path, search } = new URL(url);
     server.asked.push(path);
     server.headers.push(init.headers);
     if (server.down) throw new TypeError("no connection");
-    const body = path === "/me" ? server.me : server.counts;
+    const body =
+      path === "/me"
+        ? server.me
+        : path === "/counts"
+          ? server.counts
+          : (server.answers[path + search] ?? server.answers[path] ?? []);
     return new Response(JSON.stringify(body));
   });
 }

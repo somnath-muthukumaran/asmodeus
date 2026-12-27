@@ -68,6 +68,38 @@ paths:
             application/json:
               schema: { "$ref": "#/components/schemas/Counts" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/inbox":
+    get:
+      operationId: getInbox
+      summary: Decisions and news of all items that the person may see
+      description: >-
+        Open cards, those that were answered in the last 26 hours, and what
+        happens to the items now. The app sorts them into its groups. Ask again
+        after an event about a decision, an item, a stage run or a job
+      responses:
+        "200":
+          description: Cards and news, the oldest first
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Inbox" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/usage":
+    get:
+      operationId: getUsage
+      summary: What the tools of the person used, and the month of an app
+      parameters:
+        - name: appId
+          in: query
+          description: The app of the month. Left out, all apps together
+          schema: { type: string }
+      responses:
+        "200":
+          description: The numbers of the usage panel
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/UsagePanel" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/attachments":
     get:
       operationId: listAttachments
@@ -2647,6 +2679,12 @@ components:
       properties:
         name: { type: string, description: The period as the tool names it }
         used: { type: number, format: double, minimum: 0, maximum: 1 }
+        minutes:
+          type: integer
+          minimum: 1
+          description: >-
+            How long the period is. Left out when the tool does not say; then
+            nothing can be said about the pace
         resetsAt: { type: string, format: date-time }
       required: [name, used]
     CostLine:
@@ -4017,6 +4055,14 @@ components:
             Nobody else has joined. Then every question is answered with yes,
             and all that is about a team is hidden
         access: { "$ref": "#/components/schemas/AccessTable" }
+        organisation:
+          type: object
+          description: Left out before Setup
+          properties:
+            id: { type: string }
+            name: { type: string }
+            shortName: { type: string }
+          required: [id, name, shortName]
       required: [person, alone, access]
     AttachedTo:
       type: string
@@ -4107,7 +4153,119 @@ components:
         agents:
           type: integer
           description: Agents that work on the computers of this person now
-      required: [decisions, agents]
+        decisionsByApp:
+          type: object
+          additionalProperties: { type: integer }
+          description: The same decisions for each app, by its id
+      required: [decisions, agents, decisionsByApp]
+    InboxItem:
+      type: object
+      description: What a card or a piece of news is about, in short
+      properties:
+        kind: { "$ref": "#/components/schemas/ObjectKind" }
+        id: { type: string }
+        number: { type: string }
+        title: { type: string }
+        state: { type: string, description: As in the object itself }
+        appId: { type: string }
+        ownerId: { type: string }
+      required: [kind, id, title]
+    InboxCard:
+      type: object
+      properties:
+        decision: { "$ref": "#/components/schemas/Decision" }
+        item: { "$ref": "#/components/schemas/InboxItem" }
+        openedAt: { type: string, format: date-time }
+        waitsForIds:
+          type: array
+          items: { type: string }
+          description: >-
+            The people whose answer is still missing. Of several people in one
+            role, one is enough. Empty when the card is answered
+      required: [decision, item, openedAt, waitsForIds]
+    InboxNews:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [working, merged, finished]
+          description: >-
+            Agents work on the item now, a ticket is in main since the last 26
+            hours, or an idea is done since then
+        item: { "$ref": "#/components/schemas/InboxItem" }
+        at:
+          type: string
+          format: date-time
+          description: When it began, or happened
+        stage:
+          allOf: [{ "$ref": "#/components/schemas/StageKey" }]
+          description: Of working
+        agents:
+          type: integer
+          minimum: 1
+          description: Of working, how many copies are at it
+      required: [kind, item, at]
+    Inbox:
+      type: object
+      properties:
+        cards:
+          type: array
+          items: { "$ref": "#/components/schemas/InboxCard" }
+        news:
+          type: array
+          items: { "$ref": "#/components/schemas/InboxNews" }
+      required: [cards, news]
+    UsageOfTool:
+      type: object
+      description: One coding tool, with the sign-in of the person who asks
+      properties:
+        provider: { type: string }
+        ready:
+          type: boolean
+          description: As of the last job of the person. Left out before the first
+        usedUp:
+          type: boolean
+          description: Its plan takes no more work at the moment
+        windows:
+          type: array
+          items: { "$ref": "#/components/schemas/PlanWindow" }
+          description: >-
+            The periods that the tool itself named last. Empty when it named
+            none. One whose end has passed is left out
+        seenAt:
+          type: string
+          format: date-time
+          description: When the tool named them
+        today: { "$ref": "#/components/schemas/CostSum" }
+      required: [provider, windows, today]
+    UsagePanel:
+      type: object
+      properties:
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/UsageOfTool" }
+        agents:
+          type: array
+          description: The stages that agents work on, on the computers of the person now
+          items: { "$ref": "#/components/schemas/StageKey" }
+        today:
+          allOf: [{ "$ref": "#/components/schemas/CostSum" }]
+          description: Of the person, over all tools
+        month:
+          type: object
+          description: Of the app, or of all apps, and of everybody who works in it
+          properties:
+            sum: { "$ref": "#/components/schemas/CostSum" }
+            limit:
+              type: number
+              format: double
+              description: >-
+                Left out without one, and for people who may not see costs
+            over:
+              type: boolean
+              description: The limit is reached. Everybody may know this
+          required: [sum, over]
+      required: [tools, agents, today, month]
     PersonShort:
       type: object
       properties:
@@ -4122,8 +4280,9 @@ components:
         id: { type: string }
         name: { type: string }
         key: { "$ref": "#/components/schemas/AppKey" }
+        strategy: { type: string, description: Key of the strategy }
         archived: { type: boolean }
-      required: [id, name, key, archived]
+      required: [id, name, key, strategy, archived]
     AccessDefaults:
       type: object
       properties:

@@ -55,6 +55,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/inbox": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Decisions and news of all items that the person may see
+     * @description Open cards, those that were answered in the last 26 hours, and what happens to the items now. The app sorts them into its groups. Ask again after an event about a decision, an item, a stage run or a job
+     */
+    get: operations["getInbox"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What the tools of the person used, and the month of an app */
+    get: operations["getUsage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/attachments": {
     parameters: {
       query?: never;
@@ -1831,6 +1868,8 @@ export interface components {
       name: string;
       /** Format: double */
       used: number;
+      /** @description How long the period is. Left out when the tool does not say; then nothing can be said about the pace */
+      minutes?: number;
       /** Format: date-time */
       resetsAt?: string;
     };
@@ -2729,6 +2768,12 @@ export interface components {
       /** @description Nobody else has joined. Then every question is answered with yes, and all that is about a team is hidden */
       alone: boolean;
       access: components["schemas"]["AccessTable"];
+      /** @description Left out before Setup */
+      organisation?: {
+        id: string;
+        name: string;
+        shortName: string;
+      };
     };
     /**
      * @description person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
@@ -2790,6 +2835,84 @@ export interface components {
       decisions: number;
       /** @description Agents that work on the computers of this person now */
       agents: number;
+      /** @description The same decisions for each app, by its id */
+      decisionsByApp: {
+        [key: string]: number;
+      };
+    };
+    /** @description What a card or a piece of news is about, in short */
+    InboxItem: {
+      kind: components["schemas"]["ObjectKind"];
+      id: string;
+      number?: string;
+      title: string;
+      /** @description As in the object itself */
+      state?: string;
+      appId?: string;
+      ownerId?: string;
+    };
+    InboxCard: {
+      decision: components["schemas"]["Decision"];
+      item: components["schemas"]["InboxItem"];
+      /** Format: date-time */
+      openedAt: string;
+      /** @description The people whose answer is still missing. Of several people in one role, one is enough. Empty when the card is answered */
+      waitsForIds: string[];
+    };
+    InboxNews: {
+      /**
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then
+       * @enum {string}
+       */
+      kind: "working" | "merged" | "finished";
+      item: components["schemas"]["InboxItem"];
+      /**
+       * Format: date-time
+       * @description When it began, or happened
+       */
+      at: string;
+      /** @description Of working */
+      stage?: components["schemas"]["StageKey"];
+      /** @description Of working, how many copies are at it */
+      agents?: number;
+    };
+    Inbox: {
+      cards: components["schemas"]["InboxCard"][];
+      news: components["schemas"]["InboxNews"][];
+    };
+    /** @description One coding tool, with the sign-in of the person who asks */
+    UsageOfTool: {
+      provider: string;
+      /** @description As of the last job of the person. Left out before the first */
+      ready?: boolean;
+      /** @description Its plan takes no more work at the moment */
+      usedUp?: boolean;
+      /** @description The periods that the tool itself named last. Empty when it named none. One whose end has passed is left out */
+      windows: components["schemas"]["PlanWindow"][];
+      /**
+       * Format: date-time
+       * @description When the tool named them
+       */
+      seenAt?: string;
+      today: components["schemas"]["CostSum"];
+    };
+    UsagePanel: {
+      tools: components["schemas"]["UsageOfTool"][];
+      /** @description The stages that agents work on, on the computers of the person now */
+      agents: components["schemas"]["StageKey"][];
+      /** @description Of the person, over all tools */
+      today: components["schemas"]["CostSum"];
+      /** @description Of the app, or of all apps, and of everybody who works in it */
+      month: {
+        sum: components["schemas"]["CostSum"];
+        /**
+         * Format: double
+         * @description Left out without one, and for people who may not see costs
+         */
+        limit?: number;
+        /** @description The limit is reached. Everybody may know this */
+        over: boolean;
+      };
     };
     PersonShort: {
       id: string;
@@ -2802,6 +2925,8 @@ export interface components {
       id: string;
       name: string;
       key: components["schemas"]["AppKey"];
+      /** @description Key of the strategy */
+      strategy: string;
       archived: boolean;
     };
     AccessDefaults: {
@@ -3228,6 +3353,52 @@ export interface operations {
         };
       };
       401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getInbox: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Cards and news, the oldest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Inbox"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getUsage: {
+    parameters: {
+      query?: {
+        /** @description The app of the month. Left out, all apps together */
+        appId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The numbers of the usage panel */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UsagePanel"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
     };
   };
   listAttachments: {

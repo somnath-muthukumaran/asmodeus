@@ -121,7 +121,7 @@ describe("the menu", () => {
     open();
     await title("Home");
     expect(link("/inbox").textContent).toBe("Inbox");
-    server.counts = { decisions: 3, agents: 2 };
+    server.counts = { decisions: 3, agents: 2, decisionsByApp: {} };
     server.asked = [];
     for (const object of ["decision", "job", "stage_run", "ticket"]) {
       act(() =>

@@ -1090,6 +1090,27 @@ func (e IdeaUntil) Valid() bool {
 	}
 }
 
+// Defines values for InboxNewsKind.
+const (
+	InboxNewsKindFinished InboxNewsKind = "finished"
+	InboxNewsKindMerged   InboxNewsKind = "merged"
+	InboxNewsKindWorking  InboxNewsKind = "working"
+)
+
+// Valid indicates whether the value is a known member of the InboxNewsKind enum.
+func (e InboxNewsKind) Valid() bool {
+	switch e {
+	case InboxNewsKindFinished:
+		return true
+	case InboxNewsKindMerged:
+		return true
+	case InboxNewsKindWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InternetAccess.
 const (
 	InternetAccessAny      InternetAccess = "any"
@@ -2476,6 +2497,9 @@ type AppShort struct {
 	// Example: PAY
 	Key  AppKey `json:"key"`
 	Name string `json:"name"`
+
+	// Strategy Key of the strategy
+	Strategy string `json:"strategy"`
 }
 
 // AskCommand defines model for AskCommand.
@@ -2951,6 +2975,9 @@ type Counts struct {
 
 	// Decisions Open decisions that wait for this person
 	Decisions int `json:"decisions"`
+
+	// DecisionsByApp The same decisions for each app, by its id
+	DecisionsByApp map[string]int `json:"decisionsByApp"`
 }
 
 // DecideCommand defines model for DecideCommand.
@@ -3499,6 +3526,58 @@ type IdeaState string
 // IdeaUntil Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
 type IdeaUntil string
 
+// Inbox defines model for Inbox.
+type Inbox struct {
+	Cards []InboxCard `json:"cards"`
+	News  []InboxNews `json:"news"`
+}
+
+// InboxCard defines model for InboxCard.
+type InboxCard struct {
+	Decision Decision `json:"decision"`
+
+	// Item What a card or a piece of news is about, in short
+	Item     InboxItem `json:"item"`
+	OpenedAt time.Time `json:"openedAt"`
+
+	// WaitsForIds The people whose answer is still missing. Of several people in one role, one is enough. Empty when the card is answered
+	WaitsForIds []string `json:"waitsForIds"`
+}
+
+// InboxItem What a card or a piece of news is about, in short
+type InboxItem struct {
+	AppId   *string    `json:"appId,omitempty"`
+	Id      string     `json:"id"`
+	Kind    ObjectKind `json:"kind"`
+	Number  *string    `json:"number,omitempty"`
+	OwnerId *string    `json:"ownerId,omitempty"`
+
+	// State As in the object itself
+	State *string `json:"state,omitempty"`
+	Title string  `json:"title"`
+}
+
+// InboxNews defines model for InboxNews.
+type InboxNews struct {
+	// Agents Of working, how many copies are at it
+	Agents *int `json:"agents,omitempty"`
+
+	// At When it began, or happened
+	At time.Time `json:"at"`
+
+	// Item What a card or a piece of news is about, in short
+	Item InboxItem `json:"item"`
+
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then
+	Kind InboxNewsKind `json:"kind"`
+
+	// Stage Of working
+	Stage *StageKey `json:"stage,omitempty"`
+}
+
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then
+type InboxNewsKind string
+
 // InternetAccess defines model for InternetAccess.
 type InternetAccess string
 
@@ -3704,7 +3783,14 @@ type Me struct {
 	Access AccessTable `json:"access"`
 
 	// Alone Nobody else has joined. Then every question is answered with yes, and all that is about a team is hidden
-	Alone  bool   `json:"alone"`
+	Alone bool `json:"alone"`
+
+	// Organisation Left out before Setup
+	Organisation *struct {
+		Id        string `json:"id"`
+		Name      string `json:"name"`
+		ShortName string `json:"shortName"`
+	} `json:"organisation,omitempty"`
 	Person Person `json:"person"`
 }
 
@@ -3991,6 +4077,9 @@ type PersonShortStatus string
 
 // PlanWindow defines model for PlanWindow.
 type PlanWindow struct {
+	// Minutes How long the period is. Left out when the tool does not say; then nothing can be said about the pace
+	Minutes *int `json:"minutes,omitempty"`
+
 	// Name The period as the tool names it
 	Name     string     `json:"name"`
 	ResetsAt *time.Time `json:"resetsAt,omitempty"`
@@ -4903,6 +4992,44 @@ type Usage struct {
 	Windows *[]PlanWindow `json:"windows,omitempty"`
 }
 
+// UsageOfTool One coding tool, with the sign-in of the person who asks
+type UsageOfTool struct {
+	Provider string `json:"provider"`
+
+	// Ready As of the last job of the person. Left out before the first
+	Ready *bool `json:"ready,omitempty"`
+
+	// SeenAt When the tool named them
+	SeenAt *time.Time `json:"seenAt,omitempty"`
+	Today  CostSum    `json:"today"`
+
+	// UsedUp Its plan takes no more work at the moment
+	UsedUp *bool `json:"usedUp,omitempty"`
+
+	// Windows The periods that the tool itself named last. Empty when it named none. One whose end has passed is left out
+	Windows []PlanWindow `json:"windows"`
+}
+
+// UsagePanel defines model for UsagePanel.
+type UsagePanel struct {
+	// Agents The stages that agents work on, on the computers of the person now
+	Agents []StageKey `json:"agents"`
+
+	// Month Of the app, or of all apps, and of everybody who works in it
+	Month struct {
+		// Limit Left out without one, and for people who may not see costs
+		Limit *float64 `json:"limit,omitempty"`
+
+		// Over The limit is reached. Everybody may know this
+		Over bool    `json:"over"`
+		Sum  CostSum `json:"sum"`
+	} `json:"month"`
+
+	// Today Of the person, over all tools
+	Today CostSum       `json:"today"`
+	Tools []UsageOfTool `json:"tools"`
+}
+
 // WalkScope defines model for WalkScope.
 type WalkScope string
 
@@ -5012,6 +5139,12 @@ type ListStageRunsParams struct {
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	TicketId TicketId `form:"ticketId" json:"ticketId"`
+}
+
+// GetUsageParams defines parameters for GetUsage.
+type GetUsageParams struct {
+	// AppId The app of the month. Left out, all apps together
+	AppId *string `form:"appId,omitempty" json:"appId,omitempty"`
 }
 
 // ChangeAccessJSONRequestBody defines body for ChangeAccess for application/json ContentType.
