@@ -10,3 +10,28 @@ tauri-build = { version = "=2.8.1", features = [] }
 
 [dependencies]
 tauri = { version = "=2.13.1", features = [] }
+# Links of the form asmodeus:// reach the app.
+tauri-plugin-deep-link = "=2.6.3"
+# A second start hands over to the window that is open.
+tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
+# Desktop messages that tell when they are clicked.
+notify-rust = "=4.19.1"
+# The secret of a start comes from the randomness of the system.
+getrandom = "=0.4.4"
+# The state of the programs goes to the page, and a first line to each program.
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+# One way to reach the key store of each system.
+keyring-core = "=1.1.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The key chain of macOS.
+apple-native-keyring-store = { version = "=1.0.3", features = ["keychain"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Secret Service of a Linux desktop, without a system library.
+zbus-secret-service-keyring-store = { version = "=2.0.0", features = ["crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# The test of the key store must never open a dialog.
+security-framework = "=3.7.0"

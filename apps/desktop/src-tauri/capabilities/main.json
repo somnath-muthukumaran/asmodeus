@@ -1,0 +1,13 @@
+{
+  "identifier": "main",
+  "description": "What the pages of the one window may do",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-engine",
+    "allow-retry",
+    "allow-opened-link",
+    "allow-notify"
+  ]
+}

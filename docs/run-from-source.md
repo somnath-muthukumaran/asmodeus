@@ -43,17 +43,15 @@ pnpm install
 pnpm start
 ```
 
-This starts three programs:
+This opens a window titled Asmodeus. The app starts its own server and runner, each on a free port, and ends them when you close it. The first start takes a few minutes, because Rust builds the app.
 
-| Program     | What you see             |
-| ----------- | ------------------------ |
-| Desktop app | A window titled Asmodeus |
-| Server      | <http://127.0.0.1:4700>  |
-| Runner      | <http://127.0.0.1:4701>  |
+While it runs this way, the app uses port 1420. Your data is in the folder of the app. To use another folder, set `ASMODEUS_DATA`.
 
-The desktop app also uses port 1420 while it runs this way. The first start takes a few minutes, because Rust builds the app.
+To stop everything, close the window, or press Ctrl+C in the terminal.
 
-To stop everything, press Ctrl+C in the terminal.
+### Without the desktop app
+
+`pnpm --filter @asmodeus/server start` listens on <http://127.0.0.1:4700>, and `pnpm --filter @asmodeus/runner start` on <http://127.0.0.1:4701>.
 
 ## Other commands
 

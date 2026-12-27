@@ -5,15 +5,17 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "start": "tauri dev",
+    "start": "pnpm --dir ../server build && tauri dev",
     "build": "tauri build --no-bundle",
     "dev:web": "vite",
     "build:web": "vite build",
-    "test": "vitest run && cargo test --locked --manifest-path src-tauri/Cargo.toml",
+    "test": "vitest run && pnpm --dir ../server build && cargo test --locked --manifest-path src-tauri/Cargo.toml",
     "lint": "tsc && cargo fmt --check --manifest-path src-tauri/Cargo.toml && cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings",
     "format": "cargo fmt --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
+    "@asmodeus/ui": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

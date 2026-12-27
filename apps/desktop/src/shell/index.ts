@@ -1,0 +1,78 @@
+// What the pages may ask the desktop app. In a plain browser there is no app,
+// and each of these says so or does nothing.
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+/** The server and the runner. The secret stays in memory, never in storage. */
+export type EngineState =
+  | { state: "starting" }
+  | { state: "ready"; url: string; secret: string }
+  | { state: "stopped"; message: string; details?: string }
+  /** The page is not open in the app. */
+  | { state: "outside" };
+
+/** Tests put the server of a test here. A release has no such place. */
+const ofTest = (): EngineState | undefined =>
+  import.meta.env.DEV
+    ? (window as { asmodeusTest?: EngineState }).asmodeusTest
+    : undefined;
+
+/** Calls `show` with the state now and after each change. */
+export function watchEngine(show: (state: EngineState) => void): () => void {
+  if (!isTauri()) {
+    show(ofTest() ?? { state: "outside" });
+    return () => {};
+  }
+  let ended = false;
+  let heard = false;
+  // Listens first and then asks, so that no change is missed.
+  const listening = listen<EngineState>("engine", ({ payload }) => {
+    heard = true;
+    if (!ended) show(payload);
+  });
+  void listening.then(async () => {
+    const now = await invoke<EngineState>("engine");
+    // What was heard in between is newer.
+    if (!ended && !heard) show(now);
+  });
+  return () => {
+    ended = true;
+    void listening.then((unlisten) => unlisten());
+  };
+}
+
+/** Starts the programs again after they stopped. */
+export async function retryEngine(): Promise<void> {
+  if (isTauri()) await invoke("retry");
+}
+
+/** Calls `open` with the page of each link, also of the one that started the app. */
+export function watchLinks(open: (page: string) => void): () => void {
+  if (!isTauri()) return () => {};
+  let ended = false;
+  // Each link is taken from the app, so that none opens again after a reload.
+  const take = async () => {
+    const page = await invoke<string | null>("opened_link");
+    if (!ended && page !== null) open(page);
+  };
+  const listening = listen("link", take);
+  void listening.then(take);
+  return () => {
+    ended = true;
+    void listening.then((unlisten) => unlisten());
+  };
+}
+
+/**
+ * Shows a desktop message; a click on it opens `path`. Says false where there
+ * is no app.
+ */
+export async function notify(message: {
+  title: string;
+  text: string;
+  path: string;
+}): Promise<boolean> {
+  if (!isTauri()) return false;
+  await invoke("notify", message);
+  return true;
+}

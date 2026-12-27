@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "start": "turbo run start",
+    "start": "pnpm --filter @asmodeus/desktop start",
     "build": "turbo run build",
     "test": "turbo run test",
     "ticket": "node apps/runner/native.mjs && node apps/runner/src/command/main.ts",
