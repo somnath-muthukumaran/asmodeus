@@ -647,7 +647,6 @@ var cards = []cardData{
 		afterYes: "Work that was built with the old text comes back for a decision.", afterNo: "The Shaper changes the text."},
 	{item: "IDEA-14", app: "PAY", kind: "plan_price", age: 15, question: "Is Merchant payouts worth this price?",
 		reason: "Three can start now. Two wait for screens that are not signed yet.", documents: []string{"split"},
-		facts:    []string{"About $25 to $35, limit $45."},
 		afterYes: "The tickets are created and the work starts.", afterNo: "The split is made again with your note."},
 	{item: "PAY-132", app: "PAY", kind: "accept", age: 28, question: "Does Refund API v2 do what you wanted?",
 		reason:   "Refunds move to version 2 of the API and version 1 is removed.",
@@ -658,8 +657,8 @@ var cards = []cardData{
 		afterYes: "Both tasks are built again.", afterNo: "Your reason is stored on the ticket."},
 	{item: "PAY-150", app: "PAY", kind: "plan_price", age: 12, question: "Is Instant store credit worth this price?",
 		reason:    "One ticket over three repositories. The agreement between them is settled and tested first.",
-		documents: []string{"plan"}, facts: []string{"About $14 to $19."},
-		afterYes: "6 tasks start now, the others follow in order.", afterNo: "The plan is made again with your note."},
+		documents: []string{"plan"},
+		afterYes:  "6 tasks start now, the others follow in order.", afterNo: "The plan is made again with your note."},
 	{item: "PAY-34", app: "PAY", kind: "accept", age: 9, question: "Does the refund email show the right amount?",
 		reason: "One line changed. The Reviewer found no problem.", afterYes: "It goes into main.",
 		afterNo: "It goes back with your note."},
@@ -672,6 +671,14 @@ var cards = []cardData{
 	{item: "PAY-140", app: "PAY", kind: "plan_price", age: 180, question: "UPI autopay",
 		reason: "Accepted by Priya and Kavya", signed: []string{"priya", "kavya"}, afterYes: "The work starts.",
 		afterNo: "The plan is made again."},
+}
+
+// sampleBackTo are stages that each item with such a card has been through.
+var sampleBackTo = map[contracts.DecisionKind][]contracts.StageKey{
+	contracts.DecisionKindWhat:      {contracts.StageKeyDiscovery, contracts.StageKeyPrd},
+	contracts.DecisionKindLook:      {contracts.StageKeyPrd, contracts.StageKeyMap, contracts.StageKeyScreens},
+	contracts.DecisionKindPlanPrice: {contracts.StageKeyPrd, contracts.StageKeyMap, contracts.StageKeySlicing},
+	contracts.DecisionKindAccept:    {contracts.StageKeyTests, contracts.StageKeyBuild},
 }
 
 func (s *sampled) cards() {
@@ -711,6 +718,12 @@ func (s *sampled) cards() {
 				{Key: "try_again", Text: "Try again"}, {Key: "simpler", Text: "Make it simpler"},
 				{Key: "skip", Text: "Skip it"}, {Key: "help", Text: "Get help"},
 			}
+		}
+		if c.kind == contracts.DecisionKindBudget {
+			card.Money = &contracts.DecisionMoney{Limit: 8, Spent: 8, Needed: 3, Proposed: 12}
+		}
+		if stages := sampleBackTo[c.kind]; stages != nil && (card.ItemKind == contracts.ObjectKindTicket) == (c.kind == contracts.DecisionKindAccept) {
+			card.BackTo = &stages
 		}
 		if c.notReady != "" {
 			card.NotReadyBecause = &c.notReady

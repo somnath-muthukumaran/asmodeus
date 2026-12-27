@@ -76,18 +76,21 @@ func (s *Service) Spent(ideas []*contracts.Idea, tickets []*contracts.Ticket) er
 		byTicket[text(l.TicketId)] = append(byTicket[text(l.TicketId)], l)
 	}
 	// Without a known amount there is nothing to show, not even 0.
-	of := func(lines []contracts.CostLine) *float64 {
+	of := func(lines []contracts.CostLine) (usd *float64, notKnown *bool) {
 		sum := costs.Sum(lines)
-		if sum.Lines == sum.NotKnown {
-			return nil
+		if sum.NotKnown > 0 {
+			notKnown = new(true)
 		}
-		return &sum.Usd
+		if sum.Lines == sum.NotKnown {
+			return nil, notKnown
+		}
+		return &sum.Usd, notKnown
 	}
 	for _, i := range ideas {
-		i.Cost = of(byIdea[i.Id])
+		i.Cost, i.PriceNotKnown = of(byIdea[i.Id])
 	}
 	for _, t := range tickets {
-		t.Spend = of(byTicket[t.Id])
+		t.Spend, t.PriceNotKnown = of(byTicket[t.Id])
 	}
 	return nil
 }

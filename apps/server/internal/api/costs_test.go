@@ -86,8 +86,8 @@ func TestWhatADeliveryUsedIsKept(t *testing.T) {
 	if sum.Sum.Usd != 4.15 || sum.Sum.NotKnown != 1 || sum.Sum.CountsAs <= sum.Sum.Usd || len(sum.Groups) != 1 {
 		t.Fatalf("%+v", sum)
 	}
-	if got := want[contracts.Idea](t, e.send("GET", "/ideas/"+idea.Id, nil), 200); got.Cost == nil || *got.Cost != 4.15 {
-		t.Fatal(got.Cost)
+	if got := want[contracts.Idea](t, e.send("GET", "/ideas/"+idea.Id, nil), 200); got.Cost == nil || *got.Cost != 4.15 || got.PriceNotKnown == nil {
+		t.Fatal(got.Cost, got.PriceNotKnown)
 	}
 }
 
@@ -111,8 +111,8 @@ func TestAResultCorrectsWhatBrokeOff(t *testing.T) {
 	if lines := e.lines(); len(lines) != 1 || lines[0].Stopped || *lines[0].Usd != 0.9 {
 		t.Fatalf("%+v", lines)
 	}
-	if got := want[contracts.Ticket](t, e.send("GET", "/tickets/"+ticket.Id, nil), 200); *got.Spend != 0.9 {
-		t.Fatal(*got.Spend)
+	if got := want[contracts.Ticket](t, e.send("GET", "/tickets/"+ticket.Id, nil), 200); *got.Spend != 0.9 || got.PriceNotKnown != nil {
+		t.Fatal(*got.Spend, got.PriceNotKnown)
 	}
 }
 

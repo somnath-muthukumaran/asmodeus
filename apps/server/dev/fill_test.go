@@ -223,6 +223,28 @@ func TestCounts(t *testing.T) {
 	}
 }
 
+// The sample offers only what the engine would do.
+func TestCardsGoBackToStagesThatWere(t *testing.T) {
+	database, _ := filled(t, false)
+	runs, offered := testkit.List[contracts.StageRun](t, database), 0
+	for _, card := range testkit.List[contracts.Decision](t, database) {
+		if card.BackTo == nil {
+			continue
+		}
+		offered++
+		for _, stage := range *card.BackTo {
+			if !slices.ContainsFunc(runs, func(r contracts.StageRun) bool {
+				return r.ItemId == card.ItemId && r.Stage == stage && r.State != contracts.StageRunStateSkipped
+			}) {
+				t.Errorf("%s: never was at %s", card.Question, stage)
+			}
+		}
+	}
+	if offered == 0 {
+		t.Error("no card can go back")
+	}
+}
+
 // The engine goes on from the sample without an error: each gate is answered
 // with yes, one after another.
 func TestTheEngineGoesOn(t *testing.T) {
