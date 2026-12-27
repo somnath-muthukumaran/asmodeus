@@ -266,25 +266,32 @@ func lower(value int, limits *contracts.Limits, of func(contracts.Limits) *int) 
 	return min(value, *of(*limits))
 }
 
-// agentsOf counts the jobs that this person works on. Who took a job last is in
-// its events.
+// agentsOf counts the jobs that this person works on.
 func (s *step) agentsOf(given map[string]contracts.Job) (mine int, err error) {
 	for id := range given {
-		history, err := s.History(contracts.ObjectKindJob, id)
+		taker, err := takerOf(s, id)
 		if err != nil {
 			return 0, err
 		}
-		for _, event := range slices.Backward(history) {
-			if event.Command != contracts.EventCommandTakeJob || event.Actor.Kind != contracts.ActorKindPerson {
-				continue
-			}
-			if event.Actor.Id != nil && *event.Actor.Id == s.person.Id {
-				mine++
-			}
-			break
+		if taker == s.person.Id {
+			mine++
 		}
 	}
 	return mine, nil
+}
+
+// takerOf is the person whose computer took a job last, or nobody.
+func takerOf(r store.Reader, jobID string) (string, error) {
+	history, err := r.History(contracts.ObjectKindJob, jobID)
+	if err != nil {
+		return "", err
+	}
+	for _, event := range slices.Backward(history) {
+		if event.Command == contracts.EventCommandTakeJob && event.Actor.Kind == contracts.ActorKindPerson && event.Actor.Id != nil {
+			return *event.Actor.Id, nil
+		}
+	}
+	return "", nil
 }
 
 func (s *step) held(it item, job contracts.Job) (bool, error) {

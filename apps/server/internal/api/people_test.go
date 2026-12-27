@@ -362,3 +362,42 @@ func TestNamesForEverybody(t *testing.T) {
 		t.Error(apps)
 	}
 }
+
+func TestCounts(t *testing.T) {
+	e := newTeam(t)
+	counts := func(role contracts.Role) contracts.Counts {
+		t.Helper()
+		return want[contracts.Counts](t, e.as(role, "GET", "/counts", nil), 200)
+	}
+	idea := e.idea("Refunds")
+	first := testkit.Card(t, e.store, "what", "idea", idea.Id, []contracts.Role{"product"})
+	testkit.Card(t, e.store, "what", "idea", idea.Id, []contracts.Role{"product", "lead"})
+	for role, waiting := range map[contracts.Role]int{"product": 2, "lead": 1, "qa": 0, "owner": 0} {
+		if got := counts(role).Decisions; got != waiting {
+			t.Error(role, got)
+		}
+	}
+	// Without anybody in the role, the Owners are asked.
+	product := testkit.Get[contracts.Person](t, e.store, e.people["product"].Id)
+	product.Status = contracts.PersonStatusDeactivated
+	testkit.Save(t, e.store, &product)
+	if got := counts("owner").Decisions; got != 1 {
+		t.Error("nobody else may", got)
+	}
+	want[contracts.CommandAnswer](t, e.as("owner", "POST", "/commands/decide", seen(testkit.Get[contracts.Decision](t, e.store, first.Id))), 200)
+	if got := counts("owner").Decisions; got != 0 {
+		t.Error("decided", got)
+	}
+
+	want[contracts.CommandAnswer](t, e.send("POST", "/commands/start", startCommand("idea", idea.Id)), 200)
+	if got := e.as("lead", "POST", "/jobs/take", takeCommand("mac")); got.status != 200 {
+		t.Fatal(got.status, string(got.body))
+	}
+	if counts("lead").Agents != 1 || counts("admin").Agents != 0 {
+		t.Error("agents", counts("lead"), counts("admin"))
+	}
+	e.offset.Store(int64(time.Hour))
+	if got := counts("lead").Agents; got != 0 {
+		t.Error("the computer is gone", got)
+	}
+}

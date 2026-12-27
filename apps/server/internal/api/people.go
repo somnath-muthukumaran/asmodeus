@@ -16,6 +16,11 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, contracts.Me{Person: who.Person, Alone: who.Alone, Access: who.Rules.Table()})
 }
 
+func (a *API) counts(w http.ResponseWriter, r *http.Request) {
+	counts, err := a.work.Counts(person(r))
+	answer(w, http.StatusOK, counts, err)
+}
+
 func (a *API) people(w http.ResponseWriter, _ *http.Request) {
 	all, err := store.List[contracts.Person](a.work.Store, store.Of{})
 	short := make([]contracts.PersonShort, len(all))

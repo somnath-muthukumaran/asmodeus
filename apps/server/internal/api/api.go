@@ -375,6 +375,7 @@ func (a *API) routes() {
 		reply(w, http.StatusOK, contracts.Health{Status: contracts.HealthStatusOk})
 	})
 	handle("GET /me", everybody, a.me)
+	handle("GET /counts", everybody, a.counts)
 	handle("GET /people", everybody, a.people)
 	handle("GET /apps", everybody, a.apps)
 	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],

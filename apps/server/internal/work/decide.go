@@ -16,27 +16,36 @@ func (s *step) judge(card contracts.Decision, seen contracts.Seen, note string) 
 	if err != nil {
 		return none, err
 	}
+	authors, err := authorsOf(s, card)
+	if err != nil {
+		return none, err
+	}
+	return contracts.CheckDecide(card, seen, note, s.person, people, authors)
+}
+
+// authorsOf lists who changed by hand what a card is about.
+func authorsOf(r store.Reader, card contracts.Decision) ([]string, error) {
 	var documents []contracts.Document
 	for _, v := range card.Versions {
-		document, err := store.Get[contracts.Document](s, v.DocumentId)
+		document, err := store.Get[contracts.Document](r, v.DocumentId)
 		if notFound(err) {
 			// A screen is no document.
 			continue
 		}
 		if err != nil {
-			return none, err
+			return nil, err
 		}
 		documents = append(documents, document)
 	}
 	var tickets []contracts.Ticket
 	if card.ItemKind == contracts.ObjectKindTicket {
-		ticket, err := store.Get[contracts.Ticket](s, card.ItemId)
+		ticket, err := store.Get[contracts.Ticket](r, card.ItemId)
 		if err != nil {
-			return none, err
+			return nil, err
 		}
 		tickets = append(tickets, ticket)
 	}
-	return contracts.CheckDecide(card, seen, note, s.person, people, contracts.Authors(documents, tickets))
+	return contracts.Authors(documents, tickets), nil
 }
 
 func (s *step) signCard(card *contracts.Decision, signatures []contracts.Signature) {
