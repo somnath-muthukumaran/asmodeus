@@ -110,6 +110,7 @@ export type Level = Schemas["Level"];
 export type Message = Schemas["Message"];
 export type ModelChoice = Schemas["ModelChoice"];
 export type ModelChoices = Schemas["ModelChoices"];
+export type ModelPrice = Schemas["ModelPrice"];
 export type ModelSize = Schemas["ModelSize"];
 export type NewJobMessage = Schemas["NewJobMessage"];
 export type NewTest = Schemas["NewTest"];

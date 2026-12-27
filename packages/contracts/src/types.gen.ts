@@ -1118,6 +1118,8 @@ export interface components {
       email: string;
       roles: components["schemas"]["Role"][];
       models?: components["schemas"]["ModelChoices"];
+      /** @description The ready coding tools of their computer, as of their last job. Estimates use the prices of the models that would be chosen */
+      tools?: components["schemas"]["ToolHere"][];
       /** @enum {string} */
       status: "active" | "invited" | "deactivated";
       appIds: string[];
@@ -1739,6 +1741,8 @@ export interface components {
        */
       left?: number;
       reached?: components["schemas"]["LimitKind"];
+      /** @description Models that will be used and have no known price. The range counts them as work of the small size. Say so, and show the tokens */
+      noPrice?: string[];
     };
     /** @enum {string} */
     LimitKind: "ticket" | "idea" | "app_month" | "organisation_month";
@@ -1815,6 +1819,26 @@ export interface components {
         standard?: string;
         strong?: string;
       };
+      /** @description List prices that the tool names itself, for its models */
+      prices?: components["schemas"]["ModelPrice"][];
+    };
+    /** @description List price of a model, in dollars for one million tokens. A model that the tool names no price for is left out, also when it says 0 */
+    ModelPrice: {
+      model: string;
+      /** Format: double */
+      input: number;
+      /** Format: double */
+      output: number;
+      /**
+       * Format: double
+       * @description Left out, it costs as much as the input
+       */
+      cacheRead?: number;
+      /**
+       * Format: double
+       * @description Left out, it costs as much as the input
+       */
+      cacheWrite?: number;
     };
     ToolsHere: {
       /** @description In the order of the person */

@@ -2688,7 +2688,10 @@ type CostEstimate struct {
 	From CostEstimateFrom `json:"from"`
 
 	// Left The smallest rest of all limits. Left out without a limit
-	Left    *float64   `json:"left,omitempty"`
+	Left *float64 `json:"left,omitempty"`
+
+	// NoPrice Models that will be used and have no known price. The range counts them as work of the small size. Say so, and show the tokens
+	NoPrice *[]string  `json:"noPrice,omitempty"`
 	Range   PriceRange `json:"range"`
 	Reached *LimitKind `json:"reached,omitempty"`
 
@@ -3562,6 +3565,18 @@ type ModelChoices struct {
 	Strong   *ModelChoice `json:"strong,omitempty"`
 }
 
+// ModelPrice List price of a model, in dollars for one million tokens. A model that the tool names no price for is left out, also when it says 0
+type ModelPrice struct {
+	// CacheRead Left out, it costs as much as the input
+	CacheRead *float64 `json:"cacheRead,omitempty"`
+
+	// CacheWrite Left out, it costs as much as the input
+	CacheWrite *float64 `json:"cacheWrite,omitempty"`
+	Input      float64  `json:"input"`
+	Model      string   `json:"model"`
+	Output     float64  `json:"output"`
+}
+
 // ModelSize defines model for ModelSize.
 type ModelSize string
 
@@ -3762,7 +3777,10 @@ type Person struct {
 	// StandInUntil Example: 2026-03-09
 	StandInUntil *string      `json:"standInUntil,omitempty"`
 	Status       PersonStatus `json:"status"`
-	UpdatedAt    time.Time    `json:"updatedAt"`
+
+	// Tools The ready coding tools of their computer, as of their last job. Estimates use the prices of the models that would be chosen
+	Tools     *[]ToolHere `json:"tools,omitempty"`
+	UpdatedAt time.Time   `json:"updatedAt"`
 }
 
 // PersonStatus defines model for Person.Status.
@@ -4605,6 +4623,9 @@ type ToolHere struct {
 		Standard *string `json:"standard,omitempty"`
 		Strong   *string `json:"strong,omitempty"`
 	} `json:"models,omitempty"`
+
+	// Prices List prices that the tool names itself, for its models
+	Prices *[]ModelPrice `json:"prices,omitempty"`
 
 	// Ready Installed, signed in, and its closed space passed
 	Ready bool   `json:"ready"`

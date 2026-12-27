@@ -1513,6 +1513,12 @@ components:
                 items: { "$ref": "#/components/schemas/Role" },
               }
             models: { "$ref": "#/components/schemas/ModelChoices" }
+            tools:
+              type: array
+              items: { "$ref": "#/components/schemas/ToolHere" }
+              description: >-
+                The ready coding tools of their computer, as of their last job.
+                Estimates use the prices of the models that would be chosen
             status: { type: string, enum: [active, invited, deactivated] }
             appIds: { type: array, items: { type: string } }
             standInUntil:
@@ -2532,6 +2538,12 @@ components:
           format: double
           description: The smallest rest of all limits. Left out without a limit
         reached: { "$ref": "#/components/schemas/LimitKind" }
+        noPrice:
+          type: array
+          items: { type: string }
+          description: >-
+            Models that will be used and have no known price. The range counts
+            them as work of the small size. Say so, and show the tokens
       required: [range, from, spent, reserved]
     LimitKind:
       type: string
@@ -2635,7 +2647,33 @@ components:
             standard: { type: string }
             strong: { type: string }
           additionalProperties: false
+        prices:
+          type: array
+          maxItems: 5000
+          items: { "$ref": "#/components/schemas/ModelPrice" }
+          description: List prices that the tool names itself, for its models
       required: [tool, ready, usedUp]
+      additionalProperties: false
+    ModelPrice:
+      type: object
+      description: >-
+        List price of a model, in dollars for one million tokens. A model that
+        the tool names no price for is left out, also when it says 0
+      properties:
+        model: { type: string }
+        input: { type: number, format: double, minimum: 0 }
+        output: { type: number, format: double, minimum: 0 }
+        cacheRead:
+          type: number
+          format: double
+          minimum: 0
+          description: Left out, it costs as much as the input
+        cacheWrite:
+          type: number
+          format: double
+          minimum: 0
+          description: Left out, it costs as much as the input
+      required: [model, input, output]
       additionalProperties: false
     ToolsHere:
       type: object
