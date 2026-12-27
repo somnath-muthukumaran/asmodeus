@@ -3680,6 +3680,11 @@ components:
     IdeaNew:
       type: object
       properties:
+        commandId:
+          allOf: [{ "$ref": "#/components/schemas/CommandId" }]
+          description: >-
+            Sent again with the same commandId, no second idea is made and the
+            first one is the answer
         appId: { type: string }
         title: { type: string }
         problem: { type: string }
@@ -3695,6 +3700,11 @@ components:
     TicketNew:
       type: object
       properties:
+        commandId:
+          allOf: [{ "$ref": "#/components/schemas/CommandId" }]
+          description: >-
+            Sent again with the same commandId, no second ticket is made and the
+            first one is the answer
         appId: { type: string }
         ideaId: { type: string }
         title: { type: string }
@@ -3713,6 +3723,11 @@ components:
     ReleaseNew:
       type: object
       properties:
+        commandId:
+          allOf: [{ "$ref": "#/components/schemas/CommandId" }]
+          description: >-
+            Sent again with the same commandId, no second release is made and the
+            first one is the answer
         appId: { type: string }
         name: { type: string }
         date:

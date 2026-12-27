@@ -2478,6 +2478,8 @@ export interface components {
       outOfDate?: boolean;
     };
     IdeaNew: {
+      /** @description Sent again with the same commandId, no second idea is made and the first one is the answer */
+      commandId?: components["schemas"]["CommandId"];
       appId: string;
       title: string;
       problem?: string;
@@ -2490,6 +2492,8 @@ export interface components {
       screensChange?: boolean;
     };
     TicketNew: {
+      /** @description Sent again with the same commandId, no second ticket is made and the first one is the answer */
+      commandId?: components["schemas"]["CommandId"];
       appId: string;
       ideaId?: string;
       title: string;
@@ -2501,6 +2505,8 @@ export interface components {
       repositoryIds?: string[];
     };
     ReleaseNew: {
+      /** @description Sent again with the same commandId, no second release is made and the first one is the answer */
+      commandId?: components["schemas"]["CommandId"];
       appId: string;
       name: string;
       /** @example 2026-03-09 */

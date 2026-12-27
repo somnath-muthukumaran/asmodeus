@@ -3465,9 +3465,12 @@ type IdeaChange struct {
 
 // IdeaNew defines model for IdeaNew.
 type IdeaNew struct {
-	AppId   string   `json:"appId"`
-	Goal    *string  `json:"goal,omitempty"`
-	Horizon *Horizon `json:"horizon,omitempty"`
+	AppId string `json:"appId"`
+
+	// CommandId Sent again with the same commandId, no second idea is made and the first one is the answer
+	CommandId *CommandId `json:"commandId,omitempty"`
+	Goal      *string    `json:"goal,omitempty"`
+	Horizon   *Horizon   `json:"horizon,omitempty"`
 
 	// Note Needed for a clear change
 	Note *NoteText `json:"note,omitempty"`
@@ -4087,6 +4090,9 @@ type ReleaseChange struct {
 // ReleaseNew defines model for ReleaseNew.
 type ReleaseNew struct {
 	AppId string `json:"appId"`
+
+	// CommandId Sent again with the same commandId, no second release is made and the first one is the answer
+	CommandId *CommandId `json:"commandId,omitempty"`
 
 	// Date Example: 2026-03-09
 	Date *string `json:"date,omitempty"`
@@ -4745,9 +4751,12 @@ type TicketKind string
 
 // TicketNew defines model for TicketNew.
 type TicketNew struct {
-	AppId  string     `json:"appId"`
-	IdeaId *string    `json:"ideaId,omitempty"`
-	Kind   TicketKind `json:"kind"`
+	AppId string `json:"appId"`
+
+	// CommandId Sent again with the same commandId, no second ticket is made and the first one is the answer
+	CommandId *CommandId `json:"commandId,omitempty"`
+	IdeaId    *string    `json:"ideaId,omitempty"`
+	Kind      TicketKind `json:"kind"`
 
 	// Note Needed for a quick fix and an exact change
 	Note *NoteText `json:"note,omitempty"`
