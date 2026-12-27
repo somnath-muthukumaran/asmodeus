@@ -172,6 +172,91 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/chats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the own chats, the newest first */
+    get: operations["listChats"];
+    put?: never;
+    /** Begins a chat with its first message */
+    post: operations["createChat"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/chats/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Reads a chat */
+    get: operations["getChat"];
+    put?: never;
+    post?: never;
+    /**
+     * Deletes a private chat with its messages and files
+     * @description A chat that belongs to an app can only be taken off the list
+     */
+    delete: operations["deleteChat"];
+    options?: never;
+    head?: never;
+    /** Gives a chat another name, or takes it off the list */
+    patch: operations["changeChat"];
+    trace?: never;
+  };
+  "/chats/{id}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Lists the messages of a chat, the oldest first */
+    get: operations["listMessages"];
+    put?: never;
+    /**
+     * Writes a message
+     * @description A key or password in the text is covered before it is saved. Files that
+     *     the person kept for this message move to the chat.
+     */
+    post: operations["createMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/messages/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Changes the text of the own last message */
+    patch: operations["changeMessage"];
+    trace?: never;
+  };
   "/people": {
     parameters: {
       query?: never;
@@ -322,6 +407,23 @@ export interface paths {
     put?: never;
     /** Writes a new ticket. Work begins with the command start */
     post: operations["createTicket"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/ticket-progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How far each ticket is that is being worked on */
+    get: operations["listTicketProgress"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -933,6 +1035,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/jobs/{id}/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * The content of an attached file, for the run that reads it
+     * @description Only for files that the person allowed. The runner gives it to a run that
+     *     writes nothing and has no open network, and to no other.
+     */
+    get: operations["getJobFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/jobs/{id}/briefings": {
     parameters: {
       query?: never;
@@ -1450,13 +1575,82 @@ export interface components {
       personId: string;
       appId?: string;
       title: string;
+      /** @description Nobody else reads it. Always so without an app */
       private: boolean;
+      /** @description The start of the last message */
+      last: string;
+      /** Format: date-time */
+      lastAt: string;
+      /** @description Taken off the list */
+      hidden?: boolean;
+      removed?: boolean;
     };
     Message: components["schemas"]["Stored"] & {
       chatId: string;
       /** @description Left out when an agent wrote the message */
       personId?: string;
       text: string;
+      way?: components["schemas"]["MessageWay"];
+      /** @description Names of what was attached to it */
+      files?: string[];
+      /** Format: date-time */
+      editedAt?: string;
+    };
+    /** @description How the agent works on a message. What is left out is set by the app */
+    MessageWay: {
+      mode?: components["schemas"]["AgentMode"];
+      tool?: string;
+      /** @description As the tool names it. Always together with the tool */
+      model?: string;
+      effort?: components["schemas"]["Effort"];
+    };
+    MessageText: string;
+    NewMessage: {
+      commandId: components["schemas"]["CommandId"];
+      /** @description Left out when the message is only files */
+      text?: components["schemas"]["MessageText"];
+      way?: components["schemas"]["MessageWay"];
+      /** @description Files and links that the person kept for this message */
+      attachmentIds?: string[];
+    };
+    NewChat: {
+      /** @description Sent again with the same commandId, no second chat is made */
+      commandId: components["schemas"]["CommandId"];
+      /** @description Left out for a private chat */
+      appId?: string;
+      /** @description Left out when the message is only files */
+      text?: components["schemas"]["MessageText"];
+      way?: components["schemas"]["MessageWay"];
+      attachmentIds?: string[];
+    };
+    ChatChange: {
+      revision: number;
+      title?: string;
+      hidden?: boolean;
+    };
+    MessageChange: {
+      revision: number;
+      text: components["schemas"]["MessageText"];
+    };
+    TicketProgress: {
+      ticketId: string;
+      parts: components["schemas"]["PartOfTicket"][];
+      /** @description Left out before the ticket has checks */
+      checks?: components["schemas"]["CheckCount"];
+      /** @description How many agents work on it now */
+      working: number;
+    };
+    CheckCount: {
+      passed: number;
+      failed: number;
+      total: number;
+    };
+    PartOfTicket: {
+      part: components["schemas"]["PartName"];
+      /** @description Of the tasks of this part, the one that matters most */
+      state: components["schemas"]["TaskState"];
+      done: number;
+      tasks: number;
     };
     Idea: components["schemas"]["Stored"] & {
       number: components["schemas"]["IdeaNumber"];
@@ -2036,6 +2230,10 @@ export interface components {
         small?: string;
         standard?: string;
         strong?: string;
+      };
+      /** @description The efforts that each of its models knows. A model without any is left out */
+      efforts?: {
+        [key: string]: components["schemas"]["Effort"][];
       };
       /** @description List prices that the tool names itself, for its models */
       prices?: components["schemas"]["ModelPrice"][];
@@ -2776,10 +2974,10 @@ export interface components {
       };
     };
     /**
-     * @description person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+     * @description chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
      * @enum {string}
      */
-    AttachedTo: "idea" | "ticket" | "release" | "person";
+    AttachedTo: "idea" | "ticket" | "release" | "chat" | "person";
     Attachment: {
       id: string;
       itemKind: components["schemas"]["AttachedTo"];
@@ -3567,6 +3765,221 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  listChats: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The chats that were not taken off the list */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Chat"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  createChat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewChat"];
+      };
+    };
+    responses: {
+      /** @description The chat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Chat"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getChat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The chat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Chat"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  deleteChat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeChat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatChange"];
+      };
+    };
+    responses: {
+      /** @description The saved chat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Chat"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+    };
+  };
+  listMessages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The messages */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  createMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewMessage"];
+      };
+    };
+    responses: {
+      /** @description The message */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  changeMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageChange"];
+      };
+    };
+    responses: {
+      /** @description The saved message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+    };
+  };
   listPeople: {
     parameters: {
       query?: never;
@@ -3843,6 +4256,28 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  listTicketProgress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One for each ticket that has tasks, checks or an agent at work */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TicketProgress"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
     };
   };
   getTicket: {
@@ -4749,6 +5184,35 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["JobMaterial"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getJobFile: {
+    parameters: {
+      query: {
+        attachmentId: string;
+      };
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
         };
       };
       400: components["responses"]["Invalid"];

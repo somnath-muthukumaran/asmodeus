@@ -226,6 +226,139 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/chats":
+    get:
+      operationId: listChats
+      summary: Lists the own chats, the newest first
+      responses:
+        "200":
+          description: The chats that were not taken off the list
+          content:
+            application/json:
+              schema:
+                { type: array, items: { "$ref": "#/components/schemas/Chat" } }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+    post:
+      operationId: createChat
+      summary: Begins a chat with its first message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewChat" }
+      responses:
+        "201":
+          description: The chat
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Chat" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/chats/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getChat
+      summary: Reads a chat
+      responses:
+        "200":
+          description: The chat
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Chat" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    patch:
+      operationId: changeChat
+      summary: Gives a chat another name, or takes it off the list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ChatChange" }
+      responses:
+        "200":
+          description: The saved chat
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Chat" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteChat
+      summary: Deletes a private chat with its messages and files
+      description: A chat that belongs to an app can only be taken off the list
+      responses:
+        "204": { description: Deleted }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/chats/{id}/messages":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: listMessages
+      summary: Lists the messages of a chat, the oldest first
+      responses:
+        "200":
+          description: The messages
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Message" },
+                }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: createMessage
+      summary: Writes a message
+      description: |
+        A key or password in the text is covered before it is saved. Files that
+        the person kept for this message move to the chat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewMessage" }
+      responses:
+        "201":
+          description: The message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/messages/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    patch:
+      operationId: changeMessage
+      summary: Changes the text of the own last message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MessageChange" }
+      responses:
+        "200":
+          description: The saved message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Conflict" }
   "/people":
     get:
       operationId: listPeople
@@ -428,6 +561,22 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/ticket-progress":
+    get:
+      operationId: listTicketProgress
+      summary: How far each ticket is that is being worked on
+      responses:
+        "200":
+          description: One for each ticket that has tasks, checks or an agent at work
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/TicketProgress" },
+                }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
   "/tickets/{id}":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -1231,6 +1380,31 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/file":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getJobFile
+      summary: The content of an attached file, for the run that reads it
+      description: |
+        Only for files that the person allowed. The runner gives it to a run that
+        writes nothing and has no open network, and to no other.
+      security: [{ bearer: [], jobToken: [] }]
+      parameters:
+        - name: attachmentId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/jobs/{id}/briefings":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -1945,8 +2119,18 @@ components:
             personId: { type: string }
             appId: { type: string }
             title: { type: string }
-            private: { type: boolean }
-          required: [personId, title, private]
+            private:
+              type: boolean
+              description: Nobody else reads it. Always so without an app
+            last:
+              type: string
+              description: The start of the last message
+            lastAt: { type: string, format: date-time }
+            hidden:
+              type: boolean
+              description: Taken off the list
+            removed: { type: boolean }
+          required: [personId, title, private, last, lastAt]
     Message:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -1959,7 +2143,103 @@ components:
                 description: Left out when an agent wrote the message,
               }
             text: { type: string }
+            way: { "$ref": "#/components/schemas/MessageWay" }
+            files:
+              type: array
+              items: { type: string }
+              description: Names of what was attached to it
+            editedAt: { type: string, format: date-time }
           required: [chatId, text]
+    MessageWay:
+      type: object
+      description: >-
+        How the agent works on a message. What is left out is set by the app
+      properties:
+        mode: { "$ref": "#/components/schemas/AgentMode" }
+        tool: { type: string }
+        model:
+          type: string
+          description: As the tool names it. Always together with the tool
+        effort: { "$ref": "#/components/schemas/Effort" }
+      additionalProperties: false
+    MessageText: { type: string, maxLength: 20000 }
+    NewMessage:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        text:
+          allOf: [{ "$ref": "#/components/schemas/MessageText" }]
+          description: Left out when the message is only files
+        way: { "$ref": "#/components/schemas/MessageWay" }
+        attachmentIds:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: Files and links that the person kept for this message
+      required: [commandId]
+      additionalProperties: false
+    NewChat:
+      type: object
+      properties:
+        commandId:
+          allOf: [{ "$ref": "#/components/schemas/CommandId" }]
+          description: Sent again with the same commandId, no second chat is made
+        appId:
+          type: string
+          description: Left out for a private chat
+        text:
+          allOf: [{ "$ref": "#/components/schemas/MessageText" }]
+          description: Left out when the message is only files
+        way: { "$ref": "#/components/schemas/MessageWay" }
+        attachmentIds: { type: array, maxItems: 50, items: { type: string } }
+      required: [commandId]
+      additionalProperties: false
+    ChatChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        hidden: { type: boolean }
+      required: [revision]
+      additionalProperties: false
+    MessageChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        text: { "$ref": "#/components/schemas/MessageText" }
+      required: [revision, text]
+      additionalProperties: false
+    TicketProgress:
+      type: object
+      properties:
+        ticketId: { type: string }
+        parts:
+          type: array
+          items: { "$ref": "#/components/schemas/PartOfTicket" }
+        checks:
+          allOf: [{ "$ref": "#/components/schemas/CheckCount" }]
+          description: Left out before the ticket has checks
+        working:
+          type: integer
+          description: How many agents work on it now
+      required: [ticketId, parts, working]
+    CheckCount:
+      type: object
+      properties:
+        passed: { type: integer }
+        failed: { type: integer }
+        total: { type: integer }
+      required: [passed, failed, total]
+    PartOfTicket:
+      type: object
+      properties:
+        part: { "$ref": "#/components/schemas/PartName" }
+        state:
+          allOf: [{ "$ref": "#/components/schemas/TaskState" }]
+          description: Of the tasks of this part, the one that matters most
+        done: { type: integer }
+        tasks: { type: integer }
+      required: [part, state, done, tasks]
     Idea:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -2895,6 +3175,14 @@ components:
             standard: { type: string }
             strong: { type: string }
           additionalProperties: false
+        efforts:
+          type: object
+          description: >-
+            The efforts that each of its models knows. A model without any is
+            left out
+          additionalProperties:
+            type: array
+            items: { "$ref": "#/components/schemas/Effort" }
         prices:
           type: array
           maxItems: 5000
@@ -4066,8 +4354,9 @@ components:
       required: [person, alone, access]
     AttachedTo:
       type: string
-      enum: [idea, ticket, release, person]
+      enum: [idea, ticket, release, chat, person]
       description: >-
+        chat: only for the person whose chat it is.
         person: kept by the person who added it, for a text that is not sent yet.
         Nobody else sees it
     Attachment:

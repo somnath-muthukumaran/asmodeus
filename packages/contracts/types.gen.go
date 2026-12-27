@@ -219,6 +219,7 @@ func (e AgreementKind) Valid() bool {
 
 // Defines values for AttachedTo.
 const (
+	AttachedToChat    AttachedTo = "chat"
 	AttachedToIdea    AttachedTo = "idea"
 	AttachedToPerson  AttachedTo = "person"
 	AttachedToRelease AttachedTo = "release"
@@ -228,6 +229,8 @@ const (
 // Valid indicates whether the value is a known member of the AttachedTo enum.
 func (e AttachedTo) Valid() bool {
 	switch e {
+	case AttachedToChat:
+		return true
 	case AttachedToIdea:
 		return true
 	case AttachedToPerson:
@@ -2519,7 +2522,7 @@ type AskCommand struct {
 	Reason string `json:"reason"`
 }
 
-// AttachedTo person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+// AttachedTo chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 type AttachedTo string
 
 // Attachment defines model for Attachment.
@@ -2539,7 +2542,7 @@ type Attachment struct {
 	Id       string `json:"id"`
 	ItemId   string `json:"itemId"`
 
-	// ItemKind person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+	// ItemKind chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 	ItemKind AttachedTo `json:"itemKind"`
 
 	// Kind item: an idea, a ticket or a release of this organisation
@@ -2572,7 +2575,7 @@ type AttachmentChange struct {
 	ForAgent *bool   `json:"forAgent,omitempty"`
 	ItemId   *string `json:"itemId,omitempty"`
 
-	// ItemKind person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+	// ItemKind chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 	ItemKind *AttachedTo `json:"itemKind,omitempty"`
 }
 
@@ -2721,14 +2724,31 @@ type ChangeDocumentCommand struct {
 type Chat struct {
 	AppId     *string   `json:"appId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
-	Id        string    `json:"id"`
-	PersonId  string    `json:"personId"`
-	Private   bool      `json:"private"`
+
+	// Hidden Taken off the list
+	Hidden *bool  `json:"hidden,omitempty"`
+	Id     string `json:"id"`
+
+	// Last The start of the last message
+	Last     string    `json:"last"`
+	LastAt   time.Time `json:"lastAt"`
+	PersonId string    `json:"personId"`
+
+	// Private Nobody else reads it. Always so without an app
+	Private bool  `json:"private"`
+	Removed *bool `json:"removed,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int       `json:"revision"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ChatChange defines model for ChatChange.
+type ChatChange struct {
+	Hidden   *bool   `json:"hidden,omitempty"`
+	Revision int     `json:"revision"`
+	Title    *string `json:"title,omitempty"`
 }
 
 // Check defines model for Check.
@@ -2751,6 +2771,13 @@ type Check struct {
 	Text      string     `json:"text"`
 	TicketId  string     `json:"ticketId"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+// CheckCount defines model for CheckCount.
+type CheckCount struct {
+	Failed int `json:"failed"`
+	Passed int `json:"passed"`
+	Total  int `json:"total"`
 }
 
 // CheckNumber Example: AC3
@@ -3803,9 +3830,13 @@ type MergeWork struct {
 
 // Message defines model for Message.
 type Message struct {
-	ChatId    string    `json:"chatId"`
-	CreatedAt time.Time `json:"createdAt"`
-	Id        string    `json:"id"`
+	ChatId    string     `json:"chatId"`
+	CreatedAt time.Time  `json:"createdAt"`
+	EditedAt  *time.Time `json:"editedAt,omitempty"`
+
+	// Files Names of what was attached to it
+	Files *[]string `json:"files,omitempty"`
+	Id    string    `json:"id"`
 
 	// PersonId Left out when an agent wrote the message
 	PersonId *string `json:"personId,omitempty"`
@@ -3814,6 +3845,30 @@ type Message struct {
 	Revision  int       `json:"revision"`
 	Text      string    `json:"text"`
 	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Way How the agent works on a message. What is left out is set by the app
+	Way *MessageWay `json:"way,omitempty"`
+}
+
+// MessageChange defines model for MessageChange.
+type MessageChange struct {
+	Revision int         `json:"revision"`
+	Text     MessageText `json:"text"`
+}
+
+// MessageText defines model for MessageText.
+type MessageText = string
+
+// MessageWay How the agent works on a message. What is left out is set by the app
+type MessageWay struct {
+	Effort *Effort `json:"effort,omitempty"`
+
+	// Mode Auto never skips a decision that needs a person
+	Mode *AgentMode `json:"mode,omitempty"`
+
+	// Model As the tool names it. Always together with the tool
+	Model *string `json:"model,omitempty"`
+	Tool  *string `json:"tool,omitempty"`
 }
 
 // ModelChoice defines model for ModelChoice.
@@ -3850,6 +3905,22 @@ type NewBriefing struct {
 	Entries  []BriefingEntry `json:"entries"`
 }
 
+// NewChat defines model for NewChat.
+type NewChat struct {
+	// AppId Left out for a private chat
+	AppId         *string   `json:"appId,omitempty"`
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
+	// CommandId Sent again with the same commandId, no second chat is made
+	CommandId CommandId `json:"commandId"`
+
+	// Text Left out when the message is only files
+	Text *MessageText `json:"text,omitempty"`
+
+	// Way How the agent works on a message. What is left out is set by the app
+	Way *MessageWay `json:"way,omitempty"`
+}
+
 // NewJobMessage defines model for NewJobMessage.
 type NewJobMessage struct {
 	Text string `json:"text"`
@@ -3860,11 +3931,28 @@ type NewLink struct {
 	ForAgent bool   `json:"forAgent"`
 	ItemId   string `json:"itemId"`
 
-	// ItemKind person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+	// ItemKind chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 	ItemKind AttachedTo `json:"itemKind"`
 
 	// Link Example: figma.com/file/… or PAY-131
 	Link string `json:"link"`
+}
+
+// NewMessage defines model for NewMessage.
+type NewMessage struct {
+	// AttachmentIds Files and links that the person kept for this message
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Text Left out when the message is only files
+	Text *MessageText `json:"text,omitempty"`
+
+	// Way How the agent works on a message. What is left out is set by the app
+	Way *MessageWay `json:"way,omitempty"`
 }
 
 // NewTest A test that failed before the change, for the reason it names
@@ -4011,6 +4099,20 @@ type PageState string
 //
 // Example: BE
 type PartName = string
+
+// PartOfTicket defines model for PartOfTicket.
+type PartOfTicket struct {
+	Done int `json:"done"`
+
+	// Part Short name of a part of a ticket
+	//
+	// Example: BE
+	Part PartName `json:"part"`
+
+	// State Of the tasks of this part, the one that matters most
+	State TaskState `json:"state"`
+	Tasks int       `json:"tasks"`
+}
 
 // PauseCommand defines model for PauseCommand.
 type PauseCommand struct {
@@ -4866,6 +4968,17 @@ type TicketNumber = string
 // exact: the same change in many places, made by code.
 type TicketPath string
 
+// TicketProgress defines model for TicketProgress.
+type TicketProgress struct {
+	// Checks Left out before the ticket has checks
+	Checks   *CheckCount    `json:"checks,omitempty"`
+	Parts    []PartOfTicket `json:"parts"`
+	TicketId string         `json:"ticketId"`
+
+	// Working How many agents work on it now
+	Working int `json:"working"`
+}
+
 // TicketRepository defines model for TicketRepository.
 type TicketRepository struct {
 	Branch       string  `json:"branch"`
@@ -4915,6 +5028,9 @@ type ToolDefaults struct {
 
 // ToolHere A coding tool on the computer of the runner
 type ToolHere struct {
+	// Efforts The efforts that each of its models knows. A model without any is left out
+	Efforts *map[string][]Effort `json:"efforts,omitempty"`
+
 	// Models Its own model for each size, as the tool names it. Without a size it does not take work of that size.
 	Models *struct {
 		Small    *string `json:"small,omitempty"`
@@ -5124,6 +5240,11 @@ type ListEventsParams struct {
 	After *After `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// GetJobFileParams defines parameters for GetJobFile.
+type GetJobFileParams struct {
+	AttachmentId string `form:"attachmentId" json:"attachmentId"`
+}
+
 // WatchEventsParams defines parameters for WatchEvents.
 type WatchEventsParams struct {
 	// After Number of the last event already seen
@@ -5158,6 +5279,15 @@ type AttachLinkJSONRequestBody = NewLink
 
 // ChangeAttachmentJSONRequestBody defines body for ChangeAttachment for application/json ContentType.
 type ChangeAttachmentJSONRequestBody = AttachmentChange
+
+// CreateChatJSONRequestBody defines body for CreateChat for application/json ContentType.
+type CreateChatJSONRequestBody = NewChat
+
+// ChangeChatJSONRequestBody defines body for ChangeChat for application/json ContentType.
+type ChangeChatJSONRequestBody = ChatChange
+
+// CreateMessageJSONRequestBody defines body for CreateMessage for application/json ContentType.
+type CreateMessageJSONRequestBody = NewMessage
 
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
@@ -5218,6 +5348,9 @@ type MessageJobJSONRequestBody = NewJobMessage
 
 // RenewJobJSONRequestBody defines body for RenewJob for application/json ContentType.
 type RenewJobJSONRequestBody = RenewJob
+
+// ChangeMessageJSONRequestBody defines body for ChangeMessage for application/json ContentType.
+type ChangeMessageJSONRequestBody = MessageChange
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew

@@ -112,6 +112,7 @@ describe("requests that need a person or a job", () => {
       "/jobs/{id}/renew": job,
       // The instructions of an agent are for its runner alone.
       "/jobs/{id}/material": job,
+      "/jobs/{id}/file": job,
       "/jobs/{id}/briefings": job,
     });
   });
