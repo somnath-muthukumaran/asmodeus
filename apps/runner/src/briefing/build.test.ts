@@ -273,6 +273,57 @@ describe("what a job is told about its proof", () => {
     expect(entries.messages?.text).toBe("- Use blue");
   });
 
+  it("names the points by their numbers, and to a ticket only its own", () => {
+    const points = [
+      { number: 1, text: "Three buttons" },
+      { number: 2, text: "It stays" },
+    ];
+    const documents = [document("note", "I want to choose.", { points })];
+    const { ticket, ...idea } = material({ documents });
+    const split = byKey(
+      buildBriefing(idea, job(), {
+        ...stageRun,
+        stage: "slicing",
+      }),
+    );
+    expect(split.points?.text).toBe(
+      "- Point 1: Three buttons\n- Point 2: It stays",
+    );
+    const one = byKey(
+      buildBriefing(
+        material({
+          documents,
+          ticket: {
+            ...ticket,
+            ideaId: "i1",
+            covers: { points: [2], screenIds: [] },
+          } as never,
+        }),
+        job(),
+        stageRun,
+      ),
+    );
+    expect(one.points?.text).toBe("- Point 2: It stays");
+  });
+
+  it("says where the code is to who starts in an empty folder", () => {
+    const { repositoryId: _, ...none } = job();
+    const entries = byKey(
+      buildBriefing(
+        material(),
+        { ...none, startCommits: [{ repositoryId: "r1", commit: "aaa111" }] },
+        { ...stageRun, stage: "review" },
+        { places: { r1: "/w/beside/web" } },
+      ),
+    );
+    expect(entries.repositories?.text).toContain(
+      "web starts at aaa111, to read only, in /w/beside/web",
+    );
+    expect(entries.repositories?.text).not.toContain("holds all its files");
+    expect(entries.repositories?.text).toContain("Git commands fail there");
+    expect(entries["hand-in"]?.text).toContain("Write no file for them.");
+  });
+
   it("gives a reviewer the change, and only what it has to judge", () => {
     const entries = byKey(
       buildBriefing(

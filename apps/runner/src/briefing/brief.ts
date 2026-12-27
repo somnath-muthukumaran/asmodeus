@@ -203,6 +203,7 @@ export function createBrief(options: MakingBriefs) {
           rules,
           outside,
           folder,
+          places: place.folders ?? {},
           patches: await changeOf(git, given, material, folder),
           writtenFiles: await writtenIn(git, material),
         });

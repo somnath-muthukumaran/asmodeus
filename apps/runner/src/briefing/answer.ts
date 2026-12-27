@@ -106,7 +106,7 @@ function fields({ stage, second, confirms, failures }: Wanted): string[] {
     screens: [content],
     slicing: [
       content,
-      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1], "screenIds": [], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}}]`,
+      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1, 2], "screenIds": [], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}}]`,
     ],
     plan: [
       content,
@@ -150,6 +150,7 @@ export function shape(asked: Wanted): string {
     "```json",
     `{\n  ${all.join(",\n  ")}\n}`,
     "```",
+    "That message is your document and your handover. Write no file for them.",
     `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "...", "file": "only when a file has to change that you may not change: its path, and the whole change in the reason"}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
   ].join("\n");
 }

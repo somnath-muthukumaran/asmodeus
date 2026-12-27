@@ -60,6 +60,8 @@ export interface Place {
   home: string;
   /** The other repositories of the app, only to read. */
   readOnly: string[];
+  /** The folder of each repository, by its id. */
+  folders?: Record<string, string>;
   protectedFiles: string[];
 }
 
@@ -157,6 +159,8 @@ export interface WorkerOptions {
   tools: Tools;
   places: Places;
   log?: (text: string) => void;
+  /** Hears each step of an agent. Keys and passwords in it are covered. */
+  heard?: (given: JobDelivery, step: Step) => void;
   times?: Partial<typeof usualTimes>;
   /** For tests: called between any two steps. */
   at?: (step: string) => void;
@@ -325,6 +329,7 @@ export async function createWorker(options: WorkerOptions) {
       if (own) await git.begin(id, job.id, commit);
       if (own) place.folder = folder;
       else place.readOnly.push(folder);
+      place.folders = { ...place.folders, [id]: folder };
       place.protectedFiles.push(...source.protectedFiles);
     }
     await mkdir(place.folder, { recursive: true, mode: 0o700 });
@@ -860,6 +865,7 @@ export async function createWorker(options: WorkerOptions) {
         },
         reach,
       );
+      run.onStep((step) => options.heard?.(given, step));
       one.run = run;
       // On the disk at once: a tool that was started has cost something.
       await keepUsage(job.id, one);

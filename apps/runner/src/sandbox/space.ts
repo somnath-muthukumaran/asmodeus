@@ -112,6 +112,8 @@ export const proxyEnvironment = (port: number): Record<string, string> => {
     HTTP_PROXY: proxy,
     https_proxy: proxy,
     http_proxy: proxy,
+    // Node, and what it downloads its tools with, looks for them only then.
+    NODE_USE_ENV_PROXY: "1",
     NO_PROXY: "127.0.0.1,localhost",
     no_proxy: "127.0.0.1,localhost",
   };

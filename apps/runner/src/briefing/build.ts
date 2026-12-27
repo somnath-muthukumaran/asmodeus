@@ -18,6 +18,8 @@ export interface More {
   rules?: { repository: string; commit: string; text: string }[];
   /** What a reader made of text from outside. */
   outside?: OutsideNote[];
+  /** The folder of each repository, by its id. */
+  places?: Record<string, string>;
   /** Where the agent can read the whole of what is cut. */
   folder?: string;
   /** The change of the ticket as files, and what is new since the last review. */
@@ -57,7 +59,7 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   map: "The screen map.",
   screens: "The screens with all their states.",
   slicing:
-    "The tickets, their order, what waits for what, size and price. Each point of the requirements is in a ticket. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
+    "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
   plan: "The tasks of this ticket with the files of each, and the agreements.",
   tests: "One test for each check. Each fails now for the expected reason.",
   build:
@@ -109,6 +111,23 @@ function parts(
     title: "Checks",
     source: "The checks of the ticket, word for word",
     text: list(material.checks.map((c) => `${c.number}: ${c.text}`)),
+  });
+  // A ticket of an idea does some of its points, and the others are not its own.
+  const own = ticket?.ideaId ? ticket.covers.points : undefined;
+  part({
+    key: "points",
+    title: own ? "The points of this ticket" : "The points, by their numbers",
+    source: "What was signed, word for word",
+    marked: true,
+    text: ticket?.path
+      ? ""
+      : list(
+          documents
+            .filter((d) => d.type === "note" || d.type === "requirements")
+            .flatMap((d) => d.points ?? [])
+            .filter((p) => !own || own.includes(p.number))
+            .map((p) => `Point ${p.number}: ${p.text}`),
+        ),
   });
   const asked = wanted(job, stageRun.stage, confirmsOf(material));
   const contests = stageRun.stage === "build" && job.failures.some(mayContest);
@@ -261,11 +280,13 @@ function parts(
             `${name(repositoryId)} starts at ${commit}, ${
               repositoryId === job.repositoryId
                 ? "you may change it"
-                : "to read only"
+                : `to read only${more.places?.[repositoryId] ? `, in ${more.places[repositoryId]}` : ""}`
             }`,
         ),
       ),
-      "The folder you start in is the right one and holds all its files. It has no Git history on purpose: the app makes the commit from what you leave there.",
+      job.repositoryId
+        ? "The folder you start in is the right one and holds all its files. It has no Git history on purpose: the app makes the commit from what you leave there."
+        : "You start in an empty folder and change no code. Read the files with their full paths, as they are named here: that works. The folders have no Git history, so Git commands fail there, and the folders above them cannot be listed. Neither is a reason to stop.",
     ]),
   });
   const { commands } = material.toolRules;
