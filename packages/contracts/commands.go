@@ -292,7 +292,7 @@ func signatures(card Decision, person Person, people []Person, authors []string)
 		if may.OwnWork {
 			sign.OwnWork = &may.OwnWork
 		}
-		if may.StandingIn && !worksAlone(people) {
+		if may.StandingIn && !WorksAlone(people) {
 			if standIn == nil {
 				standIn = &sign
 			}

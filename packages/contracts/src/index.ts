@@ -3,6 +3,7 @@ import type { components } from "./types.gen.ts";
 
 type Schemas = components["schemas"];
 
+export * from "../access/access.ts";
 export * from "./defaults.ts";
 export * from "./states.ts";
 export type { components, operations, paths } from "./types.gen.ts";
@@ -225,3 +226,9 @@ export type ToolRules = Schemas["ToolRules"];
 export type ToolHere = Schemas["ToolHere"];
 export type ToolsHere = Schemas["ToolsHere"];
 export type WrittenTests = Schemas["WrittenTests"];
+export type AccessChange = Schemas["AccessChange"];
+export type AccessRow = Schemas["AccessRow"];
+export type AccessTable = Schemas["AccessTable"];
+export type AppShort = Schemas["AppShort"];
+export type Me = Schemas["Me"];
+export type PersonShort = Schemas["PersonShort"];

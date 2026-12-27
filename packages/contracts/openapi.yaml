@@ -43,12 +43,82 @@ paths:
               application/json:
                 { schema: { "$ref": "#/components/schemas/Health" } },
             }
+  "/me":
+    get:
+      operationId: getMe
+      summary: Who asks, and what they may do
+      description: >-
+        Ask again after an event about a person or the organisation. Then a
+        change of the table works in open windows too
+      responses:
+        "200":
+          description: The person and the table
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Me" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/people":
+    get:
+      operationId: listPeople
+      summary: Lists the names and roles of all people
+      responses:
+        "200":
+          description: The people
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/PersonShort" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/apps":
+    get:
+      operationId: listApps
+      summary: Lists the names of all apps
+      responses:
+        "200":
+          description: The apps
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/AppShort" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/access/{feature}":
+    parameters:
+      - name: feature
+        in: path
+        required: true
+        schema: { "$ref": "#/components/schemas/Feature" }
+    put:
+      operationId: changeAccess
+      summary: Changes what one role may do with a feature
+      description: |
+        Needs Edit on People and permissions. Nobody except the Owner changes a
+        role that they have themselves, and nobody changes the Owner.
+        Turning a feature off also turns off what depends on it. Turning on
+        something that depends on a feature also gives View of that feature.
+        It works at once for everyone with the role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AccessChange" }
+      responses:
+        "200":
+          description: The table as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AccessTable" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/events":
     get:
       operationId: listEvents
       summary: Lists the events after a number, the oldest first
       description: >-
-        At most 1000 at a time. Ask again until the last number is the latest.
+        At most 1000 at a time. Ask again after `last` until it is the latest.
       parameters: [{ "$ref": "#/components/parameters/after" }]
       responses:
         "200":
@@ -1489,6 +1559,9 @@ components:
             logTime: { type: string, description: How long run logs are kept }
             docsPlace: { type: string, description: Where documents are kept }
             limits: { "$ref": "#/components/schemas/Limits" }
+            access:
+              allOf: [{ "$ref": "#/components/schemas/AccessTable" }]
+              description: Only what differs from the defaults
           required:
             - name
             - shortName
@@ -3678,8 +3751,14 @@ components:
       type: object
       properties:
         events: { type: array, items: { "$ref": "#/components/schemas/Event" } }
+        last:
+          type: integer
+          format: int64
+          description: >-
+            Go on from here. Events about something that the person may not see
+            are left out, also at the end
         latest: { type: integer, format: int64 }
-      required: [events, latest]
+      required: [events, last, latest]
     ErrorCode:
       type: string
       enum:
@@ -3754,6 +3833,50 @@ components:
         default: { "$ref": "#/components/schemas/GrantLevels" }
       required: [key, name, group, levels, default]
       additionalProperties: false
+    AccessRow:
+      type: object
+      description: >-
+        The level of each role for one feature. The Owner has none, because the
+        Owner may always do everything
+      additionalProperties: { "$ref": "#/components/schemas/Level" }
+    AccessTable:
+      type: object
+      description: The rows by the key of the feature
+      additionalProperties: { "$ref": "#/components/schemas/AccessRow" }
+    AccessChange:
+      type: object
+      properties:
+        role: { "$ref": "#/components/schemas/Role" }
+        level: { "$ref": "#/components/schemas/Level" }
+      required: [role, level]
+      additionalProperties: false
+    Me:
+      type: object
+      properties:
+        person: { "$ref": "#/components/schemas/Person" }
+        alone:
+          type: boolean
+          description: >-
+            Nobody else has joined. Then every question is answered with yes,
+            and all that is about a team is hidden
+        access: { "$ref": "#/components/schemas/AccessTable" }
+      required: [person, alone, access]
+    PersonShort:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
+        status: { type: string, enum: [active, invited, deactivated] }
+      required: [id, name, roles, status]
+    AppShort:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        key: { "$ref": "#/components/schemas/AppKey" }
+        archived: { type: boolean }
+      required: [id, name, key, archived]
     AccessDefaults:
       type: object
       properties:

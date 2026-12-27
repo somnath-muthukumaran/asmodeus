@@ -1435,6 +1435,27 @@ func (e PersonStatus) Valid() bool {
 	}
 }
 
+// Defines values for PersonShortStatus.
+const (
+	PersonShortStatusActive      PersonShortStatus = "active"
+	PersonShortStatusDeactivated PersonShortStatus = "deactivated"
+	PersonShortStatusInvited     PersonShortStatus = "invited"
+)
+
+// Valid indicates whether the value is a known member of the PersonShortStatus enum.
+func (e PersonShortStatus) Valid() bool {
+	switch e {
+	case PersonShortStatusActive:
+		return true
+	case PersonShortStatusDeactivated:
+		return true
+	case PersonShortStatusInvited:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseState.
 const (
 	ReleaseStateCancelled      ReleaseState = "cancelled"
@@ -2182,6 +2203,12 @@ func (e WalkScope) Valid() bool {
 	}
 }
 
+// AccessChange defines model for AccessChange.
+type AccessChange struct {
+	Level Level `json:"level"`
+	Role  Role  `json:"role"`
+}
+
 // AccessDefaults defines model for AccessDefaults.
 type AccessDefaults struct {
 	Features []AccessFeature `json:"features"`
@@ -2198,6 +2225,12 @@ type AccessFeature struct {
 	Name      string      `json:"name"`
 	Needs     *Feature    `json:"needs,omitempty"`
 }
+
+// AccessRow The level of each role for one feature. The Owner has none, because the Owner may always do everything
+type AccessRow map[string]Level
+
+// AccessTable The rows by the key of the feature
+type AccessTable map[string]AccessRow
 
 // AccessWish Something an agent may not do without a yes
 type AccessWish struct {
@@ -2384,6 +2417,18 @@ type App struct {
 //
 // Example: PAY
 type AppKey = string
+
+// AppShort defines model for AppShort.
+type AppShort struct {
+	Archived bool   `json:"archived"`
+	Id       string `json:"id"`
+
+	// Key IDEA is reserved, so that ticket and idea numbers never match
+	//
+	// Example: PAY
+	Key  AppKey `json:"key"`
+	Name string `json:"name"`
+}
 
 // AskCommand defines model for AskCommand.
 type AskCommand struct {
@@ -3007,7 +3052,10 @@ type EventCommand string
 // EventList defines model for EventList.
 type EventList struct {
 	Events []Event `json:"events"`
-	Latest int64   `json:"latest"`
+
+	// Last Go on from here. Events about something that the person may not see are left out, also at the end
+	Last   int64 `json:"last"`
+	Latest int64 `json:"latest"`
 }
 
 // Fact defines model for Fact.
@@ -3530,6 +3578,16 @@ type Limits struct {
 	TicketUSD    *float64 `json:"ticketUSD,omitempty"`
 }
 
+// Me defines model for Me.
+type Me struct {
+	// Access The rows by the key of the feature
+	Access AccessTable `json:"access"`
+
+	// Alone Nobody else has joined. Then every question is answered with yes, and all that is about a team is hidden
+	Alone  bool   `json:"alone"`
+	Person Person `json:"person"`
+}
+
 // MergeWork Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
 type MergeWork struct {
 	// Commit The commit of the ticket that was accepted. For a take back, the commit that brought it into main
@@ -3668,8 +3726,10 @@ type ObjectKind string
 
 // Organisation defines model for Organisation.
 type Organisation struct {
-	CreatedAt time.Time `json:"createdAt"`
-	Currency  string    `json:"currency"`
+	// Access Only what differs from the defaults
+	Access    *AccessTable `json:"access,omitempty"`
+	CreatedAt time.Time    `json:"createdAt"`
+	Currency  string       `json:"currency"`
 
 	// DocsPlace Where documents are kept
 	DocsPlace string `json:"docsPlace"`
@@ -3785,6 +3845,17 @@ type Person struct {
 
 // PersonStatus defines model for Person.Status.
 type PersonStatus string
+
+// PersonShort defines model for PersonShort.
+type PersonShort struct {
+	Id     string            `json:"id"`
+	Name   string            `json:"name"`
+	Roles  []Role            `json:"roles"`
+	Status PersonShortStatus `json:"status"`
+}
+
+// PersonShortStatus defines model for PersonShort.Status.
+type PersonShortStatus string
 
 // PlanWindow defines model for PlanWindow.
 type PlanWindow struct {
@@ -4788,6 +4859,9 @@ type ListStageRunsParams struct {
 type ListTasksParams struct {
 	TicketId TicketId `form:"ticketId" json:"ticketId"`
 }
+
+// ChangeAccessJSONRequestBody defines body for ChangeAccess for application/json ContentType.
+type ChangeAccessJSONRequestBody = AccessChange
 
 // ChangeDecisionRuleJSONRequestBody defines body for ChangeDecisionRule for application/json ContentType.
 type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange

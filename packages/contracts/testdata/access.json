@@ -1,0 +1,1066 @@
+[
+  {
+    "feature": "ideas",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "ideas",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "ideas",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "ideas",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "ideas",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "ideas",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "ideas",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "early",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "start",
+    "role": "owner",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "start",
+    "role": "admin",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "start",
+    "role": "lead",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "start",
+    "role": "product",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "start",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "start",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "start",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tickets",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "cancel",
+    "role": "owner",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "cancel",
+    "role": "admin",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "cancel",
+    "role": "lead",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "cancel",
+    "role": "product",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "cancel",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "cancel",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "cancel",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "releases",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "knowledge",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "designs",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "running",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "pause",
+    "role": "owner",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "pause",
+    "role": "admin",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "pause",
+    "role": "lead",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "pause",
+    "role": "product",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "pause",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "pause",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "pause",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "code",
+    "role": "owner",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "code",
+    "role": "admin",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "code",
+    "role": "lead",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "code",
+    "role": "product",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "code",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "code",
+    "role": "developer",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "code",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "models",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "skills",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "instr",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "product",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "design",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "developer",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "tools",
+    "role": "qa",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "lead",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "product",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "costs",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "lead",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "product",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "settings",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "owner",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "admin",
+    "view": true,
+    "changeOwn": true,
+    "changeOthers": true,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "lead",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "product",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "people",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "apps",
+    "role": "owner",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "apps",
+    "role": "admin",
+    "view": true,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": true
+  },
+  {
+    "feature": "apps",
+    "role": "lead",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "apps",
+    "role": "product",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "apps",
+    "role": "design",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "apps",
+    "role": "developer",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  },
+  {
+    "feature": "apps",
+    "role": "qa",
+    "view": false,
+    "changeOwn": false,
+    "changeOthers": false,
+    "do": false
+  }
+]

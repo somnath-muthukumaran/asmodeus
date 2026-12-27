@@ -18,6 +18,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Who asks, and what they may do
+     * @description Ask again after an event about a person or the organisation. Then a change of the table works in open windows too
+     */
+    get: operations["getMe"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the names and roles of all people */
+    get: operations["listPeople"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the names of all apps */
+    get: operations["listApps"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/access/{feature}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feature: components["schemas"]["Feature"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Changes what one role may do with a feature
+     * @description Needs Edit on People and permissions. Nobody except the Owner changes a
+     *     role that they have themselves, and nobody changes the Owner.
+     *     Turning a feature off also turns off what depends on it. Turning on
+     *     something that depends on a feature also gives View of that feature.
+     *     It works at once for everyone with the role.
+     */
+    put: operations["changeAccess"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/events": {
     parameters: {
       query?: never;
@@ -27,7 +107,7 @@ export interface paths {
     };
     /**
      * Lists the events after a number, the oldest first
-     * @description At most 1000 at a time. Ask again until the last number is the latest.
+     * @description At most 1000 at a time. Ask again after `last` until it is the latest.
      */
     get: operations["listEvents"];
     put?: never;
@@ -1112,6 +1192,8 @@ export interface components {
       /** @description Where documents are kept */
       docsPlace: string;
       limits?: components["schemas"]["Limits"];
+      /** @description Only what differs from the defaults */
+      access?: components["schemas"]["AccessTable"];
     };
     Person: components["schemas"]["Stored"] & {
       name: string;
@@ -2460,6 +2542,11 @@ export interface components {
     };
     EventList: {
       events: components["schemas"]["Event"][];
+      /**
+       * Format: int64
+       * @description Go on from here. Events about something that the person may not see are left out, also at the end
+       */
+      last: number;
       /** Format: int64 */
       latest: number;
     };
@@ -2518,6 +2605,37 @@ export interface components {
       editMeans?: string;
       needs?: components["schemas"]["Feature"];
       default: components["schemas"]["GrantLevels"];
+    };
+    /** @description The level of each role for one feature. The Owner has none, because the Owner may always do everything */
+    AccessRow: {
+      [key: string]: components["schemas"]["Level"];
+    };
+    /** @description The rows by the key of the feature */
+    AccessTable: {
+      [key: string]: components["schemas"]["AccessRow"];
+    };
+    AccessChange: {
+      role: components["schemas"]["Role"];
+      level: components["schemas"]["Level"];
+    };
+    Me: {
+      person: components["schemas"]["Person"];
+      /** @description Nobody else has joined. Then every question is answered with yes, and all that is about a team is hidden */
+      alone: boolean;
+      access: components["schemas"]["AccessTable"];
+    };
+    PersonShort: {
+      id: string;
+      name: string;
+      roles: components["schemas"]["Role"][];
+      /** @enum {string} */
+      status: "active" | "invited" | "deactivated";
+    };
+    AppShort: {
+      id: string;
+      name: string;
+      key: components["schemas"]["AppKey"];
+      archived: boolean;
     };
     AccessDefaults: {
       roles: components["schemas"]["Role"][];
@@ -2901,6 +3019,99 @@ export interface operations {
           "application/json": components["schemas"]["Health"];
         };
       };
+    };
+  };
+  getMe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The person and the table */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Me"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  listPeople: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The people */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PersonShort"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  listApps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The apps */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppShort"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  changeAccess: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        feature: components["schemas"]["Feature"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AccessChange"];
+      };
+    };
+    responses: {
+      /** @description The table as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AccessTable"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   listEvents: {

@@ -121,7 +121,7 @@ func MayDecide(roles []Role, person Person, people []Person, authors []string) (
 	if person.Status != PersonStatusActive {
 		return May{}, refuse(ErrorCodeNotAllowed, "Only an active person can decide.")
 	}
-	alone := worksAlone(people)
+	alone := WorksAlone(people)
 	own := !alone && slices.Contains(authors, person.Id)
 	owner := slices.Contains(person.Roles, RoleOwner)
 	if own && (!owner || somebodyElseMay(roles, person, people, authors)) {
@@ -149,8 +149,8 @@ func MayDecide(roles []Role, person Person, people []Person, authors []string) (
 	return May{}, refuse(ErrorCodeNotAllowed, "Only %s can decide this.", strings.Join(names, " or "))
 }
 
-// worksAlone says whether there is only one active person.
-func worksAlone(people []Person) bool {
+// WorksAlone says that nobody else has joined, or that nobody else is left.
+func WorksAlone(people []Person) bool {
 	active := 0
 	for _, p := range people {
 		if p.Status == PersonStatusActive {
