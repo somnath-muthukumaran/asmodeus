@@ -2,12 +2,15 @@
 // look at. The wanted pictures are not everywhere; without them nothing is done.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page } from "playwright/test";
+import { expect, type Locator, type Page } from "playwright/test";
 
 const wanted = join(import.meta.dirname, "../plan/context/design/screens");
 export const results = join(import.meta.dirname, "results");
 
 /**
+ * Waits until the page shows `content`, and fails when it does not come or when
+ * something is still loading: a picture of a page that waits says nothing.
+ *
  * Writes `<name>-<browser>.html` with both pictures side by side, and
  * `<name>-<browser>-diff.html` with the differences, into results/. Returns the
  * share of pixels that differ, or nothing when there is no picture to compare
@@ -16,14 +19,33 @@ export const results = join(import.meta.dirname, "results");
 export async function compare(
   page: Page,
   name: string,
-  options: { most?: number; from?: string; into?: string } = {},
+  content: Locator,
+  options: {
+    most?: number;
+    from?: string;
+    into?: string;
+    /** Milliseconds to wait for the content. */
+    patience?: number;
+  } = {},
 ) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const timeout = options.patience ?? 15_000;
+  await expect(content.first(), `the content of “${name}”`).toBeVisible({
+    timeout,
+  });
+  for (const word of ["Loading…", "This page is not built yet."])
+    await expect(page.getByText(word), `“${word}” on “${name}”`).toHaveCount(
+      0,
+      { timeout },
+    );
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   const file = join(options.from ?? wanted, `${name}.png`);
   if (!existsSync(file)) {
     console.log(`Skipped the picture “${name}”: there is nothing to compare.`);
     return undefined;
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
   const got = await page.screenshot({ scale: "css", animations: "disabled" });
   const url = (png: Buffer) =>
     `data:image/png;base64,${png.toString("base64")}`;
