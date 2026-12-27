@@ -469,6 +469,26 @@ func (a *API) routes() {
 		answer(w, http.StatusOK, found, err)
 	})
 
+	attached := func(wanted contracts.Level) gate {
+		return func(who access.Asker, r *http.Request) error {
+			kind, id, err := place(r)
+			if err != nil {
+				return err
+			}
+			return who.Attached(kind, id, wanted)
+		}
+	}
+	const attachment = contracts.ObjectKindAttachment
+	handle("GET /attachments", attached(view), a.attachments)
+	handle("POST /attachments", attached(edit), a.attachFile)
+	handle("POST /attachments/link", byBody, create(func(who access.Asker, body contracts.NewLink) error {
+		return who.Attached(body.ItemKind, body.ItemId, edit)
+	}, s.AttachLink))
+	// The service asks for the new item too, when it is moved to one.
+	handle("PATCH /attachments/{id}", mayChange(attachment), change(anyBody[contracts.AttachmentChange], s.ChangeAttachment))
+	handle("DELETE /attachments/{id}", mayChange(attachment), a.removeAttachment)
+	handle("GET /attachments/{id}/file", see(attachment), a.attachedFile)
+
 	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content = nil }))
 	handle("GET /documents/{id}", see(contracts.ObjectKindDocument), one[contracts.Document](a))
 	handle("GET /decisions", filtered, ofItem[contracts.Decision](a, nil))

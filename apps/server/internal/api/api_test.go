@@ -58,6 +58,9 @@ func (e *env) start() {
 		e.t.Fatal(err)
 	}
 	e.service.Now = func() time.Time { return time.Now().Add(time.Duration(e.offset.Load())) }
+	if err := e.service.KeepFiles(filepath.Join(e.folder, "files")); err != nil {
+		e.t.Fatal(err)
+	}
 	if err := e.service.SetUp(context.Background(), e.folder, ""); err != nil {
 		e.t.Fatal(err)
 	}

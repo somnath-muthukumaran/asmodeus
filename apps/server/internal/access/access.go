@@ -167,6 +167,12 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 			return err
 		}
 		return a.ask(contracts.ObjectKind(document.ItemKind), document.ItemId, wanted)
+	case contracts.ObjectKindAttachment:
+		attached, err := store.Get[contracts.Attachment](a.r, id)
+		if err != nil {
+			return err
+		}
+		return a.Attached(attached.ItemKind, attached.ItemId, wanted)
 	case contracts.ObjectKindDecision:
 		card, err := store.Get[contracts.Decision](a.r, id)
 		if err != nil {
@@ -196,6 +202,18 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 		return a.Need(contracts.FeatureInstr, view, false)
 	}
 	return a.refused()
+}
+
+// Attached asks for what is attached to an item: whoever may read or change the
+// item may do so with it. What a person kept for later is for them alone.
+func (a Asker) Attached(kind contracts.AttachedTo, id string, wanted contracts.Level) error {
+	if kind != contracts.AttachedToPerson {
+		return a.ask(contracts.ObjectKind(kind), id, wanted)
+	}
+	if id == a.Person.Id {
+		return nil
+	}
+	return &contracts.Refusal{Code: contracts.ErrorCodeNotAllowed, Message: "This belongs to somebody else."}
 }
 
 // refused is the answer where no rule says yes.

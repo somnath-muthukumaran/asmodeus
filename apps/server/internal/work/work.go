@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/files"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -24,6 +25,7 @@ type Service struct {
 	Now      func() time.Time
 	defaults contracts.Defaults
 	agents   agents.Catalog
+	files    *files.Folder
 }
 
 // New makes a service on a store.

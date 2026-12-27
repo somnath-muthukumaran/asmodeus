@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -31,6 +32,9 @@ func run(ctx context.Context, s settings, app byApp, started func(address string
 	defer func() { err = errors.Join(err, database.Close()) }()
 	service, err := work.New(database)
 	if err != nil {
+		return err
+	}
+	if err := service.KeepFiles(filepath.Join(s.Data, "files")); err != nil {
 		return err
 	}
 	if err := service.SetUp(ctx, s.Data, app.Secret); err != nil {

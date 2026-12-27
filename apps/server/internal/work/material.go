@@ -118,6 +118,11 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 			m.Repositories = append(m.Repositories, r)
 		}
 	}
+	attached, err := s.forAgent(it)
+	if err != nil {
+		return m, err
+	}
+	m.Attachments = &attached
 	if err := s.proofMaterial(&m, it, run, job, app); err != nil {
 		return m, err
 	}
