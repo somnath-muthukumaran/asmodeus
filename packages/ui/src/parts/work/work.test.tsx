@@ -47,6 +47,16 @@ describe("decision card", () => {
     expect([later, yes, no].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
+  it("draws a new row of answers when the yes comes later", () => {
+    const row = () => button("Change").parentElement?.parentElement;
+    const { yes: _, ...waiting } = card;
+    const view = render(<DecisionCard {...waiting} />);
+    const before = row();
+    view.rerender(<DecisionCard {...card} />);
+    expect(row()).not.toBe(before);
+    expect(row()?.contains(button("Plant"))).toBe(true);
+  });
+
   it("keeps the focus while busy and moves it to what happened", async () => {
     const press = vi.fn();
     function Live() {

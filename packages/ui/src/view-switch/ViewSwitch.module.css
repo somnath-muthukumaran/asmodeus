@@ -1,8 +1,11 @@
 .views {
   display: inline-flex;
   flex: none;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 0.125rem;
-  border-radius: var(--radius-full);
+  /* As round as one line can be, and still right with two. */
+  border-radius: 1rem;
   background: var(--chip);
 }
 

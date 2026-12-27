@@ -5,7 +5,8 @@ import styles from "./ReadyList.module.css";
 
 export type ReadyItem = {
   id: string;
-  text: string;
+  /** Left out when the reason says it all. */
+  text?: string;
   /** Why it is not ready. Left out when it is. */
   reason?: string;
 };
@@ -35,8 +36,9 @@ export function ReadyList({
             {!item.reason && (
               <span className={hidden.hidden}>{readyWord}: </span>
             )}
-            {item.text}
-            {item.reason && ` · ${notReadyWord} ${item.reason}`}
+            {[item.text, item.reason && `${notReadyWord} ${item.reason}`]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </li>
       ))}

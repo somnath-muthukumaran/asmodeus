@@ -184,7 +184,11 @@ export function DecisionCard({
           apart={(lines, buttons) => (
             <>
               {lines && <div className={styles.after}>{lines}</div>}
-              <div className={styles.foot}>{buttons}</div>
+              {/* A new row when the yes comes later: the window on a Mac did
+                  not paint a button that was added to the fixed row. */}
+              <div key={yes ? "all" : "some"} className={styles.foot}>
+                {buttons}
+              </div>
             </>
           )}
           yes={answer("yes", yes)}

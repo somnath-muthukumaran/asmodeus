@@ -10,3 +10,13 @@
 .link:hover {
   color: var(--ink);
 }
+
+.button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  line-height: var(--target);
+  text-align: start;
+  cursor: pointer;
+}

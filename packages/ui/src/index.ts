@@ -31,7 +31,12 @@ export { TextArea, type TextAreaProps } from "./field/TextArea.tsx";
 export { TextField, type TextFieldProps } from "./field/TextField.tsx";
 export { Icon, type IconName, type IconProps } from "./icon/Icon.tsx";
 export { KeyLine, type KeyLineProps } from "./key-line/KeyLine.tsx";
-export { Link, type LinkProps } from "./link/Link.tsx";
+export {
+  Link,
+  LinkButton,
+  type LinkButtonProps,
+  type LinkProps,
+} from "./link/Link.tsx";
 export { NoticeLink, type NoticeLinkProps } from "./link/NoticeLink.tsx";
 export { Logo, type LogoProps } from "./logo/Logo.tsx";
 export { lettersOf, Mark, type MarkProps } from "./mark/Mark.tsx";
