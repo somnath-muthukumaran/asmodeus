@@ -1854,6 +1854,8 @@ export interface components {
       writtenTests?: components["schemas"]["WrittenTests"][];
       /** @description Only for a review. Why the builder says that no new test makes sense */
       noTest?: string;
+      /** @description Only for a review. What changed, when the builder says that nothing can be seen */
+      looksTheSame?: string;
       contested?: components["schemas"]["ContestedPoint"];
       /** @description Findings that a person left as they are. They are not raised again */
       settled?: string[];
@@ -2218,8 +2220,10 @@ export interface components {
       noTest?: string;
       /** @description Only for a review of work without a new test */
       noTestConfirmed?: boolean;
-      /** @description Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any */
+      /** @description Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any. Without it, or when a reviewer does not confirm it, a person looks at the result before it goes to main */
       looksTheSame?: string;
+      /** @description Only for a review of work where the builder says that nothing can be seen */
+      looksTheSameConfirmed?: boolean;
       /** @description Only for a build. What came back from a review and is wrong, as the builder sees it */
       contested?: components["schemas"]["Contested"][];
     };

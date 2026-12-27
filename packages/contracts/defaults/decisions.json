@@ -114,7 +114,7 @@
       "name": "Changes to a protected file",
       "roles": ["lead"],
       "rule": "one is enough",
-      "about": "Migrations, secrets, pipelines and other files in the protected list."
+      "about": "Files with rules: AGENTS.md, CLAUDE.md, test settings, hooks and pipelines. An agent proposes the change as text."
     }
   ],
   "gates": ["what", "look", "plan_price", "accept"]

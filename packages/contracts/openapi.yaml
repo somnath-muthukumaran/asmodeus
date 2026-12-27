@@ -2711,6 +2711,11 @@ components:
           type: string
           description: >-
             Only for a review. Why the builder says that no new test makes sense
+        looksTheSame:
+          type: string
+          description: >-
+            Only for a review. What changed, when the builder says that nothing
+            can be seen
         contested: { "$ref": "#/components/schemas/ContestedPoint" }
         settled:
           type: array
@@ -3328,7 +3333,14 @@ components:
           minLength: 1
           description: >-
             Only for a build where nothing can be seen, such as a clean-up or more
-            speed. What changed, with the numbers before and after if there are any
+            speed. What changed, with the numbers before and after if there are
+            any. Without it, or when a reviewer does not confirm it, a person
+            looks at the result before it goes to main
+        looksTheSameConfirmed:
+          type: boolean
+          description: >-
+            Only for a review of work where the builder says that nothing can be
+            seen
         contested:
           type: array
           items: { "$ref": "#/components/schemas/Contested" }

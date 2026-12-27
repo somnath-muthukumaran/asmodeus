@@ -3116,8 +3116,11 @@ type HandInCommand struct {
 	Handover Handover   `json:"handover"`
 	JobId    string     `json:"jobId"`
 
-	// LooksTheSame Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any
+	// LooksTheSame Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any. Without it, or when a reviewer does not confirm it, a person looks at the result before it goes to main
 	LooksTheSame *string `json:"looksTheSame,omitempty"`
+
+	// LooksTheSameConfirmed Only for a review of work where the builder says that nothing can be seen
+	LooksTheSameConfirmed *bool `json:"looksTheSameConfirmed,omitempty"`
 
 	// NewTests Only for the job that writes the tests
 	NewTests *[]NewTest `json:"newTests,omitempty"`
@@ -3434,6 +3437,9 @@ type JobMaterial struct {
 	// Instructions For the coding tool only. It is never shown, logged or kept
 	Instructions string             `json:"instructions"`
 	Knowledge    []KnowledgeExtract `json:"knowledge"`
+
+	// LooksTheSame Only for a review. What changed, when the builder says that nothing can be seen
+	LooksTheSame *string `json:"looksTheSame,omitempty"`
 
 	// Merge Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
 	Merge *MergeWork `json:"merge,omitempty"`
