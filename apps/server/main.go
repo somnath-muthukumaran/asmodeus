@@ -20,7 +20,7 @@ import (
 )
 
 // run serves until the context ends. started gets the address it listens on.
-func run(ctx context.Context, s settings, started func(address string)) (err error) {
+func run(ctx context.Context, s settings, app byApp, started func(address string)) (err error) {
 	if err := os.MkdirAll(s.Data, 0o700); err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func run(ctx context.Context, s settings, started func(address string)) (err err
 	if err != nil {
 		return err
 	}
-	if err := service.SetUp(ctx, s.Data); err != nil {
+	if err := service.SetUp(ctx, s.Data, app.Secret); err != nil {
 		return err
 	}
 	listener, err := net.Listen("tcp", s.Address)
@@ -51,7 +51,7 @@ func run(ctx context.Context, s settings, started func(address string)) (err err
 		stopTimers()
 		<-stopped
 	}()
-	handler := api.New(service)
+	handler := api.New(service, app.Origin)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
 	started(listener.Addr().String())
 
@@ -77,6 +77,7 @@ func run(ctx context.Context, s settings, started func(address string)) (err err
 
 func main() {
 	path := flag.String("settings", "", "settings file")
+	fromApp := flag.Bool("app", false, "started by the desktop app, which sends a secret and ends the server with the standard input")
 	flag.Parse()
 	s, err := loadSettings(*path, os.Getenv)
 	if err != nil {
@@ -84,7 +85,18 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, s, func(address string) { fmt.Printf("Server listening on http://%s\n", address) }); err != nil {
+	var app byApp
+	if *fromApp {
+		var gone <-chan struct{}
+		if app, gone, err = startedByApp(os.Stdin); err != nil {
+			log.Fatal(err)
+		}
+		go func() {
+			<-gone
+			stop()
+		}()
+	}
+	if err := run(ctx, s, app, func(address string) { fmt.Printf("Server listening on http://%s\n", address) }); err != nil {
 		log.Fatal(err)
 	}
 }

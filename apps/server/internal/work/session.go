@@ -35,9 +35,10 @@ func (s *Service) SignedIn(token string) (contracts.Person, bool, error) {
 	return person, err == nil && person.Status == contracts.PersonStatusActive, err
 }
 
-// SetUp makes sure that the person of this computer exists and that the session
-// file holds a session of theirs.
-func (s *Service) SetUp(ctx context.Context, folder string) error {
+// SetUp makes sure that the person of this computer exists and has a session.
+// With a secret, which the app makes anew at every start, that is the only one,
+// and no file holds it. Without one, the session file does.
+func (s *Service) SetUp(ctx context.Context, folder, secret string) error {
 	path := filepath.Join(folder, SessionFile)
 	people, err := store.List[contracts.Person](s.Store, store.Of{})
 	if err != nil {
@@ -48,7 +49,7 @@ func (s *Service) SetUp(ctx context.Context, folder string) error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if i >= 0 && len(kept) > 0 {
+	if secret == "" && i >= 0 && len(kept) > 0 {
 		id, found, err := s.Store.SessionPerson(Hash(strings.TrimSpace(string(kept))))
 		if err != nil {
 			return err
@@ -58,7 +59,10 @@ func (s *Service) SetUp(ctx context.Context, folder string) error {
 		}
 	}
 
-	token := newToken()
+	token := secret
+	if token == "" {
+		token = newToken()
+	}
 	err = s.Store.Step(ctx, func(tx store.Tx) error {
 		var person contracts.Person
 		if i >= 0 {
@@ -81,6 +85,9 @@ func (s *Service) SetUp(ctx context.Context, folder string) error {
 	// Removed first, so that the new file has the right rights from the start.
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
+	}
+	if secret != "" {
+		return nil
 	}
 	return os.WriteFile(path, []byte(token), 0o600)
 }

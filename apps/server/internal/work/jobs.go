@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -106,12 +107,18 @@ type waiting struct {
 	run    contracts.StageRun
 	app    string
 	paused bool
+	// hidden from the person who asks.
+	hidden bool
 }
 
 // nextJob is one that the computer has but does not work on, or else the most
 // urgent one that waits for a computer. A job that waits for a card is not given
 // out, and holds no place.
 func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
+	who, err := s.asker()
+	if err != nil {
+		return nil, err
+	}
 	jobs, err := store.List[contracts.Job](s, store.Of{})
 	if err != nil {
 		return nil, err
@@ -152,9 +159,15 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 			places[app]++
 			given[job.Id] = job
 		}
-		queue = append(queue, waiting{job, run, app, paused})
+		// The computer of a person gets nothing that the person may not see. It
+		// still holds its place for the others.
+		err = who.See(contracts.ObjectKind(run.ItemKind), run.ItemId)
+		if err != nil && !access.Refused(err) {
+			return nil, err
+		}
+		queue = append(queue, waiting{job, run, app, paused, err != nil})
 	}
-	queue = oneMerge(queue)
+	queue = slices.DeleteFunc(oneMerge(queue), func(w waiting) bool { return w.hidden })
 	slices.SortStableFunc(queue, func(a, b waiting) int { return priority(a.run.Stage) - priority(b.run.Stage) })
 	org, _, err := organisation(s)
 	if err != nil {

@@ -13,25 +13,6 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
-// maySeeCosts says whether a person may see amounts of money.
-func maySeeCosts(person contracts.Person, access contracts.AccessDefaults) bool {
-	for _, f := range access.Features {
-		if f.Key != contracts.FeatureCosts {
-			continue
-		}
-		g := f.Default
-		levels := map[contracts.Role]contracts.Level{
-			contracts.RoleAdmin: g.Admin, contracts.RoleLead: g.Lead, contracts.RoleProduct: g.Product,
-			contracts.RoleDesign: g.Design, contracts.RoleDeveloper: g.Developer, contracts.RoleQa: g.Qa,
-		}
-		// The owner may always do everything.
-		return slices.ContainsFunc(person.Roles, func(r contracts.Role) bool {
-			return r == contracts.RoleOwner || levels[r] == contracts.LevelView || levels[r] == contracts.LevelEdit
-		})
-	}
-	return false
-}
-
 // blind is the answer to a person who may not see costs. Every answer goes
 // through reply, which takes the money out of it.
 type blind struct{ http.ResponseWriter }
@@ -77,15 +58,7 @@ func strip(value any) {
 	}
 }
 
-func costsHidden() error {
-	return &contracts.Refusal{Code: contracts.ErrorCodeNotAllowed, Message: "You may not see what work costs."}
-}
-
 func (a *API) costs(w http.ResponseWriter, r *http.Request) {
-	if _, hidden := w.(blind); hidden {
-		fail(w, costsHidden())
-		return
-	}
 	query := r.URL.Query()
 	q := work.CostQuery{
 		AppID: query.Get("appId"), IdeaID: query.Get("ideaId"), TicketID: query.Get("ticketId"),
@@ -111,10 +84,6 @@ func (a *API) costs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) estimate(w http.ResponseWriter, r *http.Request) {
-	if _, hidden := w.(blind); hidden {
-		fail(w, costsHidden())
-		return
-	}
 	kind, id := contracts.ItemKind(r.URL.Query().Get("itemKind")), r.URL.Query().Get("itemId")
 	if !kind.Valid() || id == "" {
 		fail(w, invalid("Name the item with itemKind and itemId."))
@@ -154,16 +123,6 @@ func oneItem[T any](a *API) http.HandlerFunc {
 			err = a.priced(&object)
 		}
 		answer(w, http.StatusOK, object, err)
-	}
-}
-
-func allItems[T any](a *API) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		list, err := store.List[T](a.work.Store, store.Of{})
-		if err == nil {
-			err = a.priced(list)
-		}
-		answer(w, http.StatusOK, list, err)
 	}
 }
 

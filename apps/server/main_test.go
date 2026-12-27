@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -65,12 +66,13 @@ func TestSettings(t *testing.T) {
 }
 
 // serve starts the server and returns its address and how to stop it.
-func serve(t *testing.T, data string) (string, func()) {
+func serve(t *testing.T, data string, app ...byApp) (string, func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	started, ended := make(chan string, 1), make(chan error, 1)
+	app = append(app, byApp{})
 	go func() {
-		ended <- run(ctx, settings{Address: "127.0.0.1:0", Data: data}, func(address string) { started <- address })
+		ended <- run(ctx, settings{Address: "127.0.0.1:0", Data: data}, app[0], func(address string) { started <- address })
 	}()
 	select {
 	case address := <-started:
@@ -161,5 +163,90 @@ func TestRunAndStop(t *testing.T) {
 	defer stop()
 	if session() == first || signedIn(address, session()) != 200 || signedIn(address, first) != 401 {
 		t.Fatal("the old session was not replaced")
+	}
+}
+
+// With the app, only the secret of this start is answered, and it is in no file.
+func TestStartedByTheApp(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	ask := func(address, method, token, origin string) (int, http.Header) {
+		request, err := http.NewRequest(method, "http://"+address+"/ideas", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token != "" {
+			request.Header.Set("Authorization", "Bearer "+token)
+		}
+		request.Header.Set("Origin", origin)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		return response.StatusCode, response.Header
+	}
+	const page = "tauri://localhost"
+	first := byApp{Secret: strings.Repeat("a", 43), Origin: page}
+	second := byApp{Secret: strings.Repeat("b", 43), Origin: page}
+
+	// A session file from a start without the app ends with it.
+	_, stop := serve(t, data)
+	stop()
+	address, stop := serve(t, data, first)
+	if _, err := os.Stat(filepath.Join(data, "session")); !os.IsNotExist(err) {
+		t.Error("the secret is in a file", err)
+	}
+	if status, _ := ask(address, "GET", first.Secret, page); status != 200 {
+		t.Error("the secret does not work", status)
+	}
+	for _, wrong := range []string{"", second.Secret} {
+		if status, _ := ask(address, "GET", wrong, page); status != 401 {
+			t.Errorf("answered with %q: %d", wrong, status)
+		}
+	}
+	stop()
+
+	address, stop = serve(t, data, second)
+	defer stop()
+	if status, _ := ask(address, "GET", first.Secret, page); status != 401 {
+		t.Error("the secret of the start before still works", status)
+	}
+	// Only the pages of the app may ask in a browser.
+	if status, header := ask(address, "OPTIONS", "", page); status != 204 || header.Get("Access-Control-Allow-Origin") != page {
+		t.Error(status, header)
+	}
+	if status, header := ask(address, "OPTIONS", "", "https://example.com"); status == 204 || header.Get("Access-Control-Allow-Origin") != "" {
+		t.Error("another page may ask", status, header)
+	}
+	if _, header := ask(address, "GET", second.Secret, "https://example.com"); header.Get("Access-Control-Allow-Origin") != "" {
+		t.Error("another page may read", header)
+	}
+}
+
+func TestTheLineOfTheApp(t *testing.T) {
+	for name, line := range map[string]string{
+		"nothing": "", "no end": `{"secret":"` + strings.Repeat("a", 43) + `"}`, "no JSON": "hello\n",
+		"no secret": "{}\n", "a short secret": `{"secret":"short"}` + "\n", "two values": `{"secret":"` + strings.Repeat("a ", 30) + `"}` + "\n",
+	} {
+		if _, _, err := startedByApp(strings.NewReader(line)); err == nil || strings.Contains(err.Error(), "aaa") {
+			t.Error(name, err)
+		}
+	}
+	input, app := io.Pipe()
+	go func() { _, _ = io.WriteString(app, `{"secret":"`+strings.Repeat("a", 43)+`"}`+"\n") }()
+	_, gone, err := startedByApp(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-gone:
+		t.Fatal("it ends while the app is there")
+	case <-time.After(50 * time.Millisecond):
+	}
+	_ = app.Close()
+	select {
+	case <-gone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("it does not end with the app")
 	}
 }

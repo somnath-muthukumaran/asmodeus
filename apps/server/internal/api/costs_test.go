@@ -420,7 +420,10 @@ func TestNoAmountForWhoMayNotSeeCosts(t *testing.T) {
 	a.send("POST", "/commands/broke-off", broke, "Job-Token", d.Token)
 	stored := testkit.Get[contracts.Idea](t, a.store, idea.Id)
 	stored.Limit, stored.Range = new(50.0), &contracts.PriceRange{Low: 1, High: 2}
-	testkit.Save(t, a.store, &stored)
+	stored.OwnerId = dev.Id
+	ownTicket := testkit.Get[contracts.Ticket](t, a.store, ticket.Id)
+	ownTicket.OwnerId = dev.Id
+	testkit.Save(t, a.store, &stored, &ownTicket)
 	a.takes("mac")
 	cards := a.budgetCards()
 	card := cards[len(cards)-1]
@@ -450,7 +453,7 @@ func TestNoAmountForWhoMayNotSeeCosts(t *testing.T) {
 		contracts.DecisionRuleChange{Revision: testkit.Get[contracts.App](t, a.store, a.app.Id).Revision,
 			Roles: []contracts.Role{"product"}, Rule: "one is enough"}).body)
 	conn := a.dial(ctx, "?after=0", &websocket.DialOptions{Subprotocols: []string{"asmodeus", "bearer.dev-session"}})
-	for range a.latest() {
+	for range want[contracts.EventList](t, a.send("GET", "/events", nil), 200).Events {
 		event, err := json.Marshal(read(t, ctx, conn))
 		if err != nil {
 			t.Fatal(err)
@@ -466,21 +469,6 @@ func TestNoAmountForWhoMayNotSeeCosts(t *testing.T) {
 	}
 	refused(t, a.send("GET", "/costs", nil), 403, contracts.ErrorCodeNotAllowed)
 	refused(t, a.send("GET", "/costs/estimate?itemKind=ticket&itemId="+ticket.Id, nil), 403, contracts.ErrorCodeNotAllowed)
-}
-
-func TestWhoMaySeeCosts(t *testing.T) {
-	a := newEnv(t)
-	access := a.service.Defaults().Access
-	for role, may := range map[contracts.Role]bool{
-		"owner": true, "admin": true, "lead": true, "product": false, "design": false, "developer": false, "qa": false,
-	} {
-		if maySeeCosts(contracts.Person{Roles: []contracts.Role{role}}, access) != may {
-			t.Error(role)
-		}
-	}
-	if !maySeeCosts(contracts.Person{Roles: []contracts.Role{"qa", "lead"}}, access) {
-		t.Error("the roles add up")
-	}
 }
 
 func TestEstimate(t *testing.T) {

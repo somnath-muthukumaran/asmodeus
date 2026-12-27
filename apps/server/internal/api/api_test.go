@@ -58,7 +58,7 @@ func (e *env) start() {
 		e.t.Fatal(err)
 	}
 	e.service.Now = func() time.Time { return time.Now().Add(time.Duration(e.offset.Load())) }
-	if err := e.service.SetUp(context.Background(), e.folder); err != nil {
+	if err := e.service.SetUp(context.Background(), e.folder, ""); err != nil {
 		e.t.Fatal(err)
 	}
 	token, err := os.ReadFile(filepath.Join(e.folder, work.SessionFile))
@@ -70,7 +70,7 @@ func (e *env) start() {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	e.api = New(e.service)
+	e.api = New(e.service, "")
 	e.server = httptest.NewServer(e.api)
 }
 

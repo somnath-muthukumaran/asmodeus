@@ -1,0 +1,364 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/testkit"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+var sevenRoles = []contracts.Role{"owner", "admin", "lead", "product", "design", "developer", "qa"}
+
+// team is an organisation with one person for each role. The session of each is
+// the name of the role.
+type team struct {
+	*env
+	people map[contracts.Role]contracts.Person
+}
+
+func newTeam(t *testing.T) *team {
+	t.Helper()
+	e := &team{newEnv(t), map[contracts.Role]contracts.Person{}}
+	testkit.Save(t, e.store, &contracts.Organisation{Name: "Us", TimeZone: "UTC", OwnerIds: []string{e.me.Id}})
+	for _, role := range sevenRoles {
+		e.people[role] = testkit.Person(t, e.store, "The "+string(role), role)
+		if err := setSession(e.env, string(role), e.people[role].Id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return e
+}
+
+func (e *team) as(role contracts.Role, method, path string, body any) response {
+	e.t.Helper()
+	before := e.token
+	defer func() { e.token = before }()
+	e.token = string(role)
+	return e.send(method, path, body)
+}
+
+func (e *team) change(role contracts.Role, feature contracts.Feature, who contracts.Role, level contracts.Level) response {
+	e.t.Helper()
+	return e.as(role, "PUT", "/access/"+string(feature), contracts.AccessChange{Role: who, Level: level})
+}
+
+func (e *team) ideaOf(role contracts.Role, state contracts.IdeaState) contracts.Idea {
+	e.t.Helper()
+	idea := e.idea("An idea of " + string(role))
+	stored := testkit.Get[contracts.Idea](e.t, e.store, idea.Id)
+	stored.OwnerId = e.people[role].Id
+	for _, next := range []contracts.IdeaState{"discovery", "requirements", "screen_map", "screens", "split", "in_build"} {
+		stored.State = next
+		testkit.Save(e.t, e.store, &stored)
+		if next == state {
+			return stored
+		}
+	}
+	e.t.Fatal(state)
+	return stored
+}
+
+func (e *team) ticketOf(role contracts.Role) contracts.Ticket {
+	e.t.Helper()
+	stored := testkit.Get[contracts.Ticket](e.t, e.store, e.ticket("").Id)
+	stored.OwnerId = e.people[role].Id
+	testkit.Save(e.t, e.store, &stored)
+	return stored
+}
+
+// Each request is sent past the app for each of the seven roles. The answers
+// come from the same file as those of the app.
+func TestEveryRoleAtEveryAddress(t *testing.T) {
+	content, err := os.ReadFile("../../../../packages/contracts/testdata/access.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table []struct {
+		Feature                           contracts.Feature
+		Role                              contracts.Role
+		View, ChangeOwn, ChangeOthers, Do bool
+	}
+	if err := json.Unmarshal(content, &table); err != nil {
+		t.Fatal(err)
+	}
+	may := func(role contracts.Role, feature contracts.Feature, what string) bool {
+		for _, one := range table {
+			if one.Role == role && one.Feature == feature {
+				return map[string]bool{"view": one.View, "own": one.ChangeOwn, "others": one.ChangeOthers, "do": one.Do}[what]
+			}
+		}
+		t.Fatal(role, feature)
+		return false
+	}
+	type question struct {
+		feature contracts.Feature
+		what    string
+	}
+	e := newTeam(t)
+	release := want[contracts.Release](t, e.send("POST", "/releases", contracts.ReleaseNew{AppId: e.app.Id, Name: "1"}), 201)
+	early := e.ideaOf("owner", contracts.IdeaStateDiscovery)
+	split := e.ideaOf("owner", contracts.IdeaStateInBuild)
+	ticket := e.ticketOf("owner")
+	task := contracts.Task{TicketId: ticket.Id, RepositoryId: e.repo.Id, State: contracts.TaskStateNotStarted, Flags: []contracts.Flag{}}
+	testkit.Save(t, e.store, &task)
+	document := testkit.Document(t, e.store, "idea", early.Id, "text")
+	run := contracts.StageRun{ItemKind: "ticket", ItemId: ticket.Id, Stage: "build", Attempt: 1, State: "waiting"}
+	testkit.Save(t, e.store, &run)
+	job := contracts.Job{StageRunId: run.Id, Size: "standard", Attempt: 1}
+	testkit.Save(t, e.store, &job)
+	card := testkit.Card(t, e.store, "what", "idea", early.Id, []contracts.Role{"product"})
+	start := func(kind contracts.ItemKind, id string) contracts.StartCommand { return startCommand(kind, id) }
+
+	for _, c := range []struct {
+		method, path string
+		body         any
+		ask          []question
+	}{
+		{"GET", "/me", nil, nil},
+		{"GET", "/people", nil, nil},
+		{"GET", "/apps", nil, nil},
+		{"GET", "/events", nil, nil},
+		{"GET", "/ideas", nil, []question{{"ideas", "view"}}},
+		{"GET", "/ideas/" + split.Id, nil, []question{{"ideas", "view"}}},
+		{"GET", "/ideas/" + early.Id, nil, []question{{"ideas", "view"}, {"early", "view"}}},
+		{"GET", "/documents?itemKind=idea&itemId=" + early.Id, nil, []question{{"early", "view"}}},
+		{"GET", "/documents/" + document.Id, nil, []question{{"early", "view"}}},
+		{"GET", "/stage-runs?itemKind=idea&itemId=" + early.Id, nil, []question{{"early", "view"}}},
+		{"GET", "/decisions?itemKind=idea&itemId=" + early.Id, nil, []question{{"early", "view"}}},
+		{"GET", "/decisions/" + card.Id, nil, []question{{"early", "view"}}},
+		{"PATCH", "/ideas/" + split.Id, contracts.IdeaChange{Revision: 99}, []question{{"ideas", "others"}}},
+		{"PATCH", "/ideas/" + early.Id, contracts.IdeaChange{Revision: 99}, []question{{"ideas", "others"}, {"early", "view"}}},
+		{"POST", "/commands/change-document", contracts.ChangeDocumentCommand{CommandId: id(), DocumentId: document.Id, Content: "x", Revision: 99},
+			[]question{{"ideas", "others"}, {"early", "view"}}},
+		{"POST", "/commands/start", start("idea", split.Id), []question{{"start", "do"}}},
+		{"POST", "/commands/start", start("idea", early.Id), []question{{"start", "do"}, {"early", "view"}}},
+		{"GET", "/tickets", nil, []question{{"tickets", "view"}}},
+		{"GET", "/tickets/" + ticket.Id, nil, []question{{"tickets", "view"}}},
+		{"GET", "/tasks?ticketId=" + ticket.Id, nil, []question{{"tickets", "view"}}},
+		{"GET", "/tasks/" + task.Id, nil, []question{{"tickets", "view"}}},
+		{"PATCH", "/tickets/" + ticket.Id, contracts.TicketChange{Revision: 99}, []question{{"tickets", "others"}}},
+		{"PATCH", "/tasks/" + task.Id, contracts.TaskChange{Revision: 99}, []question{{"tickets", "others"}}},
+		{"POST", "/commands/take-back", contracts.TakeBackCommand{CommandId: id(), TicketId: &ticket.Id}, []question{{"tickets", "others"}}},
+		{"POST", "/commands/cancel", contracts.CancelCommand{CommandId: id(), ItemKind: "idea", ItemId: early.Id}, []question{{"cancel", "do"}, {"early", "view"}}},
+		{"POST", "/commands/pause", contracts.PauseCommand{CommandId: id(), ItemKind: "ticket", ItemId: ticket.Id}, []question{{"running", "others"}}},
+		{"POST", "/commands/continue", contracts.ContinueCommand{CommandId: id(), ItemKind: "ticket", ItemId: ticket.Id}, []question{{"running", "others"}}},
+		{"POST", "/jobs/" + job.Id + "/messages", contracts.NewJobMessage{Text: "hello"}, []question{{"running", "others"}}},
+		{"GET", "/jobs/" + job.Id + "/briefings", nil, []question{{"running", "view"}}},
+		{"GET", "/releases", nil, []question{{"releases", "view"}}},
+		{"GET", "/releases/" + release.Id, nil, []question{{"releases", "view"}}},
+		{"PATCH", "/releases/" + release.Id, contracts.ReleaseChange{Revision: 99}, []question{{"releases", "others"}}},
+		{"POST", "/releases", contracts.ReleaseNew{AppId: "none", Name: "2"}, []question{{"releases", "others"}}},
+		{"GET", "/costs", nil, []question{{"costs", "view"}}},
+		{"GET", "/costs/estimate?itemKind=ticket&itemId=" + ticket.Id, nil, []question{{"costs", "view"}}},
+		{"PUT", "/apps/" + e.app.Id + "/decision-rules/what", contracts.DecisionRuleChange{Revision: 99, Roles: []contracts.Role{"lead"}, Rule: "one is enough"},
+			[]question{{"people", "others"}}},
+		{"PUT", "/access/costs", contracts.AccessChange{Role: "owner", Level: "off"}, []question{{"people", "others"}}},
+	} {
+		for _, role := range sevenRoles {
+			allowed := !slices.ContainsFunc(c.ask, func(q question) bool { return !may(role, q.feature, q.what) })
+			// Who may decide a card may read it, without seeing the rest.
+			if c.path == "/decisions/"+card.Id && role == "product" {
+				allowed = true
+			}
+			got := e.as(role, c.method, c.path, c.body)
+			if (got.status == 403) == allowed || got.status == 401 || got.status == 500 {
+				t.Errorf("%s: %s %s gives %d %s", role, c.method, c.path, got.status, got.body)
+			}
+			if got.status == 403 && !strings.Contains(string(got.body), "Owner") {
+				t.Errorf("%s %s does not name who may: %s", c.method, c.path, got.body)
+			}
+		}
+	}
+}
+
+// View is enough for what the person owns.
+func TestOwnWork(t *testing.T) {
+	e := newTeam(t)
+	mine, other := e.ticketOf("developer"), e.ticketOf("qa")
+	title := "Better"
+	change := func(ticket contracts.Ticket, c contracts.TicketChange) int {
+		c.Revision = testkit.Get[contracts.Ticket](t, e.store, ticket.Id).Revision
+		return e.as("developer", "PATCH", "/tickets/"+ticket.Id, c).status
+	}
+	if got := change(mine, contracts.TicketChange{Title: &title}); got != 200 {
+		t.Error("the own ticket", got)
+	}
+	if got := change(other, contracts.TicketChange{Title: &title}); got != 403 {
+		t.Error("the ticket of somebody else", got)
+	}
+	// Planning a release is not part of owning a ticket.
+	release := want[contracts.Release](t, e.send("POST", "/releases", contracts.ReleaseNew{AppId: e.app.Id, Name: "1"}), 201)
+	if got := change(mine, contracts.TicketChange{ReleaseId: &release.Id}); got != 403 {
+		t.Error("moved to a release", got)
+	}
+	// Nobody takes the ticket of somebody else by naming a new owner.
+	if got := change(other, contracts.TicketChange{OwnerId: &mine.OwnerId}); got != 403 {
+		t.Error("took over a ticket", got)
+	}
+	if got := e.as("developer", "POST", "/commands/start", startCommand("ticket", mine.Id)); got.status != 200 {
+		t.Error("start of the own ticket", got.status, string(got.body))
+	}
+	if got := e.as("developer", "POST", "/commands/pause", contracts.PauseCommand{CommandId: id(), ItemKind: "ticket", ItemId: mine.Id}); got.status != 200 {
+		t.Error("pause of the own ticket", got.status, string(got.body))
+	}
+	// Ideas before they are split: only the own for a developer.
+	own, hidden, built := e.ideaOf("developer", "discovery"), e.ideaOf("lead", "discovery"), e.ideaOf("lead", "in_build")
+	var seen []string
+	for _, idea := range want[[]contracts.Idea](t, e.as("developer", "GET", "/ideas", nil), 200) {
+		seen = append(seen, idea.Id)
+	}
+	if !slices.Contains(seen, own.Id) || slices.Contains(seen, hidden.Id) || !slices.Contains(seen, built.Id) {
+		t.Error(seen)
+	}
+	refused(t, e.as("developer", "POST", "/tickets", contracts.TicketNew{AppId: e.app.Id, Title: "x", Kind: "feature", IdeaId: &hidden.Id}), 403, "not_allowed")
+}
+
+func TestAloneMayEverything(t *testing.T) {
+	e := newEnv(t)
+	person := testkit.Get[contracts.Person](t, e.store, e.me.Id)
+	person.Roles = []contracts.Role{"qa"}
+	testkit.Save(t, e.store, &person)
+	me := want[contracts.Me](t, e.send("GET", "/me", nil), 200)
+	if !me.Alone || me.Person.Id != e.me.Id {
+		t.Fatalf("%+v", me)
+	}
+	for _, path := range []string{"/costs", "/ideas", "/tickets", "/releases"} {
+		if got := e.send("GET", path, nil); got.status != 200 {
+			t.Error(path, got.status)
+		}
+	}
+	// Somebody who only got an invitation has not joined yet.
+	other := testkit.Person(t, e.store, "Two", "lead")
+	other.Status = contracts.PersonStatusInvited
+	testkit.Save(t, e.store, &other)
+	if !want[contracts.Me](t, e.send("GET", "/me", nil), 200).Alone {
+		t.Error("an invitation ends working alone")
+	}
+	other.Status = contracts.PersonStatusActive
+	testkit.Save(t, e.store, &other)
+	if want[contracts.Me](t, e.send("GET", "/me", nil), 200).Alone {
+		t.Error("still alone with two")
+	}
+	refused(t, e.send("GET", "/costs", nil), 403, "not_allowed")
+}
+
+func TestChangeTheTable(t *testing.T) {
+	e := newTeam(t)
+	refused(t, e.change("lead", "costs", "qa", "view"), 403, "not_allowed")
+	// Nobody but the Owner changes the column of the own role or of the Owner.
+	refused(t, e.change("admin", "start", "admin", "on"), 403, "not_allowed")
+	refused(t, e.change("admin", "costs", "owner", "off"), 400, "invalid")
+	refused(t, e.change("owner", "costs", "qa", "edit"), 400, "invalid")
+	want[contracts.AccessTable](t, e.change("owner", "costs", "admin", "off"), 200)
+	refused(t, e.as("admin", "GET", "/costs", nil), 403, "not_allowed")
+
+	table := want[contracts.AccessTable](t, e.change("admin", "ideas", "lead", "off"), 200)
+	if table["ideas"]["lead"] != "off" || table["start"]["lead"] != "off" || table["ideas"]["qa"] != "view" {
+		t.Error(table)
+	}
+	refused(t, e.as("lead", "GET", "/ideas", nil), 403, "not_allowed")
+	if me := want[contracts.Me](t, e.as("lead", "GET", "/me", nil), 200); me.Alone || me.Access["ideas"]["lead"] != "off" {
+		t.Errorf("%+v", me.Access)
+	}
+	want[contracts.AccessTable](t, e.change("admin", "start", "lead", "on"), 200)
+	want[[]contracts.Idea](t, e.as("lead", "GET", "/ideas", nil), 200)
+
+	// Only what differs is kept, and the history says what changed.
+	org := testkit.List[contracts.Organisation](t, e.store)[0]
+	if org.Access == nil || (*org.Access)["ideas"]["lead"] != "view" || (*org.Access)["ideas"]["qa"] != "" {
+		t.Errorf("%+v", org.Access)
+	}
+	history, err := e.store.History("organisation", org.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := history[len(history)-1]
+	if last.Before == nil || *last.Before != "start for lead: off" || *last.After != "start for lead: on" || *last.Actor.Id != e.people["admin"].Id {
+		t.Errorf("%+v", last)
+	}
+}
+
+// An open window hears of a change of the table, and from then on gets nothing
+// that the person may not see.
+func TestAChangeWorksInAnOpenWindow(t *testing.T) {
+	e := newTeam(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	idea := e.ideaOf("lead", "in_build")
+	conn := e.dial(ctx, "", &websocket.DialOptions{Subprotocols: []string{"asmodeus", "bearer.qa"}})
+	save := func() {
+		stored := testkit.Get[contracts.Idea](t, e.store, idea.Id)
+		testkit.Save(t, e.store, &stored)
+	}
+	save()
+	if event := read(t, ctx, conn); event.Object != "idea" {
+		t.Fatalf("%+v", event)
+	}
+	want[contracts.AccessTable](t, e.change("owner", "ideas", "qa", "off"), 200)
+	if event := read(t, ctx, conn); event.Object != "organisation" {
+		t.Fatalf("%+v", event)
+	}
+	save()
+	want[contracts.AccessTable](t, e.change("owner", "ideas", "qa", "view"), 200)
+	// The change of the idea in between was left out.
+	if event := read(t, ctx, conn); event.Object != "organisation" {
+		t.Fatalf("%+v", event)
+	}
+	save()
+	if event := read(t, ctx, conn); event.Object != "idea" {
+		t.Fatalf("%+v", event)
+	}
+
+	// Reading the events later leaves out the same, and says where to go on.
+	want[contracts.AccessTable](t, e.change("owner", "ideas", "qa", "off"), 200)
+	save()
+	list := want[contracts.EventList](t, e.as("qa", "GET", "/events", nil), 200)
+	if list.Last != list.Latest || slices.ContainsFunc(list.Events, func(v contracts.Event) bool { return v.Object == "idea" }) {
+		t.Errorf("%d %d", list.Last, list.Latest)
+	}
+
+	// Somebody who was deactivated hears nothing more.
+	gone := testkit.Get[contracts.Person](t, e.store, e.people["qa"].Id)
+	gone.Status = contracts.PersonStatusDeactivated
+	testkit.Save(t, e.store, &gone)
+	for {
+		if _, _, err := conn.Read(ctx); err != nil {
+			if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+				t.Error(err)
+			}
+			break
+		}
+	}
+}
+
+// The computer of a person gets no work on something that is hidden from them.
+func TestNoHiddenWork(t *testing.T) {
+	e := newTeam(t)
+	idea := e.idea("Secret plans")
+	want[contracts.CommandAnswer](t, e.send("POST", "/commands/start", startCommand("idea", idea.Id)), 200)
+	if got := e.as("developer", "POST", "/jobs/take", takeCommand("theirs")); got.status != 204 {
+		t.Fatal(got.status, string(got.body))
+	}
+	if got := e.as("lead", "POST", "/jobs/take", takeCommand("mine")); got.status != 200 {
+		t.Fatal(got.status, string(got.body))
+	}
+}
+
+func TestNamesForEverybody(t *testing.T) {
+	e := newTeam(t)
+	r := e.as("qa", "GET", "/people", nil)
+	if people := want[[]contracts.PersonShort](t, r, 200); len(people) != 8 || strings.Contains(string(r.body), "email") {
+		t.Error(string(r.body))
+	}
+	if apps := want[[]contracts.AppShort](t, e.as("qa", "GET", "/apps", nil), 200); len(apps) != 1 || apps[0].Key != e.app.Key {
+		t.Error(apps)
+	}
+}

@@ -32,7 +32,7 @@ func routes(t *testing.T) []route {
 		line := lines.Text()
 		switch {
 		case strings.HasPrefix(line, `  "/`):
-			path = strings.NewReplacer(`"`, "", ":", "", "{id}", "1").Replace(strings.TrimSpace(line))
+			path = strings.NewReplacer(`"`, "", ":", "", "{id}", "1", "{feature}", "ideas").Replace(strings.TrimSpace(line))
 		case line == "components:":
 			path = ""
 		case path != "":

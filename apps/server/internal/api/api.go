@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -22,6 +23,8 @@ const eventsAtOnce = 1000
 type API struct {
 	work *work.Service
 	mux  *http.ServeMux
+	// origin is the one of the pages of the app, or empty.
+	origin string
 
 	stop    context.Context
 	stopped context.CancelFunc
@@ -31,9 +34,10 @@ type API struct {
 
 type contextKey struct{}
 
-// New makes the handler.
-func New(service *work.Service) *API {
-	a := &API{work: service, mux: http.NewServeMux()}
+// New makes the handler. Only pages of this origin may read the answers in a
+// browser; without one, none may.
+func New(service *work.Service, origin string) *API {
+	a := &API{work: service, mux: http.NewServeMux(), origin: origin}
 	a.stop, a.stopped = context.WithCancel(context.Background())
 	a.routes()
 	return a
@@ -47,15 +51,27 @@ func (a *API) Close() {
 	a.live.Wait()
 }
 
-func person(r *http.Request) contracts.Person {
-	p, _ := r.Context().Value(contextKey{}).(contracts.Person)
-	return p
+func asker(r *http.Request) access.Asker {
+	who, _ := r.Context().Value(contextKey{}).(access.Asker)
+	return who
 }
+
+func person(r *http.Request) contracts.Person { return asker(r).Person }
 
 // ServeHTTP lets only the health check through without a session.
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if a.origin != "" && r.Header.Get("Origin") == a.origin {
+		w.Header().Set("Access-Control-Allow-Origin", a.origin)
+		// The browser asks this first, without a session. Nothing is done.
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
 	if !(r.Method == http.MethodGet && r.URL.Path == "/health") {
 		token := bearer(r)
 		if token == "" && r.URL.Path == "/live" {
@@ -70,9 +86,14 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, &contracts.Refusal{Code: contracts.ErrorCodeNotSignedIn, Message: "Sign in first."})
 			return
 		}
-		r = r.WithContext(context.WithValue(r.Context(), contextKey{}, who))
+		asks, err := access.Of(a.work.Store, who, a.work.Defaults().Access)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		r = r.WithContext(context.WithValue(r.Context(), contextKey{}, asks))
 		// The live connection sends events, which name no amounts.
-		if r.URL.Path != "/live" && !maySeeCosts(who, a.work.Defaults().Access) {
+		if r.URL.Path != "/live" && !asks.May(contracts.FeatureCosts, contracts.LevelView, false) {
 			w = blind{w}
 		}
 	}
@@ -156,11 +177,18 @@ func answer(w http.ResponseWriter, status int, body any, err error) {
 	reply(w, status, body)
 }
 
-// in decodes the body and calls do with it.
-func in[B, A any](status int, do func(*http.Request, B) (A, error)) http.HandlerFunc {
+// may is the question whether a person may send a body.
+type may[B any] func(access.Asker, B) error
+
+// in decodes the body, asks whether the person may send it, and calls do with it.
+func in[B, A any](status int, may may[B], do func(*http.Request, B) (A, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body B
-		if err := decode(w, r, &body); err != nil {
+		err := decode(w, r, &body)
+		if err == nil {
+			err = may(asker(r), body)
+		}
+		if err != nil {
 			fail(w, err)
 			return
 		}
@@ -169,26 +197,26 @@ func in[B, A any](status int, do func(*http.Request, B) (A, error)) http.Handler
 	}
 }
 
-func command[B any](do func(context.Context, contracts.Person, B) (contracts.CommandAnswer, error)) http.HandlerFunc {
-	return in(http.StatusOK, func(r *http.Request, body B) (contracts.CommandAnswer, error) {
+func command[B any](may may[B], do func(context.Context, contracts.Person, B) (contracts.CommandAnswer, error)) http.HandlerFunc {
+	return in(http.StatusOK, may, func(r *http.Request, body B) (contracts.CommandAnswer, error) {
 		return do(r.Context(), person(r), body)
 	})
 }
 
 func runner[B any](do func(context.Context, contracts.Person, string, B) (contracts.CommandAnswer, error)) http.HandlerFunc {
-	return in(http.StatusOK, func(r *http.Request, body B) (contracts.CommandAnswer, error) {
+	return in(http.StatusOK, anyBody[B], func(r *http.Request, body B) (contracts.CommandAnswer, error) {
 		return do(r.Context(), person(r), r.Header.Get("Job-Token"), body)
 	})
 }
 
-func create[B, A any](do func(context.Context, contracts.Person, B) (A, error)) http.HandlerFunc {
-	return in(http.StatusCreated, func(r *http.Request, body B) (A, error) {
+func create[B, A any](may may[B], do func(context.Context, contracts.Person, B) (A, error)) http.HandlerFunc {
+	return in(http.StatusCreated, may, func(r *http.Request, body B) (A, error) {
 		return do(r.Context(), person(r), body)
 	})
 }
 
-func change[B, A any](do func(context.Context, contracts.Person, string, B) (A, error)) http.HandlerFunc {
-	return in(http.StatusOK, func(r *http.Request, body B) (A, error) {
+func change[B, A any](may may[B], do func(context.Context, contracts.Person, string, B) (A, error)) http.HandlerFunc {
+	return in(http.StatusOK, may, func(r *http.Request, body B) (A, error) {
 		return do(r.Context(), person(r), r.PathValue("id"), body)
 	})
 }
@@ -200,9 +228,16 @@ func one[T any](a *API) http.HandlerFunc {
 	}
 }
 
-func all[T any](a *API) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+// all lists what the person may see.
+func all[T any](a *API, see func(access.Asker, T) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		list, err := store.List[T](a.work.Store, store.Of{})
+		if err == nil {
+			list, err = access.Visible(list, func(one T) error { return see(asker(r), one) })
+		}
+		if err == nil {
+			err = a.priced(list)
+		}
 		answer(w, http.StatusOK, list, err)
 	}
 }
@@ -215,16 +250,7 @@ func ofItem[T any](a *API, trim func(*T)) http.HandlerFunc {
 			fail(w, invalid("Name the item with itemKind and itemId."))
 			return
 		}
-		var err error
-		switch kind {
-		case contracts.ItemKindIdea:
-			_, err = store.Get[contracts.Idea](a.work.Store, id)
-		case contracts.ItemKindTicket:
-			_, err = store.Get[contracts.Ticket](a.work.Store, id)
-		default:
-			_, err = store.Get[contracts.Task](a.work.Store, id)
-		}
-		if err != nil {
+		if err := asker(r).See(contracts.ObjectKind(kind), id); err != nil {
 			fail(w, err)
 			return
 		}
@@ -257,9 +283,16 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var list contracts.EventList
-	list.Events, err = a.work.Store.Events(number, eventsAtOnce)
+	found, err := a.work.Store.Events(number, eventsAtOnce)
+	if err == nil {
+		list.Events, err = asker(r).Events(found)
+	}
 	if err == nil {
 		list.Latest, err = a.work.Store.Latest()
+	}
+	list.Last = number
+	if len(found) > 0 {
+		list.Last = found[len(found)-1].Number
 	}
 	answer(w, http.StatusOK, list, err)
 }
@@ -270,7 +303,7 @@ func (a *API) tasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, invalid("Name the ticket with ticketId."))
 		return
 	}
-	if _, err := store.Get[contracts.Ticket](a.work.Store, ticket); err != nil {
+	if err := asker(r).See(contracts.ObjectKindTicket, ticket); err != nil {
 		fail(w, err)
 		return
 	}
@@ -292,73 +325,152 @@ func (a *API) takeJob(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, delivery, err)
 }
 
+// gate is the question whether a person may use an address. Every address has
+// one: handle does not take a route without it.
+type gate func(access.Asker, *http.Request) error
+
+// These let everybody pass who is signed in. Each says who asks instead.
+var (
+	// everybody may read this: names, and what they may do.
+	everybody gate = func(access.Asker, *http.Request) error { return nil }
+	// filtered lists hold only what the person may see.
+	filtered = everybody
+	// byBody asks once the body names what it is about.
+	byBody = everybody
+	// byToken is for the runner. The token of the job says that it has the job,
+	// and a job is only given to the computer of somebody who may see its item.
+	byToken = everybody
+)
+
+func anyBody[B any](access.Asker, B) error { return nil }
+
+func need(feature contracts.Feature, wanted contracts.Level) gate {
+	return func(who access.Asker, _ *http.Request) error { return who.Need(feature, wanted, false) }
+}
+
+func see(kind contracts.ObjectKind) gate {
+	return func(who access.Asker, r *http.Request) error { return who.See(kind, r.PathValue("id")) }
+}
+
+func mayChange(kind contracts.ObjectKind) gate {
+	return func(who access.Asker, r *http.Request) error { return who.Change(kind, r.PathValue("id")) }
+}
+
 func (a *API) routes() {
 	s := a.work
-	handle := a.mux.HandleFunc
-	handle("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+	handle := func(pattern string, ask gate, do http.HandlerFunc) {
+		a.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if err := ask(asker(r), r); err != nil {
+				fail(w, err)
+				return
+			}
+			do(w, r)
+		})
+	}
+	const (
+		idea, ticket, task, release = contracts.ObjectKindIdea, contracts.ObjectKindTicket, contracts.ObjectKindTask, contracts.ObjectKindRelease
+		view, edit                  = contracts.LevelView, contracts.LevelEdit
+	)
+	a.mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, contracts.Health{Status: contracts.HealthStatusOk})
 	})
-	handle("GET /events", a.events)
-	handle("GET /live", a.watch)
-	handle("GET /costs", a.costs)
-	handle("GET /costs/estimate", a.estimate)
+	handle("GET /me", everybody, a.me)
+	handle("GET /people", everybody, a.people)
+	handle("GET /apps", everybody, a.apps)
+	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
+		func(r *http.Request, body contracts.AccessChange) (contracts.AccessTable, error) {
+			return s.ChangeAccess(r.Context(), person(r), contracts.Feature(r.PathValue("feature")), body)
+		}))
+	handle("GET /events", filtered, a.events)
+	handle("GET /live", filtered, a.watch)
+	handle("GET /costs", need(contracts.FeatureCosts, view), a.costs)
+	handle("GET /costs/estimate", need(contracts.FeatureCosts, view), a.estimate)
 
-	handle("GET /ideas", allItems[contracts.Idea](a))
-	handle("POST /ideas", create(s.CreateIdea))
-	handle("GET /ideas/{id}", oneItem[contracts.Idea](a))
-	handle("PATCH /ideas/{id}", change(pricedChange(a, s.ChangeIdea)))
-	handle("GET /tickets", allItems[contracts.Ticket](a))
-	handle("POST /tickets", create(s.CreateTicket))
-	handle("GET /tickets/{id}", oneItem[contracts.Ticket](a))
-	handle("PATCH /tickets/{id}", change(pricedChange(a, s.ChangeTicket)))
-	handle("GET /releases", all[contracts.Release](a))
-	handle("POST /releases", create(s.CreateRelease))
-	handle("GET /releases/{id}", one[contracts.Release](a))
-	handle("PATCH /releases/{id}", change(s.ChangeRelease))
-	handle("GET /tasks", a.tasks)
-	handle("GET /tasks/{id}", one[contracts.Task](a))
-	handle("PATCH /tasks/{id}", change(s.ChangeTask))
+	handle("GET /ideas", need(contracts.FeatureIdeas, view), all(a, access.Asker.SeeIdea))
+	// Everybody who sees ideas may suggest one. Starting it is another question.
+	handle("POST /ideas", need(contracts.FeatureIdeas, view), create(anyBody[contracts.IdeaNew], s.CreateIdea))
+	handle("GET /ideas/{id}", see(idea), oneItem[contracts.Idea](a))
+	handle("PATCH /ideas/{id}", mayChange(idea), change(anyBody[contracts.IdeaChange], pricedChange(a, s.ChangeIdea)))
+	handle("GET /tickets", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Ticket]))
+	handle("POST /tickets", need(contracts.FeatureTickets, view), create(mayAddTicket, s.CreateTicket))
+	handle("GET /tickets/{id}", see(ticket), oneItem[contracts.Ticket](a))
+	handle("PATCH /tickets/{id}", mayChange(ticket), change(mayMoveTicket, pricedChange(a, s.ChangeTicket)))
+	handle("GET /releases", need(contracts.FeatureReleases, view), all(a, everyOne[contracts.Release]))
+	handle("POST /releases", need(contracts.FeatureReleases, edit), create(anyBody[contracts.ReleaseNew], s.CreateRelease))
+	handle("GET /releases/{id}", see(release), one[contracts.Release](a))
+	handle("PATCH /releases/{id}", mayChange(release), change(anyBody[contracts.ReleaseChange], s.ChangeRelease))
+	handle("GET /tasks", need(contracts.FeatureTickets, view), a.tasks)
+	handle("GET /tasks/{id}", see(task), one[contracts.Task](a))
+	handle("PATCH /tasks/{id}", mayChange(task), change(anyBody[contracts.TaskChange], s.ChangeTask))
 
-	handle("POST /commands/start", command(s.Start))
-	handle("POST /commands/decide", command(s.Decide))
-	handle("POST /commands/send-back", command(s.SendBack))
-	handle("POST /commands/take-back", command(s.TakeBack))
-	handle("POST /commands/start-now", command(s.StartNow))
-	handle("PUT /apps/{id}/decision-rules/{kind}", in(http.StatusOK,
+	handle("POST /commands/start", byBody, command(mayStart, s.Start))
+	// Who may decide is on the card. The rules of the decisions check that.
+	handle("POST /commands/decide", byBody, command(func(who access.Asker, c contracts.DecideCommand) error {
+		return who.See(contracts.ObjectKindDecision, c.DecisionId)
+	}, s.Decide))
+	handle("POST /commands/send-back", byBody, command(func(who access.Asker, c contracts.SendBackCommand) error {
+		return who.See(contracts.ObjectKindDecision, c.DecisionId)
+	}, s.SendBack))
+	handle("POST /commands/take-back", byBody, command(mayTakeBack, s.TakeBack))
+	handle("POST /commands/start-now", byBody, command(func(who access.Asker, c contracts.StartNowCommand) error {
+		return who.See(contracts.ObjectKindDecision, c.DecisionId)
+	}, s.StartNow))
+	handle("PUT /apps/{id}/decision-rules/{kind}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.DecisionRuleChange],
 		func(r *http.Request, body contracts.DecisionRuleChange) (contracts.App, error) {
 			kind := contracts.DecisionKind(r.PathValue("kind"))
 			return s.ChangeDecisionRule(r.Context(), person(r), r.PathValue("id"), kind, body)
 		}))
-	handle("POST /commands/cancel", command(s.Cancel))
-	handle("POST /commands/pause", command(s.Pause))
-	handle("POST /commands/continue", command(s.Continue))
-	handle("POST /commands/change-document", command(s.ChangeDocument))
-	handle("POST /commands/hand-in", runner(s.HandIn))
-	handle("POST /commands/ask", runner(s.Ask))
-	handle("POST /commands/blocked", runner(s.Blocked))
-	handle("POST /commands/broke-off", runner(s.BrokeOff))
+	handle("POST /commands/cancel", byBody, command(func(who access.Asker, c contracts.CancelCommand) error {
+		if err := who.See(contracts.ObjectKind(c.ItemKind), c.ItemId); err != nil {
+			return err
+		}
+		return who.Need(contracts.FeatureCancel, contracts.LevelOn, false)
+	}, s.Cancel))
+	handle("POST /commands/pause", byBody, command(func(who access.Asker, c contracts.PauseCommand) error {
+		return who.Steer(contracts.ObjectKind(c.ItemKind), c.ItemId)
+	}, s.Pause))
+	handle("POST /commands/continue", byBody, command(func(who access.Asker, c contracts.ContinueCommand) error {
+		return who.Steer(contracts.ObjectKind(c.ItemKind), c.ItemId)
+	}, s.Continue))
+	handle("POST /commands/change-document", byBody, command(func(who access.Asker, c contracts.ChangeDocumentCommand) error {
+		return who.Change(contracts.ObjectKindDocument, c.DocumentId)
+	}, s.ChangeDocument))
+	handle("POST /commands/hand-in", byToken, runner(s.HandIn))
+	handle("POST /commands/ask", byToken, runner(s.Ask))
+	handle("POST /commands/blocked", byToken, runner(s.Blocked))
+	handle("POST /commands/broke-off", byToken, runner(s.BrokeOff))
 
-	handle("POST /jobs/take", a.takeJob)
-	handle("POST /jobs/{id}/renew", in(http.StatusOK, func(r *http.Request, body contracts.RenewJob) (contracts.JobKept, error) {
-		return s.Renew(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
-	}))
-	handle("POST /jobs/{id}/material", in(http.StatusOK, func(r *http.Request, body contracts.ToolsHere) (contracts.JobMaterial, error) {
-		return s.Material(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
-	}))
-	handle("POST /jobs/{id}/messages", in(http.StatusOK, func(r *http.Request, body contracts.NewJobMessage) (contracts.Job, error) {
+	handle("POST /jobs/take", byToken, a.takeJob)
+	handle("POST /jobs/{id}/renew", byToken, in(http.StatusOK, anyBody[contracts.RenewJob],
+		func(r *http.Request, body contracts.RenewJob) (contracts.JobKept, error) {
+			return s.Renew(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}))
+	handle("POST /jobs/{id}/material", byToken, in(http.StatusOK, anyBody[contracts.ToolsHere],
+		func(r *http.Request, body contracts.ToolsHere) (contracts.JobMaterial, error) {
+			return s.Material(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}))
+	handle("POST /jobs/{id}/messages", func(who access.Asker, r *http.Request) error {
+		return who.Steer(contracts.ObjectKindJob, r.PathValue("id"))
+	}, in(http.StatusOK, anyBody[contracts.NewJobMessage], func(r *http.Request, body contracts.NewJobMessage) (contracts.Job, error) {
 		return s.Message(r.Context(), person(r), r.PathValue("id"), body)
 	}))
-	handle("POST /jobs/{id}/briefings", in(http.StatusOK, func(r *http.Request, body contracts.NewBriefing) (contracts.Briefing, error) {
-		return s.KeepBriefing(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
-	}))
-	handle("GET /jobs/{id}/briefings", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{id}/briefings", byToken, in(http.StatusOK, anyBody[contracts.NewBriefing],
+		func(r *http.Request, body contracts.NewBriefing) (contracts.Briefing, error) {
+			return s.KeepBriefing(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}))
+	handle("GET /jobs/{id}/briefings", func(who access.Asker, r *http.Request) error {
+		if err := who.Need(contracts.FeatureRunning, view, false); err != nil {
+			return err
+		}
+		return who.See(contracts.ObjectKindJob, r.PathValue("id"))
+	}, func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Briefings(r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
 
-	handle("GET /documents", ofItem(a, func(d *contracts.Document) { d.Content = nil }))
-	handle("GET /documents/{id}", one[contracts.Document](a))
-	handle("GET /decisions", ofItem[contracts.Decision](a, nil))
-	handle("GET /decisions/{id}", one[contracts.Decision](a))
-	handle("GET /stage-runs", ofItem[contracts.StageRun](a, nil))
+	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content = nil }))
+	handle("GET /documents/{id}", see(contracts.ObjectKindDocument), one[contracts.Document](a))
+	handle("GET /decisions", filtered, ofItem[contracts.Decision](a, nil))
+	handle("GET /decisions/{id}", see(contracts.ObjectKindDecision), one[contracts.Decision](a))
+	handle("GET /stage-runs", filtered, ofItem[contracts.StageRun](a, nil))
 }

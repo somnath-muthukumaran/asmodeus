@@ -3,17 +3,41 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
 const (
 	writeTimeout = 10 * time.Second
 	pingEvery    = 30 * time.Second
 )
+
+var errNotActive = errors.New("this person is not active any more")
+
+// visible leaves out what the person may not see now. It fails when they are no
+// longer an active person.
+func (a *API) visible(r *http.Request, events []contracts.Event) ([]contracts.Event, error) {
+	person, err := store.Get[contracts.Person](a.work.Store, person(r).Id)
+	if err != nil {
+		return nil, err
+	}
+	if person.Status != contracts.PersonStatusActive {
+		return nil, errNotActive
+	}
+	who, err := access.Of(a.work.Store, person, a.work.Defaults().Access)
+	if err != nil {
+		return nil, err
+	}
+	return who.Events(events)
+}
 
 // watch sends events as they happen. It always reads them from the database
 // after the last one it sent, so none is missed and none comes twice.
@@ -57,6 +81,21 @@ func (a *API) watch(w http.ResponseWriter, r *http.Request) {
 			log.Printf("live connection: %v", err)
 			return
 		}
+		read := len(events)
+		if read > 0 {
+			last = events[read-1].Number
+			// Asked each time, because the table and the person can change while
+			// a window is open.
+			events, err = a.visible(r, events)
+			if errors.Is(err, errNotActive) {
+				_ = conn.Close(websocket.StatusPolicyViolation, "Sign in again.")
+				return
+			}
+			if err != nil {
+				log.Printf("live connection: %v", err)
+				return
+			}
+		}
 		for _, event := range events {
 			message, err := json.Marshal(event)
 			if err != nil {
@@ -69,9 +108,8 @@ func (a *API) watch(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return
 			}
-			last = event.Number
 		}
-		if a.stop.Err() == nil && len(events) == eventsAtOnce {
+		if a.stop.Err() == nil && read == eventsAtOnce {
 			continue
 		}
 		select {
