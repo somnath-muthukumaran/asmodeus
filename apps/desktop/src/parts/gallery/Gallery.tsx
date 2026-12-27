@@ -35,6 +35,7 @@ import { Time } from "../time.tsx";
 import { ViewOptions } from "../ViewOptions.tsx";
 import { useView, type ViewSpec } from "../view.ts";
 import styles from "./Gallery.module.css";
+import { TalkStates } from "./talk.tsx";
 
 const names = [
   "Robin Vale",
@@ -444,6 +445,7 @@ export function Gallery() {
         <List />
         <Owners />
         <Panels />
+        <TalkStates />
       </main>
       {asking.element}
     </PartsContext>

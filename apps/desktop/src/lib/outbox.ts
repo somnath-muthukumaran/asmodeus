@@ -135,8 +135,11 @@ export class Outbox {
     this.keep();
     const ends = this.ends.get(action.id);
     this.ends.delete(action.id);
-    if (!ends) this.late(action, why);
-    else if (why) ends.failed(why);
+    if (!ends) {
+      if (why && action.body)
+        this.keepRefused([...this.refused(), action.body]);
+      this.late(action, why);
+    } else if (why) ends.failed(why);
     else ends.done(value);
     return true;
   }
@@ -150,6 +153,38 @@ export class Outbox {
       // Then it waits only as long as the app is open.
     }
     for (const changed of this.listeners) changed();
+  }
+
+  private refused(): Record<string, unknown>[] {
+    try {
+      return JSON.parse(localStorage.getItem(`${this.key}.refused`) ?? "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Whether the server said no to this one after the app was closed and opened
+   * again. Asked once: then it is forgotten.
+   */
+  readonly wasRefused = (is: (body: Record<string, unknown>) => boolean) => {
+    const all = this.refused();
+    const rest = all.filter((body) => !is(body));
+    if (rest.length === all.length) return false;
+    this.keepRefused(rest);
+    return true;
+  };
+
+  private keepRefused(all: Record<string, unknown>[]) {
+    try {
+      // The last few are enough.
+      localStorage.setItem(
+        `${this.key}.refused`,
+        JSON.stringify(all.slice(-20)),
+      );
+    } catch {
+      // Then only the message has said it.
+    }
   }
 
   start() {

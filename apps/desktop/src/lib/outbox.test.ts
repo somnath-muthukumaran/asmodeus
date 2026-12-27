@@ -133,6 +133,26 @@ it("sends after a restart what had no answer, and says how it ended", async () =
   next.end();
 });
 
+it("remembers what was refused after a restart, once", async () => {
+  wire = "answer lost";
+  void box.command("/a", { text: "Hello" }, "Your message");
+  await vi.advanceTimersByTimeAsync(0);
+  box.end();
+  wire = "good";
+  no = new ApiError("invalid", "Too long.");
+  const next = new Outbox(api, "p1", late);
+  next.start();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(next.size()).toBe(0);
+  const hello = (body: Record<string, unknown>) => body.text === "Hello";
+  // Also when the app is closed once more before anybody asks.
+  const last = new Outbox(api, "p1", late);
+  expect(last.wasRefused((body) => body.text === "Other")).toBe(false);
+  expect(last.wasRefused(hello)).toBe(true);
+  expect(last.wasRefused(hello)).toBe(false);
+  next.end();
+});
+
 it("waits for a server behind a proxy, and for a new session", async () => {
   for (const reason of [
     new ApiError(undefined, "The server answered 502."),
