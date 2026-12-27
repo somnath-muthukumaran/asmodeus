@@ -108,6 +108,8 @@ export type Found = {
   page: PageInfo;
   /** The title, or the number of the item. */
   title: string;
+  /** The number in the address, on the page of one item. */
+  item?: string;
 };
 
 /** The page of an address, with or without its query. */
@@ -117,7 +119,7 @@ export function pageAt(address: string): Found | undefined {
   if (exact) return { page: exact, title: exact.title };
   const [, base = "", item = ""] = /^(\/[^/]+)\/([^/]+)$/.exec(path) ?? [];
   const page = pages.find((p) => p.path === base && (p.items || p.under));
-  return page && { page, title: item };
+  return page && { page, title: item, item };
 }
 
 /**

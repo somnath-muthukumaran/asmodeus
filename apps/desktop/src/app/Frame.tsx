@@ -391,9 +391,9 @@ function Menu({
 }
 
 /** A page that is not built yet has its head and says so. */
-function Content({ found: { page, title } }: { found: Found }) {
+function Content({ found: { page, title, item } }: { found: Found }) {
   const { back } = useParts();
-  const Page = content[page.path];
+  const Page = content[item ? `${page.path}/*` : page.path];
   if (Page) return <Page />;
   return (
     <>
