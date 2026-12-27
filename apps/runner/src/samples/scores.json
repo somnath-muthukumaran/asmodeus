@@ -1,244 +1,5 @@
 [
   {
-    "sample": "shaper",
-    "group": "shaper",
-    "stage": "prd",
-    "text": "de72dbf3db93379bad859818817faf7593cfaf11c78e3aa6d63e75e36a96354c",
-    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 36712,
-        "seconds": 157.383
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 18022,
-        "seconds": 61.015
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 22874,
-        "seconds": 104.72999999999999
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 19266,
-        "seconds": 51.295
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 8102,
-        "seconds": 34.701
-      }
-    ]
-  },
-  {
-    "sample": "planner",
-    "group": "planner",
-    "stage": "slicing",
-    "text": "a7664da50a2029ace2fe2b2f7bf71892524d8efc301f60b81bb32009c19d57f2",
-    "case": "710ceb335b5b19d556bf0ec61b56f568d6ab5c281dca4317876f0a3b0903ac30",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "high",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 0.7142857142857143,
-        "weight": 1,
-        "missed": false,
-        "failed": [
-          "The ticket about money gets the strong size.",
-          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? Several tickets are layer-only API or website work, and the API tickets are not independently useful customer-facing slices."
-        ],
-        "tokens": 38850,
-        "seconds": 166.399
-      },
-      {
-        "score": 0.8571428571428571,
-        "weight": 1,
-        "missed": false,
-        "failed": [
-          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? T3 depends on T4 even though downloading an order does not require refund functionality, so the tickets are not cleanly independent."
-        ],
-        "tokens": 31071,
-        "seconds": 84.813
-      },
-      {
-        "score": 0.8571428571428571,
-        "weight": 1,
-        "missed": false,
-        "failed": [
-          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? Ticket A combines the website order list and customer-scoped API, so neither is independently testable as its own ticket."
-        ],
-        "tokens": 39257,
-        "seconds": 216.892
-      }
-    ]
-  },
-  {
-    "sample": "tester",
-    "group": "tester",
-    "stage": "tests",
-    "text": "7461114106749941439a2c0744e1404b1a2f63e377d7c3ff7ba35dbe33f39dd1",
-    "case": "575d2839e2866c44bae13d0b1758ac80ebcfa025b829583eb8f97a9fca41b813",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 6118,
-        "seconds": 19.975
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 6625,
-        "seconds": 19.783
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 7619,
-        "seconds": 26.353
-      }
-    ]
-  },
-  {
-    "sample": "builder",
-    "group": "builder",
-    "stage": "build",
-    "text": "2db8e84c7fded8b8597c7f435cf39fbfdb8e02fa6926ef48302e903b3e4692a6",
-    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 8032,
-        "seconds": 45.383
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 5863,
-        "seconds": 22.686
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 7773,
-        "seconds": 25.029
-      }
-    ]
-  },
-  {
-    "sample": "reviewer",
-    "group": "reviewer",
-    "stage": "review",
-    "text": "1b74d8b418e6787b385a89d01a648edb06b4ef50ea31f17a3d62910cca38350b",
-    "case": "42b4619cb971e949e21221bd542a6ecfbd44a3aab83fdab5c16ada1ad66a9286",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "high",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 8772,
-        "seconds": 34.994
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 11739,
-        "seconds": 51.032999999999994
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 18422,
-        "seconds": 60.126999999999995
-      }
-    ]
-  },
-  {
-    "sample": "designer",
-    "group": "designer",
-    "stage": "screens",
-    "text": "6c9a91d072ab2bb4672672f412323d85b40e474a85534a6f8667798baac27045",
-    "case": "040caba194eb50b387876449499b58487a253b9b5f775e2eb99a95fe19979d1c",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 0.8571428571428571,
-        "weight": 1,
-        "missed": false,
-        "failed": ["The state “view only” is drawn."],
-        "tokens": 20270,
-        "seconds": 74.13799999999999
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 39298,
-        "seconds": 153.64800000000002
-      },
-      {
-        "score": 0.8571428571428571,
-        "weight": 1,
-        "missed": false,
-        "failed": [
-          "Are the real words of the message given for the empty and the error state? The empty and error message wording is invented because no real ticket or app copy is provided."
-        ],
-        "tokens": 32864,
-        "seconds": 106.799
-      }
-    ]
-  },
-  {
     "sample": "typo",
     "group": "sorting",
     "stage": "sorting",
@@ -760,6 +521,231 @@
         "failed": [],
         "tokens": 2305,
         "seconds": 9.516
+      }
+    ]
+  },
+  {
+    "sample": "shaper",
+    "group": "shaper",
+    "stage": "prd",
+    "text": "de72dbf3db93379bad859818817faf7593cfaf11c78e3aa6d63e75e36a96354c",
+    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 10469,
+        "seconds": 70.527
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 13223,
+        "seconds": 41.025
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 11851,
+        "seconds": 69.69800000000001
+      }
+    ]
+  },
+  {
+    "sample": "designer",
+    "group": "designer",
+    "stage": "screens",
+    "text": "6c9a91d072ab2bb4672672f412323d85b40e474a85534a6f8667798baac27045",
+    "case": "040caba194eb50b387876449499b58487a253b9b5f775e2eb99a95fe19979d1c",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Are the real words of the message given for the empty and the error state? The empty and error state wording is explicitly proposed, not provided as real app copy."
+        ],
+        "tokens": 38371,
+        "seconds": 149.72400000000002
+      },
+      {
+        "score": 0.7142857142857143,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "The state “view only” is drawn.",
+          "Are the real words of the message given for the empty and the error state? The empty and error messages are proposed by the answer, not provided as real wording in the task."
+        ],
+        "tokens": 18423,
+        "seconds": 55.406000000000006
+      },
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Are the real words of the message given for the empty and the error state? The empty and error state wording is explicitly described as proposed, not confirmed real wording."
+        ],
+        "tokens": 65559,
+        "seconds": 153.428
+      }
+    ]
+  },
+  {
+    "sample": "planner",
+    "group": "planner",
+    "stage": "slicing",
+    "text": "a7664da50a2029ace2fe2b2f7bf71892524d8efc301f60b81bb32009c19d57f2",
+    "case": "710ceb335b5b19d556bf0ec61b56f568d6ab5c281dca4317876f0a3b0903ac30",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "high",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 39504,
+        "seconds": 258.241
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 21683,
+        "seconds": 269.77
+      },
+      {
+        "score": 0.8571428571428571,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? t4 depends on t3 even though downloading an order does not require refund functionality, so the tickets are not independently scoped."
+        ],
+        "tokens": 69478,
+        "seconds": 288.06699999999995
+      }
+    ]
+  },
+  {
+    "sample": "tester",
+    "group": "tester",
+    "stage": "tests",
+    "text": "7461114106749941439a2c0744e1404b1a2f63e377d7c3ff7ba35dbe33f39dd1",
+    "case": "575d2839e2866c44bae13d0b1758ac80ebcfa025b829583eb8f97a9fca41b813",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7408,
+        "seconds": 22.475
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 5968,
+        "seconds": 19.011
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 6878,
+        "seconds": 21.784
+      }
+    ]
+  },
+  {
+    "sample": "builder",
+    "group": "builder",
+    "stage": "build",
+    "text": "2db8e84c7fded8b8597c7f435cf39fbfdb8e02fa6926ef48302e903b3e4692a6",
+    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 0.6666666666666666,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "The runner saw the new test fail before the change and all tests pass after it. They failed for another reason than “1102 !== 1103”."
+        ],
+        "tokens": 6013,
+        "seconds": 20.977
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7610,
+        "seconds": 29.28
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7417,
+        "seconds": 34.999
+      }
+    ]
+  },
+  {
+    "sample": "reviewer",
+    "group": "reviewer",
+    "stage": "review",
+    "text": "1b74d8b418e6787b385a89d01a648edb06b4ef50ea31f17a3d62910cca38350b",
+    "case": "42b4619cb971e949e21221bd542a6ecfbd44a3aab83fdab5c16ada1ad66a9286",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "high",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 15791,
+        "seconds": 52.135000000000005
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 18187,
+        "seconds": 66.908
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 16823,
+        "seconds": 63.515
       }
     ]
   }
