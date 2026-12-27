@@ -67,7 +67,7 @@ export interface paths {
     put?: never;
     /**
      * Attach a file
-     * @description The body is the file itself, at most 25 MB. A larger one is refused before it is read. Ending the request keeps nothing
+     * @description The body is the file itself, at most 25 MB. A larger one is refused before it is read. Ending the request keeps nothing. Sent twice: the same file on the same item is attached once
      */
     post: operations["attachFile"];
     delete?: never;
@@ -85,7 +85,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Attach a web address, or an idea, a ticket or a release by its number */
+    /**
+     * Attach a web address, or an idea, a ticket or a release by its number
+     * @description Sent twice: the same link on the same item is attached once
+     */
     post: operations["attachLink"];
     delete?: never;
     options?: never;

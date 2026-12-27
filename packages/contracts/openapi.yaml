@@ -97,7 +97,8 @@ paths:
       summary: Attach a file
       description: >-
         The body is the file itself, at most 25 MB. A larger one is refused
-        before it is read. Ending the request keeps nothing
+        before it is read. Ending the request keeps nothing.
+        Sent twice: the same file on the same item is attached once
       parameters:
         - name: itemKind
           in: query
@@ -135,6 +136,7 @@ paths:
     post:
       operationId: attachLink
       summary: Attach a web address, or an idea, a ticket or a release by its number
+      description: "Sent twice: the same link on the same item is attached once"
       requestBody:
         required: true
         content:
