@@ -9,6 +9,7 @@ import {
   type RunPlace,
   toolKeys,
 } from "../providers/index.ts";
+import { checkedBeforeWork } from "../providers/ready.ts";
 import type { ToolKey } from "../providers/types.ts";
 import { createSpaces, type Reach } from "../sandbox/launch.ts";
 import { createGit } from "./git.ts";
@@ -91,6 +92,11 @@ export function createRunner(
   const { providers, tools } = createTools({ data, env });
   const server = createServerClient({ url, session, versions });
   const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
+  const mayWork = checkedBeforeWork(providers, {
+    // Another version can have other models.
+    checked: (tool) => named.delete(tool),
+    ...(worker.log ? { log: worker.log } : {}),
+  });
   // Asked once: it takes a start of the tool.
   const named = new Map<ToolKey, Record<string, string>>();
   const modelsOf = async (tool: ToolKey) => {
@@ -108,7 +114,7 @@ export function createRunner(
       (order?.() ?? toolKeys).map(async (tool) => {
         // Ready: installed, signed in, its closed space passed here, and it
         // says which models it has.
-        const models = (await providers.mayWork(tool))
+        const models = (await mayWork(tool))
           ? await modelsOf(tool).catch(() => ({}))
           : {};
         const ready = Object.keys(models).length > 0;
