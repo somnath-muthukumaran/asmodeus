@@ -25,9 +25,13 @@ export interface Told {
   /** Every start of the agent and every other event, one in each line. */
   record: string;
   place: string;
-  /** Counts the steps, and kills this runner or the server at one of them. */
-  killAt?: number;
+  /** Kills this runner or the server at a step: "saved 2" is the second time. */
+  killAt?: string;
+  /** Writes the name of every step down. */
+  list?: boolean;
   killServer?: number;
+  /** The whole computer stops: the server, this runner and every agent. */
+  killAll?: boolean;
   agent:
     | "works"
     | "long"
@@ -58,7 +62,15 @@ const told: Told = JSON.parse(process.argv[2] as string);
 const note = (text: string) => appendFileSync(told.record, `${text}\n`);
 const sleepers = join(told.data, "sleepers");
 
-let steps = 0;
+function endSleepers() {
+  if (!existsSync(sleepers)) return;
+  for (const pid of readFileSync(sleepers, "utf8").split("\n"))
+    try {
+      if (pid) process.kill(Number(pid), "SIGKILL");
+    } catch {}
+}
+
+const times: Record<string, number> = {};
 /** Another copy puts a file on the branch of the ticket. */
 function otherCopy({ repository, item }: NonNullable<Told["otherCopy"]>) {
   const dir = join(told.data, "repositories", `${repository}.git`);
@@ -115,11 +127,16 @@ const at = (step: string) => {
   if (step === "tested")
     for (const seen of globSync(join(told.data, "work/*/test-*/web/seen")))
       note(`tested ${readFileSync(seen, "utf8").trim()}`);
-  if (++steps !== told.killAt) return;
+  times[step] = (times[step] ?? 0) + 1;
+  const name = `${step} ${times[step]}`;
+  if (told.list) note(`step ${name}`);
+  if (told.killAt !== name) return;
   note(`killed ${step}`);
+  if (told.killAll) endSleepers();
   process.kill(told.killServer ?? process.pid, "SIGKILL");
+  if (told.killAll) process.kill(process.pid, "SIGKILL");
   // The signal takes a moment, and nothing more may happen until then.
-  if (!told.killServer) for (;;);
+  if (told.killAll || !told.killServer) for (;;);
 };
 
 const usage = {
@@ -280,11 +297,7 @@ const worker = await createWorker({
     },
     async endLeft() {
       await merging.endLeft();
-      if (!existsSync(sleepers)) return;
-      for (const pid of readFileSync(sleepers, "utf8").split("\n"))
-        try {
-          if (pid) process.kill(Number(pid), "SIGKILL");
-        } catch {}
+      endSleepers();
     },
   },
   places: createPlaces({ most: told.most ?? 1, memory: async () => 2 ** 40 }),
@@ -302,6 +315,8 @@ const worker = await createWorker({
 });
 note("ready");
 process.on("SIGTERM", async () => {
+  // What only comes with this is no step of the work.
+  told.list = false;
   await worker.close();
   note("closed");
   process.exit(0);

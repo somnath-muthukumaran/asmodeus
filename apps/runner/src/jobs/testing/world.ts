@@ -296,6 +296,7 @@ export async function createWorld(programs: string) {
       readFileSync(at("record"), "utf8").match(/^start$/gm)?.length ?? 0,
     /** The first job, which is the build. */
     job: () => objects<Job>("job")[0] as Job,
+    decisions: () => objects<Decision>("decision"),
     cards: () =>
       objects<Decision>("decision").filter((d) => d.state === "waiting"),
     reports: () =>
@@ -371,3 +372,37 @@ export function expectOneResult(
   expect(w.files(`work/${w.ticket.id}`), name).toEqual(files);
   expect(w.left(), name).toEqual([]);
 }
+
+/**
+ * Does the same without a stop, to learn the steps, and then with a stop at
+ * each of them, several at a time. A step is known by its name and by how often
+ * it came: its place among all others is not the same each time.
+ */
+export async function everyStep(
+  one: (told: { list: true } | { killAt: string }) => Promise<World>,
+  known?: string[],
+  most = 6,
+) {
+  const steps = known ?? listed(await one({ list: true }));
+  const left = [...steps];
+  const problems: unknown[] = [];
+  // All of them end before the first problem counts, so that none is left.
+  await Promise.all(
+    Array.from({ length: most }, async () => {
+      for (let killAt = left.shift(); killAt; killAt = left.shift())
+        await one({ killAt }).catch((error) => problems.push(error));
+    }),
+  );
+  if (problems.length) throw problems[0];
+  return steps;
+}
+export const listed = (w: World) =>
+  w
+    .record()
+    .filter((line) => line.startsWith("step "))
+    .map((line) => line.slice(5));
+export const killedAt = (w: World) =>
+  w
+    .record()
+    .find((line) => line.startsWith("killed "))
+    ?.slice(7);

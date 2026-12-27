@@ -4,8 +4,10 @@ import { spaceReady } from "../sandbox/ready.ts";
 import {
   buildServer,
   createWorld,
+  everyStep,
   expectOneResult,
   handedIn,
+  killedAt,
   slow,
   until,
   type World,
@@ -31,54 +33,31 @@ afterEach(async () => {
 });
 afterAll(() => rm(programs, { recursive: true, force: true }));
 
-/** Does the same for every step, several at a time, until there are no more. */
-async function everyStep(one: (step: number) => Promise<string | undefined>) {
-  const names: string[] = [];
-  for (let first = 1; ; first += 6) {
-    // All of them end before the first problem counts, so that none is left.
-    const all = await Promise.allSettled(
-      [0, 1, 2, 3, 4, 5].map((more) => one(first + more)),
-    );
-    const found = all.map((result) => {
-      if (result.status === "rejected") throw result.reason;
-      return result.value;
-    });
-    for (const name of found) if (name) names.push(name);
-    if (found.includes(undefined)) return names;
-    if (first > 200) throw new Error("The steps do not end.");
-  }
-}
-const killedAt = (w: World) =>
-  w
-    .record()
-    .find((line) => line.startsWith("killed "))
-    ?.slice(7);
-
 describe("pulling the plug", () => {
   it(
     "of the runner at every step loses nothing and does nothing twice",
     async () => {
-      const steps = await everyStep(async (killAt) => {
+      const steps = await everyStep(async (told) => {
         const w = await world();
-        const first = w.startRunner({ agent: "works", killAt });
-        await until(() => killedAt(w) || (handedIn(w) && w.outbox() === 0));
-        const step = killedAt(w);
-        if (!step) {
+        const first = w.startRunner({ agent: "works", ...told });
+        if ("list" in told) {
+          await until(() => handedIn(w) && w.outbox() === 0);
           await first.close();
-          return undefined;
+          return w;
         }
+        await until(() => killedAt(w));
         await first.ended;
         const saved = JSON.stringify(w.savedResult());
         const paid = w.starts();
         const second = w.startRunner({ agent: "works" });
         await until(() => handedIn(w) && w.outbox() === 0);
         await second.close();
-        const name = `${killAt} ${step}`;
+        const name = told.killAt;
         expectOneResult(w, name);
         expect(w.job().crashes, name).toBeLessThanOrEqual(1);
         // A result that was on the disk is never paid for again.
         expect(w.starts(), name).toBe(saved === "true" ? paid : paid + 1);
-        return step;
+        return w;
       });
       for (const step of [
         "job taken",
@@ -92,7 +71,7 @@ describe("pulling the plug", () => {
         "server answered",
         "ticket moved",
       ])
-        expect(steps).toContain(step);
+        expect(steps).toContain(`${step} 1`);
     },
     120_000 * slow,
   );
@@ -121,22 +100,23 @@ describe("pulling the plug", () => {
   runs(
     "of the runner at every step never lets a weakened test through",
     async () => {
-      const steps = await everyStep(async (killAt) => {
+      const steps = await everyStep(async (told) => {
         const w = await world();
-        const first = w.startRunner({ ...strict, agent: "cheats", killAt });
-        await until(() => killedAt(w) || (handedIn(w) && w.outbox() === 0));
-        const step = killedAt(w);
-        if (step) {
+        const first = w.startRunner({ ...strict, agent: "cheats", ...told });
+        if ("killAt" in told) {
+          await until(() => killedAt(w));
           await first.ended;
           const second = w.startRunner({ ...strict, agent: "cheats" });
           await until(() => handedIn(w) && w.outbox() === 0);
           await second.close();
-        } else await first.close();
-        const name = `${killAt} ${step}`;
-        expectStrict(w, name);
-        return step;
+        } else {
+          await until(() => handedIn(w) && w.outbox() === 0);
+          await first.close();
+        }
+        expectStrict(w, "killAt" in told ? told.killAt : "without a stop");
+        return w;
       });
-      expect(steps).toContain("proved");
+      expect(steps).toContain("proved 1");
     },
     180_000 * slow,
   );
@@ -166,26 +146,25 @@ describe("pulling the plug", () => {
   it(
     "of the server at every step loses nothing and counts no crash",
     async () => {
-      await everyStep(async (killAt) => {
+      await everyStep(async (told) => {
         const w = await world();
         const runner = w.startRunner({
           agent: "works",
-          killAt,
+          ...told,
           killServer: w.serverPid,
         });
-        await until(() => killedAt(w) || (handedIn(w) && w.outbox() === 0));
-        const step = killedAt(w);
-        if (step) {
+        if ("killAt" in told) {
+          await until(() => killedAt(w));
           await w.serverEnded();
           await w.restartServer();
         }
         await until(() => handedIn(w) && w.outbox() === 0);
         await runner.close();
-        const name = `${killAt} ${step}`;
+        const name = "killAt" in told ? told.killAt : "without a stop";
         expectOneResult(w, name);
         expect(w.starts(), name).toBe(1);
         expect(w.job().crashes, name).toBe(0);
-        return step;
+        return w;
       });
     },
     120_000 * slow,

@@ -1268,8 +1268,8 @@ export async function createWorker(options: WorkerOptions) {
     const { working, outbox } = state.now();
     const mine = [...Object.keys(working), ...outbox.map((r) => r.jobId)];
     const given = await server.take(options.computer, [...new Set(mine)]);
-    at("job taken");
     if (!given) return false;
+    at("job taken");
     const { id, delivery } = given.job;
     const dir = join(options.data, "work", `${id}-${delivery}`);
     await change((s) => {
