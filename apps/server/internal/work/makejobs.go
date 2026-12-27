@@ -87,24 +87,26 @@ func jobsDone(jobs []contracts.Job) (done, outOfDate bool) {
 }
 
 // reports are what was handed in for the jobs whose result counts.
-func (s *step) reports(jobs []contracts.Job) ([]report, error) {
+func (s *step) reports(jobs []contracts.Job) ([]report, error) { return reportsOf(s, jobs) }
+
+func reportsOf(r store.Reader, jobs []contracts.Job) ([]report, error) {
 	var all []report
 	for _, job := range jobs {
 		if job.End == nil || *job.End != contracts.JobEndHandedIn || job.OutOfDate {
 			continue
 		}
-		body, err := s.Report(job.Id, job.Delivery)
+		body, err := r.Report(job.Id, job.Delivery)
 		if err != nil {
 			return nil, err
 		}
 		if body == nil {
 			continue
 		}
-		r := report{job: job}
-		if err := decodeReport(body, &r.HandInCommand); err != nil {
+		one := report{job: job}
+		if err := decodeReport(body, &one.HandInCommand); err != nil {
 			return nil, err
 		}
-		all = append(all, r)
+		all = append(all, one)
 	}
 	return all, nil
 }

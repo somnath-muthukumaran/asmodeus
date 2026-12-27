@@ -131,6 +131,20 @@ func (a Asker) Change(kind contracts.ObjectKind, id string) error {
 func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level) error {
 	view := contracts.LevelView
 	switch kind {
+	case contracts.ObjectKindChat:
+		chat, err := store.Get[contracts.Chat](a.r, id)
+		if err == nil && !a.owns(chat.PersonId) {
+			// The same answer as for a chat that does not exist: that there is one
+			// is private too.
+			err = store.ErrNotFound
+		}
+		return err
+	case contracts.ObjectKindMessage:
+		message, err := store.Get[contracts.Message](a.r, id)
+		if err != nil {
+			return err
+		}
+		return a.ask(contracts.ObjectKindChat, message.ChatId, wanted)
 	case contracts.ObjectKindIdea:
 		idea, err := store.Get[contracts.Idea](a.r, id)
 		if err == nil {
@@ -309,15 +323,17 @@ func Visible[T any](list []T, see func(T) error) ([]T, error) {
 
 // Events leaves out those about objects that the person may not see.
 func (a Asker) Events(events []contracts.Event) ([]contracts.Event, error) {
-	if a.Everything() {
-		return events, nil
-	}
+	everything := a.Everything()
 	type object struct {
 		kind contracts.ObjectKind
 		id   string
 	}
 	known := map[object]error{}
 	return Visible(events, func(e contracts.Event) error {
+		// Chats and what is attached to them are private, also for an Owner.
+		if everything && e.Object != contracts.ObjectKindChat && e.Object != contracts.ObjectKindMessage && e.Object != contracts.ObjectKindAttachment {
+			return nil
+		}
 		key := object{e.Object, e.Id}
 		err, asked := known[key]
 		if !asked {

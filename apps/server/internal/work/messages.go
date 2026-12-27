@@ -11,7 +11,7 @@ import (
 // Message leaves a message for the agent that works on a job. The runner hands
 // it over at the next checkpoint.
 func (s *Service) Message(ctx context.Context, person contracts.Person, jobID string, body contracts.NewJobMessage) (job contracts.Job, err error) {
-	said := strings.TrimSpace(body.Text)
+	said := cover(strings.TrimSpace(body.Text))
 	if said == "" {
 		return job, invalid("The message is empty.")
 	}

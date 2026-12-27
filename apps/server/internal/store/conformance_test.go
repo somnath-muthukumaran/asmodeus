@@ -106,7 +106,7 @@ func TestObjectsAndEvents(t *testing.T) {
 		}
 		jump := first
 		jump.State = contracts.DocumentStateSigned
-		if save(&jump) == nil || save(&contracts.Chat{}) == nil || save(first) == nil {
+		if save(&jump) == nil || save(&contracts.NewChat{}) == nil || save(first) == nil {
 			t.Fatal("something was saved that may not be")
 		}
 

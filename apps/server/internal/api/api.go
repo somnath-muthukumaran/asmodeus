@@ -397,6 +397,10 @@ func (a *API) routes() {
 	handle("PATCH /ideas/{id}", mayChange(idea), change(mayGiveIdea, pricedChange(a, s.ChangeIdea)))
 	handle("GET /tickets", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Ticket]))
 	handle("POST /tickets", need(contracts.FeatureTickets, view), create(mayAddTicket, s.CreateTicket))
+	handle("GET /ticket-progress", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, _ *http.Request) {
+		list, err := s.Progress()
+		answer(w, http.StatusOK, list, err)
+	})
 	handle("GET /tickets/{id}", see(ticket), oneItem[contracts.Ticket](a))
 	handle("PATCH /tickets/{id}", mayChange(ticket), change(mayMoveTicket, pricedChange(a, s.ChangeTicket)))
 	handle("GET /releases", need(contracts.FeatureReleases, view), all(a, everyOne[contracts.Release]))
@@ -458,6 +462,7 @@ func (a *API) routes() {
 	}, in(http.StatusOK, anyBody[contracts.NewJobMessage], func(r *http.Request, body contracts.NewJobMessage) (contracts.Job, error) {
 		return s.Message(r.Context(), person(r), r.PathValue("id"), body)
 	}))
+	handle("GET /jobs/{id}/file", byToken, a.jobFile)
 	handle("POST /jobs/{id}/briefings", byToken, in(http.StatusOK, anyBody[contracts.NewBriefing],
 		func(r *http.Request, body contracts.NewBriefing) (contracts.Briefing, error) {
 			return s.KeepBriefing(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
@@ -491,6 +496,38 @@ func (a *API) routes() {
 	handle("PATCH /attachments/{id}", mayChange(attachment), change(anyBody[contracts.AttachmentChange], s.ChangeAttachment))
 	handle("DELETE /attachments/{id}", mayChange(attachment), a.removeAttachment)
 	handle("GET /attachments/{id}/file", see(attachment), a.attachedFile)
+
+	const (
+		chat    = contracts.ObjectKindChat
+		message = contracts.ObjectKindMessage
+	)
+	handle("GET /chats", filtered, func(w http.ResponseWriter, r *http.Request) {
+		own, err := s.Chats(person(r))
+		answer(w, http.StatusOK, own, err)
+	})
+	// Everybody may write to themselves. In an app the chat stays theirs too.
+	handle("POST /chats", everybody, create(anyBody[contracts.NewChat], s.CreateChat))
+	handle("GET /chats/{id}", see(chat), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Chat(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PATCH /chats/{id}", mayChange(chat), change(anyBody[contracts.ChatChange], s.ChangeChat))
+	handle("DELETE /chats/{id}", mayChange(chat), func(w http.ResponseWriter, r *http.Request) {
+		if err := s.DeleteChat(r.Context(), person(r), r.PathValue("id")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handle("GET /chats/{id}/messages", see(chat), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Messages(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /chats/{id}/messages", mayChange(chat), in(http.StatusCreated, anyBody[contracts.NewMessage],
+		func(r *http.Request, body contracts.NewMessage) (contracts.Message, error) {
+			return s.Write(r.Context(), person(r), r.PathValue("id"), body)
+		}))
+	handle("PATCH /messages/{id}", mayChange(message), change(anyBody[contracts.MessageChange], s.ChangeMessage))
 
 	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content = nil }))
 	handle("GET /documents/{id}", see(contracts.ObjectKindDocument), one[contracts.Document](a))

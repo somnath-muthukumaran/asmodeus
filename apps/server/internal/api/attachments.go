@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -89,6 +90,21 @@ func (a *API) removeAttachment(w http.ResponseWriter, r *http.Request) {
 // attachedFile sends a file so that no browser ever runs or shows it as a page.
 func (a *API) attachedFile(w http.ResponseWriter, r *http.Request) {
 	one, content, err := a.work.OpenFile(r.PathValue("id"))
+	sendFile(w, one, content, err)
+}
+
+// jobFile sends an attached file to the runner that works on a job of its item.
+func (a *API) jobFile(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("attachmentId")
+	if id == "" {
+		fail(w, invalid("Name the file with attachmentId."))
+		return
+	}
+	one, content, err := a.work.JobFile(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), id)
+	sendFile(w, one, content, err)
+}
+
+func sendFile(w http.ResponseWriter, one contracts.Attachment, content *os.File, err error) {
 	if err != nil {
 		fail(w, err)
 		return

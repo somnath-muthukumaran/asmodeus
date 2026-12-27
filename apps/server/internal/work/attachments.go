@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -313,6 +314,34 @@ func (s *Service) OpenFile(id string) (contracts.Attachment, *os.File, error) {
 	}
 	content, err := s.files.Read(*one.Content)
 	return one, content, err
+}
+
+// JobFile opens a file for the runner that has a job, if its person allowed it
+// for the agent of this item.
+func (s *Service) JobFile(ctx context.Context, person contracts.Person, jobID, token, id string) (one contracts.Attachment, content *os.File, err error) {
+	err = s.do(ctx, person, contracts.EventCommandTakeJob, func(st *step) error {
+		job, err := st.running(jobID, 0, token)
+		if err != nil {
+			return err
+		}
+		run, err := store.Get[contracts.StageRun](st, job.StageRunId)
+		if err != nil {
+			return err
+		}
+		it, err := load(st, run.ItemKind, run.ItemId)
+		if err != nil {
+			return err
+		}
+		allowed, err := st.forAgent(it)
+		if err == nil && !slices.ContainsFunc(allowed, func(a contracts.Attachment) bool { return a.Id == id }) {
+			err = store.ErrNotFound
+		}
+		return err
+	})
+	if err != nil {
+		return one, nil, err
+	}
+	return s.OpenFile(id)
 }
 
 // forAgent lists what the agent of an item may read: that of the item, and of

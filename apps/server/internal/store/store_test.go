@@ -117,7 +117,7 @@ func TestStepAndHistory(t *testing.T) {
 	if save(&jump) == nil {
 		t.Fatal("a step that is not allowed was saved")
 	}
-	if save(&contracts.Chat{}) == nil || save(document) == nil {
+	if save(&contracts.NewChat{}) == nil || save(document) == nil {
 		t.Fatal("an object of the wrong kind was saved")
 	}
 
