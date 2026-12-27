@@ -231,5 +231,6 @@ export type AccessRow = Schemas["AccessRow"];
 export type AccessTable = Schemas["AccessTable"];
 export type AppShort = Schemas["AppShort"];
 export type Counts = Schemas["Counts"];
+export type Attachment = Schemas["Attachment"];
 export type Me = Schemas["Me"];
 export type PersonShort = Schemas["PersonShort"];

@@ -68,6 +68,130 @@ paths:
             application/json:
               schema: { "$ref": "#/components/schemas/Counts" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/attachments":
+    get:
+      operationId: listAttachments
+      summary: What is attached to an item, or kept by the person who asks
+      parameters:
+        - name: itemKind
+          in: query
+          required: true
+          schema: { "$ref": "#/components/schemas/AttachedTo" }
+        - name: itemId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The attachments, the oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/Attachment" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: attachFile
+      summary: Attach a file
+      description: >-
+        The body is the file itself, at most 25 MB. A larger one is refused
+        before it is read. Ending the request keeps nothing
+      parameters:
+        - name: itemKind
+          in: query
+          required: true
+          schema: { "$ref": "#/components/schemas/AttachedTo" }
+        - name: itemId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: name
+          in: query
+          required: true
+          schema: { type: string }
+        - name: forAgent
+          in: query
+          required: true
+          description: May the agent read it
+          schema: { type: boolean }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "201":
+          description: The new attachment
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Attachment" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/attachments/link":
+    post:
+      operationId: attachLink
+      summary: Attach a web address, or an idea, a ticket or a release by its number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewLink" }
+      responses:
+        "201":
+          description: The new attachment
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Attachment" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/attachments/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    patch:
+      operationId: changeAttachment
+      summary: Say whether the agent may read it, or move what a person kept to an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AttachmentChange" }
+      responses:
+        "200":
+          description: The attachment now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Attachment" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    delete:
+      operationId: removeAttachment
+      summary: Remove it, with the content of the file
+      responses:
+        "204": { description: It is gone }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/attachments/{id}/file":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getAttachedFile
+      summary: The file itself
+      responses:
+        "200":
+          description: The file, always to be saved and never shown as a page
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/people":
     get:
       operationId: listPeople
@@ -2818,6 +2942,10 @@ components:
         outside:
           type: array
           items: { "$ref": "#/components/schemas/OutsideText" }
+        attachments:
+          type: array
+          items: { "$ref": "#/components/schemas/Attachment" }
+          description: Only those that the agent may read
         merge: { "$ref": "#/components/schemas/MergeWork" }
         needsTest:
           type: boolean
@@ -3663,6 +3791,7 @@ components:
         - activity_entry
         - cost_line
         - stage_run
+        - attachment
         - repository
         - agreement
         - job
@@ -3872,6 +4001,86 @@ components:
             and all that is about a team is hidden
         access: { "$ref": "#/components/schemas/AccessTable" }
       required: [person, alone, access]
+    AttachedTo:
+      type: string
+      enum: [idea, ticket, release, person]
+      description: >-
+        person: kept by the person who added it, for a text that is not sent yet.
+        Nobody else sees it
+    Attachment:
+      type: object
+      properties:
+        id: { type: string }
+        itemKind: { "$ref": "#/components/schemas/AttachedTo" }
+        itemId: { type: string }
+        personId:
+          type: string
+          description: Who added it
+        kind:
+          type: string
+          enum: [file, link, item]
+          description: "item: an idea, a ticket or a release of this organisation"
+        name:
+          type: string
+          description: The name of the file, the web address, or the number of the item
+        address:
+          type: string
+          description: Of a link, always with http or https
+        target:
+          type: object
+          properties:
+            kind: { "$ref": "#/components/schemas/ObjectKind" }
+            id: { type: string }
+          required: [kind, id]
+        size:
+          type: integer
+          format: int64
+          description: Of a file, in bytes
+        fingerprint:
+          type: string
+          description: SHA-256 of the file
+        forAgent:
+          type: boolean
+          description: May the agent read it. Otherwise no runner hears of it
+        removed: { type: boolean }
+        content:
+          type: string
+          description: Where the server keeps the file. No answer holds it
+        revision:
+          type: integer
+          description: Goes up by one with each save
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        [
+          id,
+          itemKind,
+          itemId,
+          personId,
+          kind,
+          name,
+          forAgent,
+          removed,
+          revision,
+          createdAt,
+          updatedAt,
+        ]
+    NewLink:
+      type: object
+      properties:
+        itemKind: { "$ref": "#/components/schemas/AttachedTo" }
+        itemId: { type: string }
+        link:
+          type: string
+          description: "Example: figma.com/file/… or PAY-131"
+        forAgent: { type: boolean }
+      required: [itemKind, itemId, link, forAgent]
+    AttachmentChange:
+      type: object
+      properties:
+        forAgent: { type: boolean }
+        itemKind: { "$ref": "#/components/schemas/AttachedTo" }
+        itemId: { type: string }
     Counts:
       type: object
       properties:

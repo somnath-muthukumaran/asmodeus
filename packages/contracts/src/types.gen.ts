@@ -55,6 +55,83 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/attachments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What is attached to an item, or kept by the person who asks */
+    get: operations["listAttachments"];
+    put?: never;
+    /**
+     * Attach a file
+     * @description The body is the file itself, at most 25 MB. A larger one is refused before it is read. Ending the request keeps nothing
+     */
+    post: operations["attachFile"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/attachments/link": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Attach a web address, or an idea, a ticket or a release by its number */
+    post: operations["attachLink"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/attachments/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove it, with the content of the file */
+    delete: operations["removeAttachment"];
+    options?: never;
+    head?: never;
+    /** Say whether the agent may read it, or move what a person kept to an item */
+    patch: operations["changeAttachment"];
+    trace?: never;
+  };
+  "/attachments/{id}/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** The file itself */
+    get: operations["getAttachedFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/people": {
     parameters: {
       query?: never;
@@ -1970,6 +2047,8 @@ export interface components {
       wishes: components["schemas"]["AnsweredWish"][];
       knowledge: components["schemas"]["KnowledgeExtract"][];
       outside: components["schemas"]["OutsideText"][];
+      /** @description Only those that the agent may read */
+      attachments?: components["schemas"]["Attachment"][];
       merge?: components["schemas"]["MergeWork"];
       /** @description The builder writes a new test itself, or says why none makes sense */
       needsTest?: boolean;
@@ -2477,6 +2556,7 @@ export interface components {
       | "activity_entry"
       | "cost_line"
       | "stage_run"
+      | "attachment"
       | "repository"
       | "agreement"
       | "job";
@@ -2640,6 +2720,61 @@ export interface components {
       /** @description Nobody else has joined. Then every question is answered with yes, and all that is about a team is hidden */
       alone: boolean;
       access: components["schemas"]["AccessTable"];
+    };
+    /**
+     * @description person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+     * @enum {string}
+     */
+    AttachedTo: "idea" | "ticket" | "release" | "person";
+    Attachment: {
+      id: string;
+      itemKind: components["schemas"]["AttachedTo"];
+      itemId: string;
+      /** @description Who added it */
+      personId: string;
+      /**
+       * @description item: an idea, a ticket or a release of this organisation
+       * @enum {string}
+       */
+      kind: "file" | "link" | "item";
+      /** @description The name of the file, the web address, or the number of the item */
+      name: string;
+      /** @description Of a link, always with http or https */
+      address?: string;
+      target?: {
+        kind: components["schemas"]["ObjectKind"];
+        id: string;
+      };
+      /**
+       * Format: int64
+       * @description Of a file, in bytes
+       */
+      size?: number;
+      /** @description SHA-256 of the file */
+      fingerprint?: string;
+      /** @description May the agent read it. Otherwise no runner hears of it */
+      forAgent: boolean;
+      removed: boolean;
+      /** @description Where the server keeps the file. No answer holds it */
+      content?: string;
+      /** @description Goes up by one with each save */
+      revision: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    NewLink: {
+      itemKind: components["schemas"]["AttachedTo"];
+      itemId: string;
+      /** @description Example: figma.com/file/… or PAY-131 */
+      link: string;
+      forAgent: boolean;
+    };
+    AttachmentChange: {
+      forAgent?: boolean;
+      itemKind?: components["schemas"]["AttachedTo"];
+      itemId?: string;
     };
     Counts: {
       /** @description Open decisions that wait for this person */
@@ -3084,6 +3219,172 @@ export interface operations {
         };
       };
       401: components["responses"]["NotSignedIn"];
+    };
+  };
+  listAttachments: {
+    parameters: {
+      query: {
+        itemKind: components["schemas"]["AttachedTo"];
+        itemId: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The attachments, the oldest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Attachment"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  attachFile: {
+    parameters: {
+      query: {
+        itemKind: components["schemas"]["AttachedTo"];
+        itemId: string;
+        name: string;
+        /** @description May the agent read it */
+        forAgent: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": string;
+      };
+    };
+    responses: {
+      /** @description The new attachment */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Attachment"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  attachLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewLink"];
+      };
+    };
+    responses: {
+      /** @description The new attachment */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Attachment"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  removeAttachment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description It is gone */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  changeAttachment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AttachmentChange"];
+      };
+    };
+    responses: {
+      /** @description The attachment now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Attachment"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getAttachedFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file, always to be saved and never shown as a page */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   listPeople: {

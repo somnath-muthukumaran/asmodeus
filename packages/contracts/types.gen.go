@@ -217,6 +217,51 @@ func (e AgreementKind) Valid() bool {
 	}
 }
 
+// Defines values for AttachedTo.
+const (
+	AttachedToIdea    AttachedTo = "idea"
+	AttachedToPerson  AttachedTo = "person"
+	AttachedToRelease AttachedTo = "release"
+	AttachedToTicket  AttachedTo = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the AttachedTo enum.
+func (e AttachedTo) Valid() bool {
+	switch e {
+	case AttachedToIdea:
+		return true
+	case AttachedToPerson:
+		return true
+	case AttachedToRelease:
+		return true
+	case AttachedToTicket:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttachmentKind.
+const (
+	AttachmentKindFile AttachmentKind = "file"
+	AttachmentKindItem AttachmentKind = "item"
+	AttachmentKindLink AttachmentKind = "link"
+)
+
+// Valid indicates whether the value is a known member of the AttachmentKind enum.
+func (e AttachmentKind) Valid() bool {
+	switch e {
+	case AttachmentKindFile:
+		return true
+	case AttachmentKindItem:
+		return true
+	case AttachmentKindLink:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BreakReason.
 const (
 	BreakReasonAsked           BreakReason = "asked"
@@ -1237,6 +1282,7 @@ const (
 	ObjectKindAgent         ObjectKind = "agent"
 	ObjectKindAgreement     ObjectKind = "agreement"
 	ObjectKindApp           ObjectKind = "app"
+	ObjectKindAttachment    ObjectKind = "attachment"
 	ObjectKindChat          ObjectKind = "chat"
 	ObjectKindCheck         ObjectKind = "check"
 	ObjectKindCostLine      ObjectKind = "cost_line"
@@ -1268,6 +1314,8 @@ func (e ObjectKind) Valid() bool {
 	case ObjectKindAgreement:
 		return true
 	case ObjectKindApp:
+		return true
+	case ObjectKindAttachment:
 		return true
 	case ObjectKindChat:
 		return true
@@ -2447,6 +2495,63 @@ type AskCommand struct {
 	Reason string `json:"reason"`
 }
 
+// AttachedTo person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+type AttachedTo string
+
+// Attachment defines model for Attachment.
+type Attachment struct {
+	// Address Of a link, always with http or https
+	Address *string `json:"address,omitempty"`
+
+	// Content Where the server keeps the file. No answer holds it
+	Content   *string   `json:"content,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Fingerprint SHA-256 of the file
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// ForAgent May the agent read it. Otherwise no runner hears of it
+	ForAgent bool   `json:"forAgent"`
+	Id       string `json:"id"`
+	ItemId   string `json:"itemId"`
+
+	// ItemKind person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+	ItemKind AttachedTo `json:"itemKind"`
+
+	// Kind item: an idea, a ticket or a release of this organisation
+	Kind AttachmentKind `json:"kind"`
+
+	// Name The name of the file, the web address, or the number of the item
+	Name string `json:"name"`
+
+	// PersonId Who added it
+	PersonId string `json:"personId"`
+	Removed  bool   `json:"removed"`
+
+	// Revision Goes up by one with each save
+	Revision int `json:"revision"`
+
+	// Size Of a file, in bytes
+	Size   *int64 `json:"size,omitempty"`
+	Target *struct {
+		Id   string     `json:"id"`
+		Kind ObjectKind `json:"kind"`
+	} `json:"target,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// AttachmentKind item: an idea, a ticket or a release of this organisation
+type AttachmentKind string
+
+// AttachmentChange defines model for AttachmentChange.
+type AttachmentChange struct {
+	ForAgent *bool   `json:"forAgent,omitempty"`
+	ItemId   *string `json:"itemId,omitempty"`
+
+	// ItemKind person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+	ItemKind *AttachedTo `json:"itemKind,omitempty"`
+}
+
 // BlockedCommand defines model for BlockedCommand.
 type BlockedCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -3483,7 +3588,10 @@ type JobMaterial struct {
 	Agent      string             `json:"agent"`
 	Agreements []Agreement        `json:"agreements"`
 	Answers    []AnsweredQuestion `json:"answers"`
-	Checks     []Check            `json:"checks"`
+
+	// Attachments Only those that the agent may read
+	Attachments *[]Attachment `json:"attachments,omitempty"`
+	Checks      []Check       `json:"checks"`
 
 	// Contested The one point that this reviewer looks at, and nothing else
 	Contested     *ContestedPoint `json:"contested,omitempty"`
@@ -3656,6 +3764,18 @@ type NewBriefing struct {
 // NewJobMessage defines model for NewJobMessage.
 type NewJobMessage struct {
 	Text string `json:"text"`
+}
+
+// NewLink defines model for NewLink.
+type NewLink struct {
+	ForAgent bool   `json:"forAgent"`
+	ItemId   string `json:"itemId"`
+
+	// ItemKind person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
+	ItemKind AttachedTo `json:"itemKind"`
+
+	// Link Example: figma.com/file/… or PAY-131
+	Link string `json:"link"`
 }
 
 // NewTest A test that failed before the change, for the reason it names
@@ -4814,6 +4934,22 @@ type NotSignedIn = Error
 // Refused defines model for Refused.
 type Refused = Error
 
+// ListAttachmentsParams defines parameters for ListAttachments.
+type ListAttachmentsParams struct {
+	ItemKind AttachedTo `form:"itemKind" json:"itemKind"`
+	ItemId   string     `form:"itemId" json:"itemId"`
+}
+
+// AttachFileParams defines parameters for AttachFile.
+type AttachFileParams struct {
+	ItemKind AttachedTo `form:"itemKind" json:"itemKind"`
+	ItemId   string     `form:"itemId" json:"itemId"`
+	Name     string     `form:"name" json:"name"`
+
+	// ForAgent May the agent read it
+	ForAgent bool `form:"forAgent" json:"forAgent"`
+}
+
 // GetCostsParams defines parameters for GetCosts.
 type GetCostsParams struct {
 	AppId     *string    `form:"appId,omitempty" json:"appId,omitempty"`
@@ -4874,6 +5010,12 @@ type ChangeAccessJSONRequestBody = AccessChange
 
 // ChangeDecisionRuleJSONRequestBody defines body for ChangeDecisionRule for application/json ContentType.
 type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange
+
+// AttachLinkJSONRequestBody defines body for AttachLink for application/json ContentType.
+type AttachLinkJSONRequestBody = NewLink
+
+// ChangeAttachmentJSONRequestBody defines body for ChangeAttachment for application/json ContentType.
+type ChangeAttachmentJSONRequestBody = AttachmentChange
 
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
