@@ -38,6 +38,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/counts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What waits for the person and what works for them */
+    get: operations["getCounts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/people": {
     parameters: {
       query?: never;
@@ -2624,6 +2641,12 @@ export interface components {
       alone: boolean;
       access: components["schemas"]["AccessTable"];
     };
+    Counts: {
+      /** @description Open decisions that wait for this person */
+      decisions: number;
+      /** @description Agents that work on the computers of this person now */
+      agents: number;
+    };
     PersonShort: {
       id: string;
       name: string;
@@ -3037,6 +3060,27 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Me"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getCounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The numbers in the menu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Counts"];
         };
       };
       401: components["responses"]["NotSignedIn"];

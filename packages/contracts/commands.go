@@ -310,6 +310,24 @@ func signatures(card Decision, person Person, people []Person, authors []string)
 	return signs, slices.ContainsFunc(signs, func(s Signature) bool { return s.OwnWork != nil }), nil
 }
 
+// WaitsFor says whether an open card waits for this person. An Owner may take
+// every decision, but it waits for them only when nobody has one of its roles.
+func WaitsFor(card Decision, person Person, people []Person, authors []string) bool {
+	if !isOpen(card) {
+		return false
+	}
+	signs, _, err := signatures(card, person, people, authors)
+	if err != nil || len(signs) == 0 {
+		return false
+	}
+	if WorksAlone(people) || slices.ContainsFunc(signs, func(s Signature) bool { return slices.Contains(person.Roles, s.Role) }) {
+		return true
+	}
+	return !slices.ContainsFunc(people, func(p Person) bool {
+		return p.Status == PersonStatusActive && slices.ContainsFunc(card.MayDecide, func(r Role) bool { return slices.Contains(p.Roles, r) })
+	})
+}
+
 func sameSet[T comparable](a, b []T) bool {
 	inside := func(all []T) func(T) bool {
 		return func(one T) bool { return !slices.Contains(all, one) }

@@ -2839,6 +2839,15 @@ type Costs struct {
 	Sum    CostSum     `json:"sum"`
 }
 
+// Counts defines model for Counts.
+type Counts struct {
+	// Agents Agents that work on the computers of this person now
+	Agents int `json:"agents"`
+
+	// Decisions Open decisions that wait for this person
+	Decisions int `json:"decisions"`
+}
+
 // DecideCommand defines model for DecideCommand.
 type DecideCommand struct {
 	Answer string `json:"answer"`

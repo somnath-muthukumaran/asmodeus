@@ -57,6 +57,17 @@ paths:
             application/json:
               schema: { "$ref": "#/components/schemas/Me" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/counts":
+    get:
+      operationId: getCounts
+      summary: What waits for the person and what works for them
+      responses:
+        "200":
+          description: The numbers in the menu
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Counts" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
   "/people":
     get:
       operationId: listPeople
@@ -3861,6 +3872,16 @@ components:
             and all that is about a team is hidden
         access: { "$ref": "#/components/schemas/AccessTable" }
       required: [person, alone, access]
+    Counts:
+      type: object
+      properties:
+        decisions:
+          type: integer
+          description: Open decisions that wait for this person
+        agents:
+          type: integer
+          description: Agents that work on the computers of this person now
+      required: [decisions, agents]
     PersonShort:
       type: object
       properties:
