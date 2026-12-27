@@ -14,7 +14,7 @@ export type EngineState =
 /** Tests put the server of a test here. A release has no such place. */
 const ofTest = (): EngineState | undefined =>
   import.meta.env.DEV
-    ? (window as { asmodeusTest?: EngineState }).asmodeusTest
+    ? (globalThis as { asmodeusTest?: EngineState }).asmodeusTest
     : undefined;
 
 /** Calls `show` with the state now and after each change. */

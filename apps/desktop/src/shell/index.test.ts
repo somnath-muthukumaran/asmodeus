@@ -98,3 +98,13 @@ test("says so where there is no app", async () => {
   expect(sent).toBe(false);
   expect(app.invoke).not.toHaveBeenCalled();
 });
+
+test("a test can name a server where there is no app", () => {
+  app.inside = false;
+  const state = { state: "ready", url: "http://127.0.0.1:1", secret: "x" };
+  vi.stubGlobal("asmodeusTest", state);
+  const show = vi.fn();
+  watchEngine(show)();
+  vi.stubGlobal("asmodeusTest", undefined);
+  expect(show).toHaveBeenCalledWith(state);
+});
