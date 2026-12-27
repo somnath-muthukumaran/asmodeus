@@ -173,7 +173,11 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
   if (message.type === "control_request") {
     if (message.request.subtype === "interrupt") {
       stopped = true;
-      if (running?.pid) process.kill(-running.pid, "SIGKILL");
+      try {
+        if (running?.pid) process.kill(-running.pid, "SIGKILL");
+      } catch {
+        // The runner may have ended the command a moment before.
+      }
       // As the real one: the stopped turn has ended before this is answered.
       await current;
     }
