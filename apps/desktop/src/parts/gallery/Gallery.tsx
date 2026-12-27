@@ -34,6 +34,7 @@ import { Technical } from "../technical.tsx";
 import { Time } from "../time.tsx";
 import { ViewOptions } from "../ViewOptions.tsx";
 import { useView, type ViewSpec } from "../view.ts";
+import { DecisionStates } from "./decision.tsx";
 import styles from "./Gallery.module.css";
 import { TalkStates } from "./talk.tsx";
 
@@ -446,6 +447,7 @@ export function Gallery() {
         <Owners />
         <Panels />
         <TalkStates />
+        <DecisionStates />
       </main>
       {asking.element}
     </PartsContext>

@@ -1,6 +1,7 @@
 import { Button, IconButton, Status } from "@asmodeus/ui";
 import { pageAt, sees } from "../../app/pages.ts";
 import { useParts } from "../../parts/context.ts";
+import { Decision } from "../../parts/decision/Decision.tsx";
 import { Entry } from "./Entry.tsx";
 import styles from "./Inbox.module.css";
 import type { DecisionRow, Row } from "./rows.ts";
@@ -71,16 +72,13 @@ export function Pane({
           onClick={onClose}
         />
       </header>
-      {inOrder(rows).map((row) => (
-        <Entry
-          key={
-            row.type === "decision" ? row.card.decision.id : `news:${row.at}`
-          }
-          row={row}
-          who={who}
-          now={now}
-        />
-      ))}
+      {inOrder(rows).map((row) =>
+        row.type === "decision" ? (
+          <Decision key={row.card.decision.id} card={row.card} now={now} />
+        ) : (
+          <Entry key={`news:${row.at}`} row={row} now={now} />
+        ),
+      )}
     </section>
   );
 }

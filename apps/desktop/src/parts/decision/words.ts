@@ -1,0 +1,121 @@
+// What a decision card says for each kind of decision.
+import {
+  type Decision,
+  type DecisionKind,
+  type DocumentType,
+  decisionDefaults,
+  type GateKey,
+} from "@asmodeus/contracts";
+
+type Words = {
+  /** The heading over the facts of the card. */
+  facts: string;
+  yes: string;
+  no: string;
+};
+
+export const kindWords: Record<DecisionKind, Words> = {
+  what: {
+    facts: "What to know",
+    yes: "Yes, that is it",
+    no: "Ask for changes",
+  },
+  look: { facts: "What to know", yes: "Yes, like this", no: "Ask for changes" },
+  plan_price: {
+    facts: "What to know",
+    yes: "Start the work",
+    no: "Ask for changes",
+  },
+  accept: { facts: "Checks and proof", yes: "Accept", no: "Ask for changes" },
+  release: { facts: "What goes live", yes: "Release it", no: "Not yet" },
+  budget: { facts: "The amounts", yes: "Add more", no: "Leave paused" },
+  access: {
+    facts: "What it would see",
+    yes: "Allow for this run",
+    no: "Deny",
+  },
+  conflict: {
+    facts: "What collides",
+    yes: "Let the agent fix it",
+    no: "Fix it by hand",
+  },
+  stale: {
+    facts: "What was built on it",
+    yes: "Redo it",
+    no: "Keep it as it is",
+  },
+  questions: { facts: "The questions", yes: "Send answers", no: "" },
+  stuck: { facts: "What was tried", yes: "Try again", no: "" },
+  idea: { facts: "What it is about", yes: "Yes, do it", no: "Not now" },
+  bug: { facts: "What it is about", yes: "Plan it now", no: "Not now" },
+  app: { facts: "What it is about", yes: "Create the app", no: "Decline" },
+  page: {
+    facts: "What changes",
+    yes: "Approve the change",
+    no: "Ask for changes",
+  },
+  file: { facts: "What changes", yes: "I change it myself", no: "Leave it" },
+};
+
+const lines: Record<string, string> = {
+  try_again: "With a hint from you, or a stronger model.",
+  simpler: "Leave this part out for now. It gets its own ticket.",
+  skip: "The other tickets go on. This one stays open.",
+  help: "Ask somebody, or take over yourself in your editor.",
+  split_again: "The work is split into tickets again.",
+  cancel_idea: "The idea is cancelled. Nothing more is built.",
+  take_back: "What was merged is taken out of main again.",
+  repair: "An agent repairs it, and it is checked again.",
+  leave: "It stays as it is. Both views stay on record.",
+};
+
+export function offerLine(key: string, all: { key: string }[]) {
+  if (key === "try_again" && all.some((o) => o.key === "take_back")) {
+    return "The merge is tried again.";
+  }
+  return lines[key] ?? "";
+}
+
+export const isGate = (kind: DecisionKind): kind is GateKey =>
+  (decisionDefaults.gates as string[]).includes(kind);
+
+export const documentNames: Partial<Record<DocumentType, string>> = {
+  note: "Note",
+  brief: "Brief",
+  requirements: "Requirements",
+  screen_map: "Screen map",
+  screen: "Screen",
+  split: "Split into tickets",
+  ticket_plan: "Ticket plan",
+  tests: "Tests",
+  findings: "Findings",
+  proof: "Proof",
+  handover: "Handover",
+};
+
+/** The gates of an idea as steps. A ticket shows the ones that it had. */
+export function stepsOf(
+  kind: DecisionKind,
+  itemKind: string,
+  decisions: Decision[],
+) {
+  if (!isGate(kind)) return;
+  const gates = decisionDefaults.gates;
+  const now = gates.indexOf(kind);
+  const steps = gates.flatMap((gate, at) => {
+    const done = decisions.some((d) => d.kind === gate && d.state === "done");
+    const state =
+      at === now ? "now" : done ? "done" : at < now ? "off" : "later";
+    if (itemKind !== "idea" && state !== "now" && state !== "done") return [];
+    const word = {
+      now: "now",
+      done: "done",
+      off: "left out",
+      later: "to come",
+    }[state];
+    const label =
+      decisionDefaults.decisions.find((d) => d.key === gate)?.name ?? gate;
+    return [{ id: gate, label, state, word } as const];
+  });
+  return steps.length > 1 ? steps : undefined;
+}

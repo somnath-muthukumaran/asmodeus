@@ -100,10 +100,8 @@ export function answered(row: DecisionRow, who: Names): string {
   const sent = state === "sent_back";
   // Who sent it back signed last.
   const signers = sent ? signatures.slice(-1) : signatures;
-  const names = namesOf(
-    signers.map((s) => s.personId),
-    who,
-  );
+  // Alone, one person signs for each role.
+  const names = namesOf([...new Set(signers.map((s) => s.personId))], who);
   const word = sent ? "Sent back" : "Signed";
   const by = names.length
     ? `${word} by ${some(names, "and")}`

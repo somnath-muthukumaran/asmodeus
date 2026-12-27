@@ -1,0 +1,131 @@
+import type {
+  Decision as Decided,
+  Document,
+  InboxCard,
+  PersonShort,
+  Ticket,
+} from "@asmodeus/contracts";
+import { type ReactNode, useState } from "react";
+import { useLoaded, useSession } from "../../lib/session.ts";
+import { useApps } from "../apps.ts";
+import { useParts } from "../context.ts";
+import { Budget } from "./Budget.tsx";
+import { Plain } from "./Plain.tsx";
+import { Plan } from "./Plan.tsx";
+import { Accept, Look, What } from "./Previews.tsx";
+import { Questions } from "./Questions.tsx";
+import { isOpen, rightsOf } from "./rights.ts";
+import type { Ctx, Read } from "./types.ts";
+
+export type DecisionProps = {
+  card: InboxCard;
+  now: number;
+  /** Without it, asking a question first is not offered. */
+  onAskFirst?: (() => void) | undefined;
+  /** The button that opens the running result. */
+  openIt?: ReactNode;
+};
+
+/** One decision with all that is needed to take it. */
+export function Decision(props: DecisionProps) {
+  const { card } = props;
+  const { kind } = card.item;
+  const key = card.decision.id;
+  if (kind === "ticket") return <OfTicket key={key} {...props} />;
+  if (kind === "idea") return <OfItem key={key} {...props} />;
+  return <Shown key={key} {...props} />;
+}
+
+function OfTicket(props: DecisionProps) {
+  const ticket = useLoaded<Ticket>(`/tickets/${props.card.item.id}`, [
+    "ticket",
+  ]);
+  return <OfItem {...props} coders={ticket.data?.codeAuthorIds} />;
+}
+
+function OfItem(props: DecisionProps & { coders?: string[] | undefined }) {
+  const { item } = props.card;
+  const of = `itemKind=${item.kind}&itemId=${item.id}`;
+  const decisions = useLoaded<Decided[]>(`/decisions?${of}`, ["decision"]);
+  const documents = useLoaded<Document[]>(`/documents?${of}`, [
+    "decision",
+    "idea",
+    "ticket",
+    "stage_run",
+  ]);
+  return <Shown {...props} decisions={decisions} documents={documents} />;
+}
+
+function Shown({
+  card,
+  now,
+  onAskFirst,
+  openIt,
+  decisions,
+  documents,
+  coders,
+}: DecisionProps & {
+  decisions?: Read<Decided[]>;
+  documents?: Read<Document[]>;
+  coders?: string[] | undefined;
+}) {
+  const { me } = useParts();
+  const { connection } = useSession();
+  const { appOf } = useApps();
+  const people = useLoaded<PersonShort[]>("/people", ["person"]).data ?? [];
+  const [said, setSaid] = useState<Decided>();
+
+  // The newest of what the card brought, the answer and the list.
+  const decision = [
+    said,
+    decisions?.data?.find((d) => d.id === card.decision.id),
+  ].reduce<Decided>(
+    (a, b) => (b && b.revision > a.revision ? b : a),
+    card.decision,
+  );
+
+  const authors = [
+    ...(documents?.data ?? [])
+      .filter((d) => decision.versions.some((v) => v.documentId === d.id))
+      .flatMap((d) => (d.authorId ? [d.authorId] : [])),
+    ...(coders ?? []),
+  ];
+  const { may, standAs } = rightsOf(card, decision, me, authors);
+
+  const ctx: Ctx = {
+    card,
+    decision,
+    people,
+    app: appOf(decision.appId || card.item.appId),
+    decisions: decisions?.data ?? [],
+    documents,
+    authors,
+    answering:
+      isOpen(decision) && (may || !!standAs) && connection.state === "online",
+    now,
+    openIt,
+    onAskFirst,
+    answered: setSaid,
+    reload: () => {
+      decisions?.reload();
+      documents?.reload();
+    },
+  };
+
+  switch (decision.kind) {
+    case "what":
+      return <What ctx={ctx} />;
+    case "look":
+      return <Look ctx={ctx} />;
+    case "plan_price":
+      return <Plan ctx={ctx} />;
+    case "accept":
+      return <Accept ctx={ctx} />;
+    case "budget":
+      return <Budget ctx={ctx} />;
+    case "questions":
+      return <Questions ctx={ctx} />;
+    default:
+      return <Plain ctx={ctx} />;
+  }
+}

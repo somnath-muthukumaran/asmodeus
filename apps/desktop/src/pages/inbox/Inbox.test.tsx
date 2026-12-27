@@ -294,7 +294,7 @@ describe("the reading pane", () => {
     beside.getByRole("heading", { level: 2, name: "Refunds" });
     beside.getByText("In test");
     beside.getByText("Owned by you");
-    beside.getByRole("heading", { level: 3, name: "Question stop?" });
+    beside.getByRole("article", { name: "Question stop?" });
     beside.getByText("Reason stop.");
     beside.getByText("You decide");
     beside.getByRole("heading", { level: 3, name: "Working on Build." });
@@ -313,14 +313,12 @@ describe("the reading pane", () => {
     await open();
     const beside = within(pane() as HTMLElement);
     expect(
-      beside.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-    ).toEqual([
-      "Question first?",
-      "Question theirs?",
-      "Question back?",
-      "It was accepted and is in main.",
-    ]);
-    beside.getByText("Sent back by Kim");
+      beside
+        .getAllByRole("article")
+        .map((one) => within(one).getAllByRole("heading")[0]?.textContent),
+    ).toEqual(["Question first?", "Question theirs?", "Question back?"]);
+    beside.getByRole("heading", { name: "It was accepted and is in main." });
+    beside.getByText(/^Sent back by Kim/);
     beside.getByText("Owned by Kim");
     await userEvent.click(
       beside.getByRole("button", { name: "Open the ticket" }),
@@ -351,7 +349,7 @@ describe("the reading pane", () => {
       news: [],
     };
     await run(() => world.happened("decision"));
-    within(pane() as HTMLElement).getByText("Signed by Uli");
+    within(pane() as HTMLElement).getByText(/^Signed by Uli/);
     expect(screen.queryByRole("group", { name: "Inbox" })).toBeNull();
 
     world.server.inbox = { cards: [], news: [] };

@@ -34,7 +34,14 @@
   gap: 0.625rem;
   min-width: 0;
   overflow-y: auto;
-  padding: 1rem 1.25rem 2.5rem;
+  padding: 1rem 1.25rem 0;
+}
+
+/* Room at the end. As padding it would hold the answers of a card too high. */
+.pane::after {
+  flex: none;
+  height: 2.5rem;
+  content: "";
 }
 
 .paneHead {
@@ -95,17 +102,4 @@
 
 .age {
   margin-left: auto;
-}
-
-.text,
-.line {
-  margin: 0;
-  color: var(--ink2);
-  overflow-wrap: anywhere;
-}
-
-.line {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.75rem;
 }
