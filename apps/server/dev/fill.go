@@ -27,6 +27,12 @@ func daysAgo(days int) time.Time { return now.AddDate(0, 0, -days) }
 
 var engine = contracts.Actor{Kind: contracts.ActorKindEngine}
 
+// assumed is what a document took for granted, by its number, kind and version.
+var assumed = map[string][]contracts.Fact{"IDEA-7/requirements/2": {
+	{Text: "Shipping is refunded only when support chooses it", Trust: contracts.FactTrustAssumed},
+	{Text: "Tax is rounded for each item, not for the whole order", Trust: contracts.FactTrustAssumed},
+}}
+
 var ruleVersions = contracts.RuleVersions{Base: "1", Skills: "1", Rules: "1"}
 
 type filler struct {
@@ -284,6 +290,9 @@ func (f *filler) document(kind contracts.ItemKind, itemID, number string, what c
 	}
 	if before != nil {
 		d = *before
+	}
+	if facts := assumed[fmt.Sprintf("%s/%s/%d", number, what, version)]; facts != nil {
+		d.Facts = facts
 	}
 	sum := sha256.Sum256([]byte(content))
 	d.Version, d.Content, d.Fingerprint, d.State = version, &content, hex.EncodeToString(sum[:]), contracts.DocumentStateWriting

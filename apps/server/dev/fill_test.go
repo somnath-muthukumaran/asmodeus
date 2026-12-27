@@ -191,7 +191,7 @@ func TestSessionsAndNumbers(t *testing.T) {
 				spend += *line.Usd
 			}
 		}
-		if !numbers["PAY-131"] || !numbers["PAY-31"] || !numbers["MER-24"] || len(numbers) != 18 || spend != 9.4 {
+		if !numbers["PAY-131"] || !numbers["PAY-31"] || !numbers["MER-24"] || len(numbers) != 23 || spend != 9.4 {
 			t.Errorf("tickets %d, spent on PAY-131 %v", len(numbers), spend)
 		}
 

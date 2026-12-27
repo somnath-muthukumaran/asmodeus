@@ -125,6 +125,12 @@ var tickets = []ticketData{
 		[]track{{"BE", 2, 9, stuck}, {"FE", 0, 4, idle}, {"QA", 1, 5, idle}}},
 	{"PAY-129", "", "Invoice PDFs", "priya", "in_review", 5.1, 12, "", nil,
 		[]track{{"BE", 4, 4, idle}, {"FE", 3, 3, idle}, {"QA", 2, 4, idle}}},
+	// The split of the payouts, before anybody has said yes to its price.
+	{"PAY-160", "IDEA-14", "Payout ledger API", "priya", "ready_for_plan", 0, 10, "", nil, nil},
+	{"PAY-161", "IDEA-14", "Payout delay detection job", "priya", "ready_for_plan", 0, 8, "", nil, nil},
+	{"PAY-162", "IDEA-14", "Payouts list and detail", "priya", "ready_for_plan", 0, 12, "", nil, nil},
+	{"PAY-163", "IDEA-14", "Delay alerts", "priya", "waiting_for_screens", 0, 7, "", []string{"PAY-161"}, nil},
+	{"PAY-164", "IDEA-14", "Payout settings", "priya", "waiting_for_screens", 0, 8, "", nil, nil},
 	{"MER-22", "IDEA-21", "Refund screen in the merchant portal", "ishaan", "in_dev", 3.2, 12, "MER-R2", nil,
 		[]track{{"FE", 1, 4, working}, {"QA", 0, 2, idle}}},
 	{"MER-24", "IDEA-21", "Store credit balance on the dashboard", "priya", "waiting_for_screens", 0.9, 8, "MER-R2",
@@ -184,6 +190,7 @@ func (f *filler) sample() {
 	}
 	s.fillReleases()
 	s.cards()
+	s.chats()
 	s.counter("idea", 22)
 	for key, last := range map[string]int{"PAY": 159, "MER": 24, "OPS": 9, "PTN": 7} {
 		s.counter("ticket:"+s.apps[key].Id, last)
@@ -655,16 +662,32 @@ var cards = []cardData{
 	{item: "PAY-138", app: "PAY", kind: "stale", age: 14, question: "Two finished tasks write amounts the old way. Redo them?",
 		reason:   "Amounts are now whole numbers in the smallest unit, such as paise.",
 		afterYes: "Both tasks are built again.", afterNo: "Your reason is stored on the ticket."},
-	{item: "PAY-150", app: "PAY", kind: "plan_price", age: 12, question: "Is Instant store credit worth this price?",
-		reason:    "One ticket over three repositories. The agreement between them is settled and tested first.",
-		documents: []string{"plan"},
-		afterYes:  "6 tasks start now, the others follow in order.", afterNo: "The plan is made again with your note."},
+	{item: "IDEA-9", app: "PAY", kind: "plan_price", age: 12, question: "Is Store credit still worth this price?",
+		reason:    "The split changed. The first ticket now covers three repositories, and the agreement between them is tested first.",
+		documents: []string{"split"},
+		afterYes:  "The first ticket starts now, the other one follows.", afterNo: "The split is made again with your note."},
 	{item: "PAY-34", app: "PAY", kind: "accept", age: 9, question: "Does the refund email show the right amount?",
 		reason: "One line changed. The Reviewer found no problem.", afterYes: "It goes into main.",
 		afterNo: "It goes back with your note."},
 	{item: "PAY-131", app: "PAY", kind: "stale", age: 0, question: "Redo 3 tasks with the new requirements?",
 		reason: "Shipping can now be refunded, and tax is worked out for each item.", afterYes: "They run again.",
 		afterNo: "Recorded as still valid, with your name."},
+	// Decided some days ago, so that the ideas show what was signed.
+	{item: "IDEA-9", app: "PAY", kind: "what", age: 14000, question: "Is this what you want for store credit?",
+		reason: "A refund can be paid out as credit at once.", signed: []string{"priya"},
+		afterYes: "The screens are drawn.", afterNo: "The Shaper changes the text."},
+	{item: "IDEA-9", app: "PAY", kind: "look", age: 12000, question: "Do the store credit screens look right?",
+		reason: "The balance is shown at checkout.", signed: []string{"ishaan"},
+		afterYes: "The split into tickets is made.", afterNo: "A new version is drawn."},
+	{item: "IDEA-13", app: "PAY", kind: "what", age: 7000, question: "Is this what you want for Saved cards?",
+		reason: "People see, add and remove a saved card.", signed: []string{"priya"},
+		afterYes: "The screens are drawn.", afterNo: "The Shaper changes the text."},
+	{item: "IDEA-14", app: "PAY", kind: "what", age: 9000, question: "Is this what you want for the payouts dashboard?",
+		reason: "Merchants see when a payout arrives, and why it is late.", signed: []string{"kavya"},
+		afterYes: "The screens are drawn.", afterNo: "The Shaper changes the text."},
+	{item: "IDEA-16", app: "PAY", kind: "what", age: 6000, question: "Is this what you want for the disputes?",
+		reason: "Shops send their evidence from the portal.", signed: []string{"priya"},
+		afterYes: "The screens are drawn.", afterNo: "The Shaper changes the text."},
 	// Decided today.
 	{item: "IDEA-14", app: "PAY", kind: "look", age: 120, question: "Payout detail v1", reason: "Signed by Ishaan",
 		signed: []string{"ishaan"}, afterYes: "The screen is locked.", afterNo: "A new version is drawn."},
