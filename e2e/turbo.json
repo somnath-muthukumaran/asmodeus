@@ -1,0 +1,18 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/server/**/*.go",
+        "$TURBO_ROOT$/apps/server/go.sum",
+        "$TURBO_ROOT$/apps/server/internal/**",
+        "$TURBO_ROOT$/apps/desktop/index.html",
+        "$TURBO_ROOT$/apps/desktop/src/**",
+        "$TURBO_ROOT$/apps/desktop/vite.config.ts",
+        "$TURBO_ROOT$/packages/ui/src/**",
+        "$TURBO_ROOT$/packages/contracts/**/*"
+      ]
+    }
+  }
+}

@@ -12,6 +12,7 @@
       "apps/runner/**",
       "apps/server/**",
       "docs/**",
+      "e2e/**",
       "packages/**",
       "!!plan",
       "!!apps/site"

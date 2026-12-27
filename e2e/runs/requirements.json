@@ -1,0 +1,31 @@
+{
+  "stage": "prd",
+  "seconds": 240,
+  "handover": { "done": ["Wrote the requirements."], "needs": [], "open": [] },
+  "documents": [
+    {
+      "type": "requirements",
+      "content": "# Refund reasons report\n\n1. Support sees how many refunds each reason had in a month.\n2. The report can be saved as a file.\n",
+      "facts": [],
+      "points": [
+        {
+          "number": 1,
+          "text": "Support sees how many refunds each reason had in a month."
+        },
+        { "number": 2, "text": "The report can be saved as a file." }
+      ]
+    }
+  ],
+  "usage": [
+    {
+      "provider": "claude",
+      "model": "sample-model",
+      "size": "standard",
+      "input": 42000,
+      "output": 3100,
+      "usd": 0.4,
+      "howKnown": "reported",
+      "coveredByPlan": false
+    }
+  ]
+}

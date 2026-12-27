@@ -1,0 +1,21 @@
+{
+  "name": "@asmodeus/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "lint": "tsc",
+    "play": "node play.ts"
+  },
+  "devDependencies": {
+    "@asmodeus/contracts": "workspace:*",
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

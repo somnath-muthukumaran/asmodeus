@@ -49,6 +49,21 @@ While it runs this way, the app uses port 1420. Your data is in the folder of th
 
 To stop everything, close the window, or press Ctrl+C in the terminal.
 
+### With sample data
+
+To try the app with something in it, start it with a made-up organisation:
+
+```sh
+pnpm sample
+pnpm sample --alone   # the same, with one person only
+```
+
+Each time the data goes into a new folder in the temporary folder, and its path is printed. Your own data is not touched.
+
+The sample can be moved on without an agent. Start the server on that folder with `ASMODEUS_DATA=<folder> pnpm --filter @asmodeus/server start`, then run `node e2e/play.ts --url http://127.0.0.1:4700 --session-file <folder>/session`.
+
+The tests in a browser need Playwright browsers. Install them once with `pnpm --filter @asmodeus/e2e exec playwright install webkit chromium`, then run `pnpm --filter @asmodeus/e2e test:browser`.
+
 ### Without the desktop app
 
 `pnpm --filter @asmodeus/server start` listens on <http://127.0.0.1:4700>, and `pnpm --filter @asmodeus/runner start` on <http://127.0.0.1:4701>.

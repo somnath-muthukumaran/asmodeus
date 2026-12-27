@@ -1,0 +1,699 @@
+package main
+
+// The sample organisation. The words and numbers are made up.
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
+)
+
+// computer is the one that a person's jobs are on. The pretend runner takes the
+// jobs of two of these names.
+func computer(person string) string {
+	if person == "niklaus" {
+		return "Niklaus's computer"
+	}
+	return strings.ToUpper(person[:1]) + person[1:] + "'s laptop"
+}
+
+type appData struct {
+	key, name, strategy string
+	repositories        []string
+}
+
+var apps = []appData{
+	{"PAY", "Payments Platform", "production", []string{"payments-api", "web-shop", "orders"}},
+	{"MER", "Merchant Portal", "mvp", []string{"merchant-portal"}},
+	{"PTN", "Partner Dashboard", "prototype", []string{"partner-dashboard"}},
+	{"OPS", "Ops Console", "mvp", []string{"ops-console"}},
+	{"LAB", "Sandbox", "spike", []string{"sandbox"}},
+}
+
+type ideaData struct {
+	number, app, title, owner string
+	state                     contracts.IdeaState
+	horizon                   contracts.Horizon
+	goal, problem             string
+	// opened and since are days before now.
+	opened, since int
+	wanted        []string
+}
+
+var ideas = []ideaData{
+	{"IDEA-5", "PAY", "Faster checkout", "priya", "done", "now", "Reliability",
+		"Shoppers leave checkout when it is slow on a phone.", 40, 18, nil},
+	{"IDEA-7", "PAY", "Refunds overhaul", "priya", "in_build", "now", "Faster refunds",
+		"Support can only refund a whole payment. When one item is faulty, agents refund everything.", 32, 10, nil},
+	{"IDEA-9", "PAY", "Store credit", "niklaus", "in_build", "now", "New ways to pay",
+		"A refund takes up to 5 days to arrive. Many shoppers would take credit at once.", 26, 9, nil},
+	{"IDEA-11", "PAY", "Payments reliability", "kavya", "in_build", "now", "Reliability",
+		"Payouts and bank files sometimes differ, and shops learn about chargebacks too late.", 34, 12, nil},
+	{"IDEA-12", "PAY", "Multi-currency wallets", "priya", "discovery", "later", "New ways to pay",
+		"Shops that sell abroad want to keep more than one currency.", 11, 1, nil},
+	{"IDEA-13", "PAY", "Saved cards redesign", "priya", "screens", "next", "Merchant self-serve",
+		"People cannot see or remove the cards they saved.", 18, 2, nil},
+	{"IDEA-14", "PAY", "Merchant payouts dashboard", "priya", "split", "now", "Merchant self-serve",
+		"Merchants cannot see when a payout arrives, or why it is late.", 21, 1, nil},
+	{"IDEA-15", "PAY", "Refund reasons report", "priya", "requirements", "next", "Faster refunds",
+		"Nobody can see why refunds are made.", 0, 0, nil},
+	{"IDEA-16", "PAY", "Dispute evidence uploads", "priya", "screens", "now", "Disputes and risk",
+		"Shops send dispute evidence by email, and files get lost.", 13, 1, nil},
+	{"IDEA-17", "PAY", "Bulk refunds from a CSV", "rahul", "new", "next", "Faster refunds",
+		"Support refunds dozens of orders one by one after an outage.", 2, 2, []string{"priya", "sana", "kavya"}},
+	{"IDEA-18", "PAY", "Payout delay text messages", "sana", "new", "later", "Merchant self-serve",
+		"Merchants miss the email when a payout is late.", 5, 5, []string{"priya"}},
+	{"IDEA-21", "MER", "Merchant store credit", "priya", "in_build", "now", "New ways to pay",
+		"Shops give store credit, but they cannot see how much is still open.", 28, 8, nil},
+	{"IDEA-22", "PTN", "Partner payouts", "priya", "in_build", "now", "Merchant self-serve",
+		"Partners ask by email what they earned last month.", 20, 7, nil},
+}
+
+// track is one part of a ticket: so many tasks, so many done, and what the next
+// one does.
+type track struct {
+	part        string
+	done, total int
+	next        contracts.TaskState
+}
+
+type ticketData struct {
+	number, idea, title, owner string
+	state                      contracts.TicketState
+	spend, limit               float64
+	release                    string
+	needs                      []string
+	tracks                     []track
+}
+
+const (
+	idle    = contracts.TaskStateNotStarted
+	working = contracts.TaskStateWorking
+	stuck   = contracts.TaskStateStuck
+	waiting = contracts.TaskStateWaiting
+)
+
+// A ticket comes after the ones it needs.
+var tickets = []ticketData{
+	{"PAY-118", "IDEA-5", "Saved addresses at checkout", "priya", "released", 7.2, 12, "PAY-R3", nil,
+		[]track{{"BE", 3, 3, idle}, {"FE", 4, 4, idle}, {"QA", 3, 3, idle}}},
+	{"PAY-119", "IDEA-5", "Checkout loads twice on slow phones", "sana", "released", 1.4, 5, "PAY-R3", nil,
+		[]track{{"FE", 2, 2, idle}, {"QA", 1, 1, idle}}},
+	{"PAY-132", "IDEA-7", "Refund API v2", "sana", "in_test", 6.1, 14, "PAY-R4", nil,
+		[]track{{"BE", 5, 5, idle}, {"QA", 3, 3, idle}}},
+	{"PAY-31", "", "Refund webhook fires twice", "sana", "in_test", 2.8, 6, "PAY-R4", nil,
+		[]track{{"BE", 2, 2, idle}, {"QA", 3, 3, idle}}},
+	{"PAY-122", "IDEA-7", "Refund status page", "priya", "ready_to_release", 6.8, 12, "PAY-R4", nil,
+		[]track{{"BE", 4, 4, idle}, {"FE", 6, 6, idle}, {"QA", 5, 5, idle}}},
+	{"PAY-131", "IDEA-7", "Partial refunds", "priya", "in_dev", 9.4, 20, "PAY-R4", []string{"PAY-132"},
+		[]track{{"BE", 2, 6, stuck}, {"FE", 1, 3, waiting}, {"QA", 1, 4, idle}}},
+	{"PAY-137", "IDEA-7", "Refund reasons in the support console", "priya", "waiting_for_screens", 0.6, 8, "PAY-R4",
+		[]string{"PAY-131"}, nil},
+	{"PAY-150", "IDEA-9", "Instant store credit", "niklaus", "dev_plan", 3.1, 25, "PAY-R5", nil, nil},
+	{"PAY-151", "IDEA-9", "Credit balance at checkout", "niklaus", "ready_for_plan", 0, 15, "PAY-R5",
+		[]string{"PAY-150"}, nil},
+	{"PAY-138", "IDEA-11", "Settlement reconciliation", "meera", "in_dev", 11.3, 30, "PAY-R5", nil,
+		[]track{{"BE", 7, 10, working}, {"QA", 3, 6, idle}}},
+	{"PAY-135", "IDEA-11", "Chargeback alerts", "meera", "dev_plan", 8, 8, "PAY-R5", nil, nil},
+	{"PAY-34", "", "Refund email shows the wrong amount", "sana", "in_test", 0.6, 4, "", nil,
+		[]track{{"BE", 2, 2, idle}, {"QA", 2, 2, idle}}},
+	{"PAY-140", "IDEA-11", "UPI autopay", "niklaus", "in_dev", 3.3, 16, "", nil,
+		[]track{{"BE", 2, 9, stuck}, {"FE", 0, 4, idle}, {"QA", 1, 5, idle}}},
+	{"PAY-129", "", "Invoice PDFs", "priya", "in_review", 5.1, 12, "", nil,
+		[]track{{"BE", 4, 4, idle}, {"FE", 3, 3, idle}, {"QA", 2, 4, idle}}},
+	{"MER-22", "IDEA-21", "Refund screen in the merchant portal", "ishaan", "in_dev", 3.2, 12, "MER-R2", nil,
+		[]track{{"FE", 1, 4, working}, {"QA", 0, 2, idle}}},
+	{"MER-24", "IDEA-21", "Store credit balance on the dashboard", "priya", "waiting_for_screens", 0.9, 8, "MER-R2",
+		nil, nil},
+	{"OPS-9", "", "Refund approvals queue for support", "kavya", "in_test", 4.2, 10, "", nil,
+		[]track{{"BE", 3, 3, idle}, {"FE", 2, 2, idle}, {"QA", 1, 3, idle}}},
+	{"PTN-7", "IDEA-22", "Partner payout report", "rahul", "dev_plan", 0.4, 3, "", nil,
+		[]track{{"BE", 0, 3, idle}}},
+}
+
+type releaseData struct {
+	number, app, name, date, owner string
+	state                          contracts.ReleaseState
+	// tickets in the order in which they are merged.
+	tickets []string
+}
+
+var releases = []releaseData{
+	{"PAY-R3", "PAY", "Faster checkout", "2026-12-04", "kavya", "released", []string{"PAY-118", "PAY-119"}},
+	{"PAY-R4", "PAY", "Refunds launch", "2026-12-20", "priya", "planned",
+		[]string{"PAY-122", "PAY-132", "PAY-31", "PAY-131", "PAY-137"}},
+	{"PAY-R5", "PAY", "Store credit", "2027-01-10", "priya", "planned",
+		[]string{"PAY-150", "PAY-151", "PAY-138", "PAY-135"}},
+	{"MER-R2", "MER", "Self-serve refunds", "2027-01-03", "priya", "planned", []string{"MER-22", "MER-24"}},
+}
+
+// sampled is what the rest of the data points at.
+type sampled struct {
+	*filler
+	apps      map[string]*contracts.App
+	repos     map[string][]*contracts.Repository
+	ideas     map[string]*contracts.Idea
+	tickets   map[string]*contracts.Ticket
+	releases  map[string]*contracts.Release
+	documents map[string]*contracts.Document
+	// jobs hold the ones that wait for a card, by the number of their item.
+	jobs map[string]*contracts.Job
+}
+
+func (f *filler) sample() {
+	s := &sampled{
+		filler: f, apps: map[string]*contracts.App{}, repos: map[string][]*contracts.Repository{},
+		ideas: map[string]*contracts.Idea{}, tickets: map[string]*contracts.Ticket{},
+		releases: map[string]*contracts.Release{}, documents: map[string]*contracts.Document{},
+		jobs: map[string]*contracts.Job{},
+	}
+	s.organisation()
+	for _, idea := range ideas {
+		s.addIdea(idea)
+	}
+	s.addReleases()
+	for _, ticket := range tickets {
+		s.addTicket(ticket)
+	}
+	s.fillReleases()
+	s.cards()
+	s.counter("idea", 22)
+	for key, last := range map[string]int{"PAY": 159, "MER": 24, "OPS": 9, "PTN": 7} {
+		s.counter("ticket:"+s.apps[key].Id, last)
+	}
+	s.counter("release:"+s.apps["PAY"].Id, 5)
+	s.counter("release:"+s.apps["MER"].Id, 2)
+}
+
+func (s *sampled) organisation() {
+	people := []struct {
+		name string
+		role contracts.Role
+	}{
+		// The first Owner is who the desktop app signs in as.
+		{"niklaus", "owner"}, {"priya", "product"}, {"ishaan", "design"}, {"sana", "developer"}, {"rahul", "qa"},
+		{"kavya", "lead"}, {"meera", "admin"},
+	}
+	if s.alone {
+		people = people[:1]
+	}
+	start := daysAgo(60)
+	ids := []string{}
+	for _, p := range people {
+		person := &contracts.Person{
+			Name: strings.ToUpper(p.name[:1]) + p.name[1:], Email: p.name + "@northwind.dev", Roles: []contracts.Role{p.role},
+			Status: contracts.PersonStatusActive, AppIds: []string{},
+		}
+		s.create(person, start)
+		s.people[p.name] = person
+		ids = append(ids, person.Id)
+	}
+	storage := contracts.OrganisationStorage("team_server")
+	if s.alone {
+		storage = "local"
+	}
+	s.create(&contracts.Organisation{
+		Name: "Northwind", ShortName: "NW", Currency: "USD", TimeZone: "UTC", Week: "Monday to Friday",
+		LogTime: "90 days", DocsPlace: "In the repository of each app", Storage: storage,
+		OwnerIds: []string{s.person("niklaus").Id},
+	}, start)
+	appIDs := []string{}
+	for _, data := range apps {
+		app := &contracts.App{Name: data.name, Key: data.key, Strategy: data.strategy, PeopleIds: ids}
+		s.create(app, start)
+		s.apps[data.key] = app
+		appIDs = append(appIDs, app.Id)
+		for _, name := range data.repositories {
+			repository := &contracts.Repository{
+				AppId: app.Id, Name: name, Place: "/sample/" + name, MainBranch: "main", Languages: []string{},
+				ProtectedFiles: []string{".env*"},
+			}
+			s.create(repository, start)
+			commit := commitOf(repository.Id)
+			repository.LastGoodCommit = &commit
+			s.change(store.Change{Object: repository}, start)
+			s.repos[data.key] = append(s.repos[data.key], repository)
+		}
+	}
+	for _, p := range people {
+		person := s.people[p.name]
+		person.AppIds = appIDs
+		s.change(store.Change{Object: person}, start)
+	}
+}
+
+type ideaStage struct {
+	stage    contracts.StageKey
+	state    contracts.IdeaState
+	document contracts.DocumentType
+}
+
+var ideaStages = []ideaStage{
+	{"discovery", "discovery", "brief"}, {"prd", "requirements", "requirements"}, {"map", "screen_map", "screen_map"},
+	{"screens", "screens", "screen"}, {"slicing", "split", "split"},
+}
+
+func (s *sampled) addIdea(d ideaData) {
+	app := s.apps[d.app]
+	wanted := []string{}
+	if !s.alone {
+		for _, name := range d.wanted {
+			wanted = append(wanted, s.people[name].Id)
+		}
+	}
+	idea := &contracts.Idea{
+		Number: d.number, AppId: app.Id, Title: d.title, OwnerId: s.person(d.owner).Id, Problem: &d.problem,
+		Horizon: &d.horizon, Goal: &d.goal, WantedByIds: wanted, Flags: []contracts.Flag{},
+	}
+	if d.number == "IDEA-14" {
+		limit := 45.0
+		idea.Range, idea.Limit = &contracts.PriceRange{Low: 25, High: 35}, &limit
+	}
+	// Screens are left out where there is nothing to see.
+	var skipped []string
+	if app.Strategy == "prototype" {
+		skipped = []string{"screen_map", "screens"}
+	}
+	s.idea(idea, d.state, skipped, daysAgo(d.opened), daysAgo(d.since))
+	s.ideas[d.number] = idea
+	if d.state == "new" {
+		return
+	}
+	// Where the idea is among its stages. An idea in build is after all of them.
+	at := slices.IndexFunc(ideaStages, func(x ideaStage) bool { return x.state == d.state })
+	if at < 0 {
+		at = len(ideaStages)
+	}
+	for i, x := range ideaStages[:min(at+1, len(ideaStages))] {
+		when := daysAgo(d.since)
+		if slices.Contains(skipped, string(x.state)) {
+			s.stage(contracts.ItemKindIdea, idea.Id, x.stage, app.Strategy, "skipped", 1, when)
+			continue
+		}
+		to := contracts.StageRunState("done")
+		state := contracts.DocumentStateSigned
+		if i == at {
+			to, state = "running", ""
+			if x.stage == "screens" || x.stage == "slicing" {
+				to, state = "deciding", contracts.DocumentStateInReview
+			}
+		}
+		run := s.stage(contracts.ItemKindIdea, idea.Id, x.stage, app.Strategy, to, 1, when)
+		if state == "" {
+			w := holding{run: run, by: d.owner, computer: computer(d.owner)}
+			// A question holds the research of the wallets.
+			w.held = d.number == "IDEA-12"
+			if s.alone && d.number == "IDEA-15" {
+				w.computer = "Niklaus's laptop"
+			}
+			s.jobs[d.number] = s.job(w, when)
+			continue
+		}
+		job := s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
+		s.cost(job, run, app.Id, &idea.Id, "", d.owner, 0.4, when)
+		content := fmt.Sprintf("# %s\n\n%s\n", d.title, d.problem)
+		s.documents[d.number+"/"+string(x.document)] =
+			s.document(contracts.ItemKindIdea, idea.Id, d.number, x.document, 1, nil, state, content, when)
+	}
+	// The requirements of the refunds changed after they were signed.
+	if d.number != "IDEA-7" {
+		return
+	}
+	when := minutesAgo(40)
+	run := s.stage(contracts.ItemKindIdea, idea.Id, "prd", app.Strategy, "deciding", 2, when)
+	s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
+	key := d.number + "/requirements"
+	s.documents[key] = s.document(contracts.ItemKindIdea, idea.Id, d.number, "requirements", 2, s.documents[key],
+		contracts.DocumentStateInReview,
+		"# Refunds overhaul\n\nShipping can be refunded on its own. Tax is worked out for each item.\n", when)
+}
+
+func (s *sampled) addReleases() {
+	for _, d := range releases {
+		date := d.date
+		release := &contracts.Release{
+			Number: d.number, AppId: s.apps[d.app].Id, Name: d.name, Date: &date, OwnerId: s.person(d.owner).Id,
+			State: contracts.ReleaseStatePlanned, TicketIds: []string{}, Commits: []contracts.RepositoryCommit{},
+			Flags: []contracts.Flag{},
+		}
+		s.create(release, daysAgo(32))
+		s.releases[d.number] = release
+	}
+}
+
+func (s *sampled) fillReleases() {
+	for _, d := range releases {
+		release := s.releases[d.number]
+		for _, number := range d.tickets {
+			release.TicketIds = append(release.TicketIds, s.tickets[number].Id)
+		}
+		s.change(store.Change{Object: release}, daysAgo(20))
+		if d.state != contracts.ReleaseStateReleased {
+			continue
+		}
+		for _, repository := range s.repos[d.app] {
+			release.Commits = append(release.Commits,
+				contracts.RepositoryCommit{RepositoryId: repository.Id, Commit: *repository.LastGoodCommit})
+		}
+		for _, state := range []contracts.ReleaseState{"merging", "ready_to_release", "released"} {
+			release.State = state
+			s.change(store.Change{Object: release}, daysAgo(18))
+		}
+	}
+}
+
+// repository is where the tasks of a part of a ticket go.
+func (s *sampled) repository(app, part string) *contracts.Repository {
+	all := s.repos[app]
+	if part == "FE" && len(all) > 1 {
+		return all[1]
+	}
+	return all[0]
+}
+
+func (s *sampled) addTicket(d ticketData) {
+	key, _, _ := strings.Cut(d.number, "-")
+	app := s.apps[key]
+	started := !slices.Contains([]contracts.TicketState{"waiting_for_screens", "ready_for_plan", "dev_plan"}, d.state)
+	limit, size := d.limit, contracts.ModelSizeStandard
+	ticket := &contracts.Ticket{
+		Number: d.number, AppId: app.Id, Title: d.title, OwnerId: s.person(d.owner).Id, Kind: contracts.TicketKindFeature,
+		Limit: &limit, Size: &size, Flags: []contracts.Flag{}, Risks: []contracts.RiskKind{}, NeedsIds: []string{},
+		Parts: []contracts.PartName{}, Links: []string{}, CodeAuthorIds: []string{},
+		Repositories: []contracts.TicketRepository{},
+		Covers:       contracts.TicketCovers{Points: []int{}, ScreenIds: []string{}},
+	}
+	if slices.Contains([]string{"PAY-31", "PAY-34", "PAY-119"}, d.number) {
+		ticket.Kind = contracts.TicketKindBug
+	}
+	if slices.Contains([]string{"PAY-131", "PAY-132", "PAY-150"}, d.number) {
+		ticket.Risks, size = []contracts.RiskKind{contracts.RiskKindMoney}, contracts.ModelSizeStrong
+	}
+	switch d.number {
+	case "PAY-137":
+		ticket.Covers.ScreenIds = []string{"S04"}
+	case "PAY-150":
+		ticket.Range = &contracts.PriceRange{Low: 14, High: 19}
+	case "PAY-135":
+		ticket.Flags = []contracts.Flag{{Kind: contracts.FlagKindStuck, Reason: "Budget reached"}}
+	case "PAY-138":
+		ticket.Flags = []contracts.Flag{{Kind: contracts.FlagKindOutOfDate, Reason: "The ledger agreement changed"}}
+	case "PAY-140":
+		ticket.Flags = []contracts.Flag{{Kind: contracts.FlagKindStuck, Reason: "The bank's test system refuses the first payment"}}
+	}
+	if d.idea != "" {
+		ticket.IdeaId = &s.ideas[d.idea].Id
+	}
+	if d.release != "" {
+		ticket.ReleaseId = &s.releases[d.release].Id
+	}
+	for _, number := range d.needs {
+		ticket.NeedsIds = append(ticket.NeedsIds, s.tickets[number].Id)
+	}
+	for _, t := range d.tracks {
+		ticket.Parts = append(ticket.Parts, t.part)
+		repository := s.repository(key, t.part)
+		in := func(r contracts.TicketRepository) bool { return r.RepositoryId == repository.Id }
+		if !started || slices.ContainsFunc(ticket.Repositories, in) {
+			continue
+		}
+		commit := commitOf(d.number + repository.Name)
+		ticket.Repositories = append(ticket.Repositories, contracts.TicketRepository{
+			RepositoryId: repository.Id, Branch: "work/" + d.number, Commit: &commit,
+			Merged: d.state == "ready_to_release" || d.state == "released",
+		})
+	}
+	when := daysAgo(1)
+	if d.state == "released" {
+		when = daysAgo(19)
+	}
+	s.ticket(ticket, d.state, daysAgo(10), when)
+	s.tickets[d.number] = ticket
+	s.ticketStages(d, ticket, app, when)
+}
+
+// ticketStages adds what was done and what runs for a ticket, and what it cost.
+func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *contracts.App, when time.Time) {
+	stage := func(key contracts.StageKey, to contracts.StageRunState) *contracts.StageRun {
+		return s.stage(contracts.ItemKindTicket, ticket.Id, key, app.Strategy, to, 1, when)
+	}
+	ended := func(run *contracts.StageRun) *contracts.Job {
+		return s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
+	}
+	spent := func(job *contracts.Job, run *contracts.StageRun) {
+		if d.spend > 0 {
+			s.cost(job, run, app.Id, ticket.IdeaId, ticket.Id, d.owner, d.spend, when)
+		}
+	}
+	switch d.state {
+	case "waiting_for_screens":
+		// Its money went into the screens of the idea.
+		if d.spend == 0 {
+			return
+		}
+		runs, err := store.List[contracts.StageRun](s.tx,
+			store.Of{Kind: string(contracts.ItemKindIdea), ID: *ticket.IdeaId})
+		check(err)
+		run := runs[len(runs)-1]
+		spent(ended(&run), &run)
+		return
+	case "ready_for_plan":
+		return
+	case "dev_plan":
+		to := contracts.StageRunState("running")
+		if d.number == "PAY-150" {
+			to = "deciding"
+			s.documents[d.number+"/plan"] = s.document(contracts.ItemKindTicket, ticket.Id, d.number, "ticket_plan", 1, nil,
+				contracts.DocumentStateInReview, "# Instant store credit\n\nThree repositories, one agreement.\n", when)
+		}
+		run := stage("plan", to)
+		if d.number == "PAY-150" {
+			spent(ended(run), run)
+			return
+		}
+		job := s.job(holding{run: run, by: d.owner, computer: computer(d.owner), held: true}, when)
+		s.jobs[d.number] = job
+		spent(job, run)
+		return
+	}
+	plan := stage("plan", "done")
+	spent(ended(plan), plan)
+	ended(stage("tests", "done"))
+	built := d.state != "in_dev"
+	build := contracts.StageRunState("done")
+	if !built {
+		build = "running"
+	}
+	s.tasks(d, ticket, stage("build", build), when)
+	if !built {
+		return
+	}
+	if d.state == "in_review" {
+		// One person reads the code while another tries it.
+		s.job(holding{run: stage("review", "running"), by: "sana", computer: computer("sana")}, when)
+		s.job(holding{run: stage("testing", "running"), by: "rahul", computer: computer("rahul")}, when)
+		return
+	}
+	ended(stage("review", "done"))
+	if d.number == "OPS-9" {
+		s.job(holding{run: stage("testing", "running"), by: d.owner, computer: computer(d.owner), held: true}, when)
+		return
+	}
+	ended(stage("testing", "done"))
+	if d.state != "in_test" {
+		ended(stage("release", "done"))
+	}
+}
+
+// tasks adds the tasks of a ticket with the jobs that built them.
+func (s *sampled) tasks(d ticketData, ticket *contracts.Ticket, run *contracts.StageRun, when time.Time) {
+	key, number, _ := strings.Cut(d.number, "-")
+	var ticketNumber int
+	_, err := fmt.Sscan(number, &ticketNumber)
+	check(err)
+	for _, t := range d.tracks {
+		repository := s.repository(key, t.part)
+		for i := range t.total {
+			state, by := idle, d.owner
+			switch {
+			case i < t.done:
+				state = contracts.TaskStateDone
+			case i == t.done:
+				state = t.next
+			}
+			// In the partial refunds one task still works behind the stuck one.
+			if d.number == "PAY-131" {
+				by = "niklaus"
+				if t.part == "BE" && (i == t.done || i == t.done+1) {
+					state = []contracts.TaskState{working, stuck}[i-t.done]
+				}
+			}
+			n, err := contracts.NewTaskNumber(key, ticketNumber, t.part, i+1)
+			check(err)
+			task := &contracts.Task{
+				Number: n, TicketId: ticket.Id, Part: t.part, RepositoryId: repository.Id, Files: []string{},
+				DependsOnIds: []string{}, AgreementIds: []string{}, Flags: []contracts.Flag{},
+			}
+			s.task(task, state, when)
+			if state == idle {
+				continue
+			}
+			job := s.job(holding{
+				run: run, task: task, repository: repository.Id, by: by, computer: computer(by),
+				ended: state == contracts.TaskStateDone, held: state == stuck || state == waiting,
+			}, when)
+			if state == stuck || state == waiting {
+				s.jobs[d.number+"/"+string(state)] = job
+			}
+		}
+	}
+}
+
+type cardData struct {
+	item, app string
+	kind      contracts.DecisionKind
+	question  string
+	reason    string
+	// age is in minutes.
+	age       int
+	afterYes  string
+	afterNo   string
+	facts     []string
+	documents []string
+	job       string
+	notReady  string
+	// signed by these people, so it is done.
+	signed []string
+}
+
+var cards = []cardData{
+	{item: "PAY-131", app: "PAY", kind: "conflict", age: 22,
+		question: "Let the agent fit the refund endpoint to the ledger change?",
+		reason:   "Both tasks changed how refunds are written to the ledger.", job: "PAY-131/stuck",
+		afterYes: "It adapts the refund endpoint. You get the result to review.",
+		afterNo:  "You choose line by line. The task waits until then."},
+	{item: "PAY-131", app: "PAY", kind: "access", age: 3,
+		question: "May the Builder read one folder of Support Console?",
+		reason:   "It wants to use the same words for refund states as the support team.", job: "PAY-131/waiting",
+		afterYes: "The run goes on. The access ends with it.", afterNo: "The agent goes on without it and uses your note."},
+	{item: "PAY-135", app: "PAY", kind: "budget", age: 18,
+		question: "Give Chargeback alerts more money to finish the plan?",
+		reason:   "The agents stopped at the limit. The plan is about two thirds done.",
+		afterYes: "The agents go on.", afterNo: "Nothing is lost. Anyone who may decide can continue it later."},
+	{item: "PAY-140", app: "PAY", kind: "stuck", age: 12,
+		question: "The bank's test system refuses the first payment",
+		reason:   "The Builder tried three times, and the same test failed each time. Now it is your turn.", job: "PAY-140/stuck",
+		afterYes: "The agents go on with your answer.", afterNo: "The ticket waits."},
+	{item: "IDEA-12", app: "PAY", kind: "questions", age: 1440,
+		question: "Answer 2 questions about Multi-currency wallets", reason: "The Shaper cannot go on without them.",
+		facts: []string{"Which currencies come first?", "Can one customer hold several currencies at once?"}, job: "IDEA-12",
+		afterYes: "The research goes on.", afterNo: "The research waits."},
+	{item: "IDEA-13", app: "PAY", kind: "look", age: 130, question: "Do the 3 screens of Saved cards look right?",
+		reason: "People can see, add and remove a saved card.", documents: []string{"screen_map", "screen"},
+		afterYes: "The idea goes on to the split into tickets.", afterNo: "The Designer changes them with your note."},
+	{item: "PAY-137", app: "PAY", kind: "look", age: 120,
+		question: "Does the refunds list with a reasons column look right?",
+		reason:   "Adds the reason for each refund, and a filter for it.",
+		afterYes: "The ticket is ready for plan.", afterNo: "You get a new version, made with your note."},
+	{item: "PAY-31", app: "PAY", kind: "accept", age: 60, question: "Is a refund now sent only once?",
+		reason:   "Refund webhook fires twice. One line in one place was changed.",
+		afterYes: "It goes into main, and joins Refunds launch.", afterNo: "It goes back with your note."},
+	{item: "IDEA-16", app: "PAY", kind: "look", age: 60, question: "Do Disputes and its 2 new screens look right?",
+		reason:    "The refunds list is also being changed by another ticket. The two are merged one after the other.",
+		documents: []string{"screen_map", "screen"},
+		afterYes:  "The idea goes on to the split into tickets.", afterNo: "The Designer changes them with your note."},
+	{item: "IDEA-14", app: "PAY", kind: "look", age: 30, question: "Does the Delay alert look right?",
+		reason: "A calmer banner with one line on why the payout is late.", documents: []string{"screen"},
+		afterYes: "The screen is locked.", afterNo: "You get a new version, made with your note."},
+	{item: "IDEA-7", app: "PAY", kind: "what", age: 40, question: "Is this what you want for Refunds overhaul?",
+		reason: "Shipping is refunded only when support chooses it. Tax is rounded for each item.",
+		facts:  []string{"6 changes in 4 sections."}, documents: []string{"brief", "requirements"},
+		afterYes: "Work that was built with the old text comes back for a decision.", afterNo: "The Shaper changes the text."},
+	{item: "IDEA-14", app: "PAY", kind: "plan_price", age: 15, question: "Is Merchant payouts worth this price?",
+		reason: "Three can start now. Two wait for screens that are not signed yet.", documents: []string{"split"},
+		facts:    []string{"About $25 to $35, limit $45."},
+		afterYes: "The tickets are created and the work starts.", afterNo: "The split is made again with your note."},
+	{item: "PAY-132", app: "PAY", kind: "accept", age: 28, question: "Does Refund API v2 do what you wanted?",
+		reason:   "Refunds move to version 2 of the API and version 1 is removed.",
+		notReady: "2 checks have not passed yet",
+		afterYes: "It goes into main, one repository after the other.", afterNo: "It goes back with your note."},
+	{item: "PAY-138", app: "PAY", kind: "stale", age: 14, question: "Two finished tasks write amounts the old way. Redo them?",
+		reason:   "Amounts are now whole numbers in the smallest unit, such as paise.",
+		afterYes: "Both tasks are built again.", afterNo: "Your reason is stored on the ticket."},
+	{item: "PAY-150", app: "PAY", kind: "plan_price", age: 12, question: "Is Instant store credit worth this price?",
+		reason:    "One ticket over three repositories. The agreement between them is settled and tested first.",
+		documents: []string{"plan"}, facts: []string{"About $14 to $19."},
+		afterYes: "6 tasks start now, the others follow in order.", afterNo: "The plan is made again with your note."},
+	{item: "PAY-34", app: "PAY", kind: "accept", age: 9, question: "Does the refund email show the right amount?",
+		reason: "One line changed. The Reviewer found no problem.", afterYes: "It goes into main.",
+		afterNo: "It goes back with your note."},
+	{item: "PAY-131", app: "PAY", kind: "stale", age: 0, question: "Redo 3 tasks with the new requirements?",
+		reason: "Shipping can now be refunded, and tax is worked out for each item.", afterYes: "They run again.",
+		afterNo: "Recorded as still valid, with your name."},
+	// Decided today.
+	{item: "IDEA-14", app: "PAY", kind: "look", age: 120, question: "Payout detail v1", reason: "Signed by Ishaan",
+		signed: []string{"ishaan"}, afterYes: "The screen is locked.", afterNo: "A new version is drawn."},
+	{item: "PAY-140", app: "PAY", kind: "plan_price", age: 180, question: "UPI autopay",
+		reason: "Accepted by Priya and Kavya", signed: []string{"priya", "kavya"}, afterYes: "The work starts.",
+		afterNo: "The plan is made again."},
+}
+
+func (s *sampled) cards() {
+	for _, c := range cards {
+		i := slices.IndexFunc(s.defaults.Decisions.Decisions,
+			func(d contracts.DecisionDefault) bool { return d.Key == c.kind })
+		rule := s.defaults.Decisions.Decisions[i]
+		appID := s.apps[c.app].Id
+		card := &contracts.Decision{
+			Kind: c.kind, AppId: &appID, Question: c.question, Reason: c.reason, Rule: rule.Rule, MayDecide: rule.Roles,
+			AfterYes: c.afterYes, AfterNo: c.afterNo, Facts: append([]string{}, c.facts...),
+			Versions: []contracts.DocumentRef{}, Commits: []contracts.RepositoryCommit{},
+			Signatures: []contracts.Signature{}, State: contracts.DecisionStateWaiting,
+		}
+		if idea, ok := s.ideas[c.item]; ok {
+			card.ItemKind, card.ItemId = contracts.ObjectKindIdea, idea.Id
+		} else {
+			ticket := s.tickets[c.item]
+			card.ItemKind, card.ItemId = contracts.ObjectKindTicket, ticket.Id
+			if c.kind == contracts.DecisionKindAccept {
+				for _, r := range ticket.Repositories {
+					card.Commits = append(card.Commits,
+						contracts.RepositoryCommit{RepositoryId: r.RepositoryId, Commit: *r.Commit})
+				}
+			}
+		}
+		for _, what := range c.documents {
+			d := s.documents[c.item+"/"+what]
+			card.Versions = append(card.Versions,
+				contracts.DocumentRef{DocumentId: d.Id, Version: d.Version, Fingerprint: d.Fingerprint})
+		}
+		if c.job != "" {
+			card.JobId = &s.jobs[c.job].Id
+		}
+		if c.kind == contracts.DecisionKindStuck {
+			card.Options = &[]contracts.DecisionOption{
+				{Key: "try_again", Text: "Try again"}, {Key: "simpler", Text: "Make it simpler"},
+				{Key: "skip", Text: "Skip it"}, {Key: "help", Text: "Get help"},
+			}
+		}
+		if c.notReady != "" {
+			card.NotReadyBecause = &c.notReady
+		}
+		at := minutesAgo(c.age)
+		s.create(card, at)
+		if c.signed == nil {
+			continue
+		}
+		for _, name := range c.signed {
+			person := s.person(name)
+			card.Signatures = append(card.Signatures,
+				contracts.Signature{PersonId: person.Id, Role: person.Roles[0], At: at})
+		}
+		card.State = contracts.DecisionStateDone
+		s.change(store.Change{Object: card, Actor: s.by(c.signed[0]), Command: contracts.EventCommandDecide}, at)
+	}
+}

@@ -1,0 +1,21 @@
+{
+  "stage": "prd",
+  "copy": "Second reader",
+  "seconds": 60,
+  "handover": { "done": ["Read the requirements."], "needs": [], "open": [] },
+  "documents": [
+    { "type": "findings", "content": "Nothing blocks.\n", "facts": [] }
+  ],
+  "usage": [
+    {
+      "provider": "claude",
+      "model": "sample-model",
+      "size": "strong",
+      "input": 9000,
+      "output": 400,
+      "usd": 0.1,
+      "howKnown": "reported",
+      "coveredByPlan": false
+    }
+  ]
+}

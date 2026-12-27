@@ -16,6 +16,7 @@
     "start": "pnpm --filter @asmodeus/desktop start",
     "build": "turbo run build",
     "test": "turbo run test",
+    "sample": "node e2e/sample.ts",
     "ticket": "node apps/runner/native.mjs && node apps/runner/src/command/main.ts",
     "lint": "biome check . && turbo run lint",
     "format": "biome check --write . && turbo run format"
