@@ -7,6 +7,7 @@ export {
   type BoardLane,
   type BoardProps,
 } from "./Board.tsx";
+export { type ChatRow, ChatRows, type ChatRowsProps } from "./ChatRows.tsx";
 export {
   CompareTable,
   type CompareTableGroup,

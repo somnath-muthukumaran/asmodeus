@@ -68,6 +68,7 @@ const textRules: Record<string, string[]> = {
   "field/Field.module.css .input:disabled": ["chip"],
   "key-line/KeyLine.module.css .entry": page,
   "key-line/KeyLine.module.css .key": page,
+  "link/NoticeLink.module.css .notice": ["panel", "hover"],
   "link/Link.module.css .link": page,
   "link/Link.module.css .link:hover": page,
   "mark/Mark.module.css .quiet": ["chip"],

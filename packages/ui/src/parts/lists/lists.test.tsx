@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   Board,
   type BoardColumn,
+  ChatRows,
   CompareTable,
   CoverGrid,
   EntryCards,
@@ -706,5 +707,38 @@ describe("EntryCards", () => {
     expect(at(/well/)).toHaveFocus();
     await user.tab();
     expect(document.body).toHaveFocus();
+  });
+});
+
+describe("ChatRows", () => {
+  it("opens a chat and takes one off, each with its own button", async () => {
+    const onOpen = vi.fn();
+    const onPress = vi.fn();
+    render(
+      <ChatRows
+        label="Talks"
+        rows={[
+          { id: "a", title: "Beans", line: "Two rows", when: "2 h", onOpen },
+          {
+            id: "b",
+            title: "Peas",
+            when: "now",
+            onOpen,
+            remove: { label: "Delete Peas", onPress },
+          },
+        ]}
+      />,
+    );
+    await userEvent.click(button(/^Beans/));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await userEvent.click(button("Delete Peas"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Delete Beans" })).toBeNull();
+  });
+
+  it("says when there is none", () => {
+    render(<ChatRows label="Talks" rows={[]} empty="No talks yet." />);
+    expect(screen.getByText("No talks yet.")).toBeDefined();
   });
 });

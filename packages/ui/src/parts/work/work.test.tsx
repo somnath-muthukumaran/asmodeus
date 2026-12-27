@@ -360,3 +360,40 @@ describe("smaller parts", () => {
     expect(details.open).toBe(true);
   });
 });
+
+describe("a row with a choice", () => {
+  it("names the row and says what is chosen", async () => {
+    const onChange = vi.fn();
+    const choice = {
+      options: [
+        { value: "right", label: "Right" },
+        { value: "wrong", label: "Not right" },
+      ],
+      value: "right",
+      onChange,
+    };
+    const rows = [{ id: "a", label: "The well is dry", choice }];
+    const view = render(<PreviewRows label="Assumed" rows={rows} />);
+    const group = within(
+      screen.getByRole("group", { name: "The well is dry" }),
+    );
+    const right = group.getByRole("button", { name: "Right" });
+    expect(right.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(group.getByRole("button", { name: "Not right" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("wrong");
+    view.rerender(
+      <PreviewRows
+        label="Assumed"
+        rows={[
+          {
+            id: "a",
+            label: "The well is dry",
+            choice: { ...choice, disabled: true },
+          },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Not right" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});

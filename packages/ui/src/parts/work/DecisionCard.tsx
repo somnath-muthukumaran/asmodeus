@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { Button } from "../../button/Button.tsx";
+import { Chip } from "../../chip/Chip.tsx";
 import { cx } from "../../cx.ts";
 import { Spinner } from "../../feedback/Spinner.tsx";
 import { TextArea } from "../../field/TextArea.tsx";
@@ -40,6 +41,8 @@ export type DecisionCardProps = {
   /** What kind of decision it is. */
   kind: string;
   icon?: IconName;
+  /** For example "v2", when it is about one version of something. */
+  version?: string;
   /** For example "waiting 28 min". */
   since?: string;
   steps?: GateStep[];
@@ -68,6 +71,7 @@ export type DecisionCardProps = {
 export function DecisionCard({
   kind,
   icon = "approve",
+  version,
   since,
   steps,
   question,
@@ -112,6 +116,7 @@ export function DecisionCard({
           <span className={cx(styles.kind, answerable && styles.yours)}>
             <Icon name={icon} />
             {kind}
+            {version && <Chip>{version}</Chip>}
           </span>
           {since && <span className={styles.since}>{since}</span>}
         </div>
@@ -175,15 +180,19 @@ export function DecisionCard({
         {answerable && note && <TextArea {...note} />}
       </div>
       {answerable && (yes || no || more) && (
-        <div className={styles.foot}>
-          <Answers
-            yes={answer("yes", yes)}
-            no={answer("no", no)}
-            more={offline ? undefined : more}
-            disabled={offline || (working && !isAnswer(busy))}
-            busy={isAnswer(busy) ? busy : undefined}
-          />
-        </div>
+        <Answers
+          apart={(lines, buttons) => (
+            <>
+              {lines && <div className={styles.after}>{lines}</div>}
+              <div className={styles.foot}>{buttons}</div>
+            </>
+          )}
+          yes={answer("yes", yes)}
+          no={answer("no", no)}
+          more={offline ? undefined : more}
+          disabled={offline || (working && !isAnswer(busy))}
+          busy={isAnswer(busy) ? busy : undefined}
+        />
       )}
     </article>
   );

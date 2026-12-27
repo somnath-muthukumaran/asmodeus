@@ -32,6 +32,7 @@ export { TextField, type TextFieldProps } from "./field/TextField.tsx";
 export { Icon, type IconName, type IconProps } from "./icon/Icon.tsx";
 export { KeyLine, type KeyLineProps } from "./key-line/KeyLine.tsx";
 export { Link, type LinkProps } from "./link/Link.tsx";
+export { NoticeLink, type NoticeLinkProps } from "./link/NoticeLink.tsx";
 export { Logo, type LogoProps } from "./logo/Logo.tsx";
 export { lettersOf, Mark, type MarkProps } from "./mark/Mark.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./menu/Menu.tsx";

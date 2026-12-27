@@ -1,0 +1,34 @@
+.notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--emLine);
+  border-radius: var(--radius-full);
+  background: var(--panel);
+  color: var(--emT);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.notice:hover {
+  background: var(--hover);
+}
+
+.dot {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The sign points down by itself. */
+.arrow {
+  display: inline-flex;
+  transform: rotate(-90deg);
+}

@@ -3,6 +3,7 @@ import {
   Board,
   type BoardColumn,
   Button,
+  ChatRows,
   CompareTable,
   CoverGrid,
   EntryCards,
@@ -11,6 +12,7 @@ import {
   type FilterConditionsField,
   Fold,
   LoadMore,
+  NoticeLink,
   RowList,
   type RowListGroup,
   Tree,
@@ -615,6 +617,33 @@ export function Lists() {
             by: i % 3 ? ["net"] : [],
           }))}
         />
+      </Section>
+
+      <Section title="Chats">
+        <NoticeLink onPress={() => {}}>2 letters wait at the gate</NoticeLink>
+        <ChatRows
+          label="Garden talks"
+          rows={[
+            {
+              id: "a",
+              title: "Where do the beans go?",
+              line: "The planner draws the long bed",
+              when: "now",
+              busy: true,
+              onOpen: () => {},
+            },
+            {
+              id: "b",
+              title: long,
+              line: long,
+              when: "yesterday",
+              icon: "search",
+              onOpen: () => {},
+              remove: { label: "Delete the talk", onPress: () => {} },
+            },
+          ]}
+        />
+        <ChatRows label="No talks" rows={[]} empty="No talks yet." />
       </Section>
 
       <Section title="Filter conditions">

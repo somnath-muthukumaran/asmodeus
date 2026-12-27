@@ -11,6 +11,9 @@ export { type Offer, Offers, type OffersProps } from "./Offers.tsx";
 export { PartPill, type PartPillProps } from "./PartPill.tsx";
 export { PartProgress, type PartProgressProps } from "./PartProgress.tsx";
 export {
+  PreviewBox,
+  type PreviewBoxProps,
+  type PreviewChoice,
   type PreviewOpen,
   type PreviewRow,
   PreviewRows,

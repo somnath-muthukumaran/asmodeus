@@ -12,11 +12,13 @@ import {
   Offers,
   PartPill,
   PartProgress,
+  PreviewBox,
   PreviewRows,
   PriceLimit,
   ReadyList,
   RunView,
   Signers,
+  TextField,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
 import { Section } from "./section.tsx";
@@ -37,6 +39,7 @@ const open = () => {};
 
 const card: DecisionCardProps = {
   kind: "Planting",
+  version: "v2",
   since: "waiting 28 min",
   steps,
   question: "Should the beans go in the long bed?",
@@ -114,6 +117,28 @@ function Live() {
       </DecisionCard>
       <Button onClick={() => setState({ kind: "open" })}>Ask again</Button>
     </>
+  );
+}
+
+function Assumed() {
+  const [said, setSaid] = useState<string>();
+  return (
+    <PreviewRows
+      label="What the planner assumed"
+      rows={[true, false].map((mine) => ({
+        id: String(mine),
+        label: mine ? "The shed stays where it is" : "The well is dry",
+        choice: {
+          options: [
+            { value: "right", label: "Right" },
+            { value: "wrong", label: "Not right" },
+          ],
+          value: mine ? said : "right",
+          onChange: setSaid,
+          disabled: !mine,
+        },
+      }))}
+    />
   );
 }
 
@@ -204,6 +229,12 @@ export function Work() {
             },
           ]}
         />
+      </Section>
+      <Section title="Rows with a choice">
+        <Assumed />
+        <PreviewBox label="What the planner asks" padded>
+          <TextField label="How deep is the bed?" />
+        </PreviewBox>
       </Section>
       <Section title="Ready, one and many">
         <ReadyList items={[{ id: "a", text: "The gate is shut" }]} />
