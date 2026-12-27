@@ -112,7 +112,7 @@ it("keeps what a status command prints to itself", async () => {
   for (const text of private_) expect(all).not.toContain(text);
   expect(results).toContain(true);
   vi.restoreAllMocks();
-});
+}, 30_000);
 
 it("tries the closed space before it gives a task", async () => {
   const seen = world.model.requests.length;

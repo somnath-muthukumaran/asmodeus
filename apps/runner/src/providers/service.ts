@@ -17,7 +17,14 @@ export type ServiceEvent =
   | { type: "moved" }
   | { type: "usage"; counts: Counts }
   | { type: "question"; text: string }
-  | { type: "turnEnd"; outcome: Outcome; reason?: string; counts?: Counts };
+  | { type: "turnStart"; turn: string | undefined }
+  | {
+      type: "turnEnd";
+      turn: string | undefined;
+      outcome: Outcome;
+      reason?: string;
+      counts?: Counts;
+    };
 
 export interface ListedModel extends Model {
   isDefault: boolean;
@@ -147,17 +154,21 @@ export async function connectService(
           type: "question",
           text: cover(event.request.title ?? event.request.name),
         });
+      else if (event.type === "turn_started")
+        emit({ type: "turnStart", turn: event.turnId });
       else if (event.type === "turn_completed")
         emit({
           type: "turnEnd",
+          turn: event.turnId,
           outcome: "done",
           ...(event.usage ? { counts: event.usage } : {}),
         });
       else if (event.type === "turn_canceled")
-        emit({ type: "turnEnd", outcome: "stopped" });
+        emit({ type: "turnEnd", turn: event.turnId, outcome: "stopped" });
       else if (event.type === "turn_failed")
         emit({
           type: "turnEnd",
+          turn: event.turnId,
           outcome: "failed",
           reason: cover(event.error),
         });

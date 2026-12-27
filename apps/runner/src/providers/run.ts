@@ -160,7 +160,15 @@ export async function startRun(
     const news = (await connection?.service.news(turnEnded)) ?? [];
     for (const body of news) push(body);
   };
+  // A tool may name the end of a turn once more, after a stop, or end a turn
+  // that nobody asked for. Neither is the end of the turn that runs by then.
+  const over = new Set<string>();
+  const counted = new Set<string>();
   const emit = (event: ServiceEvent) => {
+    if (event.type === "turnStart") {
+      if (!running && event.turn) over.add(event.turn);
+      return;
+    }
     next(async () => {
       if (event.type !== "question" && event.type !== "moved") {
         const used = event.counts?.contextWindowUsedTokens;
@@ -176,7 +184,14 @@ export async function startRun(
         // turn, so that the end stays the last step of this one.
         if (running) await pull();
       } else {
-        if (event.counts) meter.turnEnd(event.counts);
+        const { turn, counts } = event;
+        // What it cost counts all the same, and once.
+        if (counts && !(turn && counted.has(turn))) {
+          meter.turnEnd(counts);
+          if (turn) counted.add(turn);
+        }
+        if (!running || (turn && over.has(turn))) return;
+        if (turn) over.add(turn);
         await pull(true);
         const reason = connection?.program.failure() ?? event.reason;
         end({
