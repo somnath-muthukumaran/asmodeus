@@ -1,0 +1,216 @@
+// Everything the Inbox says about a row, in words.
+import {
+  decisionDefaults,
+  type InboxItem,
+  type PersonShort,
+  type Role,
+  type StageKey,
+  states,
+  strategyDefaults,
+} from "@asmodeus/contracts";
+import type { IconName, StatusProps, Tone } from "@asmodeus/ui";
+import { roleNames } from "../../app/words.ts";
+import type { DecisionRow, NewsRow, Row } from "./rows.ts";
+
+export type Names = { me: string; alone: boolean; people: PersonShort[] };
+
+const list = (names: string[], last: "and" | "or") => {
+  const end = names.at(-1) ?? "";
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} ${last} ${end}`
+    : end;
+};
+
+/** More than three are too many to read. */
+const some = (names: string[], last: "and" | "or") =>
+  names.length > 3
+    ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} others`
+    : list(names, last);
+
+const sentence = (text: string) =>
+  `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** "you" comes first. People who are not known are left out. */
+const namesOf = (ids: string[], { me, people }: Names) =>
+  [...ids]
+    .sort((a, b) => Number(b === me) - Number(a === me))
+    .flatMap((id) => {
+      if (id === me) return ["you"];
+      const name = people.find((person) => person.id === id)?.name;
+      return name ? [name] : [];
+    });
+
+/** The one line that says who decides an open card. Working alone, nothing. */
+export function whoDecides({ card }: DecisionRow, who: Names): string {
+  if (who.alone) return "";
+  const { rule, mayDecide, signatures } = card.decision;
+  const waiting = card.waitsForIds;
+
+  const oneOf = (roles: Role[]) => {
+    const names = namesOf(waiting, who);
+    if (waiting.includes(who.me)) {
+      const others = names.filter((name) => name !== "you");
+      return others.length
+        ? `You or ${some(others, "or")}. One is enough`
+        : "You decide";
+    }
+    return `Waiting for ${
+      names.length
+        ? some(names, "or")
+        : list(
+            roles.map((role) => roleNames[role]),
+            "or",
+          )
+    }`;
+  };
+
+  if (rule !== "each role signs") return oneOf(mayDecide);
+
+  const open = mayDecide.filter(
+    (role) => !signatures.some((s) => s.role === role),
+  );
+  const done = signatures.map(
+    (s) => `${sentence(namesOf([s.personId], who)[0] ?? "Somebody")} signed`,
+  );
+  if (!done.length && open.length < 2) return oneOf(open);
+
+  const holds = (id: string, role: Role) =>
+    !!who.people.find((p) => p.id === id)?.roles.includes(role);
+  // Who waits without having one of the roles stands in for an empty one.
+  const standing = waiting.filter((id) => !open.some((r) => holds(id, r)));
+  const groups = open.map((role) => {
+    const own = waiting.filter((id) => holds(id, role));
+    const names = namesOf(own.length ? own : standing, who);
+    return names.length ? names : [roleNames[role]];
+  });
+  const texts = [...new Set(groups.map((names) => some(names, "or")))];
+  const need = groups.some((names) => names.length > 1)
+    ? texts.join(", and ")
+    : list(texts, "and");
+
+  if (done.length) {
+    return [...done, ...(need ? [`Still needed: ${need}`] : [])].join(". ");
+  }
+  return `${open.length === 2 ? "Both" : "All"} must sign: ${need}`;
+}
+
+/** What became of an answered card. */
+export function answered(row: DecisionRow, who: Names): string {
+  const { state, signatures } = row.card.decision;
+  const sent = state === "sent_back";
+  // Who sent it back signed last.
+  const signers = sent ? signatures.slice(-1) : signatures;
+  const names = namesOf(
+    signers.map((s) => s.personId),
+    who,
+  );
+  const word = sent ? "Sent back" : "Signed";
+  const by = names.length
+    ? `${word} by ${some(names, "and")}`
+    : sent
+      ? word
+      : "Answered";
+  return row.counting ? `${by}. Takes effect in a moment` : by;
+}
+
+export const decisionName = (row: DecisionRow) =>
+  decisionDefaults.decisions.find((d) => d.key === row.card.decision.kind)
+    ?.name ?? "Decision";
+
+export const icons: Record<DecisionRow["card"]["decision"]["kind"], IconName> =
+  {
+    what: "approve",
+    look: "designs",
+    plan_price: "approve",
+    accept: "approve",
+    release: "merge",
+    budget: "limit",
+    access: "req",
+    conflict: "merge",
+    stale: "stale",
+    questions: "req",
+    stuck: "req",
+    idea: "shaping",
+    bug: "tickets",
+    app: "plus",
+    page: "knowledge",
+    file: "knowledge",
+  };
+
+const ownStages: Partial<Record<StageKey, string>> = {
+  map: "Screen map",
+  screens: "Screens",
+  tests: "Tests",
+};
+
+const stageName = (stage: StageKey) =>
+  ownStages[stage] ??
+  strategyDefaults.stages.find((s) => s.key === stage)?.name ??
+  stage;
+
+export function newsWords({ news }: NewsRow): {
+  kind: string;
+  icon: IconName;
+  text: string;
+} {
+  if (news.kind === "merged") {
+    return {
+      kind: "In main",
+      icon: "merge",
+      text: "It was accepted and is in main.",
+    };
+  }
+  if (news.kind === "finished") {
+    return { kind: "Finished", icon: "approve", text: "The idea is done." };
+  }
+  const agents = news.agents ?? 1;
+  return {
+    kind: agents > 1 ? `${agents} agents working` : "Agent working",
+    icon: "running",
+    text: news.stage
+      ? `Working on ${stageName(news.stage)}.`
+      : "Work is going on.",
+  };
+}
+
+const tones: Record<string, Tone> = {
+  requirements: "info",
+  screen_map: "info",
+  screens: "info",
+  split: "warn",
+  in_build: "good",
+  done: "good",
+  waiting_for_screens: "warn",
+  dev_plan: "info",
+  in_dev: "info",
+  in_review: "info",
+  in_test: "info",
+  ready_to_release: "good",
+  released: "good",
+  merging: "info",
+};
+
+/** The state of an idea, ticket or release. Other things have none. */
+export function stateOf({ kind, state }: InboxItem): StatusProps | undefined {
+  if (kind !== "idea" && kind !== "ticket" && kind !== "release") return;
+  const word = state ? states[kind].states[state]?.name : undefined;
+  return word ? { word, tone: tones[state ?? ""] ?? "neutral" } : undefined;
+}
+
+/** How long ago, in few words. Nothing for less than a minute. */
+function span(at: number, now: number): string {
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return "";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h`;
+  const days = Math.floor(minutes / 1440);
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+export function age(row: Row, now: number): string {
+  const long = span(row.at, now);
+  if (!long) return "just now";
+  return row.type === "decision" && row.open
+    ? `waiting ${long}`
+    : `${long} ago`;
+}

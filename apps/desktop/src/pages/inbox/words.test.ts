@@ -1,0 +1,119 @@
+import type { InboxCard } from "@asmodeus/contracts";
+import { expect, it } from "vitest";
+import { type DecisionRow, rowsOf } from "./rows.ts";
+import { ago, card, news, now, people, signed, thing } from "./testing.ts";
+import { age, answered, newsWords, stateOf, whoDecides } from "./words.ts";
+
+const who = { me: "p1", alone: false, people };
+const item = thing("1", "One");
+const row = (one: InboxCard) =>
+  rowsOf({ cards: [one], news: [] }, now.getTime())[0] as DecisionRow;
+const open = (part: Parameters<typeof card>[3]) =>
+  whoDecides(row(card("x", "accept", item, part)), who);
+
+it("says who decides when one is enough", () => {
+  expect(open({ waits: ["p1"] })).toBe("You decide");
+  expect(open({ waits: ["p5", "p1"] })).toBe("You or Uli. One is enough");
+  expect(open({ waits: ["p2", "p3"] })).toBe("Waiting for Kim or Noa");
+  expect(open({ waits: [], mayDecide: ["lead", "qa"] })).toBe(
+    "Waiting for Lead or QA",
+  );
+  expect(open({ waits: ["p2", "p3", "p4", "p5"] })).toBe(
+    "Waiting for Kim, Noa and 2 others",
+  );
+});
+
+it("says who decides when each role signs", () => {
+  const both = {
+    rule: "each role signs",
+    mayDecide: ["developer", "qa"],
+  } as const;
+  const each = (part: Parameters<typeof card>[3]) =>
+    open({ ...both, mayDecide: ["developer", "qa"], ...part });
+  expect(each({ waits: ["p1", "p2"] })).toBe("Both must sign: you and Kim");
+  expect(each({ waits: ["p1", "p5", "p2"] })).toBe(
+    "Both must sign: you or Uli, and Kim",
+  );
+  expect(
+    each({
+      waits: ["p2"],
+      state: "signed_by_one",
+      signatures: [signed("p5")],
+    }),
+  ).toBe("Uli signed. Still needed: Kim");
+  expect(
+    each({
+      waits: ["p2"],
+      state: "signed_by_one",
+      signatures: [signed("p1")],
+    }),
+  ).toBe("You signed. Still needed: Kim");
+  expect(each({ waits: ["p1"], mayDecide: ["developer", "design"] })).toBe(
+    "Both must sign: you and Design",
+  );
+  expect(each({ waits: ["p1"], mayDecide: ["developer"] })).toBe("You decide");
+  expect(
+    each({
+      waits: ["p1", "p2", "p3"],
+      mayDecide: ["developer", "qa", "product"],
+    }),
+  ).toBe("All must sign: you, Kim and Noa");
+});
+
+it("says nothing about that working alone", () => {
+  expect(
+    whoDecides(row(card("x", "accept", item)), { ...who, alone: true }),
+  ).toBe("");
+});
+
+it("says who answered", () => {
+  const done = (part: Parameters<typeof card>[3]) =>
+    answered(row(card("x", "what", item, { waits: [], ...part })), who);
+  expect(done({ state: "done", signatures: [signed("p1")] })).toBe(
+    "Signed by you",
+  );
+  expect(
+    done({ state: "done", signatures: [signed("p3"), signed("p2")] }),
+  ).toBe("Signed by Noa and Kim");
+  expect(
+    done({ state: "sent_back", signatures: [signed("p3"), signed("p2")] }),
+  ).toBe("Sent back by Kim");
+  expect(done({ state: "done" })).toBe("Answered");
+  expect(
+    done({
+      state: "done",
+      signatures: [signed("p1")],
+      effectiveAt: new Date(now.getTime() + 5_000).toISOString(),
+    }),
+  ).toBe("Signed by you. Takes effect in a moment");
+});
+
+it("says how long, in minutes, hours and days", () => {
+  const waited = (minutes: number) =>
+    age(row(card("x", "what", item, { waited: minutes })), now.getTime());
+  expect([0, 18, 130, 1500, 3000].map(waited)).toEqual([
+    "just now",
+    "waiting 18 min",
+    "waiting 2 h",
+    "waiting 1 day",
+    "waiting 2 days",
+  ]);
+  const done = row(card("x", "what", item, { state: "done", since: 120 }));
+  expect(age(done, now.getTime())).toBe("2 h ago");
+});
+
+it("says what an update is and where a thing stands", () => {
+  const words = (one: Parameters<typeof newsWords>[0]["news"]) =>
+    newsWords({ type: "news", item, news: one, at: Date.parse(ago(1)) });
+  expect(words(news("working", item, { stage: "map" }))).toMatchObject({
+    kind: "Agent working",
+    text: "Working on Screen map.",
+  });
+  expect(
+    words(news("working", item, { stage: "build", agents: 3 })),
+  ).toMatchObject({ kind: "3 agents working", text: "Working on Build." });
+  expect(words(news("merged", item)).kind).toBe("In main");
+  expect(words(news("finished", item)).kind).toBe("Finished");
+  expect(stateOf(item)).toEqual({ word: "In test", tone: "info" });
+  expect(stateOf({ ...item, kind: "app" })).toBeUndefined();
+});
