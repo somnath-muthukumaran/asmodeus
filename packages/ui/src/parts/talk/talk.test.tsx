@@ -122,6 +122,29 @@ describe("message box", () => {
     expect(link).toHaveBeenLastCalledWith("figma.com");
   });
 
+  it("says why a file failed, sends it again, and does not send without it", async () => {
+    const again = vi.fn();
+    render(
+      <Box
+        value="Look at this"
+        attachments={[
+          {
+            id: "b",
+            name: "b.txt",
+            state: "failed",
+            error: "The disk is full.",
+            retry: true,
+          },
+        ]}
+        onRetry={again}
+      />,
+    );
+    screen.getByText("The disk is full.");
+    expect(button("Send").hasAttribute("disabled")).toBe(true);
+    await userEvent.click(button("Try again: b.txt"));
+    expect(again).toHaveBeenCalledWith("b");
+  });
+
   it("takes files by button, paste and drop", async () => {
     const files = vi.fn();
     const { container } = render(<Box onFiles={files} />);

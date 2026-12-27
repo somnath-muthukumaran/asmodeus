@@ -20,6 +20,16 @@
   cursor: pointer;
 }
 
+.view:has(> svg) {
+  padding: 0 0.5rem;
+}
+
+.view > svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+
 .view[data-state="checked"] {
   background: var(--sel);
   box-shadow: var(--selSh);

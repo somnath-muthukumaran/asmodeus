@@ -123,6 +123,8 @@ export type BoardLane = {
   line?: string;
   flags?: FlagProps[];
   action?: ReactNode;
+  /** Folded when the board opens. */
+  folded?: boolean;
 };
 
 export type BoardProps = {
@@ -136,7 +138,9 @@ export type BoardProps = {
 
 export function Board({ label, columns, lanes, onOpen }: BoardProps) {
   const id = useId();
-  const [closed, setClosed] = useState<string[]>([]);
+  const [closed, setClosed] = useState(() =>
+    (lanes ?? []).filter((lane) => lane.folded).map((lane) => lane.id),
+  );
   const [stop, setStop] = useRoving(
     lanes
       ? lanes.flatMap((lane) =>

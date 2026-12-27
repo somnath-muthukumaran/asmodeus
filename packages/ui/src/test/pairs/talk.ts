@@ -20,6 +20,8 @@ export const talk: Record<string, string[]> = Object.fromEntries(
     "Message .failed": message,
     "MessageBox .word": ["panel"],
     "MessageBox .failed .word": ["panel"],
+    "MessageBox .retry": ["panel"],
+    "MessageBox .retry:disabled": ["panel"],
     "MessageBox .text": ["input", "hover"],
     "MessageBox .text::placeholder": ["input", "hover"],
     "MessageBox .busy": page,

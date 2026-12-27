@@ -23,11 +23,16 @@ export function Status({
 export type FlagProps = StatusProps & {
   /** A hint, not a state: only an outline. */
   hint?: boolean;
+  /** Shown on pointing at it, for example what "+3" stands for. */
+  title?: string;
 };
 
-export function Flag({ tone, word, hint }: FlagProps) {
+export function Flag({ tone, word, hint, title }: FlagProps) {
   return (
-    <span className={cx(styles.flag, hint ? styles.hint : styles[tone])}>
+    <span
+      className={cx(styles.flag, hint ? styles.hint : styles[tone])}
+      title={title}
+    >
       {requireWord(word, "Flag")}
     </span>
   );

@@ -153,3 +153,20 @@
   color: var(--ink3);
   font-size: 0.75rem;
 }
+
+.retry {
+  flex: none;
+  min-height: 1.5rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.retry:disabled {
+  color: var(--ink3);
+  cursor: default;
+}

@@ -22,6 +22,10 @@ export type Attachment = {
   id: string;
   name: string;
   state?: "uploading" | "failed";
+  /** Why it failed, in place of the usual word. */
+  error?: string;
+  /** It can be sent again. */
+  retry?: boolean;
 };
 
 export type MessageBoxProps = {
@@ -49,6 +53,7 @@ export type MessageBoxProps = {
   /** Resolves with what is wrong with the link, or with nothing. */
   onLink?: (link: string) => Promise<string | undefined>;
   onRemove?: (id: string) => void;
+  onRetry?: (id: string) => void;
   /** Where the message goes, for example a Chip. */
   place?: ReactNode;
   /** The button for options. */
@@ -79,6 +84,7 @@ export function MessageBox({
   onFiles,
   onLink,
   onRemove,
+  onRetry,
   place,
   options,
   sendLabel = "Send",
@@ -96,7 +102,7 @@ export function MessageBox({
     !busy &&
     !offline &&
     (value.trim() !== "" || attachments.length > 0) &&
-    !attachments.some((file) => file.state === "uploading");
+    !attachments.some((file) => file.state);
 
   // Grows with its text. The stylesheet says how far.
   useLayoutEffect(() => {
@@ -196,8 +202,21 @@ export function MessageBox({
                   </span>
                   {file.state && (
                     <span className={styles.word}>
-                      {file.state === "failed" ? failedWord : uploadingWord}
+                      {file.state === "failed"
+                        ? (file.error ?? failedWord)
+                        : uploadingWord}
                     </span>
+                  )}
+                  {file.retry && onRetry && (
+                    <button
+                      type="button"
+                      className={styles.retry}
+                      aria-label={`Try again: ${file.name}`}
+                      disabled={offline}
+                      onClick={() => onRetry(file.id)}
+                    >
+                      Try again
+                    </button>
                   )}
                 </Chip>
               </li>

@@ -6,7 +6,12 @@ export { IconButton, type IconButtonProps } from "./button/IconButton.tsx";
 export { Checkbox, type CheckboxProps } from "./checkbox/Checkbox.tsx";
 export { Chip, type ChipProps } from "./chip/Chip.tsx";
 export { Count, type CountProps } from "./chip/Count.tsx";
-export { Flag, type FlagProps, Status, type StatusProps } from "./chip/Status.tsx";
+export {
+  Flag,
+  type FlagProps,
+  Status,
+  type StatusProps,
+} from "./chip/Status.tsx";
 export type { Tone } from "./chip/tone.ts";
 export {
   Choice,
