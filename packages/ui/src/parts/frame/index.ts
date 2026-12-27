@@ -1,10 +1,19 @@
 export {
+  Beside,
+  BesideBlock,
+  type BesideBlockProps,
+  type BesideProps,
+  BesideRow,
+  type BesideRowProps,
+} from "./Beside.tsx";
+export {
   FullWindow,
   type FullWindowProps,
   type FullWindowStep,
 } from "./FullWindow.tsx";
 export { MenuEntry, type MenuEntryProps } from "./MenuEntry.tsx";
 export { MenuGroup, type MenuGroupProps } from "./MenuGroup.tsx";
+export { NotSaved, type NotSavedProps } from "./NotSaved.tsx";
 export { PageHead, type PageHeadProps } from "./PageHead.tsx";
 export {
   PageState,

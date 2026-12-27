@@ -1,0 +1,151 @@
+import { useState } from "react";
+import {
+  Avatar,
+  Beside,
+  BesideBlock,
+  BesideRow,
+  Button,
+  ConfirmDialog,
+  NotSaved,
+  PickMenu,
+  ViewMenu,
+} from "../src/index.ts";
+import styles from "./gallery.module.css";
+import { Row, Section } from "./section.tsx";
+
+const names = [
+  "Ada Moss",
+  "Ben Okoro",
+  "Cleo Park",
+  "Dan Ruiz",
+  "Eve Sand",
+  "Fay Lind",
+  "Gus Hart",
+  "Hal Dune with the very long name from the other side of the valley",
+];
+const options = names.map((name) => ({
+  value: name,
+  label: name,
+  note: "Gardener",
+  start: <Avatar name={name} />,
+}));
+
+export function Shared() {
+  const [ask, setAsk] = useState<"plain" | "busy" | "error">();
+  const [owner, setOwner] = useState("Ada Moss");
+  const [sand, setSand] = useState(true);
+  const [technical, setTechnical] = useState(false);
+
+  return (
+    <>
+      <Section title="Question that stays">
+        <Row>
+          <Button onClick={() => setAsk("plain")}>Ask</Button>
+          <Button onClick={() => setAsk("busy")}>Busy, two seconds</Button>
+          <Button onClick={() => setAsk("error")}>With an error</Button>
+        </Row>
+        <ConfirmDialog
+          open={ask !== undefined}
+          stays
+          busy={ask === "busy"}
+          error={ask === "error" ? "The server does not answer." : undefined}
+          title="Clear the bed?"
+          description="All plants in it are pulled out."
+          confirmLabel="Clear the bed"
+          danger
+          onOpenChange={(open) => {
+            if (!open) setAsk(undefined);
+          }}
+          onConfirm={() => {
+            setAsk("busy");
+            setTimeout(() => setAsk(undefined), 2000);
+          }}
+        />
+      </Section>
+      <Section title="View menu with counts">
+        <Row>
+          <ViewMenu
+            current="By bed, 1 filter"
+            onClear={sand ? () => setSand(false) : undefined}
+            toggle={{
+              label: "Technical details",
+              note: "remembered for you",
+              checked: technical,
+              onCheckedChange: setTechnical,
+            }}
+            groups={[
+              {
+                kind: "onOff",
+                heading: "Soil",
+                options: [
+                  {
+                    label: "Sand",
+                    checked: sand,
+                    count: 4,
+                    onCheckedChange: setSand,
+                  },
+                  {
+                    label: "Clay",
+                    checked: false,
+                    count: 0,
+                    onCheckedChange: () => {},
+                  },
+                ],
+              },
+            ]}
+          />
+        </Row>
+      </Section>
+      <Section title="Pick from a list">
+        <Row>
+          <PickMenu
+            trigger={<Button variant="quiet">Owner {owner}</Button>}
+            title="Owner of BED-1"
+            value={owner}
+            onPick={setOwner}
+            options={options}
+            filterLabel="Find a person"
+          />
+          <PickMenu
+            trigger={<Button variant="quiet">Few: {owner}</Button>}
+            title="Owner of BED-2"
+            value={owner}
+            onPick={setOwner}
+            options={options.slice(0, 3)}
+          />
+        </Row>
+      </Section>
+      <Section title="A change that did not arrive">
+        <NotSaved onRetry={() => {}} />
+        <NotSaved onRetry={() => {}} busy />
+      </Section>
+      <Section title="Beside a page">
+        <Row>
+          <Beside label="Full">
+            <BesideBlock heading="People">
+              <BesideRow
+                start={<Avatar name="Ada Moss" />}
+                title="Ada Moss"
+                end="Owner"
+              />
+            </BesideBlock>
+            <BesideBlock
+              heading="Recent"
+              foot={<Button variant="quiet">Show more</Button>}
+            >
+              <BesideRow title={names.at(-1)} note="Ben Okoro · 2 h ago" />
+            </BesideBlock>
+          </Beside>
+          <Beside label="Empty">
+            <BesideBlock heading="People" empty="No people yet." />
+            <BesideBlock heading="Linked" empty="Nothing is linked." />
+          </Beside>
+        </Row>
+      </Section>
+      <p className={styles.row}>
+        Loading, empty, no match, error, view only and offline are on the page
+        “Frame”.
+      </p>
+    </>
+  );
+}

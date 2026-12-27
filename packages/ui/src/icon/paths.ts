@@ -25,7 +25,7 @@ export const controlPaths = {
   close: "M6 6l12 12M18 6L6 18",
   chevron: "M6 9l6 6 6-6",
   plus: "M12 5v14M5 12h14",
-  more: "M5 12h.5M11.75 12h.5M18.5 12h.5",
+  more: "M4.5 12h2M11 12h2M17.5 12h2",
   minus: "M5 12h14",
   sidebar: "M4 5h16v14H4zM9 5v14",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.3a2.5 2.5 0 1 1 3.6 2.4c-.8.4-1.2.9-1.2 1.8M12 16.6v.1",

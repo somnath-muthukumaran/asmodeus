@@ -29,6 +29,11 @@ export { KeyLine, type KeyLineProps } from "./key-line/KeyLine.tsx";
 export { Link, type LinkProps } from "./link/Link.tsx";
 export { Logo, type LogoProps } from "./logo/Logo.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./menu/Menu.tsx";
+export {
+  PickMenu,
+  type PickMenuProps,
+  type PickOption,
+} from "./menu/PickMenu.tsx";
 export * from "./parts/frame/index.ts";
 export * from "./parts/lists/index.ts";
 export * from "./parts/read/index.ts";

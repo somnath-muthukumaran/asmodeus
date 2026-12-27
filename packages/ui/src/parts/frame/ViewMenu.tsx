@@ -17,6 +17,8 @@ export type ViewGroup =
       options: {
         label: string;
         checked: boolean;
+        /** How many it would show. It stands in place of On or Off. */
+        count?: number;
         onCheckedChange: (checked: boolean) => void;
       }[];
     };
@@ -28,6 +30,16 @@ export type ViewMenuProps = {
   current?: string;
   onWord?: string;
   offWord?: string;
+  /** Takes all filters away. Left out while none is set. */
+  onClear?: (() => void) | undefined;
+  clearLabel?: string;
+  /** A switch at the bottom that is not about this list. */
+  toggle?: {
+    label: string;
+    note?: string;
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+  };
 };
 
 /** Choosing keeps the menu open. */
@@ -39,6 +51,9 @@ export function ViewMenu({
   current,
   onWord = "On",
   offWord = "Off",
+  onClear,
+  clearLabel = "Clear filters",
+  toggle,
 }: ViewMenuProps) {
   return (
     <DropdownMenu.Root>
@@ -98,14 +113,54 @@ export function ViewMenu({
                     onSelect={stay}
                   >
                     <span className={styles.name}>{option.label}</span>
-                    <span className={styles.state} aria-hidden="true">
-                      {option.checked ? onWord : offWord}
-                    </span>
+                    {option.count === undefined ? (
+                      <span className={styles.state} aria-hidden="true">
+                        {option.checked ? onWord : offWord}
+                      </span>
+                    ) : (
+                      <>
+                        <DropdownMenu.ItemIndicator className={styles.mark}>
+                          <Icon name="approve" />
+                        </DropdownMenu.ItemIndicator>{" "}
+                        <span className={styles.state}>{option.count}</span>
+                      </>
+                    )}
                   </DropdownMenu.CheckboxItem>
                 ))
               )}
             </DropdownMenu.Group>
           ))}
+          {onClear && (
+            <DropdownMenu.Group className={styles.group}>
+              <DropdownMenu.Item
+                className={styles.item}
+                onSelect={(event) => {
+                  stay(event);
+                  onClear();
+                }}
+              >
+                {clearLabel}
+              </DropdownMenu.Item>
+            </DropdownMenu.Group>
+          )}
+          {toggle && (
+            <DropdownMenu.Group className={styles.group}>
+              <DropdownMenu.CheckboxItem
+                checked={toggle.checked}
+                onCheckedChange={toggle.onCheckedChange}
+                className={styles.item}
+                onSelect={stay}
+              >
+                <span className={styles.track} aria-hidden="true">
+                  <span className={styles.thumb} />
+                </span>
+                <span className={styles.name}>{toggle.label}</span>{" "}
+                {toggle.note && (
+                  <span className={styles.state}>{toggle.note}</span>
+                )}
+              </DropdownMenu.CheckboxItem>
+            </DropdownMenu.Group>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

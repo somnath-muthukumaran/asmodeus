@@ -1,35 +1,61 @@
 // What a person chose for this computer. Nothing secret goes in here.
 import type { Appearance } from "@asmodeus/ui";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
-export type Prefs = { theme: Appearance["theme"]; collapsed: boolean };
+export type Prefs = {
+  theme: Appearance["theme"];
+  collapsed: boolean;
+  /** File names, commands and exact numbers. */
+  technical: boolean;
+  /** Mine or Team, one choice for all lists. Unset until the person chooses. */
+  scope?: "mine" | "team";
+};
 
-const standard: Prefs = { theme: "system", collapsed: false };
+const standard: Prefs = { theme: "system", collapsed: false, technical: false };
 const keyOf = (person: string) => `asmodeus.prefs.${person}`;
 
-function read(person: string): Prefs {
+// What could not be written lasts until the app is closed.
+const unsaved = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function raw(person: string): string | null {
   try {
-    const kept = localStorage.getItem(keyOf(person));
+    return unsaved.get(person) ?? localStorage.getItem(keyOf(person));
+  } catch {
+    return unsaved.get(person) ?? null;
+  }
+}
+
+function parse(kept: string | null): Prefs {
+  try {
     return { ...standard, ...(kept && (JSON.parse(kept) as Partial<Prefs>)) };
   } catch {
     return standard;
   }
 }
 
+const listen = (changed: () => void) => {
+  listeners.add(changed);
+  return () => listeners.delete(changed);
+};
+
+/** Every part that shows a choice follows a change of it. */
 export function usePrefs(person: string | undefined) {
-  const [changed, setChanged] = useState<Record<string, Prefs>>({});
-  const prefs = person ? (changed[person] ?? read(person)) : standard;
+  const kept = useSyncExternalStore(listen, () =>
+    person ? raw(person) : null,
+  );
   const save = (part: Partial<Prefs>) => {
     if (!person) return;
-    const next = { ...prefs, ...part };
-    setChanged((all) => ({ ...all, [person]: next }));
+    const next = JSON.stringify({ ...parse(raw(person)), ...part });
     try {
-      localStorage.setItem(keyOf(person), JSON.stringify(next));
+      localStorage.setItem(keyOf(person), next);
+      unsaved.delete(person);
     } catch {
-      // Then the choice lasts until the app is closed.
+      unsaved.set(person, next);
     }
+    for (const changed of listeners) changed();
   };
-  return [prefs, save] as const;
+  return [parse(kept), save] as const;
 }
 
 const dark = () => window.matchMedia?.("(prefers-color-scheme: dark)");

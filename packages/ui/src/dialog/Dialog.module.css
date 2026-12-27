@@ -63,6 +63,13 @@
   line-height: 1.1875rem;
 }
 
+.error {
+  margin: 0;
+  color: var(--reT);
+  line-height: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+
 .body {
   display: flex;
   flex-direction: column;

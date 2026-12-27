@@ -15,9 +15,10 @@ import {
   PageState,
   Sidebar,
   SidebarPerson,
-  Toast,
 } from "@asmodeus/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useAsking } from "../parts/asking.tsx";
+import { PartsContext } from "../parts/context.ts";
 import { watchLinks } from "../shell/index.ts";
 import styles from "./Frame.module.css";
 import {
@@ -43,12 +44,12 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
   const path = router.address.split("?", 1)[0] ?? "/";
   const found = pageAt(path);
   const seen = !!me && !!found && sees(me, found.page);
-  const [denied, setDenied] = useState<string>();
+  const asking = useAsking(path);
   const [prefs, save] = usePrefs(me?.person.id);
   const systemDark = useSystemDark();
 
   const deny = (page: PageInfo) => {
-    if (me) setDenied(notSeen(me.access, page.title));
+    if (me) asking.done(notSeen(me.access, page.title));
   };
   // Links to a page that the role may not see leave the person where they are.
   const open = (to: string) => {
@@ -157,133 +158,139 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
           <Waiting me={me} error={error} />
         </main>
       ) : (
-        <div className={styles.row}>
-          {!full && (
-            <Sidebar
-              label="Main menu"
-              collapsed={prefs.collapsed}
-              head={
-                <Logo
-                  label="Asmodeus"
-                  variant={prefs.collapsed ? "small" : "full"}
-                />
-              }
-              toggle={{
-                label: prefs.collapsed
-                  ? "Expand the sidebar"
-                  : "Collapse the sidebar",
-                onClick: () => save({ collapsed: !prefs.collapsed }),
-              }}
-              person={
-                <SidebarPerson
-                  name={me.person.name}
-                  note={
-                    me.alone
-                      ? undefined
-                      : me.person.roles.map((r) => roleNames[r]).join(", ")
-                  }
-                  collapsed={prefs.collapsed}
-                  items={[
-                    {
-                      label: "Your settings",
-                      note: "Providers, notifications",
-                      icon: "gear",
-                      onSelect: () => router.go("/settings/your-providers"),
-                    },
-                  ]}
-                />
-              }
-              tools={
-                <>
-                  <IconButton
-                    icon="help"
-                    label="Help"
-                    title="Help"
-                    aria-current={path === "/help" ? "page" : undefined}
-                    onClick={() => router.go("/help")}
-                  />
-                  {teamSettings(me) && (
-                    <IconButton
-                      icon="gear"
-                      label="Settings"
-                      title="Settings"
-                      onClick={() => router.go("/settings")}
-                    />
-                  )}
-                  <IconButton
-                    icon={dark ? "sun" : "moon"}
-                    label={themeLabel}
-                    title={themeLabel}
-                    onClick={() => save({ theme: dark ? "light" : "dark" })}
-                  />
-                </>
-              }
-            >
-              <Menu
-                me={me}
-                counts={counts}
-                at={found.page.under ?? found.page.path}
+        <PartsContext
+          value={{
+            me,
+            address: router.address,
+            go: router.go,
+            ask: asking.ask,
+            done: asking.done,
+          }}
+        >
+          <div className={styles.row}>
+            {!full && (
+              <Sidebar
+                label="Main menu"
                 collapsed={prefs.collapsed}
+                head={
+                  <Logo
+                    label="Asmodeus"
+                    variant={prefs.collapsed ? "small" : "full"}
+                  />
+                }
+                toggle={{
+                  label: prefs.collapsed
+                    ? "Expand the sidebar"
+                    : "Collapse the sidebar",
+                  onClick: () => save({ collapsed: !prefs.collapsed }),
+                }}
+                person={
+                  <SidebarPerson
+                    name={me.person.name}
+                    note={
+                      me.alone
+                        ? undefined
+                        : me.person.roles.map((r) => roleNames[r]).join(", ")
+                    }
+                    collapsed={prefs.collapsed}
+                    items={[
+                      {
+                        label: "Your settings",
+                        note: "Providers, notifications",
+                        icon: "gear",
+                        onSelect: () => router.go("/settings/your-providers"),
+                      },
+                    ]}
+                  />
+                }
+                tools={
+                  <>
+                    <IconButton
+                      icon="help"
+                      label="Help"
+                      title="Help"
+                      aria-current={path === "/help" ? "page" : undefined}
+                      onClick={() => router.go("/help")}
+                    />
+                    {teamSettings(me) && (
+                      <IconButton
+                        icon="gear"
+                        label="Settings"
+                        title="Settings"
+                        onClick={() => router.go("/settings")}
+                      />
+                    )}
+                    <IconButton
+                      icon={dark ? "sun" : "moon"}
+                      label={themeLabel}
+                      title={themeLabel}
+                      onClick={() => save({ theme: dark ? "light" : "dark" })}
+                    />
+                  </>
+                }
+              >
+                <Menu
+                  me={me}
+                  counts={counts}
+                  at={found.page.under ?? found.page.path}
+                  collapsed={prefs.collapsed}
+                />
+              </Sidebar>
+            )}
+            {found.page.settings && (
+              <Sidebar
+                label="Settings"
+                head={
+                  <>
+                    {back && (
+                      <Button
+                        variant="quiet"
+                        aria-label={`Back to ${back.label}`}
+                        onClick={back.onClick}
+                      >
+                        <Icon name="chevron" className={styles.left ?? ""} />
+                        {back.label}
+                      </Button>
+                    )}
+                    <strong className={styles.heading}>Settings</strong>
+                  </>
+                }
+              >
+                {groups.map((group) => {
+                  const parts = pages.filter(
+                    (p) => p.settings === group && sees(me, p),
+                  );
+                  return (
+                    parts.length > 0 && (
+                      <MenuGroup key={group} heading={group}>
+                        {parts.map((part) => (
+                          <MenuEntry
+                            key={part.path}
+                            label={part.title}
+                            href={part.path}
+                            current={part.path === path}
+                          />
+                        ))}
+                      </MenuGroup>
+                    )
+                  );
+                })}
+              </Sidebar>
+            )}
+            <main ref={main} id="content" tabIndex={-1} className={styles.main}>
+              <Content
+                found={found}
+                back={
+                  !back || found.page.settings
+                    ? undefined
+                    : { ...back, title: `Back to ${back.label}` }
+                }
               />
-            </Sidebar>
-          )}
-          {found.page.settings && (
-            <Sidebar
-              label="Settings"
-              head={
-                <>
-                  {back && (
-                    <Button
-                      variant="quiet"
-                      aria-label={`Back to ${back.label}`}
-                      onClick={back.onClick}
-                    >
-                      <Icon name="chevron" className={styles.left ?? ""} />
-                      {back.label}
-                    </Button>
-                  )}
-                  <strong className={styles.heading}>Settings</strong>
-                </>
-              }
-            >
-              {groups.map((group) => {
-                const parts = pages.filter(
-                  (p) => p.settings === group && sees(me, p),
-                );
-                return (
-                  parts.length > 0 && (
-                    <MenuGroup key={group} heading={group}>
-                      {parts.map((part) => (
-                        <MenuEntry
-                          key={part.path}
-                          label={part.title}
-                          href={part.path}
-                          current={part.path === path}
-                        />
-                      ))}
-                    </MenuGroup>
-                  )
-                );
-              })}
-            </Sidebar>
-          )}
-          <main ref={main} id="content" tabIndex={-1} className={styles.main}>
-            <Content
-              found={found}
-              back={
-                !back || found.page.settings
-                  ? undefined
-                  : { ...back, title: `Back to ${back.label}` }
-              }
-            />
-          </main>
-        </div>
+            </main>
+          </div>
+        </PartsContext>
       )}
-      <Toast
-        message={denied}
-        duration={5000}
-        onClose={() => setDenied(undefined)}
-      />
+      {asking.element}
     </div>
   );
 }

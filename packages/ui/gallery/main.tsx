@@ -13,6 +13,7 @@ import styles from "./gallery.module.css";
 import { Lists } from "./lists.tsx";
 import { Read } from "./read.tsx";
 import { query, views } from "./section.tsx";
+import { Shared } from "./shared.tsx";
 import { Talk } from "./talk.tsx";
 import { Work } from "./work.tsx";
 
@@ -23,6 +24,7 @@ const pages: Record<string, ComponentType> = {
   work: Work,
   talk: Talk,
   read: Read,
+  shared: Shared,
 };
 
 function Gallery() {
