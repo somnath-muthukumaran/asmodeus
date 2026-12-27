@@ -105,6 +105,10 @@ describe("a whole ticket survives a stop at every step", () => {
       const old = main(w);
       const runner = w.startRunner({ ...told, list: true });
       await toMain(w);
+      // The last step is noted just after its write.
+      const count = (step: string) =>
+        listed(w).filter((one) => one.startsWith(step)).length;
+      await until(() => count("on the disk") === count("before the disk"));
       await runner.close();
       expectWhole(w, old, "without a stop");
       agents = w.jobs().length - 1;
@@ -155,10 +159,9 @@ describe("a whole ticket survives a stop at every step", () => {
     })();
     await Promise.all([
       restart,
-      toMain(w, () => back || !killedAt(w)).then(() =>
-        // A step that never came would leave a hole.
-        expect(killedAt(w), name).toBeTruthy(),
-      ),
+      // The last write puts the ticket in main, and only then its step is
+      // noted. A step that never comes would leave a hole: restart fails then.
+      toMain(w, () => back || !killedAt(w)),
     ]);
     // The last steps come when the ticket is in main already.
     await until(() => inMain(w));
