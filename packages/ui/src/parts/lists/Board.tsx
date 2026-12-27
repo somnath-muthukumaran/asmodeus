@@ -1,19 +1,26 @@
-import { type KeyboardEvent, type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Avatar, type AvatarProps } from "../../avatar/Avatar.tsx";
-import { Flag, type StatusProps } from "../../chip/Status.tsx";
+import { Flag, type FlagProps } from "../../chip/Status.tsx";
 import type { Tone } from "../../chip/tone.ts";
 import { cx } from "../../cx.ts";
+import { Spinner } from "../../feedback/Spinner.tsx";
+import { Icon } from "../../icon/Icon.tsx";
 import { Progress, type ProgressProps } from "../../progress/Progress.tsx";
 import styles from "./Board.module.css";
-import { step, useRoving } from "./roving.ts";
+import { step, toggled, useRoving } from "./roving.ts";
 
 export type BoardCardProps = {
   number?: string;
   tag?: string;
+  /** What the tag stands for, for example the whole name of an app. */
+  tagName?: string;
   title: string;
-  /** Where it stands, in words. "waiting" marks what waits for the reader. */
-  line?: { text: string; waiting?: boolean };
-  flags?: StatusProps[];
+  /**
+   * Where it stands, in words. "waiting" marks what waits for the reader,
+   * "stopped" what cannot go on, and "busy" that somebody works on it.
+   */
+  line?: { text: string; waiting?: boolean; stopped?: boolean; busy?: boolean };
+  flags?: FlagProps[];
   progress?: ProgressProps;
   avatar?: AvatarProps;
   actions?: ReactNode;
@@ -25,6 +32,7 @@ export type BoardCardProps = {
 export function BoardCard({
   number,
   tag,
+  tagName,
   title,
   line,
   flags,
@@ -36,11 +44,21 @@ export function BoardCard({
   onFocus,
 }: BoardCardProps) {
   return (
-    <article className={cx(styles.card, line?.waiting && styles.waiting)}>
+    <article
+      className={cx(
+        styles.card,
+        line?.waiting && styles.waiting,
+        line?.stopped && styles.stopped,
+      )}
+    >
       {(number || tag || avatar) && (
         <div className={styles.top}>
           {number && <span className={styles.number}>{number}</span>}
-          {tag && <span className={styles.tag}>{tag}</span>}
+          {tag && (
+            <span className={styles.tag} title={tagName}>
+              {tag}
+            </span>
+          )}
           {avatar && (
             <span className={styles.avatar}>
               <Avatar {...avatar} />
@@ -58,7 +76,16 @@ export function BoardCard({
       >
         {title}
       </button>
-      {line && <p className={styles.line}>{line.text}</p>}
+      {line && (
+        <p className={styles.line}>
+          {line.busy ? (
+            <Spinner />
+          ) : (
+            <span className={styles.dot} aria-hidden="true" />
+          )}
+          <span>{line.text}</span>
+        </p>
+      )}
       {flags && flags.length > 0 && (
         <div className={styles.flags}>
           {flags.map((flag) => (
@@ -75,7 +102,11 @@ export function BoardCard({
 export type BoardCardData = Omit<
   BoardCardProps,
   "onOpen" | "tabIndex" | "onFocus"
-> & { id: string };
+> & {
+  id: string;
+  /** The id of the lane it stands in. */
+  lane?: string;
+};
 
 export type BoardColumn = {
   id: string;
@@ -86,25 +117,47 @@ export type BoardColumn = {
   cards: BoardCardData[];
 };
 
+export type BoardLane = {
+  id: string;
+  title: string;
+  line?: string;
+  flags?: FlagProps[];
+  action?: ReactNode;
+};
+
 export type BoardProps = {
   /** Read out as the name of the board. */
   label: string;
   columns: BoardColumn[];
+  /** Groups across all columns, each with its own head. */
+  lanes?: BoardLane[];
   onOpen: (id: string) => void;
 };
 
-export function Board({ label, columns, onOpen }: BoardProps) {
+export function Board({ label, columns, lanes, onOpen }: BoardProps) {
   const id = useId();
+  const [closed, setClosed] = useState<string[]>([]);
   const [stop, setStop] = useRoving(
-    columns.flatMap((column) => column.cards.map((card) => card.id)),
+    lanes
+      ? lanes.flatMap((lane) =>
+          closed.includes(lane.id)
+            ? []
+            : columns.flatMap((column) =>
+                column.cards.filter((c) => c.lane === lane.id).map((c) => c.id),
+              ),
+        )
+      : columns.flatMap((column) => column.cards.map((card) => card.id)),
   );
 
   const move = (event: KeyboardEvent<HTMLElement>) => {
     const from = event.target as HTMLElement;
     if (!from.matches("[data-card]")) return;
-    const lists = [
-      ...event.currentTarget.querySelectorAll("[data-column]"),
-    ].map((list) => [...list.querySelectorAll<HTMLElement>("[data-card]")]);
+    const board = event.currentTarget;
+    const lists = columns.map((_, at) => [
+      ...board.querySelectorAll<HTMLElement>(
+        `[data-column="${at}"] [data-card]`,
+      ),
+    ]);
     const column = lists.findIndex((cards) => cards.includes(from));
     const cards = lists[column] ?? [];
     const index = cards.indexOf(from);
@@ -124,6 +177,104 @@ export function Board({ label, columns, onOpen }: BoardProps) {
     to?.focus();
   };
 
+  const listOf = (cards: BoardCardData[]) => (
+    <ul className={styles.cards}>
+      {cards.map(({ id: card, lane: _, ...data }) => (
+        <li key={card} className={styles.item}>
+          <BoardCard
+            {...data}
+            tabIndex={card === stop ? 0 : -1}
+            onFocus={() => setStop(card)}
+            onOpen={() => onOpen(card)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+  const headOf = (column: BoardColumn, index: number) => (
+    <div className={cx(styles.head, styles[column.tone ?? "neutral"])}>
+      <h3 id={`${id}-${index}`} className={styles.name}>
+        {column.title}
+      </h3>
+      <span>{column.cards.length}</span>
+    </div>
+  );
+
+  if (lanes) {
+    return (
+      // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
+      <div
+        role="group"
+        aria-label={label}
+        className={styles.laned}
+        onKeyDown={move}
+      >
+        <div className={cx(styles.cells, styles.heads)}>
+          {columns.map((column, index) => (
+            <div key={column.id} className={styles.cell}>
+              {headOf(column, index)}
+            </div>
+          ))}
+        </div>
+        {lanes.map((lane, at) => {
+          const open = !closed.includes(lane.id);
+          return (
+            <section key={lane.id} aria-labelledby={`${id}-lane-${at}`}>
+              <div className={styles.laneHead}>
+                <h3 className={styles.name}>
+                  <button
+                    type="button"
+                    id={`${id}-lane-${at}`}
+                    className={styles.fold}
+                    aria-expanded={open}
+                    onClick={() => setClosed((all) => toggled(all, lane.id))}
+                  >
+                    <Icon
+                      name="chevron"
+                      className={cx(!open && styles.closed)}
+                    />
+                    {lane.title}
+                  </button>
+                </h3>
+                {lane.line && (
+                  <span className={styles.laneLine}>{lane.line}</span>
+                )}
+                {lane.flags?.map((flag) => (
+                  <Flag key={flag.word} {...flag} />
+                ))}
+                {lane.action}
+              </div>
+              {open && (
+                <div className={styles.cells}>
+                  {columns.map((column, index) => {
+                    const cards = column.cards.filter(
+                      (card) => card.lane === lane.id,
+                    );
+                    return (
+                      // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
+                      <div
+                        key={column.id}
+                        role="group"
+                        aria-label={column.title}
+                        className={cx(
+                          styles.cell,
+                          cards.length > 0 && styles.body,
+                        )}
+                        data-column={index}
+                      >
+                        {cards.length > 0 && listOf(cards)}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
     <div
@@ -138,26 +289,10 @@ export function Board({ label, columns, onOpen }: BoardProps) {
           className={styles.column}
           aria-labelledby={`${id}-${index}`}
         >
-          <div className={cx(styles.head, styles[column.tone ?? "neutral"])}>
-            <h3 id={`${id}-${index}`} className={styles.name}>
-              {column.title}
-            </h3>
-            <span>{column.cards.length}</span>
-          </div>
-          <div className={styles.body} data-column>
+          {headOf(column, index)}
+          <div className={styles.body} data-column={index}>
             {column.cards.length ? (
-              <ul className={styles.cards}>
-                {column.cards.map(({ id: card, ...data }) => (
-                  <li key={card} className={styles.item}>
-                    <BoardCard
-                      {...data}
-                      tabIndex={card === stop ? 0 : -1}
-                      onFocus={() => setStop(card)}
-                      onOpen={() => onOpen(card)}
-                    />
-                  </li>
-                ))}
-              </ul>
+              listOf(column.cards)
             ) : (
               <p className={styles.empty}>{column.empty}</p>
             )}

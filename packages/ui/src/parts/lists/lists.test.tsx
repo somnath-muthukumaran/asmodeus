@@ -171,6 +171,45 @@ describe("RowList", () => {
   });
 });
 
+describe("Board in lanes", () => {
+  it("shows each card once, folds a lane and walks across columns", async () => {
+    const card = (id: string, lane: string) => ({
+      id,
+      lane,
+      title: `Card ${id}`,
+    });
+    const onOpen = vi.fn();
+    render(
+      <Board
+        label="Plants"
+        onOpen={onOpen}
+        lanes={[
+          { id: "n", title: "North", action: <a href="/n">Bed</a> },
+          { id: "s", title: "South" },
+        ]}
+        columns={[
+          {
+            id: "1",
+            title: "Seeds",
+            empty: "",
+            cards: [card("a", "n"), card("b", "s")],
+          },
+          { id: "2", title: "Soil", empty: "", cards: [card("c", "s")] },
+        ]}
+      />,
+    );
+    const user = userEvent.setup();
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    button("Card a").focus();
+    await user.keyboard("{ArrowDown}{ArrowRight}{Enter}");
+    expect(onOpen).toHaveBeenLastCalledWith("c");
+    await user.click(button("South"));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(button("South").getAttribute("aria-expanded")).toBe("false");
+    expect(button("Card a").tabIndex).toBe(0);
+  });
+});
+
 describe("Board", () => {
   const card = (id: string) => ({ id, title: `Card ${id}` });
   const columns: BoardColumn[] = [

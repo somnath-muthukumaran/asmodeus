@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
-import { Flag, type StatusProps } from "../../chip/Status.tsx";
+import { Flag, type FlagProps } from "../../chip/Status.tsx";
 import { cx } from "../../cx.ts";
 import { Icon } from "../../icon/Icon.tsx";
 import { Progress, type ProgressProps } from "../../progress/Progress.tsx";
@@ -21,7 +21,7 @@ export type RowListRow = {
   /** A small sign before the title. It needs its own name. */
   mark?: ReactNode;
   note?: string;
-  flags?: StatusProps[];
+  flags?: FlagProps[];
   /** One for each column. */
   cells?: ReactNode[];
 };
@@ -31,7 +31,7 @@ export type RowListGroup = {
   /** Without a title the group has no head and cannot be folded. */
   title?: string;
   line?: string;
-  flags?: StatusProps[];
+  flags?: FlagProps[];
   progress?: ProgressProps;
   action?: ReactNode;
   note?: string;

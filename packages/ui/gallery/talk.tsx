@@ -55,6 +55,7 @@ const attached: AttachedFile[] = [
 function Box(props: { offline?: boolean; name: string; error?: string }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("Stir");
   const [sent, setSent] = useState<string[]>([]);
   const [files, setFiles] = useState<Attachment[]>([]);
   return (
@@ -65,6 +66,10 @@ function Box(props: { offline?: boolean; name: string; error?: string }) {
         value={value}
         onValueChange={setValue}
         busy={busy}
+        busyText="The cook looks into the pantry"
+        onShiftTab={() => setMode(mode === "Stir" ? "Taste" : "Stir")}
+        said={`Mode: ${mode}`}
+        onLink={noLink}
         offline={props.offline ?? false}
         {...(props.error && { error: props.error })}
         attachments={files}
@@ -85,7 +90,7 @@ function Box(props: { offline?: boolean; name: string; error?: string }) {
           setFiles((all) => all.filter((file) => file.id !== id))
         }
         place={<Chip>in the kitchen</Chip>}
-        options={<Button variant="quiet">Choices</Button>}
+        options={<Button variant="quiet">{mode}</Button>}
       />
       <output>{sent.join(", ")}</output>
     </>
@@ -144,6 +149,19 @@ export function Talk() {
       <Section title="Messages">
         <Message from="person" name="Ada Field" time="09:52">
           Can we use the green tomatoes?
+        </Message>
+        <Message
+          from="person"
+          name="Ada Field"
+          time="09:52"
+          note="edited"
+          files={["pantry.csv", `${long}.pdf`]}
+          actions={[
+            { label: "Copy", onSelect: open },
+            { label: "Edit", onSelect: open },
+          ]}
+        >
+          This is what is left.
         </Message>
         <TalkEvent time="09:53">Ada added a photo</TalkEvent>
         <Message from="app" name="Kitchen" time="09:53">

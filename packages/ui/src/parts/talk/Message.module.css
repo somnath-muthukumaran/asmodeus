@@ -59,3 +59,60 @@
   color: var(--reT);
   font-weight: 500;
 }
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files > li {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  max-width: 100%;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.75rem;
+}
+
+.files svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: -0.375rem;
+}
+
+.action {
+  min-height: var(--target);
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.action:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}

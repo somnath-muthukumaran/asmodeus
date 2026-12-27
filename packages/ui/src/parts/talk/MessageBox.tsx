@@ -1,3 +1,4 @@
+import { Popover } from "radix-ui";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -12,7 +13,9 @@ import { IconButton } from "../../button/IconButton.tsx";
 import { Chip } from "../../chip/Chip.tsx";
 import { cx } from "../../cx.ts";
 import { Spinner } from "../../feedback/Spinner.tsx";
+import { Icon } from "../../icon/Icon.tsx";
 import hidden from "../../visually-hidden.module.css";
+import { AddLink } from "./Files.tsx";
 import styles from "./MessageBox.module.css";
 
 export type Attachment = {
@@ -31,12 +34,20 @@ export type MessageBoxProps = {
   onStop?: () => void;
   /** An answer is being made. Send gives way to Stop. */
   busy?: boolean;
+  /** What is being done, above the box while it is busy. */
+  busyText?: string;
+  /** Shift+Tab in the text, for example to change the mode. */
+  onShiftTab?: () => void;
+  /** Read out when it changes, for example the new mode. */
+  said?: string;
   offline?: boolean;
   offlineText?: string;
   error?: string;
   attachments?: Attachment[];
   /** Files from the button, from pasting or from dropping. */
   onFiles?: (files: File[]) => void;
+  /** Resolves with what is wrong with the link, or with nothing. */
+  onLink?: (link: string) => Promise<string | undefined>;
   onRemove?: (id: string) => void;
   /** Where the message goes, for example a Chip. */
   place?: ReactNode;
@@ -58,11 +69,15 @@ export function MessageBox({
   onSend,
   onStop,
   busy = false,
+  busyText,
+  onShiftTab,
+  said,
   offline = false,
   offlineText = "No connection. Your text is kept, and sending waits.",
   error,
   attachments = [],
   onFiles,
+  onLink,
   onRemove,
   place,
   options,
@@ -76,6 +91,7 @@ export function MessageBox({
   const text = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const canSend =
     !busy &&
     !offline &&
@@ -101,6 +117,11 @@ export function MessageBox({
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Tab" && event.shiftKey && onShiftTab) {
+      event.preventDefault();
+      onShiftTab();
+      return;
+    }
     if (event.key !== "Enter" || event.shiftKey) return;
     // While an input method composes, Enter belongs to it. WebKit reports the
     // Enter that ends a composition only by its key code.
@@ -121,6 +142,21 @@ export function MessageBox({
 
   return (
     <div className={styles.wrap}>
+      {busyText !== undefined && (
+        <p role="status" className={styles.busy}>
+          {busy && busyText && (
+            <>
+              <Spinner />
+              {busyText}
+            </>
+          )}
+        </p>
+      )}
+      {onShiftTab && (
+        <span role="status" className={hidden.hidden}>
+          {said}
+        </span>
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is one of three ways to add a file */}
       <div
         className={cx(styles.box, over && styles.over)}
@@ -196,11 +232,47 @@ export function MessageBox({
                   back();
                 }}
               />
-              <IconButton
-                icon="plus"
-                label={attachLabel}
-                onClick={() => picker.current?.click()}
-              />
+              {onLink ? (
+                <Popover.Root open={attaching} onOpenChange={setAttaching}>
+                  <Popover.Trigger asChild>
+                    <IconButton icon="plus" label={attachLabel} />
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Content
+                      className={styles.attach}
+                      aria-label={attachLabel}
+                      align="start"
+                      sideOffset={6}
+                      collisionPadding={8}
+                    >
+                      <Button
+                        onClick={() => {
+                          setAttaching(false);
+                          picker.current?.click();
+                        }}
+                      >
+                        <Icon name="upload" />
+                        File or screenshot
+                      </Button>
+                      <AddLink
+                        onLink={onLink}
+                        disabled={offline}
+                        onAdded={() => setAttaching(false)}
+                      />
+                      <p className={styles.hint}>
+                        You can also drop files on the box or paste a
+                        screenshot.
+                      </p>
+                    </Popover.Content>
+                  </Popover.Portal>
+                </Popover.Root>
+              ) : (
+                <IconButton
+                  icon="plus"
+                  label={attachLabel}
+                  onClick={() => picker.current?.click()}
+                />
+              )}
             </>
           )}
           {place}

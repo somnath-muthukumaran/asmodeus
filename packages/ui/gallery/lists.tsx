@@ -202,7 +202,7 @@ const board: BoardColumn[] = [
         title: "A small pond for frogs",
         avatar: { name: "Sam Hill" },
         line: { text: "Your answer is needed: how deep", waiting: true },
-        flags: [{ tone: "warn", word: "Digging in the way" }],
+        flags: [{ tone: "warn", word: "Digging in the way", hint: true }],
         progress: { label: "Yes from", value: 1, max: 3, valueText: "1 of 3" },
       },
     ],
@@ -450,6 +450,32 @@ export function Lists() {
       <Section title="Board">
         <div className={styles.board}>
           <Board label="Garden plans" columns={board} onOpen={setOpened} />
+        </div>
+      </Section>
+
+      <Section title="Board in lanes">
+        <div className={styles.board}>
+          <Board
+            label="Garden plans by bed"
+            onOpen={setOpened}
+            lanes={[
+              {
+                id: "0",
+                title: "North bed",
+                line: "for spring",
+                flags: [{ tone: "bad", word: "2 days late" }],
+                action: <Button>Open the bed</Button>,
+              },
+              { id: "1", title: "South bed" },
+            ]}
+            columns={board.map((column) => ({
+              ...column,
+              cards: column.cards.map((card, at) => ({
+                ...card,
+                lane: `${at % 2}`,
+              })),
+            }))}
+          />
         </div>
       </Section>
 

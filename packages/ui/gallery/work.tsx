@@ -10,6 +10,7 @@ import {
   Link,
   LogLine,
   Offers,
+  PartPill,
   PartProgress,
   PreviewRows,
   PriceLimit,
@@ -269,6 +270,27 @@ export function Work() {
         />
       </Section>
       <Section title="Progress">
+        <p>
+          <PartPill
+            name="Beds"
+            done={2}
+            total={6}
+            state={{ tone: "bad", word: "Stuck" }}
+          />{" "}
+          <PartPill
+            name="Paths"
+            done={3}
+            total={3}
+            state={{ tone: "good", word: "Done" }}
+          />{" "}
+          <PartPill
+            name="Ponds"
+            done={1}
+            total={4}
+            busy
+            state={{ tone: "good", word: "Working" }}
+          />
+        </p>
         <PartProgress
           name="Oven"
           done={2}

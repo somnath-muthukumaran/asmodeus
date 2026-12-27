@@ -93,6 +93,35 @@ describe("message box", () => {
     expect(screen.getByRole("alert").textContent).toBe("Not taken.");
   });
 
+  it("changes the mode with Shift+Tab, and says so", async () => {
+    const next = vi.fn();
+    render(<Box onShiftTab={next} said="Mode: Plan only" />);
+    await userEvent.type(field(), "{Shift>}{Tab}{/Shift}");
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(field()).toHaveFocus();
+    expect(screen.getByText("Mode: Plan only").role).toBe("status");
+  });
+
+  it("says what is being done while busy", () => {
+    render(<Box busy busyText="Reading the code" />);
+    screen.getByText("Reading the code");
+  });
+
+  it("takes a link, and says what is wrong with one", async () => {
+    const link = vi.fn(async (text: string) =>
+      text === "bad" ? "This is not a link." : undefined,
+    );
+    render(<Box onFiles={() => {}} onLink={link} />);
+    await userEvent.click(button("Attach"));
+    const input = screen.getByRole("textbox", { name: "Link" });
+    await userEvent.type(input, "bad{Enter}");
+    screen.getByText("This is not a link.");
+    await userEvent.clear(input);
+    await userEvent.type(input, "figma.com{Enter}");
+    expect(screen.queryByRole("textbox", { name: "Link" })).toBeNull();
+    expect(link).toHaveBeenLastCalledWith("figma.com");
+  });
+
   it("takes files by button, paste and drop", async () => {
     const files = vi.fn();
     const { container } = render(<Box onFiles={files} />);

@@ -39,6 +39,7 @@ const textRules: Record<string, string[]> = {
   "checkbox/Checkbox.module.css .box:disabled + .text .label": page,
   "checkbox/Checkbox.module.css .hint": page,
   "chip/Chip.module.css .chip": ["panel"],
+  "chip/Chip.module.css .hint": ["bg", "panel", "hover"],
   "chip/Chip.module.css .neutral": ["chip"],
   "chip/Chip.module.css .info": ["blTint"],
   "chip/Chip.module.css .good": ["grTint"],

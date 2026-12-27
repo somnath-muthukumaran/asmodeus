@@ -20,9 +20,14 @@ export function Status({
   );
 }
 
-export function Flag({ tone, word }: StatusProps) {
+export type FlagProps = StatusProps & {
+  /** A hint, not a state: only an outline. */
+  hint?: boolean;
+};
+
+export function Flag({ tone, word, hint }: FlagProps) {
   return (
-    <span className={cx(styles.flag, styles[tone])}>
+    <span className={cx(styles.flag, hint ? styles.hint : styles[tone])}>
       {requireWord(word, "Flag")}
     </span>
   );

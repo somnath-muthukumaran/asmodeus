@@ -4,6 +4,7 @@ export {
   type BoardCardData,
   type BoardCardProps,
   type BoardColumn,
+  type BoardLane,
   type BoardProps,
 } from "./Board.tsx";
 export {

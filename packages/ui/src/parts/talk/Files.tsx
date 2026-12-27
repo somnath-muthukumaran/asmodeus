@@ -210,12 +210,15 @@ export function Files({
 
 const icons = { file: "knowledge", link: "link", item: "tickets" } as const;
 
-function AddLink({
+/** A field for a web address or the number of an item. */
+export function AddLink({
   onLink,
   disabled,
+  onAdded,
 }: {
   onLink: NonNullable<FilesProps["onLink"]>;
   disabled: boolean;
+  onAdded?: () => void;
 }) {
   const [link, setLink] = useState("");
   const [error, setError] = useState<string>();
@@ -226,7 +229,9 @@ function AddLink({
     const wrong = await onLink(link.trim());
     setBusy(false);
     setError(wrong);
-    if (!wrong) setLink("");
+    if (wrong) return;
+    setLink("");
+    onAdded?.();
   };
   return (
     <div className={styles.link}>
