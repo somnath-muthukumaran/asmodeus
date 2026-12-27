@@ -3534,8 +3534,11 @@ type Idea struct {
 	OwnerId string     `json:"ownerId"`
 
 	// Path Left out means idea
-	Path    *IdeaPath `json:"path,omitempty"`
-	Problem *string   `json:"problem,omitempty"`
+	Path *IdeaPath `json:"path,omitempty"`
+
+	// PriceNotKnown Some of the work has no known price, so the amount is too low or left out
+	PriceNotKnown *bool   `json:"priceNotKnown,omitempty"`
+	Problem       *string `json:"problem,omitempty"`
 
 	// Range Left out for people who may not see costs
 	Range *PriceRange `json:"range,omitempty"`
@@ -4981,6 +4984,9 @@ type Ticket struct {
 
 	// Path Left out for a ticket that was split from an idea
 	Path *TicketPath `json:"path,omitempty"`
+
+	// PriceNotKnown Some of the work has no known price, so the amount is too low or left out
+	PriceNotKnown *bool `json:"priceNotKnown,omitempty"`
 
 	// Range Left out for people who may not see costs
 	Range        *PriceRange        `json:"range,omitempty"`

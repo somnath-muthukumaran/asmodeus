@@ -2339,6 +2339,11 @@ components:
               type: number
               format: double
               description: Left out for people who may not see costs
+            priceNotKnown:
+              type: boolean
+              description: >-
+                Some of the work has no known price, so the amount is too low or
+                left out
             state: { "$ref": "#/components/schemas/IdeaState" }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
@@ -2590,6 +2595,11 @@ components:
               type: number
               format: double
               description: Left out for people who may not see costs
+            priceNotKnown:
+              type: boolean
+              description: >-
+                Some of the work has no known price, so the amount is too low or
+                left out
             links: { type: array, items: { type: string } }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }

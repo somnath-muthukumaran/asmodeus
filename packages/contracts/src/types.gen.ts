@@ -1729,6 +1729,8 @@ export interface components {
        * @description Left out for people who may not see costs
        */
       cost?: number;
+      /** @description Some of the work has no known price, so the amount is too low or left out */
+      priceNotKnown?: boolean;
       state: components["schemas"]["IdeaState"];
       flags: components["schemas"]["Flag"][];
     };
@@ -1875,6 +1877,8 @@ export interface components {
        * @description Left out for people who may not see costs
        */
       spend?: number;
+      /** @description Some of the work has no known price, so the amount is too low or left out */
+      priceNotKnown?: boolean;
       links: string[];
       flags: components["schemas"]["Flag"][];
     };
