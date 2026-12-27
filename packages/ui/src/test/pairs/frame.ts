@@ -8,6 +8,8 @@ export const frame: Record<string, string[]> = {
   [`${at("MenuEntry")} .note`]: entry,
   [`${at("MenuEntry")} .state`]: entry,
   [`${at("MenuGroup")} .heading`]: page,
+  [`${at("SidebarPerson")} .person`]: entry,
+  [`${at("SidebarPerson")} .note`]: entry,
   [`${at("PageHead")} .title`]: page,
   [`${at("PageHead")} .count`]: page,
   [`${at("PageHead")} .text`]: page,

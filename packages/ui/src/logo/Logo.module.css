@@ -1,0 +1,50 @@
+/* The colours of the brand. They are not colours of the theme. */
+.logo {
+  display: block;
+  flex: none;
+  width: auto;
+}
+
+.full {
+  height: 1.375rem;
+}
+
+.mark {
+  height: 3rem;
+}
+
+.small {
+  height: 1.5rem;
+}
+
+.ink {
+  fill: #1c1c1a;
+}
+
+.lamp {
+  fill: #e2be72;
+}
+
+.lid {
+  fill: #c05424;
+}
+
+:global([data-theme="dark"]) .ink {
+  fill: #fafaf8;
+}
+
+:global([data-theme="dark"]) .lid {
+  fill: #d9703f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme])) .ink,
+  :global(:root[data-theme="system"]) .ink {
+    fill: #fafaf8;
+  }
+
+  :global(:root:not([data-theme])) .lid,
+  :global(:root[data-theme="system"]) .lid {
+    fill: #d9703f;
+  }
+}

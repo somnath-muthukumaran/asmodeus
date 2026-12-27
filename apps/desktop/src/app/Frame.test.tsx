@@ -1,0 +1,450 @@
+// @vitest-environment jsdom
+import { accessDefaults, type Role } from "@asmodeus/contracts";
+import { act, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Frame } from "./Frame.tsx";
+import {
+  happened,
+  person,
+  Socket,
+  secret,
+  server,
+  start,
+  table,
+} from "./testserver.ts";
+
+// The links that the desktop app hands on.
+const links = vi.hoisted(() => ({
+  open: undefined as ((page: string) => void) | undefined,
+}));
+vi.mock("../shell/index.ts", () => ({
+  watchLinks: (open: (page: string) => void) => {
+    links.open = open;
+    return () => {};
+  },
+}));
+
+const open = () =>
+  render(<Frame url="http://127.0.0.1:5000" secret={secret} />);
+const title = (name: string) =>
+  screen.findByRole("heading", { level: 1, name });
+const menu = () => screen.getByRole("navigation", { name: "Main menu" });
+const entries = () =>
+  within(menu())
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href"));
+const link = (path: string) =>
+  within(menu())
+    .getAllByRole("link")
+    .find((a) => a.getAttribute("href") === path) as HTMLElement;
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const content = () => document.getElementById("content") as HTMLElement;
+/** Lets promises and the history of jsdom come to rest. */
+const wait = (ms = 20) =>
+  act(() => new Promise<void>((done) => setTimeout(done, ms)));
+/** A link from outside the menu, as a page would hold it. */
+async function follow(to: string) {
+  const a = document.createElement("a");
+  a.href = to;
+  document.body.append(a);
+  await userEvent.click(a);
+  a.remove();
+}
+
+const everyPage = [
+  "/",
+  "/inbox",
+  "/ideas",
+  "/tickets",
+  "/knowledge",
+  "/designs",
+  "/running",
+  "/arsenal",
+];
+const settings = () => screen.queryByRole("button", { name: "Settings" });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("the menu", () => {
+  it.each(accessDefaults.roles)(
+    "shows %s what the table allows",
+    async (role) => {
+      start();
+      server.me = person([role as Role]);
+      open();
+      await title("Home");
+      expect(entries()).toEqual(everyPage);
+      expect(!!settings()).toBe(role === "owner" || role === "admin");
+    },
+  );
+
+  it("leaves out what is off, and Arsenal only when all of its parts are", async () => {
+    start();
+    const access = table();
+    for (const key of ["ideas", "designs", "models", "skills", "instr"]) {
+      access[key] = { developer: "off" };
+    }
+    server.me = person(["developer"], { access });
+    open();
+    await title("Home");
+    expect(entries()).toEqual(
+      everyPage.filter((p) => p !== "/ideas" && p !== "/designs"),
+    );
+  });
+
+  it("follows a change of the table, and leaves a page that is gone", async () => {
+    start("/knowledge");
+    server.me = person(["developer"]);
+    open();
+    await title("Knowledge");
+    const access = table();
+    access.knowledge = { developer: "off" };
+    server.me = person(["developer"], { access });
+    server.asked = [];
+    await happened("organisation");
+    await title("Home");
+    expect(entries()).not.toContain("/knowledge");
+    expect(
+      screen.getAllByText(
+        "Your role does not see Knowledge. The Owner or an Admin can change that.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(server.asked).toEqual(["/me"]);
+  });
+
+  it("shows counts, and no number for none", async () => {
+    start();
+    open();
+    await title("Home");
+    expect(link("/inbox").textContent).toBe("Inbox");
+    server.counts = { decisions: 3, agents: 2 };
+    server.asked = [];
+    for (const object of ["decision", "job", "stage_run", "ticket"]) {
+      act(() =>
+        Socket.all.at(-1)?.onmessage?.({ data: JSON.stringify({ object }) }),
+      );
+    }
+    await wait(150);
+    expect(server.asked).toEqual(["/counts"]);
+    expect(link("/inbox").textContent).toContain("3 waiting for you");
+    expect(link("/running").textContent).toContain("2 running");
+  });
+
+  it("names the roles of a person, but not when they work alone", async () => {
+    start();
+    server.me = person(["developer", "qa"]);
+    open();
+    await title("Home");
+    expect(button(/Robin Vale/).textContent).toContain("Developer, QA");
+    server.me = person(["developer"], { alone: true });
+    await happened("person");
+    expect(button(/Robin Vale/).textContent).not.toContain("Developer");
+    expect(settings()).not.toBeNull();
+  });
+});
+
+describe("a page that may not be seen", () => {
+  const text = (page: string) =>
+    `Your role does not see ${page}. The Owner, an Admin or the Lead can change that.`;
+  const developer = () => {
+    const access = table();
+    access.people = { admin: "edit", lead: "edit" };
+    access.designs = { developer: "off" };
+    server.me = person(["developer"], { access });
+  };
+
+  it("is not opened by a link, and says who can change it", async () => {
+    start("/inbox");
+    developer();
+    open();
+    await title("Inbox");
+    await follow("/designs");
+    expect(screen.getAllByText(text("Designs")).length).toBeGreaterThan(0);
+    expect(location.pathname).toBe("/inbox");
+    await follow("/settings/general");
+    expect(screen.getAllByText(text("General")).length).toBeGreaterThan(0);
+    expect(location.pathname).toBe("/inbox");
+  });
+
+  it("leads home from the address, and the message goes after 5 seconds", async () => {
+    start("/designs/workspace");
+    developer();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await title("Home");
+    expect(location.pathname).toBe("/");
+    const shown = () => screen.queryAllByText(text("Design workspace")).length;
+    expect(shown()).toBeGreaterThan(0);
+    await act(() => vi.advanceTimersByTimeAsync(5500));
+    expect(shown()).toBe(0);
+  });
+});
+
+describe("addresses", () => {
+  it.each([
+    ["/", "Home"],
+    ["/help", "Help"],
+    ["/setup", "Setup"],
+    ["/new-app", "New app"],
+    ["/designs/workspace", "Design workspace"],
+    ["/tickets/PAY-1", "PAY-1"],
+    ["/ideas/IDEA-7", "IDEA-7"],
+    ["/releases/PAY-R4", "PAY-R4"],
+    ["/settings/strategies", "Strategies"],
+    ["/settings/computers", "Computers"],
+    ["/settings", "Strategies"],
+    ["/nothing/here", "Home"],
+    ["/releases", "Home"],
+  ])("%s opens %s", async (path, name) => {
+    start(path);
+    open();
+    await title(name);
+  });
+
+  it("opens a link to the app, if the role may see the page", async () => {
+    start();
+    const access = table();
+    access.designs = { developer: "off" };
+    server.me = person(["developer"], { access });
+    links.open = undefined;
+    open();
+    // The app listens a moment after the person is known.
+    await vi.waitFor(() => expect(links.open).toBeDefined());
+    await title("Home");
+    act(() => links.open?.("/tickets/PAY-1?tab=files"));
+    await title("PAY-1");
+    expect(location.search).toBe("?tab=files");
+    act(() => links.open?.("/designs"));
+    expect(screen.getAllByText(/does not see Designs/).length).toBeGreaterThan(
+      0,
+    );
+    expect(location.pathname).toBe("/tickets/PAY-1");
+  });
+
+  it("uses the full window without the sidebar", async () => {
+    for (const path of ["/setup", "/new-app", "/designs/workspace"]) {
+      start(path);
+      open();
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.queryByRole("navigation")).toBeNull();
+    }
+    expect(screen.queryByRole("img", { name: "Asmodeus" })).toBeNull();
+  });
+
+  it("shows the logo in Setup", async () => {
+    start("/setup");
+    open();
+    await title("Setup");
+    screen.getByRole("img", { name: "Asmodeus" });
+  });
+
+  it("keeps Settings to those who may see it, but not the parts about you", async () => {
+    start("/settings");
+    server.me = person(["developer"]);
+    open();
+    await title("Your providers");
+    const side = screen.getByRole("navigation", { name: "Settings" });
+    expect(
+      within(side)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Your providers", "Appearance", "Notifications", "Computers"]);
+  });
+
+  it("opens the settings of the person from their menu", async () => {
+    start();
+    server.me = person(["developer"]);
+    open();
+    await title("Home");
+    await userEvent.click(button(/Robin Vale/));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /Your settings/ }),
+    );
+    await title("Your providers");
+  });
+
+  it("marks the entry of the menu, also for a release", async () => {
+    start("/releases/PAY-R4");
+    open();
+    await title("PAY-R4");
+    expect(link("/tickets").getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("Back", () => {
+  const back = () => screen.queryByRole("button", { name: /^Back to/ });
+
+  it("is hidden at first, then names the page and restores it", async () => {
+    start("/tickets?mine=1&q=pay");
+    open();
+    await title("Tickets");
+    expect(back()).toBeNull();
+    content().scrollTop = 240;
+    await userEvent.click(link("/inbox"));
+    await title("Inbox");
+    expect(content().scrollTop).toBe(0);
+    await userEvent.click(button("Back to Tickets"));
+    await wait();
+    await title("Tickets");
+    expect(location.pathname + location.search).toBe("/tickets?mine=1&q=pay");
+    expect(content().scrollTop).toBe(240);
+  });
+
+  it("leaves Settings, not the part before", async () => {
+    start("/tickets/PAY-1");
+    open();
+    await title("PAY-1");
+    content().scrollTop = 90;
+    await userEvent.click(button("Settings"));
+    await title("Strategies");
+    await userEvent.click(screen.getByRole("link", { name: "General" }));
+    await title("General");
+    await userEvent.click(button("Back to PAY-1"));
+    await wait();
+    await title("PAY-1");
+    expect(content().scrollTop).toBe(90);
+  });
+
+  it("is what Esc does in a full window", async () => {
+    start("/inbox");
+    open();
+    await title("Inbox");
+    await follow("/new-app");
+    await title("New app");
+    await userEvent.keyboard("{Escape}");
+    await wait();
+    await title("Inbox");
+    await userEvent.keyboard("{Escape}");
+    await wait();
+    expect(location.pathname).toBe("/inbox");
+  });
+
+  it("goes home from a full window that was opened first", async () => {
+    start("/setup");
+    open();
+    await title("Setup");
+    await userEvent.click(button("Back to Home"));
+    await title("Home");
+  });
+});
+
+describe("what a person chooses", () => {
+  it("remembers the theme and the narrow sidebar for each person", async () => {
+    start();
+    const first = open();
+    await title("Home");
+    await userEvent.click(button("Switch to dark theme"));
+    await userEvent.click(button("Collapse the sidebar"));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    button("Expand the sidebar");
+    first.unmount();
+
+    const second = open();
+    await title("Home");
+    button("Expand the sidebar");
+    button("Switch to light theme");
+    second.unmount();
+
+    server.me = person(["owner"], { id: "p2" });
+    open();
+    await title("Home");
+    button("Collapse the sidebar");
+    button("Switch to dark theme");
+    expect(document.documentElement.dataset.theme).toBe("system");
+  });
+});
+
+describe("the connection", () => {
+  it("sends the session and keeps the secret out of everything kept", async () => {
+    start("/tickets");
+    open();
+    await title("Tickets");
+    expect(Socket.all).toHaveLength(1);
+    expect(Socket.all[0]?.url).toBe("ws://127.0.0.1:5000/live");
+    expect(Socket.all[0]?.protocols).toEqual(["asmodeus", `bearer.${secret}`]);
+    expect(server.headers[0]).toEqual({ Authorization: `Bearer ${secret}` });
+    await userEvent.click(button("Collapse the sidebar"));
+    const kept = JSON.stringify([
+      { ...localStorage },
+      { ...sessionStorage },
+      history.state,
+      location.href,
+    ]);
+    expect(kept).not.toContain(secret);
+    expect(document.body.innerHTML).not.toContain(secret);
+  });
+
+  it("says when the server does not answer, tries again and asks everything", async () => {
+    start();
+    server.down = true;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await screen.findByText("Next try in 1 second.");
+    screen.getByText("The server does not answer.");
+    screen.getByText("Loading…");
+    let before = 1;
+    for (const seconds of [2, 4, 8, 16, 30, 30]) {
+      await act(() => vi.advanceTimersByTimeAsync(before * 1000));
+      await screen.findByText(`Next try in ${seconds} seconds.`);
+      before = seconds;
+    }
+    server.down = false;
+    server.asked = [];
+    await userEvent.click(button("Try again"));
+    await title("Home");
+    expect(screen.queryByText("The server does not answer.")).toBeNull();
+    expect(server.asked.sort()).toEqual(["/counts", "/me"]);
+  });
+
+  it("keeps the page while the server is away", async () => {
+    start("/inbox");
+    open();
+    await title("Inbox");
+    server.asked = [];
+    act(() => Socket.all[0]?.close());
+    await screen.findByText("Next try in 1 second.");
+    await title("Inbox");
+    await wait(1100);
+    expect(screen.queryByText("The server does not answer.")).toBeNull();
+    expect(server.asked.sort()).toEqual(["/counts", "/me"]);
+  });
+});
+
+describe("the keyboard", () => {
+  it("goes from the skip link through the menu, and to the title of a new page", async () => {
+    const user = userEvent.setup();
+    start();
+    open();
+    await title("Home");
+    const stops: string[] = [];
+    for (let at = 0; at < 14; at++) {
+      await user.tab();
+      const on = document.activeElement as HTMLElement;
+      stops.push(
+        on.getAttribute("aria-label") ?? on.getAttribute("href") ?? "person",
+      );
+    }
+    expect(stops).toEqual([
+      "#content",
+      "Collapse the sidebar",
+      ...everyPage,
+      "person",
+      "Help",
+      "Settings",
+      "Switch to dark theme",
+    ]);
+
+    screen.getByRole("link", { name: "Skip to content" }).focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(content());
+    expect(location.hash).toBe("");
+
+    link("/inbox").focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(await title("Inbox"));
+  });
+});

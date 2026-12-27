@@ -31,7 +31,10 @@ export function PageHead({ title, count, text, back, actions }: PageHeadProps) {
               {back.label ?? "Back"}
             </Button>
           )}
-          <h1 className={styles.title}>{title}</h1>
+          {/* Takes the focus after a change of page. */}
+          <h1 className={styles.title} tabIndex={-1}>
+            {title}
+          </h1>
           {count && <span className={styles.count}>{count}</span>}
         </div>
         {text && <p className={styles.text}>{text}</p>}

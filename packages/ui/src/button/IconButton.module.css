@@ -18,6 +18,12 @@
   color: var(--ink);
 }
 
+/* The place the person is at. */
+.iconButton[aria-current] {
+  background: var(--sel);
+  box-shadow: var(--selSh);
+}
+
 .iconButton:disabled,
 .iconButton[aria-disabled="true"] {
   background: transparent;

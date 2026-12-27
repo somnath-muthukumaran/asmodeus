@@ -18,4 +18,6 @@ export {
   SettingsRow,
   type SettingsRowProps,
 } from "./SettingsRow.tsx";
+export { Sidebar, type SidebarProps } from "./Sidebar.tsx";
+export { SidebarPerson, type SidebarPersonProps } from "./SidebarPerson.tsx";
 export { type ViewGroup, ViewMenu, type ViewMenuProps } from "./ViewMenu.tsx";

@@ -8,7 +8,8 @@ import { requireWord } from "../../word.ts";
 import styles from "./MenuEntry.module.css";
 
 export type MenuEntryProps = {
-  icon: IconName;
+  /** Left out in a menu of words only. Such a menu cannot collapse. */
+  icon?: IconName;
   label: string;
   /** A second line under the label. */
   note?: string;
@@ -45,7 +46,7 @@ export function MenuEntry({
       title={collapsed ? undefined : label}
       onClick={onClick}
     >
-      <Icon name={icon} />
+      {icon && <Icon name={icon} />}
       <span className={cx(styles.text, collapsed && hidden.hidden)}>
         <span className={styles.label}>{label}</span>
         {note && <span className={styles.note}>{note}</span>}

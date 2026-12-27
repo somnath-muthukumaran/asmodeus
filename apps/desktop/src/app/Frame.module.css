@@ -1,0 +1,62 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The page scrolls inside; a ring around all of it says nothing. */
+.main:focus-visible {
+  outline: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem 1.25rem;
+}
+
+.body > :last-child {
+  align-self: stretch;
+}
+
+/* The chevron points down; turned, it points back. */
+.left {
+  transform: rotate(90deg);
+}
+
+.heading {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.skip {
+  position: absolute;
+  top: -10rem;
+  left: 0.5rem;
+  z-index: 60;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.skip:focus {
+  top: 0.5rem;
+}

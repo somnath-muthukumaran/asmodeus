@@ -1,0 +1,134 @@
+// A made-up server and browser for the tests: fetch and WebSocket are replaced.
+import {
+  type AccessTable,
+  accessDefaults,
+  type Counts,
+  type Me,
+  type Role,
+} from "@asmodeus/contracts";
+import { act, cleanup } from "@testing-library/react";
+import { vi } from "vitest";
+
+export const table = (): AccessTable =>
+  Object.fromEntries(
+    accessDefaults.features.map((f) => [f.key, { ...f.default }]),
+  );
+
+export const person = (
+  roles: Role[],
+  { id = "p1", alone = false, access = table() } = {},
+): Me => ({
+  person: {
+    id,
+    name: "Robin Vale",
+    email: "robin@example.test",
+    roles,
+    status: "active",
+    appIds: [],
+    revision: 1,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+  } as Me["person"],
+  alone,
+  access,
+});
+
+export class Socket {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSED = 3;
+  static all: Socket[] = [];
+  readyState = 0;
+  onopen: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  url: string;
+  protocols: string[];
+
+  constructor(url: string, protocols: string[]) {
+    this.url = url;
+    this.protocols = protocols;
+    Socket.all.push(this);
+    queueMicrotask(() => {
+      if (server.down) return this.close();
+      this.readyState = 1;
+      this.onopen?.();
+    });
+  }
+
+  close() {
+    if (this.readyState === 3) return;
+    this.readyState = 3;
+    queueMicrotask(() => this.onclose?.());
+  }
+}
+
+export const server = {
+  me: person(["owner"]),
+  counts: { decisions: 0, agents: 0 } as Counts,
+  down: false,
+  /** Every path that was asked for. */
+  asked: [] as string[],
+  headers: [] as unknown[],
+};
+
+/** An event of the server, and the time the app waits for more of them. */
+export async function happened(object: string) {
+  await act(async () => {
+    Socket.all.at(-1)?.onmessage?.({ data: JSON.stringify({ object }) });
+    await new Promise((done) => setTimeout(done, 150));
+  });
+}
+
+export const secret = "5ec7e7".repeat(10);
+
+/** Sets up the server and an empty browser for one test. */
+export function start(at = "/") {
+  cleanup();
+  Object.assign(server, {
+    me: person(["owner"]),
+    counts: { decisions: 0, agents: 0 },
+    down: false,
+    asked: [],
+    headers: [],
+  });
+  Socket.all = [];
+  localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", at);
+  for (const name of [...document.documentElement.getAttributeNames()]) {
+    document.documentElement.removeAttribute(name);
+  }
+  vi.stubGlobal("WebSocket", Socket);
+  vi.stubGlobal("fetch", async (url: string, init: { headers: unknown }) => {
+    const path = new URL(url).pathname;
+    server.asked.push(path);
+    server.headers.push(init.headers);
+    if (server.down) throw new TypeError("no connection");
+    const body = path === "/me" ? server.me : server.counts;
+    return new Response(JSON.stringify(body));
+  });
+}
+
+// What Radix expects from a browser and jsdom does not have.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+if (typeof Element !== "undefined") {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+  // jsdom lays nothing out, so it keeps no scroll place of its own.
+  const places = new WeakMap<Element, number>();
+  Object.defineProperty(Element.prototype, "scrollTop", {
+    configurable: true,
+    get(this: Element) {
+      return places.get(this) ?? 0;
+    },
+    set(this: Element, value: number) {
+      places.set(this, value);
+    },
+  });
+}

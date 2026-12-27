@@ -1,18 +1,18 @@
 import { Button, EmptyState, Loading } from "@asmodeus/ui";
 import { useEffect, useState } from "react";
+import { Frame } from "./app/Frame.tsx";
 import { type EngineState, retryEngine, watchEngine } from "./shell/index.ts";
 import "@asmodeus/ui/styles.css";
 
-/** What the programs of the app are doing. */
+/** What the programs of the app are doing, as long as they are not ready. */
 export function Engine({
   engine,
   onRetry,
 }: {
-  engine: EngineState;
+  engine: Exclude<EngineState, { state: "ready" }>;
   onRetry: () => void;
 }) {
   if (engine.state === "starting") return <Loading text="Starting…" />;
-  if (engine.state === "ready") return <p>Asmodeus is running.</p>;
   if (engine.state === "outside")
     return <p>This page is not open in the Asmodeus app.</p>;
   return (
@@ -35,6 +35,9 @@ export function Engine({
 export function App() {
   const [engine, setEngine] = useState<EngineState>({ state: "starting" });
   useEffect(() => watchEngine(setEngine), []);
+  if (engine.state === "ready") {
+    return <Frame url={engine.url} secret={engine.secret} />;
+  }
   return (
     <main>
       <Engine engine={engine} onRetry={() => void retryEngine()} />

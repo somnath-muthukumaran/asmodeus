@@ -44,6 +44,12 @@
   overflow-wrap: anywhere;
 }
 
+/* It gets the focus after a change of page, so that it is read out. Nothing can
+   be done with it, so it needs no ring. */
+.head .title:focus-visible {
+  outline: 0;
+}
+
 .count {
   min-width: 0;
   color: var(--ink3);

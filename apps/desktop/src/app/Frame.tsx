@@ -1,0 +1,360 @@
+// The frame around every page: the sidebar or the full window, Back, the line
+// about the connection, and the check of what the person may see.
+import type { Me } from "@asmodeus/contracts";
+import {
+  applyAppearance,
+  Button,
+  EmptyState,
+  Icon,
+  IconButton,
+  Loading,
+  Logo,
+  MenuEntry,
+  MenuGroup,
+  PageHead,
+  PageState,
+  Sidebar,
+  SidebarPerson,
+  Toast,
+} from "@asmodeus/ui";
+import { useEffect, useRef, useState } from "react";
+import { watchLinks } from "../shell/index.ts";
+import styles from "./Frame.module.css";
+import {
+  type Found,
+  type PageInfo,
+  pageAt,
+  pages,
+  sees,
+  teamSettings,
+} from "./pages.ts";
+import { usePrefs, useSystemDark } from "./prefs.ts";
+import { useLinks, useRouter } from "./router.ts";
+import { type Server, useServer } from "./server.ts";
+import { notSeen, roleNames } from "./words.ts";
+
+const groups = ["Organisation", "This app", "You"] as const;
+const inSettings = (address: string) => !!pageAt(address)?.page.settings;
+
+export function Frame({ url, secret }: { url: string; secret: string }) {
+  const { me, counts, offline, error, retry } = useServer(url, secret);
+  const main = useRef<HTMLElement>(null);
+  const router = useRouter(() => main.current);
+  const path = router.address.split("?", 1)[0] ?? "/";
+  const found = pageAt(path);
+  const seen = !!me && !!found && sees(me, found.page);
+  const [denied, setDenied] = useState<string>();
+  const [prefs, save] = usePrefs(me?.person.id);
+  const systemDark = useSystemDark();
+
+  const deny = (page: PageInfo) => {
+    if (me) setDenied(notSeen(me.access, page.title));
+  };
+  // Links to a page that the role may not see leave the person where they are.
+  const open = (to: string) => {
+    const next = pageAt(to);
+    if (me && next && !sees(me, next.page)) {
+      deny(next.page);
+    } else if (next || to === "/settings") {
+      router.go(to, inSettings(path) && inSettings(to));
+    }
+  };
+  useLinks(open);
+
+  const opened = useRef(open);
+  opened.current = open;
+  // Waits for the person, so that the link can be checked.
+  const ready = !!me;
+  useEffect(() => {
+    return ready ? watchLinks((page) => opened.current(page)) : undefined;
+  }, [ready]);
+
+  // The address itself, and a change of access while a page is open.
+  useEffect(() => {
+    if (!me) return;
+    if (path === "/settings") {
+      router.go(teamSettings(me)?.path ?? "/settings/your-providers", true);
+    } else if (!found) {
+      router.go("/", true);
+    } else if (!seen) {
+      deny(found.page);
+      router.go("/", true);
+    }
+  }, [me, path]);
+
+  useEffect(() => {
+    applyAppearance({
+      theme: prefs.theme,
+      textSize: "default",
+      density: "comfortable",
+      reducedMotion: false,
+    });
+  }, [prefs.theme]);
+
+  // The title of a new page takes the focus, but not that of the first one.
+  const shown = useRef<string>(undefined);
+  useEffect(() => {
+    if (!seen) return;
+    if (shown.current !== undefined && shown.current !== path) {
+      document.querySelector<HTMLElement>("#content h1")?.focus();
+    }
+    shown.current = path;
+  }, [seen, path]);
+
+  const full = !!found?.page.full;
+  // Back names the page before. A full window can always be left.
+  const before = router.before;
+  const last = before && before !== router.address ? pageAt(before) : undefined;
+  const back =
+    me && last && sees(me, last.page)
+      ? { label: last.title, onClick: router.back }
+      : full
+        ? { label: "Home", onClick: () => router.go("/", true) }
+        : undefined;
+
+  // Esc leaves a full window, when nothing above it took the key.
+  const leave = useRef(back);
+  leave.current = back;
+  useEffect(() => {
+    if (!full) return;
+    const pressed = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const on = event.target as Element;
+      if (on.closest?.("input, textarea, select")) return;
+      leave.current?.onClick();
+    };
+    addEventListener("keydown", pressed);
+    return () => removeEventListener("keydown", pressed);
+  }, [full]);
+
+  const dark =
+    prefs.theme === "dark" || (prefs.theme === "system" && systemDark);
+  const themeLabel = dark ? "Switch to light theme" : "Switch to dark theme";
+
+  return (
+    <div className={styles.app}>
+      <a className={styles.skip} href="#content">
+        Skip to content
+      </a>
+      {offline && (
+        <PageState
+          kind="offline"
+          title="The server does not answer."
+          text={
+            offline.seconds === undefined
+              ? "Trying…"
+              : `Next try in ${offline.seconds} ${offline.seconds === 1 ? "second" : "seconds"}.`
+          }
+          action={
+            offline.seconds !== undefined && (
+              <Button onClick={retry}>Try again</Button>
+            )
+          }
+        />
+      )}
+      {!me || !seen ? (
+        <main ref={main} id="content" tabIndex={-1} className={styles.main}>
+          <Waiting me={me} error={error} />
+        </main>
+      ) : (
+        <div className={styles.row}>
+          {!full && (
+            <Sidebar
+              label="Main menu"
+              collapsed={prefs.collapsed}
+              head={
+                <Logo
+                  label="Asmodeus"
+                  variant={prefs.collapsed ? "small" : "full"}
+                />
+              }
+              toggle={{
+                label: prefs.collapsed
+                  ? "Expand the sidebar"
+                  : "Collapse the sidebar",
+                onClick: () => save({ collapsed: !prefs.collapsed }),
+              }}
+              person={
+                <SidebarPerson
+                  name={me.person.name}
+                  note={
+                    me.alone
+                      ? undefined
+                      : me.person.roles.map((r) => roleNames[r]).join(", ")
+                  }
+                  collapsed={prefs.collapsed}
+                  items={[
+                    {
+                      label: "Your settings",
+                      note: "Providers, notifications",
+                      icon: "gear",
+                      onSelect: () => router.go("/settings/your-providers"),
+                    },
+                  ]}
+                />
+              }
+              tools={
+                <>
+                  <IconButton
+                    icon="help"
+                    label="Help"
+                    title="Help"
+                    aria-current={path === "/help" ? "page" : undefined}
+                    onClick={() => router.go("/help")}
+                  />
+                  {teamSettings(me) && (
+                    <IconButton
+                      icon="gear"
+                      label="Settings"
+                      title="Settings"
+                      onClick={() => router.go("/settings")}
+                    />
+                  )}
+                  <IconButton
+                    icon={dark ? "sun" : "moon"}
+                    label={themeLabel}
+                    title={themeLabel}
+                    onClick={() => save({ theme: dark ? "light" : "dark" })}
+                  />
+                </>
+              }
+            >
+              <Menu
+                me={me}
+                counts={counts}
+                at={found.page.under ?? found.page.path}
+                collapsed={prefs.collapsed}
+              />
+            </Sidebar>
+          )}
+          {found.page.settings && (
+            <Sidebar
+              label="Settings"
+              head={
+                <>
+                  {back && (
+                    <Button
+                      variant="quiet"
+                      aria-label={`Back to ${back.label}`}
+                      onClick={back.onClick}
+                    >
+                      <Icon name="chevron" className={styles.left ?? ""} />
+                      {back.label}
+                    </Button>
+                  )}
+                  <strong className={styles.heading}>Settings</strong>
+                </>
+              }
+            >
+              {groups.map((group) => {
+                const parts = pages.filter(
+                  (p) => p.settings === group && sees(me, p),
+                );
+                return (
+                  parts.length > 0 && (
+                    <MenuGroup key={group} heading={group}>
+                      {parts.map((part) => (
+                        <MenuEntry
+                          key={part.path}
+                          label={part.title}
+                          href={part.path}
+                          current={part.path === path}
+                        />
+                      ))}
+                    </MenuGroup>
+                  )
+                );
+              })}
+            </Sidebar>
+          )}
+          <main ref={main} id="content" tabIndex={-1} className={styles.main}>
+            <Content
+              found={found}
+              back={
+                !back || found.page.settings
+                  ? undefined
+                  : { ...back, title: `Back to ${back.label}` }
+              }
+            />
+          </main>
+        </div>
+      )}
+      <Toast
+        message={denied}
+        duration={5000}
+        onClose={() => setDenied(undefined)}
+      />
+    </div>
+  );
+}
+
+function Waiting({
+  me,
+  error,
+}: {
+  me: Me | undefined;
+  error?: string | undefined;
+}) {
+  if (!me && error) return <EmptyState role="alert" title={error} />;
+  return <Loading text="Loading…" />;
+}
+
+function Menu({
+  me,
+  counts,
+  at,
+  collapsed,
+}: {
+  me: Me;
+  counts: Server["counts"];
+  at: string;
+  collapsed: boolean;
+}) {
+  return (
+    <MenuGroup>
+      {pages
+        .filter((page) => page.icon && sees(me, page))
+        .map((page) => {
+          const value = page.count ? (counts?.[page.count] ?? 0) : 0;
+          return (
+            <MenuEntry
+              key={page.path}
+              icon={page.icon as NonNullable<PageInfo["icon"]>}
+              label={page.title}
+              {...(page.note && { note: page.note })}
+              href={page.path}
+              current={page.path === at}
+              collapsed={collapsed}
+              {...(value > 0 &&
+                page.count === "decisions" && {
+                  count: { value, label: `${value} waiting for you` },
+                })}
+              {...(value > 0 &&
+                page.count === "agents" && {
+                  state: { value, label: `${value} running`, busy: true },
+                })}
+            />
+          );
+        })}
+    </MenuGroup>
+  );
+}
+
+/** The pages themselves come later. Each one has its head and says so. */
+function Content({
+  found: { page, title },
+  back,
+}: {
+  found: Found;
+  back: { label: string; title: string; onClick: () => void } | undefined;
+}) {
+  return (
+    <>
+      <PageHead title={title} {...(back && { back })} />
+      <div className={styles.body}>
+        {page.path === "/setup" && <Logo label="Asmodeus" />}
+        <EmptyState title="This page is not built yet." />
+      </div>
+    </>
+  );
+}

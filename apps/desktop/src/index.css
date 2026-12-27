@@ -1,4 +1,4 @@
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+/* Colours, text and font come with the styles of the ui package. */
+body {
+  overflow: hidden;
 }

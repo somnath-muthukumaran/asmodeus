@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   Button,
   FullWindow,
+  IconButton,
+  Logo,
   MenuEntry,
   MenuGroup,
   PageHead,
@@ -10,6 +12,8 @@ import {
   Path,
   SettingsGroup,
   SettingsRow,
+  Sidebar,
+  SidebarPerson,
   Switch,
   ViewMenu,
   ViewSwitch,
@@ -73,6 +77,40 @@ function SideMenu({ collapsed }: { collapsed: boolean }) {
       </MenuGroup>
       <MenuGroup heading="Nothing planted" collapsed={collapsed} />
     </nav>
+  );
+}
+
+function Bar({ collapsed }: { collapsed: boolean }) {
+  const [narrow, setNarrow] = useState(collapsed);
+  const word = narrow ? "Spread out" : "Fold away";
+  return (
+    <div className={local.bar}>
+      <Sidebar
+        label={collapsed ? "Narrow shed bar" : "Shed bar"}
+        collapsed={narrow}
+        head={<Logo label="Shed" variant={narrow ? "small" : "full"} />}
+        toggle={{ label: word, onClick: () => setNarrow(!narrow) }}
+        person={
+          <SidebarPerson
+            name="Ada Bellweather-Longfellow"
+            note="Keeper of seeds, Waterer"
+            collapsed={narrow}
+            items={[{ label: "Preferences", onSelect: () => {} }]}
+          />
+        }
+        tools={
+          <>
+            <IconButton icon="help" label="Ask" aria-current="page" />
+            <IconButton icon="moon" label="Night" />
+          </>
+        }
+      >
+        <MenuGroup>
+          <MenuEntry icon="home" label="Orchard" collapsed={narrow} />
+          {!narrow && <MenuEntry label="Words only" />}
+        </MenuGroup>
+      </Sidebar>
+    </div>
   );
 }
 
@@ -161,6 +199,19 @@ export function Frame() {
   );
   return (
     <div className={styles.sections}>
+      <Section title="Sidebar">
+        <Row>
+          <Bar collapsed={false} />
+          <Bar collapsed />
+        </Row>
+      </Section>
+      <Section title="Logo">
+        <Row>
+          <Logo label="Full" />
+          <Logo label="Mark" variant="mark" />
+          <Logo label="Small" variant="small" />
+        </Row>
+      </Section>
       <Section title="Menu entries and groups">
         <Row>
           <SideMenu collapsed={false} />
