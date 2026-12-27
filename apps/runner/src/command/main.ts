@@ -26,7 +26,7 @@ import {
   cardsOf,
   costOf,
   costText,
-  dollars,
+  estimateText,
   follow,
   type Item,
   overIn,
@@ -150,10 +150,11 @@ async function meant(engine: Engine): Promise<Item> {
 }
 
 async function priceOf(engine: Engine, item: Item) {
-  const { range } = await engine.ask<CostEstimate>(
-    `/costs/estimate?itemKind=${item.kind}&itemId=${item.id}`,
+  return estimateText(
+    await engine.ask<CostEstimate>(
+      `/costs/estimate?itemKind=${item.kind}&itemId=${item.id}`,
+    ),
   );
-  return `It will probably cost ${dollars(range.low)} to ${dollars(range.high)}, counted by list prices.`;
 }
 
 function showCard(card: Decision) {

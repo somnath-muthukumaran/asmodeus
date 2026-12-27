@@ -1,6 +1,7 @@
 // Follows an item and says in words what happens, until a person is needed or
 // it is over.
 import type {
+  CostEstimate,
   CostSum,
   Costs,
   Decision,
@@ -40,19 +41,30 @@ const states: Record<string, string> = {
 export const overIn = (t: Ticket) =>
   ["ready_to_release", "released", "cancelled"].includes(t.state);
 
-export const dollars = (n: number) => `$${n.toFixed(2)}`;
+/** Little is never shown as nothing. */
+const dollars = (n: number) =>
+  n < 0.01 ? "less than $0.01" : `$${n.toFixed(2)}`;
+
+/** What an item will probably cost, and what is not known about that. */
+export function estimateText({ range, noPrice }: CostEstimate): string {
+  if (!range.high) return "Nothing more has to be paid for.";
+  const amount = `It will probably cost ${dollars(range.low)} to ${dollars(range.high)}, counted by list prices.`;
+  if (!noPrice?.length) return amount;
+  return `Price not known for ${noPrice.join(", ")}, so it is counted as work of the small size. ${amount} The tokens are counted too.`;
+}
 
 const thousands = (n: number) => `${Math.round(n / 1000)}k`;
 
 /** An amount that is not known is never shown as nothing. */
 export function costText(sum: CostSum): string {
-  const usd = `$${sum.usd.toFixed(sum.usd < 0.1 ? 4 : 2)}`;
+  if (!sum.lines) return "nothing used yet";
+  const usd = dollars(sum.usd);
   const amount =
     sum.notKnown === 0
       ? usd
       : sum.notKnown === sum.lines
-        ? "amount not known"
-        : `${usd}, and more that is not known`;
+        ? "price not known"
+        : `${usd}, and more whose price is not known`;
   return `${amount} (${thousands(sum.input + sum.cacheWrite)} tokens in, ${thousands(sum.cacheRead)} from the cache, ${thousands(sum.output)} out)`;
 }
 

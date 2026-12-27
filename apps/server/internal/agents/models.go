@@ -147,6 +147,16 @@ func (c Catalog) pick(size contracts.ModelSize, set choices, message *contracts.
 	return picked{wait: WaitNoneOfSize}
 }
 
+// Choice is the model that work of a size would get from the ready tools, or
+// nothing when none can do it.
+func (c Catalog) Choice(size contracts.ModelSize, person, app contracts.ModelChoices, tools []Tool) (contracts.ModelChoice, bool) {
+	set := choices{}
+	set.add(person, SourcePerson)
+	set.add(app, SourceApp)
+	chosen := c.pick(size, set, nil, tools, true)
+	return chosen.model.Value, chosen.wait == ""
+}
+
 // secondOpinion picks the model that reads work of the strong size: the strong
 // model of another tool, otherwise the one of the writer.
 func (c Catalog) secondOpinion(writer contracts.ModelChoice, set choices, tools []Tool) (picked, bool) {

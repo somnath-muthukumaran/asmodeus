@@ -90,6 +90,29 @@ func PriceOf(provider, model string) (Price, bool) {
 	return p, ok
 }
 
+// PriceIn is the list price of a model: the one that a tool names for it, else
+// the one of the price list. A price of nothing is no price.
+func PriceIn(tools []contracts.ToolHere, provider, model string) (Price, bool) {
+	for _, t := range tools {
+		if t.Tool != provider || t.Prices == nil {
+			continue
+		}
+		for _, p := range *t.Prices {
+			if p.Model != model || p.Input <= 0 && p.Output <= 0 {
+				continue
+			}
+			other := func(usd *float64) float64 {
+				if usd == nil {
+					return p.Input
+				}
+				return *usd
+			}
+			return Price{Input: p.Input, Output: p.Output, CacheRead: other(p.CacheRead), CacheWrite: other(p.CacheWrite)}, true
+		}
+	}
+	return PriceOf(provider, model)
+}
+
 func count(n *int64) int64 {
 	if n == nil {
 		return 0
@@ -101,7 +124,7 @@ func count(n *int64) int64 {
 // one it is worked out from the tokens, and when that cannot be done it is not
 // known, never 0. countsAs is what limits count: the amount, or for a cost that
 // is not known the careful estimate.
-func Line(u contracts.Usage, careful float64) (out contracts.Usage, countsAs float64) {
+func Line(u contracts.Usage, tools []contracts.ToolHere, careful float64) (out contracts.Usage, countsAs float64) {
 	tokens := u.Input + u.Output + count(u.CacheWrite) + count(u.CacheRead)
 	// A tool that reports 0 for work that was done does not know the price.
 	if u.HowKnown != contracts.HowKnownNotKnown && u.Usd != nil && (*u.Usd > 0 || tokens == 0) {
@@ -110,7 +133,7 @@ func Line(u contracts.Usage, careful float64) (out contracts.Usage, countsAs flo
 	// Most of what Claude Code costs is writing the cache. Without that number an
 	// amount would be far too low.
 	complete := u.Provider != "claude" || u.CacheWrite != nil
-	if p, ok := PriceOf(u.Provider, u.Model); ok && complete && tokens > 0 {
+	if p, ok := PriceIn(tools, u.Provider, u.Model); ok && complete && tokens > 0 {
 		usd := (float64(u.Input)*p.Input + float64(count(u.CacheWrite))*p.CacheWrite +
 			float64(count(u.CacheRead))*p.CacheRead + float64(u.Output)*p.Output) / 1e6
 		usd = fromUnits(toUnits(usd))
@@ -133,9 +156,11 @@ type measured struct {
 var comparisonFile []byte
 
 var comparison = func() (c struct {
-	Note           string                                                  `json:"note"`
-	TicketsPerIdea int                                                     `json:"ticketsPerIdea"`
-	Stages         map[contracts.StageKey]map[contracts.ModelSize]measured `json:"stages"`
+	Note           string `json:"note"`
+	TicketsPerIdea int    `json:"ticketsPerIdea"`
+	// Models are the ones that the numbers of each size stand for.
+	Models map[contracts.ModelSize]string                          `json:"models"`
+	Stages map[contracts.StageKey]map[contracts.ModelSize]measured `json:"stages"`
 }) {
 	must(json.Unmarshal(comparisonFile, &c))
 	return c
@@ -144,27 +169,58 @@ var comparison = func() (c struct {
 // TicketsPerIdea is how many tickets an idea has before it is split.
 func TicketsPerIdea() int { return comparison.TicketsPerIdea }
 
+// Model is the one that a job gets. Price is empty when nobody names one.
+type Model struct {
+	Provider, Name string
+	Price          *Price
+}
+
 // enough is how many earlier jobs make the history of an app count.
 const enough = 5
 
-// Range is what one job of a stage and size costs: from the earlier jobs of the
-// app when there are enough, else from the runs that come with the app.
-func Range(history []float64, stage contracts.StageKey, size contracts.ModelSize) (contracts.PriceRange, contracts.CostEstimateFrom) {
+// typical is what a usual job costs with a price: it reads a lot from the cache,
+// writes a tenth of that into it, and answers with little. Only the relation
+// between two models counts.
+func typical(p Price) float64 { return p.CacheWrite*0.1 + p.CacheRead + p.Output*0.01 }
+
+func usual(size contracts.ModelSize) float64 {
+	p, _ := PriceOf("claude", comparison.Models[size])
+	return typical(p)
+}
+
+// Range is what one job of a stage and size costs with a model: from the earlier
+// jobs of the app with that model when there are enough, else from the runs that
+// come with the app, in relation to the price of the model. Without a price it
+// counts as work of the small size. Without a model it is the one that the
+// numbers stand for.
+func Range(history []float64, stage contracts.StageKey, size contracts.ModelSize, model *Model) (contracts.PriceRange, contracts.CostEstimateFrom) {
 	if len(history) >= enough {
 		sorted := slices.Sorted(slices.Values(history))
 		return contracts.PriceRange{Low: percentile(sorted, 0.2), High: percentile(sorted, 0.9)}, contracts.CostEstimateFromApp
 	}
+	if model != nil && model.Price == nil {
+		size = contracts.ModelSizeSmall
+	}
 	sizes := comparison.Stages[stage]
 	m, ok := sizes[size]
+	from := size
 	// A size that was never measured counts as the dearest one that was.
 	if !ok {
-		for _, other := range sizes {
+		for key, other := range sizes {
 			if other.High > m.High {
-				m = other
+				m, from = other, key
 			}
 		}
 	}
-	return contracts.PriceRange{Low: m.Low, High: m.High}, contracts.CostEstimateFromComparison
+	times := 1.0
+	switch {
+	case model == nil:
+	case model.Price == nil:
+		times = usual(size) / usual(from)
+	default:
+		times = typical(*model.Price) / usual(from)
+	}
+	return contracts.PriceRange{Low: fromUnits(toUnits(m.Low * times)), High: fromUnits(toUnits(m.High * times))}, contracts.CostEstimateFromComparison
 }
 
 func percentile(sorted []float64, p float64) float64 {

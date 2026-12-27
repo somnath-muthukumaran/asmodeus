@@ -29,6 +29,10 @@ func TestEveryPriceHasItsSource(t *testing.T) {
 	}
 }
 
+var listed = []contracts.ToolHere{{Tool: "opencode", Ready: true, Prices: &[]contracts.ModelPrice{
+	{Model: "go/free"}, {Model: "go/flash", Input: 0.15, Output: 0.6, CacheRead: usd(0.003)},
+}}}
+
 func TestLine(t *testing.T) {
 	read := int64(2_000_000)
 	for name, c := range map[string]struct {
@@ -55,10 +59,13 @@ func TestLine(t *testing.T) {
 			HowKnown: "not_known"}, "not_known", nil, 7},
 		"a model without a price": {contracts.Usage{Provider: "codex", Model: "made-up", Input: 5, HowKnown: "not_known"}, "not_known", nil, 7},
 		"nothing at all":          {contracts.Usage{Provider: "codex", Model: "gpt-5", HowKnown: "not_known"}, "not_known", nil, 7},
+		"OpenCode names the price itself": {contracts.Usage{Provider: "opencode", Model: "go/flash", Input: 1_000_000, CacheRead: &read,
+			Output: 1_000_000, HowKnown: "not_known"}, "worked_out", usd(0.756), 0.756},
+		"a listed price of 0 is no price": {contracts.Usage{Provider: "opencode", Model: "go/free", Input: 5, HowKnown: "not_known"}, "not_known", nil, 7},
 		"0 for work that was done": {contracts.Usage{Provider: "opencode", Model: "made-up", Input: 5, Usd: usd(0), HowKnown: "reported"},
 			"not_known", nil, 7},
 	} {
-		out, counts := Line(c.usage, 7)
+		out, counts := Line(c.usage, listed, 7)
 		if out.HowKnown != c.how || counts != c.counts || (out.Usd == nil) != (c.amount == nil) || out.Usd != nil && *out.Usd != *c.amount {
 			t.Errorf("%s: %s %v %v", name, out.HowKnown, out.Usd, counts)
 		}
@@ -140,14 +147,44 @@ func TestDaysAndMonthsOfTheOrganisation(t *testing.T) {
 
 func TestRange(t *testing.T) {
 	few := []float64{9, 9, 9, 9}
-	if r, from := Range(few, "build", "standard"); from != "comparison" || r.High >= 9 {
+	if r, from := Range(few, "build", "standard", nil); from != "comparison" || r.High >= 9 {
 		t.Error(r, from)
 	}
-	if r, from := Range([]float64{5, 1, 4, 2, 3, 11}, "build", "standard"); from != "app" || r.Low != 2 || r.High != 8 {
+	if r, from := Range([]float64{5, 1, 4, 2, 3, 11}, "build", "standard", nil); from != "app" || r.Low != 2 || r.High != 8 {
 		t.Error(r, from)
 	}
 	// A size that was never measured counts as the dearest one.
-	if r, _ := Range(nil, "plan", "small"); r.High != 1.5 {
+	if r, _ := Range(nil, "plan", "small", nil); r.High != 1.5 {
 		t.Error(r)
+	}
+}
+
+// A cheap model makes a cheap estimate, and one without a price counts as small.
+func TestRangeOfAModel(t *testing.T) {
+	model := func(provider, name string) *Model {
+		m := Model{Provider: provider, Name: name}
+		if p, ok := PriceIn(listed, provider, name); ok {
+			m.Price = &p
+		}
+		return &m
+	}
+	usual, _ := Range(nil, "build", "standard", nil)
+	if same, _ := Range(nil, "build", "standard", model("claude", "claude-sonnet-5-6")); same != usual {
+		t.Error("the model of the numbers", same, usual)
+	}
+	if dear, _ := Range(nil, "build", "standard", model("claude", "claude-opus-5-6")); dear.High <= usual.High {
+		t.Error("a dearer model", dear)
+	}
+	if cheap, _ := Range(nil, "build", "standard", model("opencode", "go/flash")); cheap.Low <= 0 || cheap.High > usual.High/10 {
+		t.Error("a cheap model", cheap)
+	}
+	small, _ := Range(nil, "build", "small", nil)
+	if unknown, _ := Range(nil, "build", "strong", model("opencode", "go/free")); unknown != small {
+		t.Error("a model without a price", unknown, small)
+	}
+	// The plan was measured with the strong size only.
+	strong, _ := Range(nil, "plan", "strong", nil)
+	if unknown, _ := Range(nil, "plan", "strong", model("opencode", "go/free")); unknown.Low <= 0 || unknown.High >= strong.High {
+		t.Error("small work of a stage that was measured as strong", unknown)
 	}
 }

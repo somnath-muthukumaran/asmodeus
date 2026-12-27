@@ -204,7 +204,7 @@ func TestMoneyLimitReached(t *testing.T) {
 		t.Fatalf("%+v", cards)
 	}
 	facts := strings.Join(cards[0].Facts, " ")
-	for _, words := range []string{"limit for this ticket is $5.00", "Spent so far: $0.00", "raises the limit to $6.00", "not an invoice"} {
+	for _, words := range []string{"limit for this ticket is $5.00", "Spent so far: nothing.", "raises the limit to $6.00", "not an invoice"} {
 		if !strings.Contains(facts, words) {
 			t.Error(words, "is missing:", facts)
 		}
@@ -508,5 +508,78 @@ func TestWorkThatDoesNotFitSetsNothingAside(t *testing.T) {
 	d, ok := a.takes("mac")
 	if !ok || d.StageRun.ItemId != quick.Id {
 		t.Fatal("the work that fits waits", ok)
+	}
+}
+
+func modelsHere(tool, model string, prices ...contracts.ModelPrice) contracts.ToolsHere {
+	here := contracts.ToolsHere{Tools: []contracts.ToolHere{{Tool: tool, Ready: true, Prices: &prices}}}
+	here.Tools[0].Models = &struct {
+		Small    *string `json:"small,omitempty"`
+		Standard *string `json:"standard,omitempty"`
+		Strong   *string `json:"strong,omitempty"`
+	}{&model, &model, &model}
+	return here
+}
+
+// Estimates, limits and lines use the list price of the model that does the work.
+func TestEstimateWithTheChosenModel(t *testing.T) {
+	a := newAgents(t, "production")
+	ticket := a.env.started()
+	ask := func() contracts.CostEstimate {
+		return want[contracts.CostEstimate](t, a.send("GET", "/costs/estimate?itemKind=ticket&itemId="+ticket.Id, nil), 200)
+	}
+	before := ask()
+	d, ok := a.takes("mac")
+	if !ok {
+		t.Fatal("no work")
+	}
+	uses := func(here contracts.ToolsHere) contracts.CostEstimate {
+		want[contracts.JobMaterial](t, a.send("POST", "/jobs/"+d.Job.Id+"/material", here, "Job-Token", d.Token), 200)
+		return ask()
+	}
+	flash := contracts.ModelPrice{Model: "go/flash", Input: 0.15, Output: 0.6, CacheRead: new(0.003)}
+	cheap := uses(modelsHere("opencode", "go/flash", flash))
+	if cheap.Range.Low <= 0 || cheap.Range.High > before.Range.High/10 || cheap.NoPrice != nil {
+		t.Fatalf("%+v %+v", before, cheap)
+	}
+	unknown := uses(modelsHere("opencode", "go/free", contracts.ModelPrice{Model: "go/free"}))
+	if unknown.Range.High <= cheap.Range.High || unknown.Range.High >= before.Range.High || unknown.NoPrice == nil ||
+		!slices.Equal(*unknown.NoPrice, []string{"go/free"}) {
+		t.Fatalf("%+v", unknown)
+	}
+	// Tools that are not ready change nothing.
+	if kept := uses(contracts.ToolsHere{Tools: []contracts.ToolHere{{Tool: "claude"}}}); kept.NoPrice == nil {
+		t.Fatalf("%+v", kept)
+	}
+
+	uses(modelsHere("opencode", "go/flash", flash))
+	broke := brokeOffCommand(d, contracts.BreakReasonTooManyRequests)
+	broke.Usage = []contracts.Usage{tokens("opencode", "go/flash"), tokens("opencode", "go/free")}
+	a.send("POST", "/commands/broke-off", broke, "Job-Token", d.Token)
+	lines := a.lines()
+	if len(lines) != 2 || lines[0].HowKnown != "worked_out" || *lines[0].Usd <= 0 || lines[1].Usd != nil || *lines[1].CountsAs <= 0 {
+		t.Fatalf("%+v", lines)
+	}
+}
+
+func TestTheCardSaysThatAPriceIsNotKnown(t *testing.T) {
+	a := newAgents(t, "production")
+	ticket := a.env.started()
+	d, _ := a.takes("mac")
+	want[contracts.JobMaterial](t, a.send("POST", "/jobs/"+d.Job.Id+"/material", modelsHere("opencode", "go/free"), "Job-Token", d.Token), 200)
+	broke := brokeOffCommand(d, contracts.BreakReasonTooManyRequests)
+	broke.Usage = []contracts.Usage{tokens("opencode", "go/free")}
+	a.send("POST", "/commands/broke-off", broke, "Job-Token", d.Token)
+	a.limits(contracts.Limits{TicketUSD: new(0.5)})
+	if _, ok := a.takes("mac"); ok {
+		t.Fatal("work that does not fit was given out")
+	}
+	cards := a.budgetCards()
+	if len(cards) != 1 || cards[0].ItemId != ticket.Id {
+		t.Fatalf("%+v", cards)
+	}
+	facts := strings.Join(cards[0].Facts, " ")
+	if !strings.Contains(facts, "Price not known for go/free") || !strings.Contains(facts, "without a known price: ") || strings.Contains(facts, "$0.00") {
+		t.Fatal(facts)
 	}
 }

@@ -83,13 +83,20 @@ func (s *step) askForMoney(run contracts.StageRun, short shortfall) error {
 	}
 	raise := max(math.Ceil(costs.Add(short.spent, short.needed)), math.Floor(short.max)+1)
 	name := limitNames[short.kind]
-	card, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindBudget, Facts: []string{
+	facts := []string{
 		fmt.Sprintf("The limit %s is $%.2f.", name, short.max),
-		fmt.Sprintf("Spent so far: $%.2f.", short.spent),
-		fmt.Sprintf("Still needed: $%.2f, for this step, the work that runs and the checks of what was started.", short.needed),
+		"Spent so far: " + money(short.spent) + ".",
+		fmt.Sprintf("Still needed: %s, for this step, the work that runs and the checks of what was started.", money(short.needed)),
 		fmt.Sprintf("A yes raises the limit to $%.2f.", raise),
 		"Amounts are list prices, not an invoice. Stopped work counts too.",
-	}}, budgetText)
+	}
+	if short.noPrice != "" {
+		facts = append(facts, "Price not known for "+short.noPrice+". It is counted as work of the small size.")
+	}
+	if short.tokens > 0 {
+		facts = append(facts, fmt.Sprintf("Used so far without a known price: %d tokens.", short.tokens))
+	}
+	card, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindBudget, Facts: facts}, budgetText)
 	if err != nil {
 		return err
 	}
@@ -98,6 +105,17 @@ func (s *step) askForMoney(run contracts.StageRun, short shortfall) error {
 		return err
 	}
 	return s.KeepReport(askedKey(card.Id), 0, body)
+}
+
+// money writes an amount. Little is never shown as nothing.
+func money(usd float64) string {
+	switch {
+	case usd <= 0:
+		return "nothing"
+	case usd < 0.01:
+		return "less than $0.01"
+	}
+	return fmt.Sprintf("$%.2f", usd)
 }
 
 // raised is the higher of a limit and the one that was accepted.

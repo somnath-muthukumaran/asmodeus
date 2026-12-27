@@ -2,6 +2,7 @@ package work
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -124,13 +125,23 @@ func (s *step) estimate(kind contracts.ItemKind, id string) (contracts.CostEstim
 	}
 
 	var low, high []float64
-	add := func(stage contracts.StageKey, size contracts.ModelSize) {
-		r, from := l.expected(o.app, stage, size)
-		low, high = append(low, r.Low), append(high, r.High)
-		if from == contracts.CostEstimateFromComparison {
-			estimate.From = from
+	noPrice := map[string]bool{}
+	// less is what the job has cost so far.
+	addJob := func(stage contracts.StageKey, size contracts.ModelSize, less float64) error {
+		e, err := l.expected(o.app, stage, size)
+		if err != nil {
+			return err
 		}
+		low, high = append(low, max(0, costs.Add(e.Low, -less))), append(high, max(0, costs.Add(e.High, -less)))
+		if e.from == contracts.CostEstimateFromComparison {
+			estimate.From = e.from
+		}
+		if e.noPrice != "" {
+			noPrice[e.noPrice] = true
+		}
+		return nil
 	}
+	add := func(stage contracts.StageKey, size contracts.ModelSize) error { return addJob(stage, size, 0) }
 	tickets := []contracts.Ticket{}
 	if it.ticket != nil {
 		tickets = append(tickets, *it.ticket)
@@ -155,17 +166,20 @@ func (s *step) estimate(kind contracts.ItemKind, id string) (contracts.CostEstim
 				if job.End != nil {
 					continue
 				}
-				expected, from := l.expected(o.app, run.Stage, job.Size)
-				low, high = append(low, max(0, costs.Add(expected.Low, -l.spentBy[job.Id]))),
-					append(high, max(0, costs.Add(expected.High, -l.spentBy[job.Id])))
-				if from == contracts.CostEstimateFromComparison {
-					estimate.From = from
+				if err := addJob(run.Stage, job.Size, l.spentBy[job.Id]); err != nil {
+					return estimate, err
 				}
 			}
 		}
 		for _, next := range s.toCome(w, ticketStages) {
-			add(next.stage, next.size)
+			if err := add(next.stage, next.size); err != nil {
+				return estimate, err
+			}
 		}
+	}
+	if len(noPrice) > 0 {
+		names := slices.Sorted(maps.Keys(noPrice))
+		estimate.NoPrice = &names
 	}
 	estimate.Range = contracts.PriceRange{Low: costs.Add(low...), High: costs.Add(high...)}
 
@@ -199,7 +213,7 @@ var ticketStages = append(slices.Clone(ticketOrder), contracts.StageKeyRelease)
 // ideaToCome adds the stages of an idea that are still to do, and before the
 // split the tickets that will probably come out of it.
 func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
-	add func(contracts.StageKey, contracts.ModelSize)) error {
+	add func(contracts.StageKey, contracts.ModelSize) error) error {
 	it := item{kind: contracts.ItemKindIdea, idea: &idea}
 	runs, err := runsOf(s, it.kind, idea.Id)
 	if err != nil {
@@ -215,7 +229,9 @@ func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
 			continue
 		}
 		_, size := s.agents.Work(agents.Job{Stage: stage})
-		add(stage, size)
+		if err := add(stage, size); err != nil {
+			return err
+		}
 	}
 	if tickets > 0 || idea.Until != nil {
 		return nil
@@ -235,7 +251,9 @@ func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
 			}
 			_, size := s.agents.Work(agents.Job{Stage: stage})
 			for range jobs {
-				add(stage, size)
+				if err := add(stage, size); err != nil {
+					return err
+				}
 			}
 		}
 	}

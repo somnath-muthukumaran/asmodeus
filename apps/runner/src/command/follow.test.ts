@@ -1,6 +1,13 @@
 import type { Decision, StageRun, Ticket } from "@asmodeus/contracts";
 import { expect, it } from "vitest";
-import { cardsOf, costText, follow, sameAs, seenIn } from "./follow.ts";
+import {
+  cardsOf,
+  costText,
+  estimateText,
+  follow,
+  sameAs,
+  seenIn,
+} from "./follow.ts";
 
 const card = (id: string, itemId: string, commit = "c1") =>
   ({
@@ -91,10 +98,10 @@ it("never shows an amount that is not known as nothing", () => {
     output: 1000,
   };
   expect(costText(sum)).toBe(
-    "amount not known (9k tokens in, 54k from the cache, 1k out)",
+    "price not known (9k tokens in, 54k from the cache, 1k out)",
   );
   expect(costText({ ...sum, usd: 0.002, notKnown: 1 })).toContain(
-    "$0.0020, and more that is not known",
+    "less than $0.01, and more whose price is not known",
   );
 });
 
@@ -103,4 +110,19 @@ it("counts a yes only for exactly what was opened", () => {
   expect(sameAs(card("a", "1", "c1"), opened)).toBe(true);
   expect(sameAs(card("a", "1", "c2"), opened)).toBe(false);
   expect(sameAs(card("a", "1", "c1"), undefined)).toBe(false);
+});
+
+it("says when nobody names a price, and never shows little as nothing", () => {
+  const known = {
+    range: { low: 0.004, high: 0.25 },
+    from: "comparison" as const,
+    spent: 0,
+    reserved: 0,
+  };
+  expect(estimateText(known)).toBe(
+    "It will probably cost less than $0.01 to $0.25, counted by list prices.",
+  );
+  const unknown = estimateText({ ...known, noPrice: ["go/free"] });
+  expect(unknown).toContain("Price not known for go/free");
+  expect(unknown).toContain("small size");
 });

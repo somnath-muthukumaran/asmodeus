@@ -1,6 +1,11 @@
 {
   "note": "What one job costs in US dollars at list prices, before an app has its own history. Every number is an estimate, not a measurement: the true number can be half or double.",
   "ticketsPerIdea": 5,
+  "models": {
+    "small": "claude-haiku-4-5",
+    "standard": "claude-sonnet-5-6",
+    "strong": "claude-opus-5-6"
+  },
   "stages": {
     "discovery": {
       "standard": {

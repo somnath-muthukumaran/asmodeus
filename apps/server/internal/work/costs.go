@@ -73,6 +73,10 @@ type ledger struct {
 	zone   *time.Location
 	month  string
 
+	// person is whose tools would do the work that is still to come.
+	person contracts.Person
+	apps   map[string]contracts.App
+
 	reserved []reservation
 	// started are the tickets whose checks are set aside.
 	started map[string]bool
@@ -82,14 +86,19 @@ type historyKey struct {
 	app   string
 	stage contracts.StageKey
 	size  contracts.ModelSize
+	model string
 }
 
 func (s *step) ledger() (*ledger, error) {
 	l := &ledger{
 		s: s, runs: map[string]contracts.StageRun{}, owners: map[string]owner{}, byRun: map[string][]contracts.Job{},
 		spentBy: map[string]float64{}, history: map[historyKey][]float64{}, started: map[string]bool{},
+		apps: map[string]contracts.App{},
 	}
 	var err error
+	if l.person, err = store.Get[contracts.Person](s, s.person.Id); err != nil && !notFound(err) {
+		return nil, err
+	}
 	if l.org, l.hasOrg, err = organisation(s); err != nil {
 		return nil, err
 	}
@@ -103,6 +112,8 @@ func (s *step) ledger() (*ledger, error) {
 	}
 	// The history holds the jobs whose whole cost is known.
 	known, unknown := map[string]float64{}, map[string]bool{}
+	// The model that cost most stands for a job.
+	most := map[string]contracts.CostLine{}
 	apps := map[string]string{}
 	for _, line := range l.lines {
 		apps[line.JobId] = line.AppId
@@ -114,6 +125,9 @@ func (s *step) ledger() (*ledger, error) {
 			continue
 		}
 		known[line.JobId] = costs.Add(known[line.JobId], *line.Usd)
+		if before, ok := most[line.JobId]; !ok || *line.Usd > *before.Usd {
+			most[line.JobId] = line
+		}
 	}
 	for _, job := range l.jobs {
 		l.byRun[job.StageRunId] = append(l.byRun[job.StageRunId], job)
@@ -125,7 +139,7 @@ func (s *step) ledger() (*ledger, error) {
 		if err != nil {
 			return nil, err
 		}
-		key := historyKey{apps[job.Id], run.Stage, job.Size}
+		key := historyKey{apps[job.Id], run.Stage, job.Size, nameOf(most[job.Id].Provider, most[job.Id].Model)}
 		l.history[key] = append(l.history[key], usd)
 	}
 	return l, nil
@@ -153,8 +167,84 @@ func (l *ledger) ownerOfRun(run contracts.StageRun) (owner, error) {
 	return o, err
 }
 
-func (l *ledger) expected(app string, stage contracts.StageKey, size contracts.ModelSize) (contracts.PriceRange, contracts.CostEstimateFrom) {
-	return costs.Range(l.history[historyKey{app, stage, size}], stage, size)
+func nameOf(provider, model string) string { return provider + "/" + model }
+
+// model is the one that a job with this size would get now, or nothing while it
+// is not known which tools the person has.
+func (l *ledger) model(appID string, size contracts.ModelSize) (*costs.Model, error) {
+	if l.person.Tools == nil {
+		return nil, nil
+	}
+	app, ok := l.apps[appID]
+	if !ok {
+		var err error
+		if app, err = store.Get[contracts.App](l.s, appID); err != nil {
+			return nil, err
+		}
+		l.apps[appID] = app
+	}
+	var ofPerson, ofApp contracts.ModelChoices
+	if l.person.Models != nil {
+		ofPerson = *l.person.Models
+	}
+	if app.Models != nil {
+		ofApp = *app.Models
+	}
+	choice, ok := l.s.agents.Choice(size, ofPerson, ofApp, toolsOf(*l.person.Tools))
+	if !ok {
+		return nil, nil
+	}
+	return l.named(choice.Provider, choice.Model), nil
+}
+
+func (l *ledger) tools() []contracts.ToolHere {
+	if l.person.Tools == nil {
+		return nil
+	}
+	return *l.person.Tools
+}
+
+// named is a model with its list price, if there is one.
+func (l *ledger) named(provider, model string) *costs.Model {
+	m := costs.Model{Provider: provider, Name: model}
+	if p, ok := costs.PriceIn(l.tools(), provider, model); ok {
+		m.Price = &p
+	}
+	return &m
+}
+
+// expectation is what a job will probably cost.
+type expectation struct {
+	contracts.PriceRange
+	from contracts.CostEstimateFrom
+	// noPrice names the model when its price is not known.
+	noPrice string
+}
+
+func (l *ledger) expected(app string, stage contracts.StageKey, size contracts.ModelSize) (expectation, error) {
+	model, err := l.model(app, size)
+	if err != nil {
+		return expectation{}, err
+	}
+	return l.expectedWith(app, stage, size, model), nil
+}
+
+func (l *ledger) expectedWith(app string, stage contracts.StageKey, size contracts.ModelSize, model *costs.Model) (e expectation) {
+	var history []float64
+	if model == nil {
+		for key, earlier := range l.history {
+			if key.app == app && key.stage == stage && key.size == size {
+				history = append(history, earlier...)
+			}
+		}
+	} else {
+		history = l.history[historyKey{app, stage, size, nameOf(model.Provider, model.Name)}]
+		if model.Price == nil {
+			e.noPrice = model.Name
+		}
+	}
+	e.PriceRange, e.from = costs.Range(history, stage, size, model)
+	return e
 }
 
 // rest is what a job is still expected to cost.
@@ -167,7 +257,10 @@ func (l *ledger) rest(job contracts.Job) (float64, owner, contracts.StageRun, er
 	if err != nil {
 		return 0, o, run, err
 	}
-	expected, _ := l.expected(o.app, run.Stage, job.Size)
+	expected, err := l.expected(o.app, run.Stage, job.Size)
+	if err != nil {
+		return 0, o, run, err
+	}
 	return max(0, costs.Add(expected.High, -l.spentBy[job.Id])), o, run, nil
 }
 
@@ -237,7 +330,10 @@ func (l *ledger) setAside(ticketID string) error {
 		}
 	}
 	for _, next := range l.s.toCome(w, checkStages) {
-		expected, _ := l.expected(o.app, next.stage, next.size)
+		expected, err := l.expected(o.app, next.stage, next.size)
+		if err != nil {
+			return err
+		}
 		l.reserved = append(l.reserved, reservation{owner: o, usd: expected.High})
 	}
 	return nil
@@ -349,14 +445,28 @@ func (l *ledger) limitsOf(o owner) ([]limit, error) {
 	return all, nil
 }
 
+func (l *ledger) within(m limit, line contracts.CostLine) bool {
+	return m.holds(lineOwner(line)) && (!m.month || costs.Month(line.Time, l.zone) == l.month)
+}
+
 func (l *ledger) spent(m limit) float64 {
 	var amounts []float64
 	for _, line := range l.lines {
-		if line.CountsAs != nil && m.holds(lineOwner(line)) && (!m.month || costs.Month(line.Time, l.zone) == l.month) {
+		if line.CountsAs != nil && l.within(m, line) {
 			amounts = append(amounts, *line.CountsAs)
 		}
 	}
 	return costs.Add(amounts...)
+}
+
+func (l *ledger) tokensWithoutPrice(m limit) (tokens int64) {
+	for _, line := range l.lines {
+		if line.Usd == nil && l.within(m, line) {
+			sum := costs.Sum([]contracts.CostLine{line})
+			tokens += sum.Input + sum.CacheWrite + sum.CacheRead + sum.Output
+		}
+	}
+	return tokens
 }
 
 // held is what is set aside within a limit, without one job.
@@ -374,6 +484,10 @@ func (l *ledger) held(m limit, without string) float64 {
 type shortfall struct {
 	limit
 	spent, needed float64
+	// noPrice is the model of the job when its price is not known, and tokens
+	// is what was used within the limit without a known amount.
+	noPrice string
+	tokens  int64
 }
 
 // fits finds the first limit that a job does not fit in. The checks of a started
@@ -407,7 +521,8 @@ func (l *ledger) fits(job contracts.Job) (*shortfall, contracts.StageRun, error)
 		}
 		needed := costs.Add(usd, l.held(m, job.Id))
 		if check || costs.Add(spent, needed) > m.max {
-			return &shortfall{m, spent, needed}, run, nil
+			e, err := l.expected(o.app, run.Stage, job.Size)
+			return &shortfall{m, spent, needed, e.noPrice, l.tokensWithoutPrice(m)}, run, err
 		}
 	}
 	return nil, run, nil

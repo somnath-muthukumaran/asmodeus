@@ -64,16 +64,17 @@ func (s *step) spend(job contracts.Job, delivery int, usage []contracts.Usage, s
 	if err != nil {
 		return err
 	}
-	expected, _ := l.expected(o.app, run.Stage, job.Size)
 	usage = byModel(usage)
 	unknown := 0
 	for _, u := range usage {
-		if _, countsAs := costs.Line(u, -1); countsAs < 0 {
+		if _, countsAs := costs.Line(u, l.tools(), -1); countsAs < 0 {
 			unknown++
 		}
 	}
 	for _, u := range usage {
-		u, countsAs := costs.Line(u, expected.High/float64(max(unknown, 1)))
+		// An amount that is not known counts as much as such a job may cost.
+		careful := l.expectedWith(o.app, run.Stage, job.Size, l.named(u.Provider, u.Model)).High
+		u, countsAs := costs.Line(u, l.tools(), careful/float64(max(unknown, 1)))
 		line := contracts.CostLine{JobId: job.Id, Delivery: delivery}
 		i := slices.IndexFunc(l.lines, func(x contracts.CostLine) bool {
 			return x.JobId == job.Id && x.Delivery == delivery && x.Provider == u.Provider && x.Model == u.Model

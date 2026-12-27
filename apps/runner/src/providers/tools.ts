@@ -145,7 +145,7 @@ export async function toolPrograms(
 const forAsking =
   /^(HOME|PATH|USER|LOGNAME|SHELL|LANG|LC_ALL|TERM|TMPDIR|XDG_\w+|CODEX_HOME|CLAUDE_CONFIG_DIR|(HTTPS?|NO)_PROXY|(https?|no)_proxy)$/;
 
-const askingEnv = (env: NodeJS.ProcessEnv) =>
+export const askingEnv = (env: NodeJS.ProcessEnv) =>
   Object.fromEntries(
     Object.entries(env).filter(([name]) => forAsking.test(name)),
   );

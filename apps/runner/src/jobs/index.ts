@@ -98,27 +98,36 @@ export function createRunner(
     ...(worker.log ? { log: worker.log } : {}),
   });
   // Asked once: it takes a start of the tool.
-  const named = new Map<ToolKey, Record<string, string>>();
+  const named = new Map<ToolKey, Pick<ToolHere, "models" | "prices">>();
   const modelsOf = async (tool: ToolKey) => {
     const before = named.get(tool);
     if (before) return before;
-    const sizes = defaultSizes(tool, await providers.models(tool));
+    const listed = await providers.models(tool);
     const models = Object.fromEntries(
-      Object.entries(sizes).map(([size, one]) => [size, one.model]),
+      Object.entries(defaultSizes(tool, listed)).map(([size, one]) => [
+        size,
+        one.model,
+      ]),
     );
-    if (Object.keys(models).length) named.set(tool, models);
-    return models;
+    const prices = await providers.prices(
+      tool,
+      listed.map((one) => one.key),
+    );
+    const known = { models, ...(prices.length ? { prices } : {}) };
+    if (Object.keys(models).length) named.set(tool, known);
+    return known;
   };
   const toolsHere = async (): Promise<ToolHere[]> => {
     const all = await Promise.all(
       (order?.() ?? toolKeys).map(async (tool) => {
         // Ready: installed, signed in, its closed space passed here, and it
         // says which models it has.
-        const models = (await mayWork(tool))
-          ? await modelsOf(tool).catch(() => ({}))
+        const { models = {}, ...prices } = (await mayWork(tool))
+          ? await modelsOf(tool).catch((): Partial<ToolHere> => ({}))
           : {};
         const ready = Object.keys(models).length > 0;
-        return { tool, ready, usedUp: places.usedUp(tool), models };
+        const usedUp = places.usedUp(tool);
+        return { tool, ready, usedUp, models, ...prices };
       }),
     );
     // Only Claude Code names a strong model. The usual model of another tool

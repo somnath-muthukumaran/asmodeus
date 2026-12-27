@@ -3,6 +3,7 @@ package work
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"slices"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
@@ -33,6 +34,9 @@ func (s *Service) Material(ctx context.Context, person contracts.Person, jobID, 
 	err = s.do(ctx, person, contracts.EventCommandTakeJob, func(st *step) error {
 		job, err := st.running(jobID, 0, token)
 		if err != nil {
+			return err
+		}
+		if err := st.keepTools(here.Tools); err != nil {
 			return err
 		}
 		material, err = st.material(job, here)
@@ -120,6 +124,40 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 	return m, s.answered(&m, it)
 }
 
+func toolsOf(here []contracts.ToolHere) (tools []agents.Tool) {
+	for _, t := range here {
+		tool := agents.Tool{Provider: t.Tool, Connected: t.Ready, SignedIn: t.Ready, SpacePassed: t.Ready, UsedUp: t.UsedUp}
+		if t.Models != nil {
+			tool.Models = map[contracts.ModelSize]string{
+				contracts.ModelSizeSmall: text(t.Models.Small), contracts.ModelSizeStandard: text(t.Models.Standard), contracts.ModelSizeStrong: text(t.Models.Strong),
+			}
+		}
+		tools = append(tools, tool)
+	}
+	return tools
+}
+
+// keepTools remembers the ready tools of the person, for what work will cost.
+// Whether a plan is used up at the moment does not matter for that.
+func (s *step) keepTools(here []contracts.ToolHere) error {
+	ready := []contracts.ToolHere{}
+	for _, t := range here {
+		if t.Ready && t.Models != nil {
+			t.UsedUp = false
+			ready = append(ready, t)
+		}
+	}
+	if len(ready) == 0 {
+		return nil
+	}
+	person, err := store.Get[contracts.Person](s, s.person.Id)
+	if err != nil || person.Tools != nil && reflect.DeepEqual(*person.Tools, ready) {
+		return err
+	}
+	person.Tools = &ready
+	return s.save(&person)
+}
+
 // setup chooses the agent, its tool and model, and its instructions.
 func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.StageRun, app contracts.App,
 	here contracts.ToolsHere) error {
@@ -142,15 +180,7 @@ func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.
 	if s.person.Models != nil {
 		in.Person = *s.person.Models
 	}
-	for _, t := range here.Tools {
-		tool := agents.Tool{Provider: t.Tool, Connected: t.Ready, SignedIn: t.Ready, SpacePassed: t.Ready, UsedUp: t.UsedUp}
-		if t.Models != nil {
-			tool.Models = map[contracts.ModelSize]string{
-				contracts.ModelSizeSmall: text(t.Models.Small), contracts.ModelSizeStandard: text(t.Models.Standard), contracts.ModelSizeStrong: text(t.Models.Strong),
-			}
-		}
-		in.Tools = append(in.Tools, tool)
-	}
+	in.Tools = toolsOf(here.Tools)
 	setup, err := s.agents.For(in)
 	if err != nil {
 		return err
