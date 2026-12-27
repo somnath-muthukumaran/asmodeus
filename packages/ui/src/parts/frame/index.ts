@@ -6,6 +6,7 @@ export {
   BesideRow,
   type BesideRowProps,
 } from "./Beside.tsx";
+export { Flyout, type FlyoutProps } from "./Flyout.tsx";
 export {
   FullWindow,
   type FullWindowProps,
@@ -28,5 +29,11 @@ export {
   type SettingsRowProps,
 } from "./SettingsRow.tsx";
 export { Sidebar, type SidebarProps } from "./Sidebar.tsx";
+export { SidebarButton, type SidebarButtonProps } from "./SidebarButton.tsx";
 export { SidebarPerson, type SidebarPersonProps } from "./SidebarPerson.tsx";
+export {
+  SidebarSwitch,
+  type SidebarSwitchItem,
+  type SidebarSwitchProps,
+} from "./SidebarSwitch.tsx";
 export { type ViewGroup, ViewMenu, type ViewMenuProps } from "./ViewMenu.tsx";

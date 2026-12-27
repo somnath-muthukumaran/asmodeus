@@ -1,0 +1,33 @@
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.default {
+  min-width: 1.625rem;
+  height: 1.625rem;
+  padding: 0 0.1875rem;
+  border-radius: 0.4375rem;
+}
+
+.small {
+  padding: 0 0.3125rem;
+  border-radius: 0.25rem;
+}
+
+.quiet {
+  background: var(--chip);
+  color: var(--ink2);
+}
+
+.strong {
+  background: var(--primBg);
+  color: var(--primFg);
+}

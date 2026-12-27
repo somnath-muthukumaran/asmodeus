@@ -1,0 +1,42 @@
+.panel {
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  box-sizing: border-box;
+  width: 21.5rem;
+  max-width: var(--radix-popover-content-available-width);
+  max-height: var(--radix-popover-content-available-height);
+  padding: 0.875rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.panel:focus-visible {
+  outline: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.note {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0.25rem;
+  color: var(--ink3);
+  font-size: 0.75rem;
+}

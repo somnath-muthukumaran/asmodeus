@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import {
   type BoardColumn,
   CompareTable,
   CoverGrid,
+  EntryCards,
   FilterConditions,
   type FilterConditionsCondition,
   type FilterConditionsField,
@@ -600,5 +601,72 @@ describe("LoadMore", () => {
     );
     await user.click(button("Try again"));
     expect(onLoadMore).toHaveBeenCalledOnce();
+  });
+});
+
+describe("EntryCards", () => {
+  const card = (id: string, more = {}) => ({
+    id,
+    kind: "Letter",
+    title: `About ${id}`,
+    ...more,
+  });
+  const groups = [
+    {
+      id: "a",
+      title: "To answer",
+      cards: [
+        card("well", {
+          age: "3 h",
+          text: [{ text: "First", waiting: true }, { text: "Second" }],
+          status: { tone: "you", word: "Asked" },
+          who: "You",
+          person: "Ada Stone",
+        }),
+        card("hose"),
+      ],
+    },
+    { id: "b", title: "News", note: "1 digging", cards: [card("bed")] },
+  ] as const;
+  const show = (current?: string) => {
+    const onOpen = vi.fn();
+    render(
+      <EntryCards
+        label="Letters"
+        groups={groups.map((g) => ({ ...g, cards: [...g.cards] }))}
+        current={current}
+        onOpen={onOpen}
+      />,
+    );
+    return onOpen;
+  };
+
+  it("reads a card as one button, in groups with their number", () => {
+    show();
+    const first = screen.getByRole("region", { name: "To answer" });
+    expect(first.textContent).toMatch(/^To answer2/);
+    expect(within(first).getAllByRole("button")[0]?.textContent).toMatch(
+      /Letter 3 h About well First\s+Second.*Asked.*You/,
+    );
+    expect(screen.getByRole("region", { name: "News" }).textContent).toMatch(
+      "1 digging",
+    );
+  });
+
+  it("is one stop for Tab, and the arrows go through all groups", async () => {
+    const user = userEvent.setup();
+    const onOpen = show("hose");
+    const at = (name: RegExp) => screen.getByRole("button", { name });
+    expect(at(/hose/)).toHaveAttribute("aria-current", "true");
+    await user.tab();
+    expect(at(/hose/)).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(at(/bed/)).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledWith("bed");
+    await user.keyboard("{Home}");
+    expect(at(/well/)).toHaveFocus();
+    await user.tab();
+    expect(document.body).toHaveFocus();
   });
 });

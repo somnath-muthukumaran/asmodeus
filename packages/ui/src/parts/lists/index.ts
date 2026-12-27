@@ -19,6 +19,12 @@ export {
   type CoverGridProps,
 } from "./CoverGrid.tsx";
 export {
+  type EntryCard,
+  EntryCards,
+  type EntryCardsGroup,
+  type EntryCardsProps,
+} from "./EntryCards.tsx";
+export {
   FilterConditions,
   type FilterConditionsCondition,
   type FilterConditionsField,

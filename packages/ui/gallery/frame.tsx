@@ -1,11 +1,14 @@
 import { useState } from "react";
 import {
   Button,
+  Flyout,
   FullWindow,
   IconButton,
   Logo,
+  Mark,
   MenuEntry,
   MenuGroup,
+  PaceBar,
   PageHead,
   PageState,
   type PageStateKind,
@@ -13,7 +16,9 @@ import {
   SettingsGroup,
   SettingsRow,
   Sidebar,
+  SidebarButton,
   SidebarPerson,
+  SidebarSwitch,
   Switch,
   ViewMenu,
   ViewSwitch,
@@ -110,6 +115,78 @@ function Bar({ collapsed }: { collapsed: boolean }) {
           {!narrow && <MenuEntry label="Words only" />}
         </MenuGroup>
       </Sidebar>
+    </div>
+  );
+}
+
+function Allotment({ collapsed = false }: { collapsed?: boolean }) {
+  const [at, setAt] = useState("North");
+  const plot = (label: string, note: string, value = 0) => ({
+    label,
+    note,
+    mark: label.slice(0, 2).toUpperCase(),
+    current: at === label,
+    count: { value, label: `${value} to water` },
+    onSelect: () => setAt(label),
+  });
+  return (
+    <div className={`${local.side} ${collapsed ? local.narrow : ""}`}>
+      <SidebarSwitch
+        action={collapsed ? "Change the narrow plot" : "Change plot"}
+        name={at}
+        note="Plot in Meadow Lane"
+        mark={at.slice(0, 2).toUpperCase()}
+        collapsed={collapsed}
+        groups={[
+          {
+            heading: "Plots in Meadow Lane",
+            items: [
+              plot("North", "Beans and peas", 4),
+              plot("South", "Lies fallow"),
+              plot(longWord, longName, 1200),
+            ],
+          },
+          {
+            items: [
+              { label: "Rent a plot", icon: "plus", onSelect: () => {} },
+              { label: "Look after plots", icon: "gear", onSelect: () => {} },
+            ],
+          },
+        ]}
+      />
+      <SidebarButton
+        icon="plus"
+        label="Sow"
+        keys="⌘N"
+        keyshortcuts="Meta+N"
+        collapsed={collapsed}
+        onClick={() => {}}
+      />
+      <SidebarButton
+        icon="search"
+        label="Find a packet"
+        quiet
+        collapsed={collapsed}
+        onClick={() => {}}
+      />
+      {!collapsed && (
+        <Flyout
+          title="Water butt"
+          note="Looked at 5 min ago"
+          trigger={<Button>Water left</Button>}
+          actions={<IconButton icon="stale" label="Look into the butt" />}
+        >
+          <PaceBar
+            label="Barrel"
+            note="Refilled at 18:00"
+            used={0.42}
+            pace={0.55}
+            paceLabel="Where it should be"
+            valueText="42%"
+            text="Lasts until rain"
+          />
+        </Flyout>
+      )}
     </div>
   );
 }
@@ -217,6 +294,38 @@ export function Frame() {
           <SideMenu collapsed={false} />
           <SideMenu collapsed />
         </Row>
+      </Section>
+      <Section title="Switch, buttons and panel of the sidebar">
+        <Row>
+          <Allotment />
+          <Allotment collapsed />
+          <Mark text="NO" />
+          <Mark text="SO" name="South" size="small" />
+          <Mark text="MLN" tone="strong" />
+        </Row>
+      </Section>
+      <Section title="Bars with a pace">
+        <div className={local.block}>
+          <PaceBar label="Well" used={0} valueText="0%" />
+          <PaceBar
+            label="Butt"
+            note={longName}
+            used={0.8}
+            pace={0.6}
+            valueText="80%"
+            text="Empty before evening"
+            tone="warn"
+          />
+          <PaceBar
+            label="Can"
+            used={1.4}
+            pace={0.5}
+            valueText="100%"
+            text="Nothing left"
+            tone="bad"
+          />
+          <PaceBar label={longWord} used={0.3} valueText="30%" small />
+        </div>
       </Section>
       <Section title="Menu with 500 entries, and one">
         <div className={`${local.side} ${local.long}`}>

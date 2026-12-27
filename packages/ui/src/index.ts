@@ -28,6 +28,7 @@ export { Icon, type IconName, type IconProps } from "./icon/Icon.tsx";
 export { KeyLine, type KeyLineProps } from "./key-line/KeyLine.tsx";
 export { Link, type LinkProps } from "./link/Link.tsx";
 export { Logo, type LogoProps } from "./logo/Logo.tsx";
+export { lettersOf, Mark, type MarkProps } from "./mark/Mark.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./menu/Menu.tsx";
 export {
   PickMenu,
@@ -39,6 +40,7 @@ export * from "./parts/lists/index.ts";
 export * from "./parts/read/index.ts";
 export * from "./parts/talk/index.ts";
 export * from "./parts/work/index.ts";
+export { PaceBar, type PaceBarProps } from "./progress/PaceBar.tsx";
 export { Progress, type ProgressProps } from "./progress/Progress.tsx";
 export { Switch, type SwitchProps } from "./switch/Switch.tsx";
 export { Table, type TableColumn, type TableProps } from "./table/Table.tsx";

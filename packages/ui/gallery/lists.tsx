@@ -5,6 +5,7 @@ import {
   Button,
   CompareTable,
   CoverGrid,
+  EntryCards,
   FilterConditions,
   type FilterConditionsCondition,
   type FilterConditionsField,
@@ -29,6 +30,74 @@ const columns = [
   { header: "Helpers", width: "minmax(0, 14rem)" },
   { header: "Hours", width: "4rem", align: "end" as const },
 ];
+
+function Letters({ count }: { count: number }) {
+  const [current, setCurrent] = useState<string>();
+  return (
+    <EntryCards
+      label={count ? "All garden letters" : "Garden letters"}
+      current={current}
+      onOpen={setCurrent}
+      groups={[
+        {
+          id: "you",
+          title: "To answer",
+          waiting: true,
+          cards: [
+            {
+              id: "well",
+              kind: "Question",
+              icon: "inbox",
+              age: "3 h",
+              title: "May the well be opened?",
+              text: "The pump needs a new seal before that.",
+              status: { tone: "you", word: "Asked" },
+              mark: { text: "WE", name: "Well house" },
+              number: "G-20",
+              who: "You",
+              person: "Ada Bellweather",
+              waiting: true,
+            },
+            {
+              id: "long",
+              kind: long,
+              age: "2 days",
+              title: long,
+              text: [
+                { text: "Two things at once", waiting: true },
+                { text: long },
+              ],
+              status: { tone: "info", word: "Under glass" },
+              number: "G-21",
+              who: long,
+              waiting: true,
+            },
+          ],
+        },
+        {
+          id: "news",
+          title: "News",
+          note: "2 digging",
+          cards: [
+            {
+              id: "dig",
+              kind: "Digging",
+              busy: true,
+              title: "North beds",
+              text: "Half of it is done.",
+              quiet: true,
+            },
+            ...many(count, (index) => ({
+              id: `letter-${index}`,
+              kind: "Letter",
+              title: `Letter ${index + 1}`,
+            })),
+          ],
+        },
+      ]}
+    />
+  );
+}
 
 const groups: RowListGroup[] = [
   {
@@ -404,6 +473,14 @@ export function Lists() {
         </div>
       </Section>
 
+      <Section title="Cards in groups">
+        <Letters count={0} />
+      </Section>
+      <Section title="500 cards in groups">
+        <div className={styles.scroll}>
+          <Letters count={500} />
+        </div>
+      </Section>
       <Section title="Fold">
         <Fold
           title="Tools in the shed"

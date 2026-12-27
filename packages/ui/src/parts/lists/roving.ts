@@ -1,9 +1,11 @@
 import { useState } from "react";
 
 /** One tab stop for a group of entries; the arrow keys move inside it. */
-export function useRoving(ids: string[]) {
+export function useRoving(ids: string[], first?: string) {
   const [active, setActive] = useState<string>();
-  const stop = active !== undefined && ids.includes(active) ? active : ids[0];
+  const stop =
+    [active, first].find((id) => id !== undefined && ids.includes(id)) ??
+    ids[0];
   return [stop, setActive] as const;
 }
 
