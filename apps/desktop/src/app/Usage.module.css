@@ -1,0 +1,49 @@
+.button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-10);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--hover);
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.today {
+  color: var(--ink2);
+  text-align: right;
+}
+
+.words {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.75rem;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+/* The small buttons stay at the right. */
+.agents {
+  margin-right: auto;
+}

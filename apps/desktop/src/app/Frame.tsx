@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef } from "react";
 import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
+import { useInboxMessages } from "../pages/inbox/messages.ts";
 import { useAsking } from "../parts/asking.tsx";
 import { PartsContext, useParts } from "../parts/context.ts";
 import { watchLinks } from "../shell/index.ts";
@@ -34,8 +35,16 @@ import {
 } from "./pages.ts";
 import { usePrefs, useSystemDark } from "./prefs.ts";
 import { useLinks, useRouter } from "./router.ts";
+import { New, Switcher } from "./Switcher.tsx";
 import { type Server, useServer } from "./server.ts";
+import { AgentsHere, Usage } from "./Usage.tsx";
 import { notSeen, roleNames } from "./words.ts";
+
+/** Tells the person on the desktop what starts to wait, on every page. */
+function Messages() {
+  useInboxMessages();
+  return null;
+}
 
 const groups = ["Organisation", "This app", "You"] as const;
 const inSettings = (address: string) => !!pageAt(address)?.page.settings;
@@ -187,16 +196,14 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
               done: asking.done,
             }}
           >
+            <Messages />
             <div className={styles.row}>
               {!full && (
                 <Sidebar
                   label="Main menu"
                   collapsed={prefs.collapsed}
                   head={
-                    <Logo
-                      label="Asmodeus"
-                      variant={prefs.collapsed ? "small" : "full"}
-                    />
+                    <Switcher counts={counts} collapsed={prefs.collapsed} />
                   }
                   toggle={{
                     label: prefs.collapsed
@@ -205,26 +212,35 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
                     onClick: () => save({ collapsed: !prefs.collapsed }),
                   }}
                   person={
-                    <SidebarPerson
-                      name={me.person.name}
-                      note={
-                        me.alone
-                          ? undefined
-                          : me.person.roles.map((r) => roleNames[r]).join(", ")
-                      }
-                      collapsed={prefs.collapsed}
-                      items={[
-                        {
-                          label: "Your settings",
-                          note: "Providers, notifications",
-                          icon: "gear",
-                          onSelect: () => router.go("/settings/your-providers"),
-                        },
-                      ]}
-                    />
+                    <>
+                      <Usage collapsed={prefs.collapsed} />
+                      <SidebarPerson
+                        name={me.person.name}
+                        note={
+                          me.alone
+                            ? undefined
+                            : me.person.roles
+                                .map((r) => roleNames[r])
+                                .join(", ")
+                        }
+                        collapsed={prefs.collapsed}
+                        items={[
+                          {
+                            label: "Your settings",
+                            note: "Providers, notifications",
+                            icon: "gear",
+                            onSelect: () =>
+                              router.go("/settings/your-providers"),
+                          },
+                        ]}
+                      />
+                    </>
                   }
                   tools={
                     <>
+                      {!prefs.collapsed && (
+                        <AgentsHere count={counts?.agents ?? 0} />
+                      )}
                       <IconButton
                         icon="help"
                         label="Help"
@@ -249,6 +265,7 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
                     </>
                   }
                 >
+                  <New collapsed={prefs.collapsed} />
                   <Menu
                     me={me}
                     counts={counts}

@@ -82,6 +82,14 @@ export async function happened(object: string) {
   });
 }
 
+const nothing = { lines: 0, notKnown: 0, usd: 0 };
+const noUsage = {
+  tools: [],
+  agents: [],
+  today: nothing,
+  month: { sum: nothing, over: false },
+};
+
 export const secret = "5ec7e7".repeat(10);
 
 /** Sets up the server and an empty browser for one test. */
@@ -113,7 +121,9 @@ export function start(at = "/") {
         ? server.me
         : path === "/counts"
           ? server.counts
-          : (server.answers[path + search] ?? server.answers[path] ?? []);
+          : (server.answers[path + search] ??
+            server.answers[path] ??
+            (path === "/usage" ? noUsage : []));
     return new Response(JSON.stringify(body));
   });
 }

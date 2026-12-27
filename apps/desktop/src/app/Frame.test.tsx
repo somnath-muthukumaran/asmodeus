@@ -62,6 +62,8 @@ const everyPage = [
   "/running",
   "/arsenal",
 ];
+/** What a frame asks for after a break. */
+const everything = ["/apps", "/apps", "/counts", "/inbox", "/me", "/usage"];
 const settings = () => screen.queryByRole("button", { name: "Settings" });
 
 afterEach(() => {
@@ -113,7 +115,9 @@ describe("the menu", () => {
         "Your role does not see Knowledge. The Owner or an Admin can change that.",
       ).length,
     ).toBeGreaterThan(0);
-    expect(server.asked).toEqual(["/me"]);
+    // The sidebar was drawn anew, so it asked for its own parts again.
+    const own = server.asked.filter((p) => p === "/me" || p === "/counts");
+    expect(own).toEqual(["/me"]);
   });
 
   it("shows counts, and no number for none", async () => {
@@ -129,7 +133,7 @@ describe("the menu", () => {
       );
     }
     await wait(150);
-    expect(server.asked).toEqual(["/counts"]);
+    expect(server.asked.sort()).toEqual(["/counts", "/inbox", "/usage"]);
     expect(link("/inbox").textContent).toContain("3 waiting for you");
     expect(link("/running").textContent).toContain("2 running");
   });
@@ -398,7 +402,7 @@ describe("the connection", () => {
     await userEvent.click(button("Try again"));
     await title("Home");
     expect(screen.queryByText("The server does not answer.")).toBeNull();
-    expect(server.asked.sort()).toEqual(["/counts", "/me"]);
+    expect(server.asked.sort()).toEqual(everything);
   });
 
   it("keeps the page while the server is away", async () => {
@@ -411,7 +415,8 @@ describe("the connection", () => {
     await title("Inbox");
     await wait(1100);
     expect(screen.queryByText("The server does not answer.")).toBeNull();
-    expect(server.asked.sort()).toEqual(["/counts", "/me"]);
+    // The page asks for its own parts too.
+    expect(server.asked).toEqual(expect.arrayContaining(everything));
   });
 
   const network = (on: boolean) => {
@@ -468,17 +473,23 @@ describe("the keyboard", () => {
     open();
     await title("Home");
     const stops: string[] = [];
-    for (let at = 0; at < 14; at++) {
+    for (let at = 0; at < 16; at++) {
       await user.tab();
       const on = document.activeElement as HTMLElement;
+      const words = ["New", "Usage"].find((w) => on.textContent?.startsWith(w));
       stops.push(
-        on.getAttribute("aria-label") ?? on.getAttribute("href") ?? "person",
+        on.getAttribute("aria-label") ??
+          on.getAttribute("href") ??
+          words ??
+          "person",
       );
     }
     expect(stops).toEqual([
       "#content",
       "Collapse the sidebar",
+      "New",
       ...everyPage,
+      "Usage",
       "person",
       "Help",
       "Settings",
