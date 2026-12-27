@@ -1,8 +1,10 @@
 import { useState } from "react";
 import {
+  type AttachedFile,
   type Attachment,
   Button,
   Chip,
+  Files,
   Message,
   MessageBox,
   TalkEvent,
@@ -17,6 +19,38 @@ const long =
 
 const open = () => {};
 let added = 0;
+
+const noLink = async () => "This is not a web address.";
+const attached: AttachedFile[] = [
+  {
+    id: "a",
+    name: "recipe.pdf",
+    kind: "file",
+    note: "PDF · 2.1 MB",
+    forAgent: true,
+  },
+  {
+    id: "b",
+    name: "example.org/pumpkins",
+    kind: "link",
+    note: "A page",
+    forAgent: false,
+  },
+  { id: "c", name: "photo.png", kind: "file", forAgent: true, progress: 42 },
+  {
+    id: "d",
+    name: `${long}.csv`,
+    kind: "file",
+    error: "It did not arrive.",
+    retry: true,
+  },
+  {
+    id: "e",
+    name: "film.mov",
+    kind: "file",
+    error: "This file is larger than 25 MB.",
+  },
+];
 
 function Box(props: { offline?: boolean; name: string; error?: string }) {
   const [value, setValue] = useState("");
@@ -173,6 +207,32 @@ export function Talk() {
             state="thrown"
           />
         </WishCards>
+      </Section>
+      <Section title="Files, none yet">
+        <Files files={[]} onFiles={open} onLink={noLink} />
+      </Section>
+      <Section title="Files, every state">
+        <Files
+          files={attached}
+          onFiles={open}
+          onLink={noLink}
+          onForAgent={open}
+          onRemove={open}
+          onRetry={open}
+        />
+      </Section>
+      <Section title="Files, offline">
+        <Files
+          files={attached.slice(0, 2)}
+          onFiles={open}
+          onLink={noLink}
+          onForAgent={open}
+          onRemove={open}
+          offline
+        />
+      </Section>
+      <Section title="Files, view only">
+        <Files files={attached.slice(0, 2)} />
       </Section>
       <Section title="Box">
         <Box name="Message" />

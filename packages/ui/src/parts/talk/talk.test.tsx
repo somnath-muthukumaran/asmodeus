@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  Files,
   Message,
   MessageBox,
   type MessageBoxProps,
@@ -239,5 +240,32 @@ describe("wish card", () => {
     render(<WishCard {...wish} state={state} stateText="Now." />);
     expect(screen.getByRole("status").textContent).toBe(`${word}Now.`);
     expect(screen.queryByRole("button", { name: "Cook" })).toBeNull();
+  });
+});
+
+describe("files", () => {
+  const one = { id: "a", name: "a.pdf", kind: "file" as const, forAgent: true };
+
+  it("only shows them when the person may only look", () => {
+    render(<Files files={[one]} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    const reads = screen.getByRole("switch", { name: "Agent reads a.pdf" });
+    fireEvent.click(reads);
+    expect(reads.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("takes nothing without a connection, and does not open a dropped file", () => {
+    const take = vi.fn();
+    render(<Files files={[one]} onFiles={take} onRemove={take} offline />);
+    const area = screen.getByRole("region", { name: "Files" });
+    const files = [new File(["x"], "b.pdf")];
+    const opened = fireEvent.drop(area, {
+      dataTransfer: { files, types: ["Files"] },
+    });
+    expect(opened).toBe(false);
+    expect(button("Remove a.pdf")).toBeDisabled();
+    expect(take).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain("back");
   });
 });

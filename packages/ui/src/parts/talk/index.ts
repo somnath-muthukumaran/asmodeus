@@ -1,3 +1,4 @@
+export { type AttachedFile, Files, type FilesProps } from "./Files.tsx";
 export { Message, type MessageProps } from "./Message.tsx";
 export {
   type Attachment,

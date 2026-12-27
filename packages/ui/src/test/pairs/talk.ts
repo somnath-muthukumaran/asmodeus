@@ -5,6 +5,12 @@ const message = ["chip", "panel"];
 
 export const talk: Record<string, string[]> = Object.fromEntries(
   Object.entries({
+    "Files .drop": ["bg", "hover"],
+    "Files .drop:disabled": ["bg"],
+    "Files .note": [...page, "hover"],
+    "Files .icon": ["chip"],
+    "Files .error": page,
+    "Files .agent": page,
     "Message .head": message,
     "Message .text": message,
     "Message .writing": message,
