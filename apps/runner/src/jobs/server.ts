@@ -66,6 +66,30 @@ export function createServerClient(options: {
       throw new Away(`The server answered with ${response.status}.`);
     throw new Refused(answer.code, answer.message ?? "Refused.");
   };
+  /** Reads a file. Undefined when the server does not give it. */
+  const bytes = async (path: string, token: string) => {
+    let response: Response;
+    let content: Uint8Array;
+    try {
+      response = await fetch(new URL(path, url), {
+        headers: {
+          Authorization: `Bearer ${(await options.session()).trim()}`,
+          "Job-Token": token,
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(60_000),
+      });
+      content = new Uint8Array(await response.arrayBuffer());
+    } catch {
+      throw new Away("The server cannot be reached.");
+    }
+    if (response.ok) return content;
+    // Removed, or no longer for the agent, since the material was asked for.
+    if (response.status === 404) return undefined;
+    if (response.status >= 500 || response.status === 401)
+      throw new Away(`The server answered with ${response.status}.`);
+    throw new Refused("wrong_step", "The file cannot be read.");
+  };
   const job = (id: string) => `/jobs/${encodeURIComponent(id)}`;
   return {
     material: (jobId: string, token: string, here: ToolsHere) =>
@@ -74,6 +98,12 @@ export function createServerClient(options: {
         here,
         token,
       ) as Promise<JobMaterial>,
+    /** Only for a run that writes nothing and has no open network. */
+    file: (jobId: string, token: string, attachmentId: string) =>
+      bytes(
+        `${job(jobId)}/file?attachmentId=${encodeURIComponent(attachmentId)}`,
+        token,
+      ),
     keepBriefing: (jobId: string, token: string, body: NewBriefing) =>
       post(`${job(jobId)}/briefings`, body, token),
     take: (computer: string, working: string[]) =>

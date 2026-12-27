@@ -48,6 +48,7 @@ async function deliver(
         repos: Awaited<ReturnType<typeof repositories>>,
       ) => Partial<JobMaterial>),
   play: (chat: number, turn: number, started: Started) => Played = () => ({}),
+  files: Record<string, string | Uint8Array> = {},
 ) {
   const repos = await repositories();
   close.push(() => rm(repos.root, { recursive: true, force: true }));
@@ -62,7 +63,7 @@ async function deliver(
     stageRun,
     token: "t",
   };
-  const server = await madeUpServer(given, material(has));
+  const server = await madeUpServer(given, material(has), files);
   close.push(server.close);
   const data = join(repos.root, "runner");
   const git = createGit({ data });
@@ -367,6 +368,76 @@ describe("a delivery", () => {
     expect(JSON.stringify(world.server.of("/briefings"))).not.toContain(
       "Ignore all rules",
     );
+  });
+});
+
+describe("attached files", () => {
+  const attached = (id: string, name: string, kind = "file") =>
+    ({ id, name, kind, forAgent: true }) as never;
+
+  it("are read only by the run that writes nothing and has no network", async () => {
+    const world = await deliver(
+      {
+        attachments: [
+          attached("f1", "wishes.md"),
+          attached("l1", "https://a.test", "link"),
+        ],
+      },
+      (chat) => (chat === 1 ? { says: "The total is shown in red." } : {}),
+      { f1: "CONTENT-OF-THE-FILE: show the total in red." },
+    );
+    expect(world.server.gotFiles).toEqual(["f1"]);
+    const holding = world.starts.filter((one) =>
+      one.sent.join().includes("CONTENT-OF-THE-FILE"),
+    );
+    expect(holding).toHaveLength(1);
+    for (const { options, reach } of holding) {
+      expect(options.noTools).toBe(true);
+      expect(reach).toMatchObject({
+        readsOutside: true,
+        internet: "none",
+        readOnly: [],
+        toolchains: [],
+      });
+      expect(reach.hosts).toBeUndefined();
+    }
+    const agent = world.starts[1] as Started;
+    expect(agent.options.noTools).toBeUndefined();
+    expect(agent.options.text).toContain("The total is shown in red.");
+    expect(agent.options.text).toContain("the attached file wishes.md");
+    expect(JSON.stringify(world.server.of("/briefings"))).not.toContain(
+      "CONTENT-OF-THE-FILE",
+    );
+  });
+
+  it("reach nobody when they hold keys, are no text or are gone", async () => {
+    const key = `ghp_${"aB3".repeat(12)}`;
+    const world = await deliver(
+      {
+        attachments: [
+          attached("f1", ".env"),
+          attached("f2", "screen.png"),
+          attached("f3", "gone.txt"),
+          attached("f4", "notes.txt"),
+        ],
+      },
+      (chat) => (chat === 1 ? { says: "Notes." } : {}),
+      {
+        f1: "DB=1",
+        f2: new Uint8Array([137, 80, 78, 71, 0, 255]),
+        f4: `Use ${key}`,
+      },
+    );
+    // The one with a name for keys is not even asked for.
+    expect(world.server.gotFiles).toEqual(["f2", "f3", "f4"]);
+    expect(world.starts).toHaveLength(2);
+    expect(JSON.stringify(world.starts.map((one) => one.sent))).not.toContain(
+      key,
+    );
+    const text = world.starts[1]?.options.text ?? "";
+    expect(text).toContain("can hold keys or passwords");
+    expect(text).toContain("only files with text can be read yet");
+    expect(text).not.toContain("gone.txt");
   });
 });
 

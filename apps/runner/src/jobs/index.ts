@@ -1,6 +1,6 @@
 // The runner with everything it needs: closed spaces, coding tools and jobs.
 import { join, sep } from "node:path";
-import type { ToolHere } from "@asmodeus/contracts";
+import type { Effort, ToolHere } from "@asmodeus/contracts";
 import { read } from "../briefing/answer.ts";
 import { createBrief, type MakingBriefs } from "../briefing/brief.ts";
 import {
@@ -28,6 +28,8 @@ export function reachOfCheck(data: string, folder: string): Reach | undefined {
     return undefined;
   return { readOnly: [], toolchains: [], internet: "none", protectedFiles: [] };
 }
+
+const levels: Effort[] = ["low", "medium", "high"];
 
 /** The coding tools, each run in a closed space of its own. */
 export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
@@ -113,7 +115,12 @@ export function createRunner(
       tool,
       listed.map((one) => one.key),
     );
-    const known = { models, ...(prices.length ? { prices } : {}) };
+    const efforts: Record<string, Effort[]> = {};
+    for (const one of listed) {
+      const known = levels.filter((level) => one.efforts.includes(level));
+      if (known.length) efforts[one.key] = known;
+    }
+    const known = { models, efforts, ...(prices.length ? { prices } : {}) };
     if (Object.keys(models).length) named.set(tool, known);
     return known;
   };

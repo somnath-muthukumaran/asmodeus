@@ -16,6 +16,7 @@ import {
 import type { ToolKey } from "../providers/types.ts";
 import { noteFromOutside } from "../sandbox/outside.ts";
 import { cover } from "../sandbox/secrets.ts";
+import { readAttached } from "./attached.ts";
 import { buildBriefing, confirmsOf, type More } from "./build.ts";
 
 export interface MakingBriefs {
@@ -199,6 +200,11 @@ export function createBrief(options: MakingBriefs) {
           const answer = await read(readOutside(one.source, one.text));
           outside.push(noteFromOutside(one.source, answer));
         }
+        outside.push(
+          ...(await readAttached(material, read, (id) =>
+            reach(() => server.file(job.id, token, id)),
+          )),
+        );
         const built = buildBriefing(material, job, stageRun, {
           rules,
           outside,

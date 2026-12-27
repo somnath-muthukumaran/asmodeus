@@ -138,10 +138,16 @@ export interface Sent {
 }
 
 /** A server that gives out one job and keeps what comes back. */
-export async function madeUpServer(given: JobDelivery, has: JobMaterial) {
+export async function madeUpServer(
+  given: JobDelivery,
+  has: JobMaterial,
+  /** The attached files, by the id of the attachment. */
+  files: Record<string, string | Uint8Array> = {},
+) {
   const sent: Sent[] = [];
   /** What the runner said about its tools. */
   const asked: unknown[] = [];
+  const gotFiles: string[] = [];
   let taken = 0;
   const server = createServer((request, response) => {
     let text = "";
@@ -161,7 +167,12 @@ export async function madeUpServer(given: JobDelivery, has: JobMaterial) {
         else answer(given);
         return;
       }
-      if (path.endsWith("/material")) {
+      if (path.includes("/file?")) {
+        const id = path.split("attachmentId=")[1] as string;
+        gotFiles.push(id);
+        if (files[id] === undefined) answer({ code: "not_found" }, 404);
+        else response.writeHead(200).end(files[id]);
+      } else if (path.endsWith("/material")) {
         asked.push(JSON.parse(text));
         answer(has);
       } else if (path.endsWith("/renew"))
@@ -177,6 +188,7 @@ export async function madeUpServer(given: JobDelivery, has: JobMaterial) {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     sent,
     material: asked,
+    gotFiles,
     of: (path: string) => sent.filter((one) => one.path.endsWith(path)),
     close() {
       server.close();
