@@ -17,6 +17,8 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
+func init() { now = time.Date(2026, time.December, 22, 14, 30, 0, 0, time.UTC) }
+
 func filled(t *testing.T, alone bool) (store.Store, map[string]session) {
 	t.Helper()
 	folder := t.TempDir()

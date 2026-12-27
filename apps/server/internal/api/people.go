@@ -13,7 +13,26 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	who := asker(r)
 	// What the runner said of its tools is long, and no page needs it here.
 	who.Person.Tools = nil
-	reply(w, http.StatusOK, contracts.Me{Person: who.Person, Alone: who.Alone, Access: who.Rules.Table()})
+	me := contracts.Me{Person: who.Person, Alone: who.Alone, Access: who.Rules.Table()}
+	all, err := store.List[contracts.Organisation](a.work.Store, store.Of{})
+	if err == nil && len(all) > 0 {
+		me.Organisation = &struct {
+			Id        string `json:"id"`
+			Name      string `json:"name"`
+			ShortName string `json:"shortName"`
+		}{all[0].Id, all[0].Name, all[0].ShortName}
+	}
+	answer(w, http.StatusOK, me, err)
+}
+
+func (a *API) inbox(w http.ResponseWriter, r *http.Request) {
+	inbox, err := a.work.Inbox(asker(r))
+	answer(w, http.StatusOK, inbox, err)
+}
+
+func (a *API) usage(w http.ResponseWriter, r *http.Request) {
+	panel, err := a.work.UsagePanel(person(r), r.URL.Query().Get("appId"))
+	answer(w, http.StatusOK, panel, err)
 }
 
 func (a *API) counts(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +53,7 @@ func (a *API) apps(w http.ResponseWriter, _ *http.Request) {
 	all, err := store.List[contracts.App](a.work.Store, store.Of{})
 	short := make([]contracts.AppShort, len(all))
 	for i, app := range all {
-		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Archived: app.Archived}
+		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived}
 	}
 	answer(w, http.StatusOK, short, err)
 }
@@ -47,6 +66,14 @@ func mayAddTicket(who access.Asker, body contracts.TicketNew) error {
 		return nil
 	}
 	return who.See(contracts.ObjectKindIdea, *body.IdeaId)
+}
+
+// mayGiveIdea: whoever only reads ideas cannot be given one. Their own stay theirs.
+func mayGiveIdea(who access.Asker, body contracts.IdeaChange) error {
+	if body.OwnerId == nil {
+		return nil
+	}
+	return who.MayOwn(contracts.FeatureIdeas, *body.OwnerId)
 }
 
 // mayMoveTicket: moving a ticket to a release belongs to the releases, also for

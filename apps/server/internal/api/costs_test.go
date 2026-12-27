@@ -435,6 +435,7 @@ func TestNoAmountForWhoMayNotSeeCosts(t *testing.T) {
 	for _, path := range []string{
 		"/ideas", "/ideas/" + idea.Id, "/tickets", "/tickets/" + ticket.Id, "/decisions/" + card.Id,
 		"/decisions?itemKind=ticket&itemId=" + ticket.Id, "/stage-runs?itemKind=ticket&itemId=" + ticket.Id, "/events",
+		"/inbox", "/usage", "/usage?appId=" + a.app.Id,
 	} {
 		r := a.send("GET", path, nil)
 		want[any](t, r, 200)

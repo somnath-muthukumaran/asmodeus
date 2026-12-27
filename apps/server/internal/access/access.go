@@ -100,6 +100,21 @@ func (a Asker) SeeIdea(idea contracts.Idea) error {
 	return nil
 }
 
+// MayOwn asks whether another person can be the owner of something. Their role
+// has to let them change it, not only read it.
+func (a Asker) MayOwn(feature contracts.Feature, id string) error {
+	person, err := store.Get[contracts.Person](a.r, id)
+	if errors.Is(err, store.ErrNotFound) {
+		// Refused right after this, together with people who have left.
+		return nil
+	}
+	if err != nil || a.Rules.May(table.Who{Roles: person.Roles, Alone: a.Alone}, feature, contracts.LevelEdit, false) {
+		return err
+	}
+	return &contracts.Refusal{Code: contracts.ErrorCodeInvalid, Message: person.Name + " cannot own this. " +
+		names(a.Rules.RolesWith(feature, contracts.LevelEdit)) + " may."}
+}
+
 func (a Asker) owns(id string) bool { return id != "" && id == a.Person.Id }
 
 // See asks whether the person may read an object.

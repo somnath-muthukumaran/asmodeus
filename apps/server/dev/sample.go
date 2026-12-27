@@ -136,19 +136,22 @@ var tickets = []ticketData{
 }
 
 type releaseData struct {
-	number, app, name, date, owner string
-	state                          contracts.ReleaseState
+	number, app, name string
+	// due is in days from now.
+	due   int
+	owner string
+	state contracts.ReleaseState
 	// tickets in the order in which they are merged.
 	tickets []string
 }
 
 var releases = []releaseData{
-	{"PAY-R3", "PAY", "Faster checkout", "2026-12-04", "kavya", "released", []string{"PAY-118", "PAY-119"}},
-	{"PAY-R4", "PAY", "Refunds launch", "2026-12-20", "priya", "planned",
+	{"PAY-R3", "PAY", "Faster checkout", -18, "kavya", "released", []string{"PAY-118", "PAY-119"}},
+	{"PAY-R4", "PAY", "Refunds launch", -2, "priya", "planned",
 		[]string{"PAY-122", "PAY-132", "PAY-31", "PAY-131", "PAY-137"}},
-	{"PAY-R5", "PAY", "Store credit", "2027-01-10", "priya", "planned",
+	{"PAY-R5", "PAY", "Store credit", 19, "priya", "planned",
 		[]string{"PAY-150", "PAY-151", "PAY-138", "PAY-135"}},
-	{"MER-R2", "MER", "Self-serve refunds", "2027-01-03", "priya", "planned", []string{"MER-22", "MER-24"}},
+	{"MER-R2", "MER", "Self-serve refunds", 12, "priya", "planned", []string{"MER-22", "MER-24"}},
 }
 
 // sampled is what the rest of the data points at.
@@ -208,6 +211,11 @@ func (s *sampled) organisation() {
 			Name: strings.ToUpper(p.name[:1]) + p.name[1:], Email: p.name + "@northwind.dev", Roles: []contracts.Role{p.role},
 			Status: contracts.PersonStatusActive, AppIds: []string{},
 		}
+		if p.name == "niklaus" {
+			person.Tools = &[]contracts.ToolHere{
+				{Tool: "claude", Ready: true}, {Tool: "codex", Ready: true}, {Tool: "opencode"},
+			}
+		}
 		s.create(person, start)
 		s.people[p.name] = person
 		ids = append(ids, person.Id)
@@ -224,6 +232,10 @@ func (s *sampled) organisation() {
 	appIDs := []string{}
 	for _, data := range apps {
 		app := &contracts.App{Name: data.name, Key: data.key, Strategy: data.strategy, PeopleIds: ids}
+		if data.key == "PAY" {
+			month := 300.0
+			app.Limits = &contracts.Limits{MonthUSD: &month}
+		}
 		s.create(app, start)
 		s.apps[data.key] = app
 		appIDs = append(appIDs, app.Id)
@@ -334,7 +346,7 @@ func (s *sampled) addIdea(d ideaData) {
 
 func (s *sampled) addReleases() {
 	for _, d := range releases {
-		date := d.date
+		date := daysAgo(-d.due).Format(time.DateOnly)
 		release := &contracts.Release{
 			Number: d.number, AppId: s.apps[d.app].Id, Name: d.name, Date: &date, OwnerId: s.person(d.owner).Id,
 			State: contracts.ReleaseStatePlanned, TicketIds: []string{}, Commits: []contracts.RepositoryCommit{},
@@ -428,12 +440,25 @@ func (s *sampled) addTicket(d ticketData) {
 		})
 	}
 	when := daysAgo(1)
-	if d.state == "released" {
+	switch {
+	case d.state == "released":
 		when = daysAgo(19)
+	case d.number == "PAY-122":
+		when = minutesAgo(50)
 	}
 	s.ticket(ticket, d.state, daysAgo(10), when)
 	s.tickets[d.number] = ticket
 	s.ticketStages(d, ticket, app, when)
+}
+
+// planOf is what a tool says of its plan: the percent used and the percent of
+// the time gone, for five hours and for a week.
+func planOf(used, gone, usedWeek, goneWeek int) *[]contracts.PlanWindow {
+	window := func(name string, minutes, used, gone int) contracts.PlanWindow {
+		end := now.Add(time.Duration(minutes*(100-gone)/100) * time.Minute)
+		return contracts.PlanWindow{Name: name, Minutes: &minutes, Used: float64(used) / 100, ResetsAt: &end}
+	}
+	return &[]contracts.PlanWindow{window("Session", 5*60, used, gone), window("Weekly", 7*24*60, usedWeek, goneWeek)}
 }
 
 // ticketStages adds what was done and what runs for a ticket, and what it cost.
@@ -445,6 +470,13 @@ func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *cont
 		return s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
 	}
 	spent := func(job *contracts.Job, run *contracts.StageRun) {
+		if d.number == "PAY-131" {
+			// Two tools worked on it today, and each says what is left of its plan.
+			half := d.spend / 2
+			s.costOf("claude", planOf(42, 55, 58, 61), job, run, app.Id, ticket.IdeaId, ticket.Id, "niklaus", half, minutesAgo(9))
+			s.costOf("codex", planOf(81, 60, 61, 61), job, run, app.Id, ticket.IdeaId, ticket.Id, "niklaus", half, minutesAgo(4))
+			return
+		}
 		if d.spend > 0 {
 			s.cost(job, run, app.Id, ticket.IdeaId, ticket.Id, d.owner, d.spend, when)
 		}

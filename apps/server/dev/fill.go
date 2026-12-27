@@ -15,7 +15,7 @@ import (
 )
 
 // now is the moment that the sample shows. All its times are before it.
-var now = time.Date(2026, time.December, 22, 14, 30, 0, 0, time.UTC)
+var now = time.Now().UTC().Truncate(time.Minute)
 
 // leased keeps the jobs of the sample at work, whatever the real date is. No
 // runner takes them: each names a computer that is not the one it runs on.
@@ -258,9 +258,15 @@ func (f *filler) job(w holding, at time.Time) *contracts.Job {
 // cost counts what a job cost for an app, and for its idea and ticket.
 func (f *filler) cost(job *contracts.Job, run *contracts.StageRun, appID string, idea *string, ticket, by string,
 	usd float64, at time.Time) {
+	f.costOf("claude", nil, job, run, appID, idea, ticket, by, usd, at)
+}
+
+// costOf is cost for one tool, with what it says about its plan.
+func (f *filler) costOf(provider string, windows *[]contracts.PlanWindow, job *contracts.Job, run *contracts.StageRun,
+	appID string, idea *string, ticket, by string, usd float64, at time.Time) {
 	line := &contracts.CostLine{
 		JobId: job.Id, Delivery: 1, AppId: appID, IdeaId: idea, PersonId: f.person(by).Id, Stage: run.Stage,
-		Provider: "claude", Model: "sample-model", Size: job.Size, HowKnown: contracts.HowKnownReported,
+		Provider: provider, Model: "sample-model", Windows: windows, Size: job.Size, HowKnown: contracts.HowKnownReported,
 		Input: int64(usd * 100_000), Output: int64(usd * 10_000), Usd: &usd, CountsAs: &usd, Time: at,
 	}
 	if ticket != "" {

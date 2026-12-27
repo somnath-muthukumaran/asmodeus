@@ -376,6 +376,9 @@ func (a *API) routes() {
 	})
 	handle("GET /me", everybody, a.me)
 	handle("GET /counts", everybody, a.counts)
+	handle("GET /inbox", filtered, a.inbox)
+	// What the person used themselves. Amounts go only to those who see costs.
+	handle("GET /usage", everybody, a.usage)
 	handle("GET /people", everybody, a.people)
 	handle("GET /apps", everybody, a.apps)
 	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
@@ -391,7 +394,7 @@ func (a *API) routes() {
 	// Everybody who sees ideas may suggest one. Starting it is another question.
 	handle("POST /ideas", need(contracts.FeatureIdeas, view), create(anyBody[contracts.IdeaNew], s.CreateIdea))
 	handle("GET /ideas/{id}", see(idea), oneItem[contracts.Idea](a))
-	handle("PATCH /ideas/{id}", mayChange(idea), change(anyBody[contracts.IdeaChange], pricedChange(a, s.ChangeIdea)))
+	handle("PATCH /ideas/{id}", mayChange(idea), change(mayGiveIdea, pricedChange(a, s.ChangeIdea)))
 	handle("GET /tickets", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Ticket]))
 	handle("POST /tickets", need(contracts.FeatureTickets, view), create(mayAddTicket, s.CreateTicket))
 	handle("GET /tickets/{id}", see(ticket), oneItem[contracts.Ticket](a))
