@@ -85,13 +85,40 @@ func (s *Service) AttachFile(ctx context.Context, person contracts.Person, to co
 		if err := st.mayAttach(to.ItemKind, to.ItemId); err != nil {
 			return err
 		}
-		return st.save(&to)
+		return st.attach(&to)
 	})
-	if err != nil {
-		return to, errors.Join(err, s.files.Remove(kept.ID))
+	// Not kept: something refused it, or it is there already.
+	if err != nil || *to.Content != kept.ID {
+		err = errors.Join(err, s.files.Remove(kept.ID))
 	}
 	to.Content = nil
+	if err != nil {
+		return to, err
+	}
 	return to, nil
+}
+
+// attach saves it. The same file or link on the same item is the same
+// attachment, so that asking again after a lost answer attaches nothing twice.
+// The newest word on whether the agent may read it holds.
+func (s *step) attach(one *contracts.Attachment) error {
+	all, err := store.List[contracts.Attachment](s, store.Of{Kind: string(one.ItemKind), ID: one.ItemId})
+	if err != nil {
+		return err
+	}
+	for _, other := range all {
+		if !other.Removed && other.Kind == one.Kind && other.Name == one.Name &&
+			text(other.Fingerprint) == text(one.Fingerprint) && text(other.Address) == text(one.Address) {
+			if other.ForAgent == one.ForAgent {
+				*one = other
+				return nil
+			}
+			other.ForAgent = one.ForAgent
+			*one = other
+			break
+		}
+	}
+	return s.save(one)
 }
 
 // TooLarge is the answer to a file above the limit.
@@ -138,7 +165,7 @@ func (s *Service) AttachLink(ctx context.Context, person contracts.Person, body 
 			}
 			one.Kind, one.Name, one.Address = contracts.AttachmentKindLink, link, &address
 		}
-		return st.save(&one)
+		return st.attach(&one)
 	})
 	return one, err
 }
@@ -238,7 +265,8 @@ func (s *Service) ChangeAttachment(ctx context.Context, person contracts.Person,
 		if body.ForAgent != nil {
 			one.ForAgent = *body.ForAgent
 		}
-		if body.ItemKind != nil {
+		// Asked twice, it is there already.
+		if body.ItemKind != nil && (*body.ItemKind != one.ItemKind || *body.ItemId != one.ItemId) {
 			// From one item to another would show it to other people.
 			if one.ItemKind != contracts.AttachedToPerson {
 				return refuse(contracts.ErrorCodeWrongStep, "This is attached already. Attach it again where you need it.")

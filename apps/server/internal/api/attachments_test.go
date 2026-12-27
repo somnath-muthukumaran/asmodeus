@@ -95,6 +95,26 @@ func TestAttachReadAndRemove(t *testing.T) {
 
 type response2 struct{ method, end string }
 
+// An answer can get lost on its way. Then the same request comes again.
+func TestTheSameTwiceIsAttachedOnce(t *testing.T) {
+	e := newEnv(t)
+	idea := e.idea("Refunds")
+	link := contracts.NewLink{ItemKind: "idea", ItemId: idea.Id, Link: "a.com/x", ForAgent: true}
+	first, again := e.attach("idea", idea.Id, "a.txt", "a", true), e.attach("idea", idea.Id, "a.txt", "a", false)
+	one, two := want[contracts.Attachment](t, e.send("POST", "/attachments/link", link), 201), want[contracts.Attachment](t, e.send("POST", "/attachments/link", link), 201)
+	if first.Id != again.Id || again.ForAgent || one.Id != two.Id || len(e.attached("idea", idea.Id)) != 2 || e.onDisk() != 1 {
+		t.Errorf("%+v %+v", again, two)
+	}
+	if other := e.attach("idea", idea.Id, "a.txt", "b", true); other.Id == first.Id || e.onDisk() != 2 {
+		t.Error("another content is another file")
+	}
+	kind, id := contracts.AttachedToIdea, idea.Id
+	kept := e.attach("person", e.me.Id, "b.txt", "b", true)
+	for range 2 {
+		want[contracts.Attachment](t, e.send("PATCH", "/attachments/"+kept.Id, contracts.AttachmentChange{ItemKind: &kind, ItemId: &id}), 200)
+	}
+}
+
 func TestTooLargeAndBrokenOff(t *testing.T) {
 	e := newEnv(t)
 	idea := e.idea("Refunds")
