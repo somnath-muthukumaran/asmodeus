@@ -1,4 +1,4 @@
-# Known weaknesses that stay for now. All of them come with Paseo, which is fixed
+# Known weaknesses that stay for now. Those of npm come with Paseo, which is fixed
 # to one version and was not built for the next major version of these packages.
 # After the date the check fails again, so that somebody looks once more.
 
@@ -41,3 +41,27 @@ ecosystem = "npm"
 ignore = true
 effectiveUntil = 2027-03-31
 reason = "The repaired version brings an old undici with more weaknesses."
+
+[[PackageOverrides]]
+name = "zbus_names"
+version = "4.3.5"
+ecosystem = "crates.io"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "No weakness: it moved into zbus 6. The plugins of the desktop app still use zbus 5."
+
+[[PackageOverrides]]
+name = "zvariant"
+version = "5.15.1"
+ecosystem = "crates.io"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "No weakness: it moved into zbus 6. The plugins of the desktop app still use zbus 5."
+
+[[PackageOverrides]]
+name = "zvariant_derive"
+version = "5.15.1"
+ecosystem = "crates.io"
+ignore = true
+effectiveUntil = 2027-03-31
+reason = "No weakness: it moved into zbus 6. The plugins of the desktop app still use zbus 5."
