@@ -62,7 +62,8 @@ func decode(w http.ResponseWriter, r *http.Request, into any) error {
 		if text.Kind() == reflect.String && strings.TrimSpace(text.String()) == "" && (required || name == "title" || name == "name") {
 			return invalid("“" + name + "” is empty.")
 		}
-		if name == "commandId" && !commandID.MatchString(v.String()) {
+		_, sent := given[name]
+		if name == "commandId" && (required || sent) && !commandID.MatchString(text.String()) {
 			return invalid("commandId has to be a UUID in small letters.")
 		}
 	}

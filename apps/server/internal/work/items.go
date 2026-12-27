@@ -2,6 +2,7 @@ package work
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,7 +14,10 @@ import (
 
 // CreateIdea writes a new idea as a draft.
 func (s *Service) CreateIdea(ctx context.Context, person contracts.Person, body contracts.IdeaNew) (idea contracts.Idea, err error) {
-	err = s.do(ctx, person, contracts.EventCommandCreate, func(st *step) error {
+	err = s.once(ctx, person, body.CommandId, body, func(id string) (err error) {
+		idea, err = store.Get[contracts.Idea](s.Store, id)
+		return err
+	}, func(st *step) error {
 		if _, err := store.Get[contracts.App](st, body.AppId); err != nil {
 			return err
 		}
@@ -41,14 +45,17 @@ func (s *Service) CreateIdea(ctx context.Context, person contracts.Person, body 
 		}
 		_, err = st.writeDocument(contracts.ItemKindIdea, idea.Id, noteDocument(*body.Note))
 		return err
-	})
+	}, func() string { return idea.Id })
 	return idea, err
 }
 
 // CreateTicket writes a new ticket that is ready for its plan. A quick fix and
 // an exact change come with their note and belong to no idea.
 func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, body contracts.TicketNew) (ticket contracts.Ticket, err error) {
-	err = s.do(ctx, person, contracts.EventCommandCreate, func(st *step) error {
+	err = s.once(ctx, person, body.CommandId, body, func(id string) (err error) {
+		ticket, err = store.Get[contracts.Ticket](s.Store, id)
+		return err
+	}, func(st *step) error {
 		app, err := store.Get[contracts.App](st, body.AppId)
 		if err != nil {
 			return err
@@ -85,7 +92,7 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 		}
 		ticket, err = store.Get[contracts.Ticket](st, ticket.Id)
 		return err
-	})
+	}, func() string { return ticket.Id })
 	return ticket, err
 }
 
@@ -127,7 +134,10 @@ func (s *Service) CreateRelease(ctx context.Context, person contracts.Person, bo
 	if err := checkDate(body.Date); err != nil {
 		return release, err
 	}
-	err = s.do(ctx, person, contracts.EventCommandCreate, func(st *step) error {
+	err = s.once(ctx, person, body.CommandId, body, func(id string) (err error) {
+		release, err = store.Get[contracts.Release](s.Store, id)
+		return err
+	}, func(st *step) error {
 		app, err := store.Get[contracts.App](st, body.AppId)
 		if err != nil {
 			return err
@@ -145,7 +155,7 @@ func (s *Service) CreateRelease(ctx context.Context, person contracts.Person, bo
 			TicketIds: []string{}, Commits: []contracts.RepositoryCommit{}, Flags: []contracts.Flag{}, State: contracts.ReleaseStatePlanned,
 		}
 		return st.save(&release)
-	})
+	}, func() string { return release.Id })
 	return release, err
 }
 
@@ -405,4 +415,24 @@ func (s *step) setTickets(release *contracts.Release, ids []string) error {
 	}
 	release.TicketIds = slices.Clone(ids)
 	return nil
+}
+
+// once creates an object. Sent again with the same commandId, because the answer
+// got lost, it reads the one of the first time instead.
+func (s *Service) once(ctx context.Context, person contracts.Person, commandID *string, body any,
+	read func(id string) error, create func(*step) error, id func() string) error {
+	if commandID == nil {
+		return s.do(ctx, person, contracts.EventCommandCreate, create)
+	}
+	// The kind of the body is a part of what was sent.
+	content := map[string]any{fmt.Sprintf("%T", body): body}
+	answer, err := s.run(ctx, person, contracts.CommandName(contracts.EventCommandCreate), *commandID, content,
+		func(st *step) (contracts.CommandAnswer, error) {
+			err := create(st)
+			return contracts.CommandAnswer{Id: id()}, err
+		})
+	if err != nil {
+		return err
+	}
+	return read(answer.Id)
 }

@@ -292,7 +292,7 @@ func TestAChangeWorksInAnOpenWindow(t *testing.T) {
 	e := newTeam(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	idea := e.ideaOf("lead", "in_build")
+	idea, ticket := e.ideaOf("lead", "in_build"), e.ticketOf("developer")
 	conn := e.dial(ctx, "", &websocket.DialOptions{Subprotocols: []string{"asmodeus", "bearer.qa"}})
 	save := func() {
 		stored := testkit.Get[contracts.Idea](t, e.store, idea.Id)
@@ -307,8 +307,14 @@ func TestAChangeWorksInAnOpenWindow(t *testing.T) {
 		t.Fatalf("%+v", event)
 	}
 	save()
+	// The next change that qa may see arrives, so the one of the idea was left
+	// out. Only then may qa see ideas again: the server asks when it sends.
+	seen := testkit.Get[contracts.Ticket](t, e.store, ticket.Id)
+	testkit.Save(t, e.store, &seen)
+	if event := read(t, ctx, conn); event.Object != "ticket" {
+		t.Fatalf("%+v", event)
+	}
 	want[contracts.AccessTable](t, e.change("owner", "ideas", "qa", "view"), 200)
-	// The change of the idea in between was left out.
 	if event := read(t, ctx, conn); event.Object != "organisation" {
 		t.Fatalf("%+v", event)
 	}

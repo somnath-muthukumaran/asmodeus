@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -116,4 +117,31 @@ func TestChangeTask(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("%+v", list)
 	}
+}
+
+// The answer got lost, and the app asks again: there is still one of each.
+func TestCreatedOnceForACommand(t *testing.T) {
+	e := newEnv(t)
+	id := func(n int) *string { return new(fmt.Sprintf("5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a%02x", n)) }
+	idea := contracts.IdeaNew{AppId: e.app.Id, Title: "Refunds", CommandId: id(1)}
+	ticket := contracts.TicketNew{AppId: e.app.Id, Title: "Refunds", Kind: contracts.TicketKindBug, CommandId: id(2)}
+	release := contracts.ReleaseNew{AppId: e.app.Id, Name: "Refunds", CommandId: id(3)}
+	for path, body := range map[string]any{"/ideas": idea, "/tickets": ticket, "/releases": release} {
+		type made struct{ Id, Number, Title string }
+		first := want[made](t, e.send("POST", path, body), 201)
+		e.restart()
+		again := want[made](t, e.send("POST", path, body), 201)
+		all := want[[]made](t, e.send("GET", path, nil), 200)
+		if first != again || first.Number == "" || len(all) != 1 {
+			t.Errorf("%s: %v %v %v", path, first, again, all)
+		}
+	}
+	idea.Title = "Something else"
+	refused(t, e.send("POST", "/ideas", idea), 400, "invalid")
+	refused(t, e.send("POST", "/ideas", contracts.IdeaNew{AppId: e.app.Id, Title: "x", CommandId: new("1")}), 400, "invalid")
+	// A refused one is not remembered.
+	wrong := contracts.IdeaNew{AppId: "nowhere", Title: "x", CommandId: id(4)}
+	refused(t, e.send("POST", "/ideas", wrong), 404, "not_found")
+	wrong.AppId = e.app.Id
+	want[contracts.Idea](t, e.send("POST", "/ideas", wrong), 201)
 }
