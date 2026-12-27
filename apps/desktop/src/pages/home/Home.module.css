@@ -1,0 +1,186 @@
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.75rem 1.25rem 2.5rem;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-top: 3rem;
+}
+
+.greeting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.greeting h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 2.25rem;
+  overflow-wrap: anywhere;
+}
+
+.greeting p,
+.quiet {
+  margin: 0;
+  color: var(--ink2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
+.words {
+  flex: 1 1 15rem;
+}
+
+.words h2 {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.words p {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.78125rem;
+}
+
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.chats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.chatsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.chatsHead h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.search {
+  width: 12rem;
+}
+
+.more {
+  align-self: center;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.path {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.talk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 46.5rem;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+}
+
+/* The messages take only what they need, so that what follows stands under. */
+.talk > :first-child {
+  flex: 0 1 auto;
+}
+
+.saved {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.75rem;
+  text-align: end;
+}
+
+.reply {
+  margin-top: auto;
+}
+
+.missing {
+  padding: 2rem 1.25rem;
+}
+
+.back {
+  align-self: flex-start;
+}
+
+/* The chevron points down; turned, it points back. */
+.left {
+  transform: rotate(90deg);
+}
+
+/* Read out, and not shown. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

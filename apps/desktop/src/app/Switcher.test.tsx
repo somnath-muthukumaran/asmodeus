@@ -5,6 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Frame } from "./Frame.tsx";
 import { person, secret, server, start, table } from "./testserver.ts";
 
+// These tests are about the frame: Home stands empty, with its name as title.
+vi.mock("./content.tsx", async (original) => {
+  const { content } = await original<typeof import("./content.tsx")>();
+  const { "/": _, ...others } = content;
+  return { content: others };
+});
+
 vi.mock("../shell/index.ts", () => ({ watchLinks: () => () => {} }));
 
 const organisation = { id: "o1", name: "Acme Works", shortName: "Acme" };

@@ -3,7 +3,7 @@ import { expect, test } from "../fixtures.ts";
 test("the line at the top comes and goes with the network", async ({ as }) => {
   const { page } = await as("priya");
   const line = page.getByText("This computer is offline.");
-  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Priya/ })).toBeVisible();
   await page.context().setOffline(true);
   await expect(line).toBeVisible();
   // The pages stay open.

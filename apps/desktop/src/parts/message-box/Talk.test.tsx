@@ -69,12 +69,13 @@ describe("Talk", () => {
       screen.getAllByRole("button", { name: "Copy" })[1] as HTMLElement,
     );
     expect(write).toHaveBeenCalledWith("Text 2");
-    expect(screen.getByText("Copied.")).toBeDefined();
+    // Copying ends a moment after the click.
+    await screen.findByText("Copied.");
     write.mockRejectedValue(new Error("no"));
     await actor.click(
       screen.getAllByRole("button", { name: "Copy" })[0] as HTMLElement,
     );
-    expect(screen.getByText(/Could not copy/)).toBeDefined();
+    await screen.findByText(/Could not copy/);
   });
 
   it("changes only the own last message, and not offline", () => {

@@ -14,6 +14,13 @@ import {
   table,
 } from "./testserver.ts";
 
+// These tests are about the frame: Home stands empty, with its name as title.
+vi.mock("./content.tsx", async (original) => {
+  const { content } = await original<typeof import("./content.tsx")>();
+  const { "/": _, ...others } = content;
+  return { content: others };
+});
+
 // The links that the desktop app hands on.
 const links = vi.hoisted(() => ({
   open: undefined as ((page: string) => void) | undefined,

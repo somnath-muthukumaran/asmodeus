@@ -38,6 +38,18 @@ export function Talk({ messages, people = [], onEdit }: TalkProps) {
     if (box && count && atEnd.current) box.scrollTop = box.scrollHeight;
   }, [count]);
 
+  // A smaller window or larger text must not hide what was said last.
+  useEffect(() => {
+    const box = list.current;
+    if (!box || !globalThis.ResizeObserver) return;
+    const seen = new ResizeObserver(() => {
+      if (atEnd.current) box.scrollTop = box.scrollHeight;
+    });
+    seen.observe(box);
+    for (const one of box.children) seen.observe(one);
+    return () => seen.disconnect();
+  }, [count]);
+
   const own = messages.findLast((m) => m.personId === me.person.id);
   const name = (id: string | undefined) => {
     if (!id) return "Asmodeus";
