@@ -1,5 +1,4 @@
 import { type KeyboardEvent, useId } from "react";
-import { Avatar } from "../../avatar/Avatar.tsx";
 import { Status, type StatusProps } from "../../chip/Status.tsx";
 import { cx } from "../../cx.ts";
 import { Icon, type IconName } from "../../icon/Icon.tsx";
@@ -22,10 +21,9 @@ export type EntryCard = {
   status?: StatusProps;
   /** Letters of the app, and its whole name. */
   mark?: { text: string; name: string };
-  number?: string;
-  /** Who it waits for. */
-  who?: string | undefined;
-  person?: string | undefined;
+  number?: string | undefined;
+  /** The name of the thing it is about. */
+  item?: string | undefined;
   /** It waits for the person reading. */
   waiting?: boolean;
   /** Nothing is left to do here. */
@@ -37,7 +35,7 @@ export type EntryCardsGroup = {
   title: string;
   /** Beside the number, for example "2 at work". */
   note?: string | undefined;
-  waiting?: boolean;
+  tone?: "neutral" | "you" | "bad";
   cards: EntryCard[];
 };
 
@@ -87,7 +85,7 @@ export function EntryCards({
     >
       {groups.map((group, index) => (
         <section key={group.id} aria-labelledby={`${id}-${index}`}>
-          <div className={cx(styles.head, group.waiting && styles.waits)}>
+          <div className={cx(styles.head, styles[group.tone ?? "neutral"])}>
             <h2 id={`${id}-${index}`} className={styles.name}>
               {group.title}
             </h2>
@@ -149,13 +147,8 @@ export function EntryCards({
                     {card.number && (
                       <span className={styles.id}>{card.number}</span>
                     )}{" "}
-                    {(card.who || card.person) && (
-                      <span className={styles.who}>
-                        {card.who && (
-                          <span className={styles.whoText}>{card.who}</span>
-                        )}
-                        {card.person && <Avatar name={card.person} />}
-                      </span>
+                    {card.item && (
+                      <span className={styles.about}>{card.item}</span>
                     )}
                   </span>
                 </button>

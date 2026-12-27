@@ -620,8 +620,7 @@ describe("EntryCards", () => {
           age: "3 h",
           text: [{ text: "First", waiting: true }, { text: "Second" }],
           status: { tone: "you", word: "Asked" },
-          who: "You",
-          person: "Ada Stone",
+          item: "Well house",
         }),
         card("hose"),
       ],
@@ -646,7 +645,7 @@ describe("EntryCards", () => {
     const first = screen.getByRole("region", { name: "To answer" });
     expect(first.textContent).toMatch(/^To answer2/);
     expect(within(first).getAllByRole("button")[0]?.textContent).toMatch(
-      /Letter 3 h About well First\s+Second.*Asked.*You/,
+      /Letter 3 h About well First\s+Second.*Asked.*Well house/,
     );
     expect(screen.getByRole("region", { name: "News" }).textContent).toMatch(
       "1 digging",

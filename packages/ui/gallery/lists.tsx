@@ -42,7 +42,7 @@ function Letters({ count }: { count: number }) {
         {
           id: "you",
           title: "To answer",
-          waiting: true,
+          tone: "you",
           cards: [
             {
               id: "well",
@@ -54,8 +54,7 @@ function Letters({ count }: { count: number }) {
               status: { tone: "you", word: "Asked" },
               mark: { text: "WE", name: "Well house" },
               number: "G-20",
-              who: "You",
-              person: "Ada Bellweather",
+              item: "Well house",
               waiting: true,
             },
             {
@@ -69,7 +68,7 @@ function Letters({ count }: { count: number }) {
               ],
               status: { tone: "info", word: "Under glass" },
               number: "G-21",
-              who: long,
+              item: long,
               waiting: true,
             },
           ],
@@ -77,6 +76,7 @@ function Letters({ count }: { count: number }) {
         {
           id: "news",
           title: "News",
+          tone: "bad",
           note: "2 digging",
           cards: [
             {

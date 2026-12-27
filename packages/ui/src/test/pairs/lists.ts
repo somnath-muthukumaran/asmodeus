@@ -59,7 +59,8 @@ export const lists: Record<string, string[]> = {
   "parts/lists/LoadMore.module.css .count": page,
   "parts/lists/LoadMore.module.css .error": page,
   "parts/lists/EntryCards.module.css .name": ["bg", "panel"],
-  "parts/lists/EntryCards.module.css .waits .name": ["bg", "panel"],
+  "parts/lists/EntryCards.module.css .you .name": ["bg", "panel"],
+  "parts/lists/EntryCards.module.css .bad .name": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .number": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .note": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .card": ["bg", "panel"],
@@ -68,5 +69,4 @@ export const lists: Record<string, string[]> = {
   "parts/lists/EntryCards.module.css .kind .age": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .text, .line": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .id": ["bg", "panel"],
-  "parts/lists/EntryCards.module.css .who": ["bg", "panel"],
 };
