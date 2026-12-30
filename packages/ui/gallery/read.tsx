@@ -168,6 +168,8 @@ export function Read() {
         <ChangeLines
           label="Side by side"
           split
+          onComment={setAsked}
+          canComment={(line) => line.after !== undefined}
           lines={[
             same(1, "pot = large"),
             { kind: "removed", before: 2, text: "add(salt, 30)" },

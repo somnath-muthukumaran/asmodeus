@@ -137,6 +137,21 @@ describe("ChangeLines", () => {
     button("Comment on line 3");
   });
 
+  it("offers no comment on a line that cannot have one", () => {
+    render(
+      <ChangeLines
+        label="soup"
+        lines={lines}
+        onComment={() => {}}
+        canComment={(line) => line.after !== undefined}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Comment on removed line 3" }),
+    ).toBeNull();
+    button("Comment on line 3");
+  });
+
   it("opens a folded run and keeps the focus in it", async () => {
     const user = userEvent.setup();
     render(

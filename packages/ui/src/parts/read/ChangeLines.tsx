@@ -39,6 +39,8 @@ export type ChangeLinesProps = {
   /** Makes every line number a button. */
   onComment?: (line: ChangeLine) => void;
   commentLabel?: (line: ChangeLine) => string;
+  /** Leave out to let every line be commented. */
+  canComment?: (line: ChangeLine) => boolean;
   foldLabel?: (count: number) => string;
   words?: Record<ChangeLine["kind"], string>;
   /** The names of the columns for screen readers. */
@@ -94,6 +96,7 @@ export function ChangeLines({
   gapLabel = skipped,
   onComment,
   commentLabel = comment,
+  canComment = () => true,
   foldLabel = unfold,
   words = { added: "Added", removed: "Removed", same: "Same" },
   columns = {
@@ -107,14 +110,15 @@ export function ChangeLines({
   const [opened, setOpened] = useState<string>();
   const region = useRef<HTMLElement>(null);
 
+  const pressable = (line: ChangeLine) => !!onComment && canComment(line);
   // The buttons of the lines and folds, from top to bottom.
   const stops = lines.flatMap((line) => {
     if (line.kind === "gap") return [];
-    if (line.kind !== "fold") return onComment ? [keyOf(line)] : [];
+    if (line.kind !== "fold") return pressable(line) ? [keyOf(line)] : [];
     const first = line.lines[0];
     if (!first) return [];
     if (!open.has(keyOf(first))) return [foldOf(keyOf(first))];
-    return onComment ? line.lines.map(keyOf) : [];
+    return line.lines.filter(pressable).map(keyOf);
   });
   const [stop, setStop] = useRoving(stops);
   const roving = (id: string) => ({
@@ -151,7 +155,7 @@ export function ChangeLines({
     const press = side === (line.after === undefined ? "before" : "after");
     return (
       <td className={styles.number}>
-        {onComment && press ? (
+        {onComment && press && canComment(line) ? (
           <button
             type="button"
             className={styles.press}
