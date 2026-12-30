@@ -66,14 +66,17 @@ interface Part {
   marked?: boolean;
 }
 
+/** It would still say so after the yes, and contradict what the app says. */
+const noState =
+  " Write nothing in it about its version, or whether it is a draft, signed or waits for a yes: the app keeps that and shows it.";
+
 const handIn: Partial<Record<StageRun["stage"], string>> = {
-  discovery: "The brief, with what is assumed marked as assumed.",
-  prd: "The requirements, with numbered points and checks.",
-  map: "The screen map, with one row in “screens” for each screen that is new or changes. A screen that was in the map before keeps its id. A row that does not change keeps every word.",
-  screens:
-    "The key screens in their main state, with the real words. In one line each, also with the real words and what one can do next: what they show when they are empty, load, fail, or may only be looked at. Those are drawn after the yes.",
+  discovery: `The brief, with what is assumed marked as assumed.${noState}`,
+  prd: `The requirements, with numbered points and checks.${noState}`,
+  map: `The screen map, with one row in “screens” for each screen that is new or changes. A screen that was in the map before keeps its id. A row that does not change keeps every word.${noState}`,
+  screens: `The key screens in their main state, with the real words. In one line each, also with the real words and what one can do next: what they show when they are empty, load, fail, or may only be looked at. Those are drawn after the yes.${noState}`,
   slicing:
-    "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
+    "The screens are drawn at the same time, so a map that is not signed yet is no reason to wait: a changed screen is split again. The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
   plan: "The tasks of this ticket with the files of each. One task changes one repository, and its files are named as seen from the folder of that repository. Its part is BE for a service, WEB for pages in a browser, APP for an app on a computer or phone. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
   tests:
     "One test for each check that belongs to this repository. Each fails now for the expected reason. When an older test demands what this ticket changes, correct it in this step: nobody after you may change these files. Write only tests: the change itself is built after you, by somebody else.",
@@ -155,7 +158,7 @@ function questionsOf({ copy }: Job): string {
 const lines = (all: string[]) => all.filter(Boolean).join("\n");
 const list = (all: string[]) => lines(all.map((one) => `- ${one}`));
 const title = (document: Document) =>
-  `${document.type.replaceAll("_", " ")}, version ${document.version}`;
+  `${document.type.replaceAll("_", " ")}, version ${document.version}, ${document.state === "signed" ? "signed" : "not signed yet"}`;
 const body = (document: Document) =>
   document.content ||
   list((document.points ?? []).map((p) => `${p.number}. ${p.text}`));

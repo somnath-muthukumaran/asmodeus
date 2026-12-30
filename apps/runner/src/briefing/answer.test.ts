@@ -144,6 +144,23 @@ describe("the answer of an agent", () => {
     ).toEqual({ result: { kind: "blocked", reason: "R", tried: ["a"] } });
   });
 
+  it("names a closed file only where files are changed, and only as a path", () => {
+    const ask = (file: string) =>
+      block({ ask: { question: "Is it signed?", reason: "R", file } });
+    const sentence = "only if approval changes a file: please provide it";
+    expect(parse(ask(sentence), asked("build"))).toMatchObject({
+      problem: expect.stringContaining("the path of one file"),
+    });
+    expect(parse(ask(sentence), asked("slicing"))).toEqual({
+      result: { kind: "ask", question: "Is it signed?", reason: "R" },
+    });
+    expect(parse(ask("src/my pages/a.b.ts"), asked("tests"))).toMatchObject({
+      result: { access: { what: "src/my pages/a.b.ts" } },
+    });
+    expect(shape(asked("build"))).toContain('"file": "only when');
+    expect(shape(asked("prd"))).not.toContain('"file": "only when');
+  });
+
   it("takes nothing that the stage does not have", () => {
     const result = resultOf(asked("review"), {
       findings: [],

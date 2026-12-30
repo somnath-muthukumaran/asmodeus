@@ -180,7 +180,13 @@ const doneOf: Partial<Record<StageKey, string>> = {
     "first one sentence for a person who does not read code: what is different now when they use it. Then what you looked at. No file names, no commands",
 };
 
+/** Only these change files, so only these can meet one that is closed. */
+const changesFiles: StageKey[] = ["tests", "build"];
+
 export function shape(asked: Wanted): string {
+  const file = changesFiles.includes(asked.stage)
+    ? `, "file": "only when a file has to change that you may not change: its path and nothing else, and the whole change in the reason"`
+    : "";
   const all = [
     ...fields(asked),
     `"done": ["${doneOf[asked.stage] ?? "..."}"]`,
@@ -193,7 +199,7 @@ export function shape(asked: Wanted): string {
     `{\n  ${all.join(",\n  ")}\n}`,
     "```",
     "That message is your document and your handover. Write no file for them.",
-    `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "...", "file": "only when a file has to change that you may not change: its path, and the whole change in the reason"}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
+    `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "..."${file}}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
   ].join("\n");
 }
 
@@ -204,6 +210,15 @@ const object = (value: unknown, at: string): Record_ => {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Wrong(`“${at}” has to be an object.`);
   return value as Record_;
+};
+/** A person reads it as the name of a file, so a sentence may not stand there. */
+const aPath = (value: unknown, at: string): string => {
+  const path = text(value, at).trim();
+  if (path.length > 300 || /\n|[:;,?!] |\. /.test(path))
+    throw new Wrong(
+      `“${at}” has to be the path of one file. Leave it out when no closed file has to change.`,
+    );
+  return path;
 };
 const text = (value: unknown, at: string): string => {
   if (typeof value !== "string" || !value.trim())
@@ -378,7 +393,9 @@ function build(given: Record_, asked: Wanted): Result {
   const { stage, second, own } = asked;
   if (given.ask !== undefined) {
     const ask = object(given.ask, "ask");
-    const file = maybe(ask, "file", text, "ask.").file;
+    const file = changesFiles.includes(stage)
+      ? maybe(ask, "file", aPath, "ask.").file
+      : undefined;
     return {
       kind: "ask",
       question: text(ask.question, "ask.question"),

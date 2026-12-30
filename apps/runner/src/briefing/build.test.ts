@@ -262,6 +262,27 @@ describe("the stages of an idea", () => {
     document("screen_map", "The map", { screens: [...rows] }),
   ];
 
+  it("say what is signed, and keep that out of the text", () => {
+    const parts = buildBriefing(
+      {
+        ...rest,
+        idea,
+        documents: [
+          document("requirements", "R", { state: "signed" }),
+          document("screen_map", "M", { state: "in_review" }),
+        ],
+      },
+      job(),
+      { ...stageRun, stage: "slicing" },
+    );
+    const text = parts.text;
+    expect(text).toContain("requirements, version 1, signed");
+    expect(text).toContain("screen map, version 1, not signed yet");
+    expect(told("slicing")).toContain("no reason to wait");
+    for (const stage of ["discovery", "prd", "map", "screens"] as const)
+      expect(told(stage)).toContain("Write nothing in it about its version");
+  });
+
   it("give the second reader a checklist for each document", () => {
     const lists = (
       ["discovery", "prd", "map", "screens", "slicing"] as const
