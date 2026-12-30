@@ -1,7 +1,7 @@
 import type { Failure, StageKey } from "@asmodeus/contracts";
 import { describe, expect, it } from "vitest";
 import type { Run, Step } from "../providers/types.ts";
-import { parse, read, shape, type Wanted } from "./answer.ts";
+import { parse, read, shape, type Wanted, wanted } from "./answer.ts";
 import { job, stageRun } from "./testing.ts";
 
 const asked = (stage: StageKey, more: Partial<Wanted> = {}): Wanted => ({
@@ -242,5 +242,37 @@ describe("reading the answer", () => {
     await run.send("A message");
     await read(given, run, undefined, {}).catch(() => {});
     expect(sent[1]).toContain("There is no block");
+  });
+});
+
+describe("the number of a check", () => {
+  const block = (more: object) =>
+    `\`\`\`json\n${JSON.stringify({ done: [], open: [], needs: [], ...more })}\n\`\`\``;
+  const newTests = (checks: string[], ...given: (string | undefined)[]) => {
+    const asked = wanted(job(), "build", { checks });
+    const found = parse(
+      block({
+        newTests: given.map((check) => ({
+          file: "a",
+          failsWith: "b",
+          ...(check ? { check } : {}),
+        })),
+      }),
+      asked,
+    );
+    if (!("result" in found) || found.result.kind !== "done") return found;
+    return found.result.newTests?.map((one) => one.check);
+  };
+
+  it("is asked of a build, filled in when there is one, and dropped when unknown", () => {
+    expect(shape(wanted(job(), "build", { checks: ["AC7"] }))).toContain(
+      `"check": "AC7"`,
+    );
+    expect(shape(wanted(job(), "build"))).not.toContain(`"check"`);
+    expect(newTests(["AC1"], undefined, "AC9")).toEqual(["AC1", undefined]);
+    expect(newTests(["AC1", "AC2"], undefined, "AC2")).toEqual([
+      undefined,
+      "AC2",
+    ]);
   });
 });

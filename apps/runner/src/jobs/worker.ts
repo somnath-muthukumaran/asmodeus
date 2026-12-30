@@ -39,7 +39,7 @@ import {
   type Source,
 } from "./git.ts";
 import { type Places, tooMany } from "./places.ts";
-import type { Prove } from "./proof.ts";
+import type { Again, Prove } from "./proof.ts";
 import { Away, Refused, type ServerClient } from "./server.ts";
 import {
   type BreakReason,
@@ -150,6 +150,8 @@ export interface WorkerOptions {
   merge(given: JobDelivery, dir: string, merging: Merging): Promise<Result>;
   /** Tests a result on the commit that the ticket gets. */
   prove: Prove;
+  /** Runs the tests of a commit again, without an agent. */
+  again: Again;
   /** Reads the result from an agent that is ready. */
   read(
     given: JobDelivery,
@@ -536,10 +538,11 @@ export async function createWorker(options: WorkerOptions) {
     const from = sender(given);
     // After a crash the last commit counts, not what lies in the folder.
     const crashed = "why" in ending && ending.why === "crashed";
-    // A merge has no folder of an agent.
-    const merges = given.stageRun.stage === "release";
+    // A merge, and tests that run again, have no folder of an agent.
+    const noFolder =
+      given.stageRun.stage === "release" || !!given.job.testsOnly;
     const saved =
-      crashed || !filled || merges
+      crashed || !filled || noFolder
         ? undefined
         : await save(given, dir).catch((error) => {
             if ("result" in ending) throw error;
@@ -589,14 +592,12 @@ export async function createWorker(options: WorkerOptions) {
         ],
       };
     const proved = saved && (stage === "tests" || stage === "build");
-    // The proof needs them. A build does not hand them in.
-    const { newTests, ...rest } = made;
-    const body = stage === "build" ? rest : made;
+    const { newTests } = made;
     return [
       {
         ...from,
         send: "hand-in",
-        body: { ...body, ...command(given), usage },
+        body: { ...made, ...command(given), usage },
         ...(saved && given.job.repositoryId
           ? {
               code: {
@@ -904,8 +905,44 @@ export async function createWorker(options: WorkerOptions) {
   const halt = (run: Run) =>
     Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
 
+  /** Runs the tests of a ticket again. No agent, no tool and no model. */
+  const testAgain = async (given: JobDelivery, dir: string, one: Live) => {
+    const { job } = given;
+    const { repositoryId } = job;
+    const commit = job.startCommits.find(
+      (s) => s.repositoryId === repositoryId,
+    )?.commit;
+    if (!repositoryId || !commit) throw new Error("There is nothing to test.");
+    const run = await options.again(
+      sender(given),
+      { repositoryId, commit, starts: job.startCommits },
+      join(dir, "tests"),
+      one.abort.signal,
+    );
+    one.abort.signal.throwIfAborted();
+    at("tests ran");
+    const result: Result = {
+      kind: "done",
+      commit,
+      testRuns: [run],
+      checks: [],
+      documents: [],
+      handover: {
+        done: ["The tests were run again on the same code."],
+        open: [],
+        needs: [],
+      },
+    };
+    await change((s) => {
+      (s.working[job.id] as Working).result = result;
+    });
+    one.end({ result });
+  };
+
   const work = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
+    // Decided by the job alone, so that nothing can start an agent for it.
+    if (job.testsOnly) return testAgain(given, dir, one);
     if (given.stageRun.stage === "release") return merge(given, dir, one);
     const place = await prepare(given, dir);
     one.filled = true;

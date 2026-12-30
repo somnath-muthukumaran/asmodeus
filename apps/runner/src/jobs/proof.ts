@@ -10,6 +10,7 @@ import type {
   JobMaterial,
   Repository as Known,
   NewTest,
+  TestPicture,
   TestRun,
 } from "@asmodeus/contracts";
 import { createLog } from "../app/log.ts";
@@ -18,7 +19,8 @@ import { givePorts } from "../sandbox/ports.ts";
 import { createProgramSpace, endGroup } from "../sandbox/program.ts";
 import { cover, coverAll } from "../sandbox/secrets.ts";
 import type { Git } from "./git.ts";
-import type { ServerClient } from "./server.ts";
+import { collectPictures, type Picture } from "./pictures.ts";
+import { Refused, type ServerClient } from "./server.ts";
 import { type Proving, replace } from "./state.ts";
 import { folderName, type Repository } from "./worker.ts";
 
@@ -47,7 +49,17 @@ interface Failed {
 }
 
 /** One run. `built`: all works, and there is no test to run. */
-export type Ran = { outcome: "nothing" | "built" | "passed" } | Failed;
+export type Ran = (
+  | { outcome: "nothing" | "built" | "passed"; log?: string }
+  | Failed
+) & { pictures?: Picture[] };
+
+/** The job that a result is for. */
+export interface Sender {
+  jobId: string;
+  delivery: number;
+  token: string;
+}
 
 export interface Asked {
   /** A folder that goes when the delivery goes. */
@@ -60,6 +72,10 @@ export interface Asked {
   /** Where the judged repository started. */
   base: string;
   signal: AbortSignal;
+  /** With it, the pictures of the run are sent to the server. */
+  sender?: Sender;
+  /** A commit whose kept result is not read: a person asked to run it again. */
+  fresh?: string;
 }
 
 /** What a commit does when it is run often enough. */
@@ -72,6 +88,8 @@ interface Settled {
   unreliable: string[];
   happened: string;
   log: string;
+  /** The end of what the tests wrote. Results that were kept before lack it. */
+  end?: string;
 }
 
 // Built from a number, so that no control character stands in the source.
@@ -173,6 +191,8 @@ export function failingTests(output: string): string[] {
 }
 
 const logRoom = 4000;
+/** The end of what was written. */
+const endOf = (log: string) => cover(plain(log)).slice(-logRoom).toWellFormed();
 /** The part of a log around the first failure, or its end. */
 function excerpt(log: string) {
   const text = cover(plain(log));
@@ -238,6 +258,8 @@ export function createProof(options: {
   limits?: Partial<Limits>;
   /** For tests: stands for one run in a closed space. */
   once?: (asked: Asked) => Promise<Ran>;
+  /** How long all pictures of a run may take to be sent. */
+  pictureTime?: number;
 }) {
   const { data, env, server, git, repository } = options;
   const limits = { install: 600_000, command: 1_800_000, ...options.limits };
@@ -286,6 +308,7 @@ export function createProof(options: {
     const halt = () => void space.end().catch(() => {});
     signal.addEventListener("abort", halt, { once: true });
     const log = createLog(cover);
+    let written = "";
     try {
       for (const [name, command] of Object.entries({ install, build, test })) {
         if (!command) continue;
@@ -303,8 +326,9 @@ export function createProof(options: {
         // Also ends what was left with a way out.
         await space.end();
         signal.throwIfAborted();
-        if (code === 0) continue;
         const output = program.output();
+        if (name === "test") written = output;
+        if (code === 0) continue;
         return {
           outcome: "failed",
           happened:
@@ -323,7 +347,7 @@ export function createProof(options: {
           late: code === undefined,
         };
       }
-      return { outcome: test ? "passed" : "built" };
+      return test ? { outcome: "passed", log: written } : { outcome: "built" };
     } finally {
       signal.removeEventListener("abort", halt);
       await space.end();
@@ -361,6 +385,7 @@ export function createProof(options: {
       (p) => p.repositoryId === own.id && p.tests,
     );
     const broken: Failed[] = [];
+    const said: string[] = [];
     let ran = false;
     let running: Awaited<ReturnType<typeof apps.open>> | undefined;
     try {
@@ -378,6 +403,7 @@ export function createProof(options: {
         const results = await running.tests();
         signal.throwIfAborted();
         ran = results.length > 0;
+        said.push(...results.map((r) => r.output));
         for (const one of results.filter((r) => r.code !== 0))
           broken.push({
             outcome: "failed",
@@ -393,8 +419,32 @@ export function createProof(options: {
         ? { outcome: "passed" }
         : await run(folder, beside, own.commands, toolchains, signal);
       if (found.outcome === "failed") broken.push(found);
-      if (broken.length) return together(broken);
-      if (ran || found.outcome === "passed") return { outcome: "passed" };
+      else if (found.log) said.push(found.log);
+      const testsRan =
+        ran ||
+        (!tested &&
+          (found.outcome === "passed" ||
+            (found.outcome === "failed" &&
+              found.command === own.commands.test)));
+      let pictures: Picture[] = [];
+      if (testsRan && asked.sender) {
+        // Else what still runs could change a file while it is read.
+        await running?.halt();
+        const looked = [];
+        for (const { repository, commit } of all)
+          looked.push({
+            folder: folders[repository.id] as string,
+            committed: new Set(await git.paths(repository.id, commit)),
+            ...(repository.id === own.id
+              ? {}
+              : { before: `${folderName(repository.name)}/` }),
+          });
+        pictures = await collectPictures(looked).catch(() => []);
+      }
+      const seen = pictures.length ? { pictures } : {};
+      if (broken.length) return { ...together(broken), ...seen };
+      if (ran || found.outcome === "passed")
+        return { outcome: "passed", log: said.join("\n"), ...seen };
       return { outcome: recipe ? "built" : found.outcome } as Ran;
     } catch (error) {
       signal.throwIfAborted();
@@ -447,20 +497,32 @@ export function createProof(options: {
    * Runs a commit, and again twice when it fails. The result is kept, and used
    * again instead of running.
    */
-  const settle = async (asked: Asked, commit: string): Promise<Settled> => {
+  const settle = async (
+    asked: Asked,
+    commit: string,
+  ): Promise<Settled & { pictures?: Picture[] }> => {
     const path = keptAt(asked, commit);
-    const kept = await readFile(path, "utf8")
-      .then((text) => JSON.parse(text) as Settled)
-      .catch(() => undefined);
-    if (kept) return kept;
+    if (asked.fresh === commit) await rm(path, { force: true });
+    else {
+      const kept = await readFile(path, "utf8")
+        .then((text) => JSON.parse(text) as Settled)
+        .catch(() => undefined);
+      if (kept) return kept;
+    }
     const failed: Failed[] = [];
     let passed: Ran["outcome"] | undefined;
+    let written = "";
+    let pictures: Picture[] | undefined;
     while (failed.length < 3 && !passed) {
       asked.signal.throwIfAborted();
       const ran = await once(at(asked, commit));
       asked.signal.throwIfAborted();
+      pictures = ran.pictures ?? pictures;
       if (ran.outcome === "failed") failed.push(ran);
-      else passed = ran.outcome;
+      else {
+        passed = ran.outcome;
+        written = ran.log ?? "";
+      }
     }
     const [first] = failed;
     const all = failed.reduce<string[]>((a, one) => both(a, one.names), []);
@@ -491,7 +553,8 @@ export function createProof(options: {
         log: excerpt(first.log),
       };
     }
-    settled = coverAll(settled);
+    const end = endOf(passed ? written : (first?.log ?? ""));
+    settled = coverAll({ ...settled, ...(end ? { end } : {}) });
     const ended = failed.every((one) => !one.installs && !one.late);
     const worth = settled.outcome === "passed" || settled.outcome === "failed";
     if (ended && worth) {
@@ -499,7 +562,44 @@ export function createProof(options: {
       // Without it the commit is only run again.
       await replace(path, JSON.stringify(settled)).catch(() => {});
     }
-    return settled;
+    // Pictures are never kept.
+    return { ...settled, ...(pictures ? { pictures } : {}) };
+  };
+
+  /** Sends the pictures. What does not get there in time is left out. */
+  const sendPictures = async (
+    { sender, signal }: Asked,
+    pictures: Picture[],
+  ): Promise<TestPicture[]> => {
+    const sent: TestPicture[] = [];
+    if (!sender) return sent;
+    const late = new AbortController();
+    const timer = setTimeout(() => late.abort(), options.pictureTime ?? 10_000);
+    const until = AbortSignal.any([signal, late.signal]);
+    const over = new Promise<never>((_, failed) =>
+      until.addEventListener("abort", () => failed(new Error("Too late."))),
+    );
+    over.catch(() => {});
+    try {
+      for (const { name, bytes } of pictures) {
+        if (until.aborted) break;
+        try {
+          const { jobId, token, delivery } = sender;
+          const kept = await Promise.race([
+            server.keepPicture(jobId, token, delivery, name, bytes, until),
+            over,
+          ]);
+          // The same picture twice is one.
+          if (!sent.some((one) => one.id === kept.id)) sent.push(kept);
+        } catch (error) {
+          // A refusal is about this one. Else the server is away.
+          if (!(error instanceof Refused)) break;
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+    return sent;
   };
 
   const testRun = (
@@ -516,16 +616,25 @@ export function createProof(options: {
   });
 
   /** The tests of the repository on its commit, compared with where it began. */
-  const judge = async (asked: Asked): Promise<TestRun> =>
-    (await compare(asked)).run;
+  const judge = async (asked: Asked): Promise<TestRun> => {
+    const { run, pictures } = await compare(asked);
+    const sent = pictures ? await sendPictures(asked, pictures) : [];
+    return sent.length ? { ...run, pictures: sent } : run;
+  };
   /** The same, with the names of the tests that count as failed. */
   const compare = async (
     asked: Asked,
-  ): Promise<{ run: TestRun; wrong: string[] }> => {
-    const good = (run: TestRun) => ({ run, wrong: [] });
+  ): Promise<{ run: TestRun; wrong: string[]; pictures?: Picture[] }> => {
     const commit = testRun(asked, "passed").commit;
     const now = await settle(asked, commit);
-    const { unreliable } = now;
+    const { unreliable, pictures } = now;
+    const shown = pictures ? { pictures } : {};
+    const log = now.end ? { log: now.end } : {};
+    const good = (run: TestRun) => ({
+      run: run.outcome === "passed" ? { ...run, ...log } : run,
+      wrong: [],
+      ...shown,
+    });
     if (now.outcome === "nothing")
       return good(testRun(asked, "not_run", { reason: nothing }));
     if (now.outcome === "built")
@@ -557,7 +666,7 @@ export function createProof(options: {
       unreliable: rest.filter((name) => !wrong.includes(name)),
       failure: failure("Tests", "Every test passes.", happened, now.log),
     });
-    return { run, wrong };
+    return { run, wrong, ...shown };
   };
 
   const missing = (asked: Asked) =>
@@ -642,7 +751,9 @@ export function createProof(options: {
           `They failed for another reason than ${words.map((one) => `“${one}”`).join(", ")}.`,
           output,
         );
-      return testsOnly ? testRun(asked, "passed") : judge(asked);
+      if (!testsOnly) return judge(asked);
+      const end = endOf(ran.log);
+      return testRun(asked, "passed", end ? { log: end } : {});
     }
     // There is nothing that could run them.
     if (!testsOnly) return judge(asked);
@@ -657,7 +768,7 @@ export function createProof(options: {
   };
   /** All that is needed to test a commit of a job. */
   const askedFor = async (
-    from: { jobId: string; token: string },
+    from: { jobId: string; token: string; delivery?: number },
     work: Work,
     dir: string,
     signal: AbortSignal,
@@ -682,12 +793,14 @@ export function createProof(options: {
         commit: one.id === own.id ? work.commit : start,
       });
     }
-    return { dir, material, own, all, base, signal };
+    const { jobId, token, delivery } = from;
+    const sender = delivery ? { sender: { jobId, token, delivery } } : {};
+    return { dir, material, own, all, base, signal, ...sender };
   };
 
   /** What the runner saw of the work of a job, on the commit it hands in. */
   const prove = async (
-    from: { jobId: string; token: string },
+    from: { jobId: string; token: string; delivery?: number },
     work: Proving & Work,
     dir: string,
     signal: AbortSignal,
@@ -708,10 +821,26 @@ export function createProof(options: {
     return [result];
   };
 
+  /**
+   * Runs the tests of a commit again, because a person asked for it, and
+   * compares with main as it is now.
+   */
+  const again = async (
+    from: Sender,
+    work: Work,
+    dir: string,
+    signal: AbortSignal,
+  ): Promise<TestRun> => {
+    const asked = await askedFor(from, work, dir, signal);
+    const base = await git.main(await repository(work.repositoryId));
+    return judge({ ...asked, base, fresh: work.commit });
+  };
+
   return {
     judge,
     newTests,
     prove,
+    again,
     /** Tests what a person has in their folder, for them to see. */
     async tryOut(
       from: { jobId: string; token: string },
@@ -739,4 +868,5 @@ export function createProof(options: {
 }
 
 export type Prove = ReturnType<typeof createProof>["prove"];
+export type Again = ReturnType<typeof createProof>["again"];
 export type TryOut = ReturnType<typeof createProof>["tryOut"];

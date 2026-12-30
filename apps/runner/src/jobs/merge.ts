@@ -131,6 +131,7 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
         all: [...others, { repository: own, commit: made.commit }],
         base: main,
         signal,
+        sender: { jobId: job.id, delivery: job.delivery, token },
       });
       if (tested.failure) {
         const check = "Tests on main";

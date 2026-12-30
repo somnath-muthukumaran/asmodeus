@@ -34,6 +34,7 @@ async function setup(
   once?: (asked: Asked) => Promise<Ran>,
   more: Partial<JobMaterial> = {},
   command?: number,
+  server: Record<string, unknown> = {},
 ) {
   const at = join(root, `${++count}`);
   const place = join(at, "person");
@@ -75,7 +76,8 @@ async function setup(
     data,
     env: process.env,
     git,
-    server: { material: async () => given } as never,
+    server: { material: async () => given, ...server } as never,
+    pictureTime: 300,
     repository: async () => source,
     ...(once ? { once } : {}),
     ...(command ? { limits: { command } } : {}),
@@ -475,5 +477,80 @@ describe("a failure that must not hide behind a known one", () => {
       expect(run.failure?.happened).toContain("did not finish");
     },
     90_000,
+  );
+});
+
+describe("what a run leaves to look at", () => {
+  const png = "\\211PNG\\r\\n\\032\\n";
+  const make = [
+    `printf '${png}a' > a.png`,
+    `printf '${png}b' > b-failed.png`,
+    "echo text > text.png",
+    "ln -s ../outside.png out.png",
+    "printf '\\033[32mok\\033[0m\\ntoken=abcdefghijk123\\n'",
+  ].join("\n");
+  const sender = { jobId: "j", delivery: 1, token: "t" };
+
+  async function shots(keep: (name: string) => Promise<unknown>) {
+    const w = await setup({ "make.sh": make }, undefined, {}, undefined, {
+      keepPicture: (_: string, __: string, ___: number, name: string) =>
+        keep(name),
+    });
+    w.own.commands.test = "sh make.sh";
+    const commit = await w.commit({ "a.txt": "x\n" });
+    const asked = () => ({ ...w.asked(commit), sender });
+    return { ...w, commit, asked };
+  }
+  const kept = async (name: string) => ({ id: name, name });
+
+  runs(
+    "is the end of the output and the pictures, which are not kept",
+    async () => {
+      const w = await shots(kept);
+      const first = await w.proof.judge(w.asked());
+      expect(first.log).toBe("ok\ntoken=[covered]");
+      expect(first.pictures?.map((one) => one.name)).toEqual([
+        "b-failed.png",
+        "a.png",
+      ]);
+      const second = await w.proof.judge(w.asked());
+      expect(second).toMatchObject({ outcome: "passed", log: first.log });
+      expect(second.pictures).toBeUndefined();
+      // Asked for by a person, it runs again.
+      const again = await w.proof.again(
+        sender,
+        {
+          repositoryId: "web",
+          commit: w.commit,
+          starts: [{ repositoryId: "web", commit: w.commit }],
+        },
+        join(w.at, "again"),
+        new AbortController().signal,
+      );
+      expect(again.pictures).toHaveLength(2);
+      // A result that was kept without the output still counts.
+      const folder = join(w.data, "proof");
+      for (const name of readdirSync(folder)) {
+        const { end: _, ...old } = JSON.parse(
+          readFileSync(join(folder, name), "utf8"),
+        );
+        await writeFile(join(folder, name), JSON.stringify(old));
+      }
+      const third = await w.proof.judge(w.asked());
+      expect(third.outcome).toBe("passed");
+      expect(third.log).toBeUndefined();
+    },
+    120_000,
+  );
+
+  runs(
+    "never holds the work up when a picture cannot be sent",
+    async () => {
+      const w = await shots(() => new Promise(() => {}));
+      const run = await w.proof.judge(w.asked());
+      expect(run).toMatchObject({ outcome: "passed" });
+      expect(run.pictures).toBeUndefined();
+    },
+    60_000,
   );
 });

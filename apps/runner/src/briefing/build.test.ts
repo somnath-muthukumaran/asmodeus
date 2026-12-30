@@ -360,3 +360,23 @@ describe("what a job is told about its proof", () => {
     expect(one["hand-in"]?.text).not.toContain("noTestConfirmed");
   });
 });
+
+describe("the checks of a ticket", () => {
+  const checks = [
+    { number: "CHK-1", text: "One" },
+    { number: "CHK-2", text: "Two" },
+  ] as never;
+  const told = (stage: "build" | "testing") =>
+    buildBriefing(material({ checks, needsTest: true }), job(), {
+      ...stageRun,
+      stage,
+    }).text;
+
+  it("are named by their number to the builder and the tester", () => {
+    expect(told("build")).toContain("the number of the check that it proves");
+    expect(told("build")).toContain(`"check": "CHK-1"`);
+    expect(told("testing")).toContain(
+      "One result for each check of the list, named by its number",
+    );
+  });
+});

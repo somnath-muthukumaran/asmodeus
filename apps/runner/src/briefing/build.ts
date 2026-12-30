@@ -32,6 +32,9 @@ export interface More {
 export const confirmsOf = (material: JobMaterial): Confirms => ({
   noTest: !!material.noTest,
   looksTheSame: !!material.looksTheSame,
+  ...(material.checks.length
+    ? { checks: material.checks.map((c) => c.number) }
+    : {}),
 });
 
 export interface Built {
@@ -65,7 +68,8 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   build:
     "The change in the files of this task, and what you did and did not test.",
   review: "Findings, each with its place and how to see it.",
-  testing: "For each check: passed, failed or not run, with the proof.",
+  testing:
+    "One result for each check of the list, named by its number: passed, failed or not run, with the proof.",
   release: "The draft of the release note.",
 };
 
@@ -182,6 +186,9 @@ function parts(
     text: lines([
       material.needsTest
         ? "Write a new test that fails before your change and passes after it. Name it in “newTests”, with words of its output that show the expected reason. If none makes sense (a wording, a colour, a document, a setting), say why in “noTest”."
+        : "",
+      stageRun.stage === "build" && material.needsTest && material.checks.length
+        ? "For each test in “newTests”, name in “check” the number of the check that it proves."
         : "",
       more.writtenFiles?.length
         ? `These tests were written before the code. Do not change them, a change is put back:\n${list(more.writtenFiles)}`

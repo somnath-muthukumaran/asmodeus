@@ -172,7 +172,15 @@ export type Made = {
 export async function createRunner(
   options: Omit<
     WorkerOptions,
-    "server" | "git" | "places" | "tools" | "brief" | "merge" | "prove" | "read"
+    | "server"
+    | "git"
+    | "places"
+    | "tools"
+    | "brief"
+    | "merge"
+    | "prove"
+    | "again"
+    | "read"
   > &
     Pick<MakingBriefs, "toolchains" | "fetch"> &
     Parameters<typeof createServerClient>[0] & {
@@ -213,6 +221,7 @@ export async function createRunner(
     ...worker,
     merge: merging.merge,
     prove: proof.prove,
+    again: proof.again,
     read,
     data,
     server,

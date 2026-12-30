@@ -36,6 +36,8 @@ export interface Confirms {
   noTest?: boolean;
   /** Nothing can be seen. */
   looksTheSame?: boolean;
+  /** The numbers of the checks, which tests and their results are named by. */
+  checks?: string[];
 }
 
 /** Only what a review found can be contested, and only until it is final. */
@@ -91,6 +93,7 @@ const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "block
 
 /** The fields of a stage, as the agent is shown them. */
 function fields({ stage, second, confirms, failures }: Wanted): string[] {
+  const check = confirms.checks?.[0];
   if (second) return [`"findings": [${finding}]`];
   const content = `"content": "the whole document as text", "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
   const oneOf = (all: readonly string[]) => all.join("|");
@@ -116,7 +119,7 @@ function fields({ stage, second, confirms, failures }: Wanted): string[] {
       `"newTests": [{"file": "path in the repository", "failsWith": "words of the output that show the expected reason", "check": "AC1"}]`,
     ],
     build: [
-      `"newTests": [{"file": "path in the repository", "failsWith": "words of the output"}] or "noTest": "why no new test makes sense"`,
+      `"newTests": [{"file": "path in the repository", "failsWith": "words of the output"${check ? `, "check": "${check}"` : ""}}] or "noTest": "why no new test makes sense"`,
       `"looksTheSame": "whenever nobody can see a difference on a screen, such as a clean-up or more speed: what changed, with the numbers before and after. Leave it out when anything looks or behaves differently for a person"`,
       seen,
       ...(failures.some(mayContest)
@@ -132,7 +135,7 @@ function fields({ stage, second, confirms, failures }: Wanted): string[] {
       seen,
     ],
     testing: [
-      `"checks": [{"check": "AC1", "outcome": "${oneOf(outcomes)}", "expected": "if failed", "happened": "if failed", "log": "if failed", "reason": "if not_run"}]`,
+      `"checks": [{"check": "${check ?? "AC1"}", "outcome": "${oneOf(outcomes)}", "expected": "if failed", "happened": "if failed", "log": "if failed", "reason": "if not_run"}]`,
     ],
   };
   return by[stage] ?? [];
@@ -285,6 +288,13 @@ const aTest = (value: unknown, at: string): NewTest => {
   };
 };
 
+/** Only a number of the list counts. With one check, it is that one. */
+const proving = ({ check, ...test }: NewTest, checks?: string[]): NewTest => {
+  if (!checks) return { ...test, ...(check ? { check } : {}) };
+  const found = check ?? (checks.length === 1 ? checks[0] : undefined);
+  return found && checks.includes(found) ? { ...test, check: found } : test;
+};
+
 function contested(value: unknown, failures: Failure[]): Contested[] {
   const seen = new Set<number>();
   return list(value, "contested", (each, at) => {
@@ -383,7 +393,11 @@ function build(given: Record_, asked: Wanted): Result {
   if (stage === "tests" || stage === "build")
     Object.assign(
       result,
-      maybe(given, "newTests", (value, at) => list(value, at, aTest)),
+      maybe(given, "newTests", (value, at) =>
+        list(value, at, aTest).map((one) =>
+          proving(one, asked.confirms.checks),
+        ),
+      ),
     );
   if (stage === "build") {
     Object.assign(

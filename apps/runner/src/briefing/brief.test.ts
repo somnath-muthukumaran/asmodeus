@@ -155,6 +155,7 @@ async function deliver(
     // No ticket gets as far as a merge here.
     merge: () => new Promise(() => {}),
     prove: async () => [],
+    again: async () => new Promise(() => {}),
     read: async () => ({
       kind: "done",
       documents: [],

@@ -89,6 +89,8 @@ export interface Running {
   parts(): PartState[];
   log(): string;
   tests(): Promise<TestResult[]>;
+  /** Ends what runs, and leaves the folders to be read. */
+  halt(): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -476,6 +478,10 @@ export function createApps(options: {
               });
             }
             return results;
+          },
+          /** Ends what runs, and leaves the folders to be read. */
+          async halt() {
+            await Promise.all(parts.map((one) => one.space.end()));
           },
           stop,
         };

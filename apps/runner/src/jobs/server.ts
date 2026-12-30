@@ -18,6 +18,7 @@ import type {
   RunStep,
   RunStepsKept,
   TakeJob,
+  TestPicture,
   ToolsHere,
 } from "@asmodeus/contracts";
 import type { Report } from "./state.ts";
@@ -47,20 +48,24 @@ export function createServerClient(options: {
     path: string,
     body: unknown,
     token?: string,
+    signal = AbortSignal.timeout(20_000),
   ): Promise<T | undefined> => {
+    const file = body instanceof Uint8Array;
     let response: Response;
     let text: string;
     try {
       response = await fetch(new URL(path, url), {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": file
+            ? "application/octet-stream"
+            : "application/json",
           Authorization: `Bearer ${(await options.session()).trim()}`,
           ...(token ? { "Job-Token": token } : {}),
         },
-        body: JSON.stringify(body),
+        body: file ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body),
         redirect: "error",
-        signal: AbortSignal.timeout(20_000),
+        signal,
       });
       text = await response.text();
     } catch {
@@ -117,6 +122,21 @@ export function createServerClient(options: {
       ),
     keepBriefing: (jobId: string, token: string, body: NewBriefing) =>
       post(`${job(jobId)}/briefings`, body, token),
+    /** A picture that the tests made, as the file itself. */
+    keepPicture: (
+      jobId: string,
+      token: string,
+      delivery: number,
+      name: string,
+      bytes: Uint8Array,
+      signal: AbortSignal,
+    ) =>
+      post<TestPicture>(
+        `${job(jobId)}/pictures?${new URLSearchParams({ delivery: `${delivery}`, name })}`,
+        bytes,
+        token,
+        signal,
+      ) as Promise<TestPicture>,
     keepCheckpoint: (jobId: string, token: string, body: NewCheckpoint) =>
       post(`${job(jobId)}/checkpoints`, body, token),
     keepRunSteps: (jobId: string, token: string, body: NewRunSteps) =>

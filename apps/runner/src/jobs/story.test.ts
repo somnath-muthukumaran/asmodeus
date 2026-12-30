@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { JobDelivery } from "@asmodeus/contracts";
+import type { JobDelivery, NewTest } from "@asmodeus/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Ended, Run, Step, StepBody } from "../providers/types.ts";
 import { coverLines } from "../sandbox/secrets.ts";
@@ -470,13 +470,18 @@ async function worker(
     step: (step: StepBody) => void;
     done: () => void;
   }) => void | Promise<void>,
-  more: { checkpoint?: number; stage?: "build" } = {},
+  more: { checkpoint?: number; newTests?: NewTest[] } = {},
 ) {
   const r = await repository({ "a.txt": "one\n", ".env": "x\n" });
   const data = join(r.root, "data");
   const checkpoints: NewCheckpoint[] = [];
   const steps: RunStep[] = [];
-  const reports: { send: string; at: number; why?: string }[] = [];
+  const reports: {
+    send: string;
+    at: number;
+    why?: string;
+    body: Record<string, unknown>;
+  }[] = [];
   const state = {
     server: "here" as "here" | "away" | "refuses" | "hangs",
     stop: undefined as "cancel" | "pause" | "take over" | undefined,
@@ -520,6 +525,7 @@ async function worker(
       reports.push({
         send: report.send,
         at: Date.now(),
+        body: report.body,
         ...(report.body.why ? { why: report.body.why } : {}),
       });
       return {};
@@ -580,11 +586,13 @@ async function worker(
     }),
     merge: async () => new Promise(() => {}),
     prove: async () => [],
+    again: async () => new Promise(() => {}),
     read: async () => ({
       kind: "done",
       documents: [],
       handover: { done: [], open: [], needs: [] },
       checks: [],
+      ...(more.newTests ? { newTests: more.newTests } : {}),
     }),
     tools: { start, endLeft: async () => {} },
     places: createPlaces({ most: 1, memory: async () => 2 ** 40 }),
@@ -668,6 +676,13 @@ describe("while an agent works", { timeout: 30_000 }, () => {
     await until(() => w.reports.length === 2);
     expect(w.reports.map((r) => r.send)).toEqual(["blocked", "broke-off"]);
   }, 30_000);
+
+  it("hands in the new tests of a build", async () => {
+    const newTests = [{ file: "a.test.js", failsWith: "no", check: "AC1" }];
+    const w = await worker(({ done }) => done(), { newTests });
+    await until(w.over);
+    expect(w.reports[0]?.body.newTests).toEqual(newTests);
+  });
 
   it("sends no checkpoint without a change", async () => {
     const w = await worker(({ done }) => done());
