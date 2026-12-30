@@ -328,6 +328,29 @@ func (a *API) runs(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, list, err)
 }
 
+func (a *API) steps(w http.ResponseWriter, r *http.Request) {
+	from := 0
+	if query := r.URL.Query(); query.Has("after") {
+		var err error
+		if from, err = strconv.Atoi(query.Get("after")); err != nil || from < 0 {
+			fail(w, invalid("after is the number of a step."))
+			return
+		}
+	}
+	found, err := a.work.Steps(r.PathValue("id"), from)
+	answer(w, http.StatusOK, found, err)
+}
+
+func (a *API) changedFile(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	if query.Get("checkpoint") == "" || query.Get("path") == "" {
+		fail(w, invalid("Name the file with checkpoint and path."))
+		return
+	}
+	found, err := a.work.ChangedFile(r.PathValue("id"), query.Get("checkpoint"), query.Get("path"), query.Get("since"))
+	answer(w, http.StatusOK, found, err)
+}
+
 func (a *API) takeJob(w http.ResponseWriter, r *http.Request) {
 	var body contracts.TakeJob
 	if err := decode(w, r, &body); err != nil {
@@ -642,15 +665,35 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.NewBriefing) (contracts.Briefing, error) {
 			return s.KeepBriefing(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
 		}))
-	handle("GET /jobs/{id}/briefings", func(who access.Asker, r *http.Request) error {
+	// Whoever sees the runs of an item reads what its agents were told and did.
+	watches := func(who access.Asker, r *http.Request) error {
 		if err := who.Need(contracts.FeatureRunning, view, false); err != nil {
 			return err
 		}
 		return who.See(contracts.ObjectKindJob, r.PathValue("id"))
-	}, func(w http.ResponseWriter, r *http.Request) {
+	}
+	handle("GET /jobs/{id}/briefings", watches, func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Briefings(r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("POST /jobs/{id}/checkpoints", byToken, in(http.StatusOK, anyBody[contracts.NewCheckpoint],
+		func(r *http.Request, body contracts.NewCheckpoint) (contracts.Checkpoint, error) {
+			return s.KeepCheckpoint(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}))
+	handle("POST /jobs/{id}/steps", byToken, in(http.StatusOK, anyBody[contracts.NewRunSteps],
+		func(r *http.Request, body contracts.NewRunSteps) (contracts.RunStepsKept, error) {
+			return s.KeepSteps(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}))
+	handle("GET /jobs/{id}/steps", watches, a.steps)
+	handle("GET /runs/{id}", watches, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.RunDetail(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("GET /tickets/{id}/changes", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Changes(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("GET /tickets/{id}/changes/file", see(ticket), a.changedFile)
 
 	attached := func(wanted contracts.Level) gate {
 		return func(who access.Asker, r *http.Request) error {

@@ -182,6 +182,11 @@ func (s *step) row(who access.Asker, job contracts.Job, lines []contracts.CostLi
 			return nil, "", nil
 		}
 	}
+	return s.rowOf(who, job, run, lines)
+}
+
+// rowOf is what is shown about a job, on the list or not.
+func (s *step) rowOf(who access.Asker, job contracts.Job, run contracts.StageRun, lines []contracts.CostLine) (*rowWith, string, error) {
 	it, err := load(s, run.ItemKind, run.ItemId)
 	if err != nil {
 		return nil, "", err

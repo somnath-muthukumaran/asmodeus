@@ -48,3 +48,46 @@ func cover(text string) string {
 	}
 	return text
 }
+
+var (
+	keyBegins = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
+	keyEnds   = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY-----`)
+)
+
+// coverPatch hides keys and passwords in the lines of a diff. No line is added
+// or taken away, and each keeps its sign, so that the counts of the hunks stay
+// right.
+func coverPatch(diff string) string {
+	lines := strings.Split(diff, "\n")
+	// hunk is the first line of the current one, and open is set inside a key.
+	hunk, open := 0, false
+	hide := func(i int) {
+		if line := lines[i]; line != "" && line[0] != '\\' && line[0] != '@' {
+			lines[i] = line[:1] + hiddenSecret
+		}
+	}
+	for i, line := range lines {
+		if strings.HasPrefix(line, "@@") {
+			hunk, open = i+1, false
+			lines[i] = cover(line)
+			continue
+		}
+		begins, ends := keyBegins.MatchString(line), keyEnds.MatchString(line)
+		switch {
+		case open:
+			hide(i)
+			open = !ends
+		case begins && !ends:
+			hide(i)
+			open = true
+		case ends && !begins:
+			// The key began above what the diff shows.
+			for j := hunk; j <= i; j++ {
+				hide(j)
+			}
+		case line != "":
+			lines[i] = line[:1] + cover(line[1:])
+		}
+	}
+	return strings.Join(lines, "\n")
+}
