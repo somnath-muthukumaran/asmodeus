@@ -10,7 +10,7 @@ export type IconProps = {
   name: IconName;
   /** Only for an icon that says something no text beside it says. */
   label?: string;
-  className?: string;
+  className?: string | undefined;
 };
 
 export function Icon({ name, label, className }: IconProps) {
