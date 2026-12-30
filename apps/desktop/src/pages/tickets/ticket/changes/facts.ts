@@ -97,16 +97,9 @@ export function protectedWords(roles: Role[], alone: boolean) {
 
 /**
  * Takes file names and code out of what an agent wrote, for a person without
- * technical details.
+ * technical details. `paths` are the files that are known to be meant.
  */
-export function plainly(changes: TicketChanges) {
-  const paths = [
-    ...changes.jobs.flatMap((job) =>
-      job.checkpoints.flatMap((point) => point.files.map((f) => f.path)),
-    ),
-    ...changes.protected.map((one) => one.path),
-    ...changes.findings.flatMap((one) => (one.path ? [one.path] : [])),
-  ];
+export function masking(paths: string[]) {
   const names = [
     ...new Set(paths.flatMap((path) => [path, path.split("/").at(-1) ?? ""])),
   ]
@@ -127,6 +120,15 @@ export function plainly(changes: TicketChanges) {
     );
   };
 }
+
+export const plainly = (changes: TicketChanges) =>
+  masking([
+    ...changes.jobs.flatMap((job) =>
+      job.checkpoints.flatMap((point) => point.files.map((f) => f.path)),
+    ),
+    ...changes.protected.map((one) => one.path),
+    ...changes.findings.flatMap((one) => (one.path ? [one.path] : [])),
+  ]);
 
 /** Unchanged lines that stay on each side of a change. */
 const around = 3;

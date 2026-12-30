@@ -319,6 +319,7 @@ describe("the buttons", () => {
       "Hide the run panel",
       "GA-1 · Ticket 1",
       "Ask Kim",
+      "Open the full log",
       "See the changes",
       "Open the task",
     ]);
@@ -326,6 +327,12 @@ describe("the buttons", () => {
       "Runs on Kim's computer with Kim's account. Only Kim,",
     );
     expect(inPanel().queryByRole("textbox")).toBeNull();
+  });
+
+  it("opens the full log below the activity", async () => {
+    await open();
+    await press("Open the full log");
+    expect(frame.address).toBe("/running/j1");
   });
 
   it("asks the owner once, also with the right to stop", async () => {

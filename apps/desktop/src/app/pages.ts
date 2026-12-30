@@ -71,6 +71,7 @@ export const pages: PageInfo[] = [
     icon: "running",
     needs: ["running"],
     count: "agents",
+    items: true,
   },
   {
     path: "/arsenal",

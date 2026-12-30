@@ -164,7 +164,8 @@ describe("the tabs", () => {
 
   it("opens the tab of the address", async () => {
     await open(me, "/tickets/GA-1?tab=checks");
-    screen.getByText("Checks are not built yet.");
+    await wait();
+    screen.getByText("No checks yet");
   });
 });
 

@@ -64,6 +64,21 @@ export function createApi(url: string, secret: string) {
       return answerOf<T>(answer.status, value);
     },
 
+    /** Reads a file, which only the signed in app may. */
+    async blob(path: string): Promise<Blob> {
+      const answer = await fetch(`${url}${path}`, {
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(patience),
+      });
+      if (!answer.ok) {
+        return answerOf<Blob>(
+          answer.status,
+          await answer.json().catch(() => undefined),
+        );
+      }
+      return answer.blob();
+    },
+
     /** Sends a file as it is. `fetch` cannot say how much of it has gone. */
     upload<T>(
       path: string,

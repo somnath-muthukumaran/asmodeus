@@ -28,6 +28,7 @@ import { Asked, type Loaded } from "./Asked.tsx";
 import { Conversation } from "./Conversation.tsx";
 import { Changes, useChanges } from "./changes/Changes.tsx";
 import { filesOf } from "./changes/facts.ts";
+import { Checks } from "./checks/Checks.tsx";
 import { Documents } from "./Documents.tsx";
 import {
   flagsOf,
@@ -218,6 +219,7 @@ function Full({
   // Back leaves the ticket, and does not step through its tabs.
   const show = (next: Tab) => {
     const query = new URLSearchParams(location.search);
+    query.delete("file");
     if (next === "conversation") query.delete("tab");
     else query.set("tab", next);
     const text = query.toString();
@@ -402,7 +404,7 @@ function Full({
               value: "checks",
               label: "Checks",
               count: checks?.total && `${checks.passed}/${checks.total}`,
-              content: later("Checks are not built yet."),
+              content: <Checks ticket={ticket} names={names} />,
             },
             {
               value: "documents",

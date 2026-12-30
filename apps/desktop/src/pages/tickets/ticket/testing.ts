@@ -10,6 +10,7 @@ import type {
   Task,
   Ticket,
   TicketChanges,
+  TicketChecks,
   TicketEntry,
   TicketProgress,
 } from "@asmodeus/contracts";
@@ -138,6 +139,16 @@ export function world(connection: Connection["state"] = "online") {
     } as TicketChanges,
     /** The answer for one changed file. */
     file: (_: URLSearchParams): unknown => ({}),
+    checks: {
+      checks: [],
+      commits: [],
+      running: false,
+      mayRunAgain: false,
+      mayCheckByHand: false,
+      byHandRoles: [],
+    } as TicketChecks,
+    /** What a picture of the tests holds. */
+    picture: new Blob(),
     /** Set when the app still asks before the first work. */
     firstWork: undefined as unknown,
     cards: [] as InboxCard[],
@@ -159,6 +170,7 @@ export function world(connection: Connection["state"] = "online") {
     const [name = "", query = ""] = path.split("?", 2);
     if (name === "/tickets") return [...server.tickets];
     if (name === "/ticket-progress") return server.progress;
+    if (name.endsWith("/checks")) return server.checks;
     if (name.endsWith("/changes")) return server.changes;
     if (name.endsWith("/changes/file")) {
       return server.file(new URLSearchParams(query));
@@ -197,6 +209,10 @@ export function world(connection: Connection["state"] = "online") {
     return [];
   };
   const api = {
+    blob: async (path: string) => {
+      server.asked.push(path);
+      return server.picture;
+    },
     request: async (
       path: string,
       { method = "GET", body }: Partial<Sent> = {},

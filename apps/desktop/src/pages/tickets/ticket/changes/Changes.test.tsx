@@ -25,8 +25,8 @@ beforeEach(() => {
   });
 });
 
-async function open(who = me) {
-  start("/tickets/GA-1?tab=changes");
+async function open(who = me, more = "") {
+  start(`/tickets/GA-1?tab=changes${more}`);
   show(
     <SessionContext value={world.session}>
       <TicketPage />
@@ -207,6 +207,21 @@ describe("one file", () => {
     await code();
     await press("service.ts:2");
     expect(opened()).toBe("src/refunds/service.ts");
+  });
+
+  it("opens from a link that names it, and only once", async () => {
+    await open(me, "&file=src%2Frefunds%2Fservice.ts");
+    await press("Show the code");
+    expect(opened()).toBe("src/refunds/service.ts");
+    await userEvent.click(screen.getByRole("tab", { name: /Checks/ }));
+    await wait();
+    expect(location.search).toBe("?tab=checks");
+  });
+
+  it("shows the summary when a link names a file that is not there", async () => {
+    await open(me, "&file=gone.ts");
+    await press("Show the code");
+    expect(screen.queryByRole("article")).toBeNull();
   });
 
   it("says that it did not load", async () => {

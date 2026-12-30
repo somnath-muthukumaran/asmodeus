@@ -278,7 +278,16 @@ function Run({
               })}
           />
         </BesideBlock>
-        <BesideBlock heading="Activity">
+        <BesideBlock
+          heading="Activity"
+          foot={
+            <Button
+              onClick={() => go(`/running/${encodeURIComponent(run.jobId)}`)}
+            >
+              Open the full log
+            </Button>
+          }
+        >
           {detail.moments.map((moment, index) => (
             <BesideRow
               key={index}

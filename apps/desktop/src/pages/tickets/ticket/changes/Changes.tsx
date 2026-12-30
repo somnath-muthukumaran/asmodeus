@@ -99,12 +99,20 @@ function Shown({
   old: boolean;
   reload: () => void;
 }) {
-  const { me, go } = useParts();
+  const { me, go, address } = useParts();
   const [technical, setTechnical] = useTechnical();
   const [split, setSplit] = useSplit();
   const viewed = useViewed(me.person.id, ticket.id);
   const [chosen, setChosen] = useState<string>();
-  const [chosenFile, setFile] = useState<{ key: string; line?: number }>();
+  const [chosenFile, setFile] = useState<
+    { key: string; line?: number } | undefined
+  >(() => {
+    // A link can name the file to begin with.
+    const path = new URLSearchParams(address.split("?", 2)[1] ?? "").get(
+      "file",
+    );
+    return filesOf(changes).find((one) => one.file.path === path);
+  });
   const main = useRef<HTMLDivElement>(null);
 
   const scope = changes.jobs.find((job) => job.jobId === chosen)?.jobId;
