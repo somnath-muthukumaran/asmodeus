@@ -885,6 +885,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tickets/{id}/changes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** What a ticket has changed, without the lines */
+    get: operations["getChanges"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tickets/{id}/changes/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** The changed lines of one file */
+    get: operations["getChangedFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tickets/{id}/messages": {
     parameters: {
       query?: never;
@@ -1732,6 +1770,75 @@ export interface paths {
      *     writes nothing and has no open network, and to no other.
      */
     get: operations["getJobFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/{id}/checkpoints": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Keeps what a job has changed so far, after its work was saved
+     * @description Sent for each commit that the runner saves. The same commit sent twice is
+     *     kept once. Keys and passwords are covered before it is kept.
+     */
+    post: operations["keepCheckpoint"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/{id}/steps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** The log of a run, the oldest step first */
+    get: operations["listRunSteps"];
+    put?: never;
+    /**
+     * Adds steps to the log of a run
+     * @description The runner numbers them. A number that is kept already is left out, so
+     *     that it can send them again after the connection was lost.
+     */
+    post: operations["keepRunSteps"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/runs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * One run with its checkpoints and its main moments
+     * @description The id is that of its job. It is also there after its end
+     */
+    get: operations["getRun"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3220,6 +3327,170 @@ export interface components {
       /** Format: date-time */
       time: string;
       entries: components["schemas"]["BriefingEntry"][];
+    };
+    ChangedFile: {
+      path: string;
+      /** @enum {string} */
+      how: "added" | "changed" | "deleted";
+      /** @description Lines */
+      added: number;
+      /** @description Lines */
+      deleted: number;
+      /** @description A tool wrote it */
+      generated: boolean;
+      /** @description It has no lines to show */
+      binary: boolean;
+    };
+    FilePatch: {
+      file: components["schemas"]["ChangedFile"];
+      /** @description The hunks of a unified diff. Left out for a file without lines and for one that is too long */
+      patch?: string;
+      /** @description The same against the checkpoint before. Left out when nothing changed since then, and for the first one */
+      sinceLast?: string;
+    };
+    NewCheckpoint: {
+      delivery: number;
+      repositoryId: string;
+      /** @description The commit the job started from */
+      from: string;
+      commit: string;
+      files: components["schemas"]["FilePatch"][];
+    };
+    Checkpoint: {
+      id: string;
+      jobId: string;
+      /** @description Within its job */
+      number: number;
+      /** Format: date-time */
+      at: string;
+      repositoryId: string;
+      commit: string;
+      files: components["schemas"]["ChangedFile"][];
+    };
+    /**
+     * @description connection: the server could not be reached for a while. The steps of
+     *     that time came later.
+     * @enum {string}
+     */
+    RunStepKind:
+      | "text"
+      | "command"
+      | "file"
+      | "question"
+      | "error"
+      | "checkpoint"
+      | "connection"
+      | "end";
+    RunStep: {
+      /** @description Within its job */
+      number: number;
+      delivery: number;
+      /** Format: date-time */
+      at: string;
+      kind: components["schemas"]["RunStepKind"];
+      /** @description What was said or run, the path of a file, or the reason */
+      text: string;
+      /** @description Of a command. The middle of a long one is left out */
+      output?: string;
+      /** @description Lines of the output that were left out */
+      leftOut?: number;
+      failed?: boolean;
+      /** Format: double */
+      seconds?: number;
+    };
+    NewRunSteps: {
+      delivery: number;
+      steps: components["schemas"]["RunStep"][];
+    };
+    RunStepsKept: {
+      upTo: number;
+    };
+    RunSteps: {
+      steps: components["schemas"]["RunStep"][];
+      more: boolean;
+      /** @description The log was older than logs are kept */
+      deleted?: boolean;
+    };
+    RunDetail: {
+      run: components["schemas"]["RunRow"];
+      /** Format: date-time */
+      startedAt?: string;
+      checkpoints: components["schemas"]["Checkpoint"][];
+      /** @description The main moments, the oldest first */
+      moments: components["schemas"]["RunMoment"][];
+      /** @description The titles of its briefing */
+      told: string[];
+      /** @description The jobs that did the same before, the latest first */
+      earlier: string[];
+    };
+    RunMoment: {
+      /** Format: date-time */
+      at: string;
+      /** @enum {string} */
+      kind:
+        | "started"
+        | "checkpoint"
+        | "broke_off"
+        | "message"
+        | "card"
+        | "ended";
+      /** @description In plain words */
+      text: string;
+      delivery?: number;
+    };
+    /** @description What one task changed, as of its last checkpoint */
+    ChangesOfJob: {
+      jobId: string;
+      repositoryId: string;
+      taskId?: string;
+      taskNumber?: components["schemas"]["TaskNumber"];
+      part?: components["schemas"]["PartName"];
+      state: components["schemas"]["RunState"];
+      /** @description What was done, in plain words of the agent */
+      done: string[];
+      /** @description The oldest first */
+      checkpoints: components["schemas"]["Checkpoint"][];
+      /** @description Its computer cannot be reached. What it did after the last checkpoint is not known */
+      notReachable?: boolean;
+    };
+    ReviewFinding: {
+      finding: components["schemas"]["Finding"];
+      /** @description Set when its place is a changed file */
+      path?: string;
+      line?: number;
+    };
+    ProtectedChange: {
+      repositoryId: string;
+      path: string;
+      mayApprove: components["schemas"]["Role"][];
+    };
+    TicketChanges: {
+      /** @enum {string} */
+      state:
+        | "none"
+        | "writing"
+        | "ready"
+        | "accepted"
+        | "changes_asked"
+        | "conflict";
+      /** @description By the Reviewer. Left out before the first review */
+      summary?: {
+        lines: string[];
+        /** Format: date-time */
+        at: string;
+        /** @description The code has changed since */
+        outOfDate: boolean;
+      };
+      findings: components["schemas"]["ReviewFinding"][];
+      jobs: components["schemas"]["ChangesOfJob"][];
+      protected: components["schemas"]["ProtectedChange"][];
+      /** @description The open card about this code */
+      decisionId?: string;
+    };
+    FileChange: {
+      file: components["schemas"]["ChangedFile"];
+      /** @description Left out when it has no lines or is too long to show */
+      patch?: string;
     };
     /** @description The versions of the texts and rules a run works with */
     RuleVersions: {
@@ -6481,6 +6752,63 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  getChanges: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The summary, the findings and the files of each part */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TicketChanges"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getChangedFile: {
+    parameters: {
+      query: {
+        /** @description The id of a checkpoint of this ticket */
+        checkpoint: string;
+        path: string;
+        /** @description The id of an earlier checkpoint of the same job. Then only what changed after it */
+        since?: string;
+      };
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lines */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FileChange"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   writeAboutTicket: {
     parameters: {
       query?: never;
@@ -7687,6 +8015,122 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Refused"];
+    };
+  };
+  keepCheckpoint: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewCheckpoint"];
+      };
+    };
+    responses: {
+      /** @description The checkpoint that is kept */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Checkpoint"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  listRunSteps: {
+    parameters: {
+      query?: {
+        /** @description Only steps with a higher number */
+        after?: number;
+      };
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Up to 1000 steps, and whether there are more */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunSteps"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  keepRunSteps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewRunSteps"];
+      };
+    };
+    responses: {
+      /** @description Up to which number the log is complete */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunStepsKept"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The run */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunDetail"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   listBriefings: {

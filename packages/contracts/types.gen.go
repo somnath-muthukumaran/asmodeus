@@ -406,6 +406,27 @@ func (e ByHandTestsOutcome) Valid() bool {
 	}
 }
 
+// Defines values for ChangedFileHow.
+const (
+	ChangedFileHowAdded   ChangedFileHow = "added"
+	ChangedFileHowChanged ChangedFileHow = "changed"
+	ChangedFileHowDeleted ChangedFileHow = "deleted"
+)
+
+// Valid indicates whether the value is a known member of the ChangedFileHow enum.
+func (e ChangedFileHow) Valid() bool {
+	switch e {
+	case ChangedFileHowAdded:
+		return true
+	case ChangedFileHowChanged:
+		return true
+	case ChangedFileHowDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckOutcome.
 const (
 	CheckOutcomeFailed CheckOutcome = "failed"
@@ -2050,6 +2071,36 @@ func (e RunKind) Valid() bool {
 	}
 }
 
+// Defines values for RunMomentKind.
+const (
+	RunMomentKindBrokeOff   RunMomentKind = "broke_off"
+	RunMomentKindCard       RunMomentKind = "card"
+	RunMomentKindCheckpoint RunMomentKind = "checkpoint"
+	RunMomentKindEnded      RunMomentKind = "ended"
+	RunMomentKindMessage    RunMomentKind = "message"
+	RunMomentKindStarted    RunMomentKind = "started"
+)
+
+// Valid indicates whether the value is a known member of the RunMomentKind enum.
+func (e RunMomentKind) Valid() bool {
+	switch e {
+	case RunMomentKindBrokeOff:
+		return true
+	case RunMomentKindCard:
+		return true
+	case RunMomentKindCheckpoint:
+		return true
+	case RunMomentKindEnded:
+		return true
+	case RunMomentKindMessage:
+		return true
+	case RunMomentKindStarted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunState.
 const (
 	RunStateFinished       RunState = "finished"
@@ -2083,6 +2134,42 @@ func (e RunState) Valid() bool {
 	case RunStateWithPerson:
 		return true
 	case RunStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunStepKind.
+const (
+	RunStepKindCheckpoint RunStepKind = "checkpoint"
+	RunStepKindCommand    RunStepKind = "command"
+	RunStepKindConnection RunStepKind = "connection"
+	RunStepKindEnd        RunStepKind = "end"
+	RunStepKindError      RunStepKind = "error"
+	RunStepKindFile       RunStepKind = "file"
+	RunStepKindQuestion   RunStepKind = "question"
+	RunStepKindText       RunStepKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the RunStepKind enum.
+func (e RunStepKind) Valid() bool {
+	switch e {
+	case RunStepKindCheckpoint:
+		return true
+	case RunStepKindCommand:
+		return true
+	case RunStepKindConnection:
+		return true
+	case RunStepKindEnd:
+		return true
+	case RunStepKindError:
+		return true
+	case RunStepKindFile:
+		return true
+	case RunStepKindQuestion:
+		return true
+	case RunStepKindText:
 		return true
 	default:
 		return false
@@ -2491,6 +2578,36 @@ func (e TestScope) Valid() bool {
 	case TestScopeMainPath:
 		return true
 	case TestScopeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketChangesState.
+const (
+	TicketChangesStateAccepted     TicketChangesState = "accepted"
+	TicketChangesStateChangesAsked TicketChangesState = "changes_asked"
+	TicketChangesStateConflict     TicketChangesState = "conflict"
+	TicketChangesStateNone         TicketChangesState = "none"
+	TicketChangesStateReady        TicketChangesState = "ready"
+	TicketChangesStateWriting      TicketChangesState = "writing"
+)
+
+// Valid indicates whether the value is a known member of the TicketChangesState enum.
+func (e TicketChangesState) Valid() bool {
+	switch e {
+	case TicketChangesStateAccepted:
+		return true
+	case TicketChangesStateChangesAsked:
+		return true
+	case TicketChangesStateConflict:
+		return true
+	case TicketChangesStateNone:
+		return true
+	case TicketChangesStateReady:
+		return true
+	case TicketChangesStateWriting:
 		return true
 	default:
 		return false
@@ -3439,6 +3556,50 @@ type ChangeDocumentCommand struct {
 	Revision int `json:"revision"`
 }
 
+// ChangedFile defines model for ChangedFile.
+type ChangedFile struct {
+	// Added Lines
+	Added int `json:"added"`
+
+	// Binary It has no lines to show
+	Binary bool `json:"binary"`
+
+	// Deleted Lines
+	Deleted int `json:"deleted"`
+
+	// Generated A tool wrote it
+	Generated bool           `json:"generated"`
+	How       ChangedFileHow `json:"how"`
+	Path      string         `json:"path"`
+}
+
+// ChangedFileHow defines model for ChangedFile.How.
+type ChangedFileHow string
+
+// ChangesOfJob What one task changed, as of its last checkpoint
+type ChangesOfJob struct {
+	// Checkpoints The oldest first
+	Checkpoints []Checkpoint `json:"checkpoints"`
+
+	// Done What was done, in plain words of the agent
+	Done  []string `json:"done"`
+	JobId string   `json:"jobId"`
+
+	// NotReachable Its computer cannot be reached. What it did after the last checkpoint is not known
+	NotReachable *bool `json:"notReachable,omitempty"`
+
+	// Part Short name of a part of a ticket
+	//
+	// Example: BE
+	Part         *PartName `json:"part,omitempty"`
+	RepositoryId string    `json:"repositoryId"`
+	State        RunState  `json:"state"`
+	TaskId       *string   `json:"taskId,omitempty"`
+
+	// TaskNumber Example: PAY-131-BE.T3
+	TaskNumber *TaskNumber `json:"taskNumber,omitempty"`
+}
+
 // Chat defines model for Chat.
 type Chat struct {
 	AppId     *string   `json:"appId,omitempty"`
@@ -3531,6 +3692,19 @@ type CheckState string
 type CheckTools struct {
 	// Tools Left out for all
 	Tools *[]string `json:"tools,omitempty"`
+}
+
+// Checkpoint defines model for Checkpoint.
+type Checkpoint struct {
+	At     time.Time     `json:"at"`
+	Commit string        `json:"commit"`
+	Files  []ChangedFile `json:"files"`
+	Id     string        `json:"id"`
+	JobId  string        `json:"jobId"`
+
+	// Number Within its job
+	Number       int    `json:"number"`
+	RepositoryId string `json:"repositoryId"`
 }
 
 // ChosenRepository defines model for ChosenRepository.
@@ -4101,6 +4275,25 @@ type Failure struct {
 
 // Feature defines model for Feature.
 type Feature string
+
+// FileChange defines model for FileChange.
+type FileChange struct {
+	File ChangedFile `json:"file"`
+
+	// Patch Left out when it has no lines or is too long to show
+	Patch *string `json:"patch,omitempty"`
+}
+
+// FilePatch defines model for FilePatch.
+type FilePatch struct {
+	File ChangedFile `json:"file"`
+
+	// Patch The hunks of a unified diff. Left out for a file without lines and for one that is too long
+	Patch *string `json:"patch,omitempty"`
+
+	// SinceLast The same against the checkpoint before. Left out when nothing changed since then, and for the first one
+	SinceLast *string `json:"sinceLast,omitempty"`
+}
 
 // Finding defines model for Finding.
 type Finding struct {
@@ -5015,6 +5208,17 @@ type NewChat struct {
 	Way *MessageWay `json:"way,omitempty"`
 }
 
+// NewCheckpoint defines model for NewCheckpoint.
+type NewCheckpoint struct {
+	Commit   string      `json:"commit"`
+	Delivery int         `json:"delivery"`
+	Files    []FilePatch `json:"files"`
+
+	// From The commit the job started from
+	From         string `json:"from"`
+	RepositoryId string `json:"repositoryId"`
+}
+
 // NewJobMessage defines model for NewJobMessage.
 type NewJobMessage struct {
 	Text string `json:"text"`
@@ -5047,6 +5251,12 @@ type NewMessage struct {
 
 	// Way How the agent works on a message. What is left out is set by the app
 	Way *MessageWay `json:"way,omitempty"`
+}
+
+// NewRunSteps defines model for NewRunSteps.
+type NewRunSteps struct {
+	Delivery int       `json:"delivery"`
+	Steps    []RunStep `json:"steps"`
 }
 
 // NewTest A test that failed before the change, for the reason it names
@@ -5362,6 +5572,13 @@ type PriceRange struct {
 	Low  float64 `json:"low"`
 }
 
+// ProtectedChange defines model for ProtectedChange.
+type ProtectedChange struct {
+	MayApprove   []Role `json:"mayApprove"`
+	Path         string `json:"path"`
+	RepositoryId string `json:"repositoryId"`
+}
+
 // Provider defines model for Provider.
 type Provider struct {
 	By      string          `json:"by"`
@@ -5553,6 +5770,15 @@ type Requirements struct {
 	Version     int              `json:"version"`
 }
 
+// ReviewFinding defines model for ReviewFinding.
+type ReviewFinding struct {
+	Finding Finding `json:"finding"`
+	Line    *int    `json:"line,omitempty"`
+
+	// Path Set when its place is a changed file
+	Path *string `json:"path,omitempty"`
+}
+
 // ReviewerCounts defines model for ReviewerCounts.
 type ReviewerCounts struct {
 	Normal int `json:"normal"`
@@ -5637,6 +5863,24 @@ type RunDatabase struct {
 // RunDatabaseKind defines model for RunDatabase.Kind.
 type RunDatabaseKind string
 
+// RunDetail defines model for RunDetail.
+type RunDetail struct {
+	Checkpoints []Checkpoint `json:"checkpoints"`
+
+	// Earlier The jobs that did the same before, the latest first
+	Earlier []string `json:"earlier"`
+
+	// Moments The main moments, the oldest first
+	Moments []RunMoment `json:"moments"`
+
+	// Run What one agent does, with what a list shows about it
+	Run       RunRow     `json:"run"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// Told The titles of its briefing
+	Told []string `json:"told"`
+}
+
 // RunKind defines model for RunKind.
 type RunKind string
 
@@ -5664,6 +5908,19 @@ type RunList struct {
 	// Working Agents that work now, on all computers
 	Working int `json:"working"`
 }
+
+// RunMoment defines model for RunMoment.
+type RunMoment struct {
+	At       time.Time     `json:"at"`
+	Delivery *int          `json:"delivery,omitempty"`
+	Kind     RunMomentKind `json:"kind"`
+
+	// Text In plain words
+	Text string `json:"text"`
+}
+
+// RunMomentKind defines model for RunMoment.Kind.
+type RunMomentKind string
 
 // RunNeed defines model for RunNeed.
 type RunNeed struct {
@@ -5765,6 +6022,47 @@ type RunRow struct {
 
 // RunState defines model for RunState.
 type RunState string
+
+// RunStep defines model for RunStep.
+type RunStep struct {
+	At       time.Time `json:"at"`
+	Delivery int       `json:"delivery"`
+	Failed   *bool     `json:"failed,omitempty"`
+
+	// Kind connection: the server could not be reached for a while. The steps of
+	// that time came later.
+	Kind RunStepKind `json:"kind"`
+
+	// LeftOut Lines of the output that were left out
+	LeftOut *int `json:"leftOut,omitempty"`
+
+	// Number Within its job
+	Number int `json:"number"`
+
+	// Output Of a command. The middle of a long one is left out
+	Output  *string  `json:"output,omitempty"`
+	Seconds *float64 `json:"seconds,omitempty"`
+
+	// Text What was said or run, the path of a file, or the reason
+	Text string `json:"text"`
+}
+
+// RunStepKind connection: the server could not be reached for a while. The steps of
+// that time came later.
+type RunStepKind string
+
+// RunSteps defines model for RunSteps.
+type RunSteps struct {
+	// Deleted The log was older than logs are kept
+	Deleted *bool     `json:"deleted,omitempty"`
+	More    bool      `json:"more"`
+	Steps   []RunStep `json:"steps"`
+}
+
+// RunStepsKept defines model for RunStepsKept.
+type RunStepsKept struct {
+	UpTo int `json:"upTo"`
+}
 
 // Screen defines model for Screen.
 type Screen struct {
@@ -6276,6 +6574,28 @@ type TicketChange struct {
 	Revision  int     `json:"revision"`
 	Title     *string `json:"title,omitempty"`
 }
+
+// TicketChanges defines model for TicketChanges.
+type TicketChanges struct {
+	// DecisionId The open card about this code
+	DecisionId *string            `json:"decisionId,omitempty"`
+	Findings   []ReviewFinding    `json:"findings"`
+	Jobs       []ChangesOfJob     `json:"jobs"`
+	Protected  []ProtectedChange  `json:"protected"`
+	State      TicketChangesState `json:"state"`
+
+	// Summary By the Reviewer. Left out before the first review
+	Summary *struct {
+		At    time.Time `json:"at"`
+		Lines []string  `json:"lines"`
+
+		// OutOfDate The code has changed since
+		OutOfDate bool `json:"outOfDate"`
+	} `json:"summary,omitempty"`
+}
+
+// TicketChangesState defines model for TicketChanges.State.
+type TicketChangesState string
 
 // TicketConversation defines model for TicketConversation.
 type TicketConversation struct {
@@ -6819,6 +7139,12 @@ type GetJobFileParams struct {
 	AttachmentId string `form:"attachmentId" json:"attachmentId"`
 }
 
+// ListRunStepsParams defines parameters for ListRunSteps.
+type ListRunStepsParams struct {
+	// After Only steps with a higher number
+	After *int `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // WatchEventsParams defines parameters for WatchEvents.
 type WatchEventsParams struct {
 	// After Number of the last event already seen
@@ -6840,6 +7166,16 @@ type ListStageRunsParams struct {
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	TicketId TicketId `form:"ticketId" json:"ticketId"`
+}
+
+// GetChangedFileParams defines parameters for GetChangedFile.
+type GetChangedFileParams struct {
+	// Checkpoint The id of a checkpoint of this ticket
+	Checkpoint string `form:"checkpoint" json:"checkpoint"`
+	Path       string `form:"path" json:"path"`
+
+	// Since The id of an earlier checkpoint of the same job. Then only what changed after it
+	Since *string `form:"since,omitempty" json:"since,omitempty"`
 }
 
 // GetUsageParams defines parameters for GetUsage.
@@ -6968,6 +7304,9 @@ type KeepBriefingJSONRequestBody = NewBriefing
 // ReportByHandJSONRequestBody defines body for ReportByHand for application/json ContentType.
 type ReportByHandJSONRequestBody = ByHandReport
 
+// KeepCheckpointJSONRequestBody defines body for KeepCheckpoint for application/json ContentType.
+type KeepCheckpointJSONRequestBody = NewCheckpoint
+
 // GetJobMaterialJSONRequestBody defines body for GetJobMaterial for application/json ContentType.
 type GetJobMaterialJSONRequestBody = ToolsHere
 
@@ -6976,6 +7315,9 @@ type MessageJobJSONRequestBody = NewJobMessage
 
 // RenewJobJSONRequestBody defines body for RenewJob for application/json ContentType.
 type RenewJobJSONRequestBody = RenewJob
+
+// KeepRunStepsJSONRequestBody defines body for KeepRunSteps for application/json ContentType.
+type KeepRunStepsJSONRequestBody = NewRunSteps
 
 // TakeMessageJSONRequestBody defines body for TakeMessage for application/json ContentType.
 type TakeMessageJSONRequestBody = TakeMessage

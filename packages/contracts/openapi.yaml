@@ -1094,6 +1094,55 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/changes":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getChanges
+      summary: What a ticket has changed, without the lines
+      responses:
+        "200":
+          description: The summary, the findings and the files of each part
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/TicketChanges" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/changes/file":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getChangedFile
+      summary: The changed lines of one file
+      parameters:
+        - name: checkpoint
+          in: query
+          required: true
+          description: The id of a checkpoint of this ticket
+          schema: { type: string }
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+        - name: since
+          in: query
+          description: >-
+            The id of an earlier checkpoint of the same job. Then only what
+            changed after it
+          schema: { type: string }
+      responses:
+        "200":
+          description: The lines
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/FileChange" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/tickets/{id}/messages":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     post:
@@ -2160,6 +2209,101 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/checkpoints":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: keepCheckpoint
+      summary: Keeps what a job has changed so far, after its work was saved
+      description: |
+        Sent for each commit that the runner saves. The same commit sent twice is
+        kept once. Keys and passwords are covered before it is kept.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/NewCheckpoint" } },
+          }
+      responses:
+        "200":
+          description: The checkpoint that is kept
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/Checkpoint" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/steps":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: listRunSteps
+      summary: The log of a run, the oldest step first
+      parameters:
+        - name: after
+          in: query
+          description: Only steps with a higher number
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Up to 1000 steps, and whether there are more
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/RunSteps" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: keepRunSteps
+      summary: Adds steps to the log of a run
+      description: |
+        The runner numbers them. A number that is kept already is left out, so
+        that it can send them again after the connection was lost.
+      security: [{ bearer: [], jobToken: [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/NewRunSteps" } },
+          }
+      responses:
+        "200":
+          description: Up to which number the log is complete
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/RunStepsKept" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/runs/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getRun
+      summary: One run with its checkpoints and its main moments
+      description: The id is that of its job. It is also there after its end
+      responses:
+        "200":
+          description: The run
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/RunDetail" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/jobs/{id}/briefings":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -4458,6 +4602,226 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/BriefingEntry" }
       required: [jobId, delivery, time, entries]
+    ChangedFile:
+      type: object
+      properties:
+        path: { type: string }
+        how: { type: string, enum: [added, changed, deleted] }
+        added: { type: integer, minimum: 0, description: Lines }
+        deleted: { type: integer, minimum: 0, description: Lines }
+        generated:
+          type: boolean
+          description: A tool wrote it
+        binary: { type: boolean, description: It has no lines to show }
+      required: [path, how, added, deleted, generated, binary]
+    FilePatch:
+      type: object
+      properties:
+        file: { "$ref": "#/components/schemas/ChangedFile" }
+        patch:
+          type: string
+          maxLength: 1000000
+          description: >-
+            The hunks of a unified diff. Left out for a file without lines and
+            for one that is too long
+        sinceLast:
+          type: string
+          maxLength: 1000000
+          description: >-
+            The same against the checkpoint before. Left out when nothing changed
+            since then, and for the first one
+      required: [file]
+      additionalProperties: false
+    NewCheckpoint:
+      type: object
+      properties:
+        delivery: { type: integer, minimum: 1 }
+        repositoryId: { type: string }
+        from: { type: string, description: The commit the job started from }
+        commit: { type: string }
+        files:
+          type: array
+          maxItems: 5000
+          items: { "$ref": "#/components/schemas/FilePatch" }
+      required: [delivery, repositoryId, from, commit, files]
+      additionalProperties: false
+    Checkpoint:
+      type: object
+      properties:
+        id: { type: string }
+        jobId: { type: string }
+        number: { type: integer, minimum: 1, description: Within its job }
+        at: { type: string, format: date-time }
+        repositoryId: { type: string }
+        commit: { type: string }
+        files:
+          type: array
+          items: { "$ref": "#/components/schemas/ChangedFile" }
+      required: [id, jobId, number, at, repositoryId, commit, files]
+    RunStepKind:
+      type: string
+      enum: [text, command, file, question, error, checkpoint, connection, end]
+      description: |
+        connection: the server could not be reached for a while. The steps of
+        that time came later.
+    RunStep:
+      type: object
+      properties:
+        number: { type: integer, minimum: 1, description: Within its job }
+        delivery: { type: integer, minimum: 1 }
+        at: { type: string, format: date-time }
+        kind: { "$ref": "#/components/schemas/RunStepKind" }
+        text:
+          type: string
+          maxLength: 20000
+          description: What was said or run, the path of a file, or the reason
+        output:
+          type: string
+          maxLength: 20000
+          description: Of a command. The middle of a long one is left out
+        leftOut:
+          type: integer
+          minimum: 0
+          description: Lines of the output that were left out
+        failed: { type: boolean }
+        seconds: { type: number, format: double, minimum: 0 }
+      required: [number, delivery, at, kind, text]
+      additionalProperties: false
+    NewRunSteps:
+      type: object
+      properties:
+        delivery: { type: integer, minimum: 1 }
+        steps:
+          type: array
+          maxItems: 200
+          items: { "$ref": "#/components/schemas/RunStep" }
+      required: [delivery, steps]
+      additionalProperties: false
+    RunStepsKept:
+      type: object
+      properties:
+        upTo: { type: integer, minimum: 0 }
+      required: [upTo]
+    RunSteps:
+      type: object
+      properties:
+        steps:
+          type: array
+          items: { "$ref": "#/components/schemas/RunStep" }
+        more: { type: boolean }
+        deleted:
+          type: boolean
+          description: The log was older than logs are kept
+      required: [steps, more]
+    RunDetail:
+      type: object
+      properties:
+        run: { "$ref": "#/components/schemas/RunRow" }
+        startedAt: { type: string, format: date-time }
+        checkpoints:
+          type: array
+          items: { "$ref": "#/components/schemas/Checkpoint" }
+        moments:
+          type: array
+          items: { "$ref": "#/components/schemas/RunMoment" }
+          description: The main moments, the oldest first
+        told:
+          type: array
+          items: { type: string }
+          description: The titles of its briefing
+        earlier:
+          type: array
+          items: { type: string }
+          description: The jobs that did the same before, the latest first
+      required: [run, checkpoints, moments, told, earlier]
+    RunMoment:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        kind:
+          type: string
+          enum: [started, checkpoint, broke_off, message, card, ended]
+        text: { type: string, description: In plain words }
+        delivery: { type: integer, minimum: 1 }
+      required: [at, kind, text]
+    ChangesOfJob:
+      type: object
+      description: What one task changed, as of its last checkpoint
+      properties:
+        jobId: { type: string }
+        repositoryId: { type: string }
+        taskId: { type: string }
+        taskNumber: { "$ref": "#/components/schemas/TaskNumber" }
+        part: { "$ref": "#/components/schemas/PartName" }
+        state: { "$ref": "#/components/schemas/RunState" }
+        done:
+          type: array
+          items: { type: string }
+          description: What was done, in plain words of the agent
+        checkpoints:
+          type: array
+          minItems: 1
+          items: { "$ref": "#/components/schemas/Checkpoint" }
+          description: The oldest first
+        notReachable:
+          type: boolean
+          description: >-
+            Its computer cannot be reached. What it did after the last checkpoint
+            is not known
+      required: [jobId, repositoryId, state, done, checkpoints]
+    ReviewFinding:
+      type: object
+      properties:
+        finding: { "$ref": "#/components/schemas/Finding" }
+        path: { type: string, description: Set when its place is a changed file }
+        line: { type: integer, minimum: 1 }
+      required: [finding]
+    ProtectedChange:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        path: { type: string }
+        mayApprove:
+          type: array
+          items: { "$ref": "#/components/schemas/Role" }
+      required: [repositoryId, path, mayApprove]
+    TicketChanges:
+      type: object
+      properties:
+        state:
+          type: string
+          enum: [none, writing, ready, accepted, changes_asked, conflict]
+        summary:
+          type: object
+          description: By the Reviewer. Left out before the first review
+          properties:
+            lines: { type: array, items: { type: string } }
+            at: { type: string, format: date-time }
+            outOfDate:
+              type: boolean
+              description: The code has changed since
+          required: [lines, at, outOfDate]
+        findings:
+          type: array
+          items: { "$ref": "#/components/schemas/ReviewFinding" }
+        jobs:
+          type: array
+          items: { "$ref": "#/components/schemas/ChangesOfJob" }
+        protected:
+          type: array
+          items: { "$ref": "#/components/schemas/ProtectedChange" }
+        decisionId:
+          type: string
+          description: The open card about this code
+      required: [state, findings, jobs, protected]
+    FileChange:
+      type: object
+      properties:
+        file: { "$ref": "#/components/schemas/ChangedFile" }
+        patch:
+          type: string
+          description: Left out when it has no lines or is too long to show
+      required: [file]
     RuleVersions:
       type: object
       description: The versions of the texts and rules a run works with
