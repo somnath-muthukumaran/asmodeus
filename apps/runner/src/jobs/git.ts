@@ -120,6 +120,23 @@ export const jobBranch = (jobId: string) => `refs/heads/job/${jobId}`;
 export const handRef = (itemId: string) => `refs/by-hand/${itemId}`;
 export const itemBranch = (itemId: string) => `refs/heads/work/${itemId}`;
 
+const turns = new Map<string, Promise<unknown>>();
+
+/**
+ * One after the other for the same repository. Two jobs that begin together
+ * would else both make it, or both write the same branches, and Git refuses the
+ * second one.
+ */
+function inTurn<T>(place: string, does: () => Promise<T>): Promise<T> {
+  const mine = (turns.get(place) ?? Promise.resolve()).then(does, does);
+  turns.set(place, mine);
+  const over = () => {
+    if (turns.get(place) === mine) turns.delete(place);
+  };
+  mine.then(over, over);
+  return mine;
+}
+
 export function createGit(options: { data: string; path?: string }) {
   const at = (id: string) => {
     if (!/^[\w-]+$/.test(id)) throw new Error("This is not a repository.");
@@ -170,27 +187,30 @@ export function createGit(options: { data: string; path?: string }) {
   };
 
   /** Makes the repository of the runner, when it is not there yet. */
-  const open = async (id: string) => {
-    if (existsSync(join(at(id), "HEAD"))) return;
-    await mkdir(dirname(at(id)), { recursive: true, mode: 0o700 });
-    await git(id, ["init", "--quiet", "--bare", "--template="]);
-  };
+  const open = (id: string) =>
+    inTurn(at(id), async () => {
+      if (existsSync(join(at(id), "HEAD"))) return;
+      await mkdir(dirname(at(id)), { recursive: true, mode: 0o700 });
+      await git(id, ["init", "--quiet", "--bare", "--template="]);
+    });
   const fetch = (source: Source, spec: string) =>
-    git(
-      source.id,
-      [
-        "fetch",
-        "--quiet",
-        "--no-tags",
-        "--no-write-fetch-head",
-        "--no-recurse-submodules",
-        // Else a folder that was cloned without its history gives no branch.
-        "--update-shallow",
-        "--",
-        source.place,
-        spec,
-      ],
-      reaching(source),
+    inTurn(at(source.id), () =>
+      git(
+        source.id,
+        [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--no-write-fetch-head",
+          "--no-recurse-submodules",
+          // Else a folder that was cloned without its history gives no branch.
+          "--update-shallow",
+          "--",
+          source.place,
+          spec,
+        ],
+        reaching(source),
+      ),
     );
   const reaching = ({ place }: Source) =>
     isAddress(place) ? { env: signIn() } : {};

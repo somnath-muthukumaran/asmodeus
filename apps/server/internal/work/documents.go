@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -22,7 +23,19 @@ func write(document *contracts.Document, version int, content string) {
 	if version != document.Version || document.State == contracts.DocumentStateInReview {
 		document.State = contracts.DocumentStateWriting
 	}
-	document.Version, document.Content, document.Fingerprint = version, &content, fingerprint(content)
+	parts := inParts(*document, content)
+	document.Version, document.Content, document.Parts = version, &content, &parts
+}
+
+// known adds the facts to the fingerprint: what was built on a fact that changed
+// is out of date, also when the text stayed the same. How sure one is of a fact
+// does not count, so confirming it changes nothing below.
+func known(document *contracts.Document) {
+	all := []string{*document.Content}
+	for _, fact := range document.Facts {
+		all = append(all, fact.Text, text(fact.Source))
+	}
+	document.Fingerprint = fingerprint(strings.Join(all, "\x00"))
 }
 
 // writeDocument saves the text of an agent or of the engine as the document of
@@ -49,7 +62,7 @@ func (s *step) writeDocument(kind contracts.ItemKind, id string, handed contract
 		}
 		document = contracts.Document{
 			ItemKind: kind, ItemId: id, Type: handed.Type, Version: 1, Facts: []contracts.Fact{},
-			File: number + "/" + string(handed.Type) + ".md", State: contracts.DocumentStateWriting,
+			File: fileOf(kind, number, handed.Type), State: contracts.DocumentStateWriting,
 		}
 		write(&document, 1, handed.Content)
 	}
@@ -61,6 +74,7 @@ func (s *step) writeDocument(kind contracts.ItemKind, id string, handed contract
 			return none, err
 		}
 	}
+	known(&document)
 	if err := s.save(&document); err != nil {
 		return none, err
 	}
@@ -166,26 +180,33 @@ func (s *Service) ChangeDocument(ctx context.Context, person contracts.Person, c
 		if err != nil {
 			return none, err
 		}
-		write(&document, version, cmd.Content)
-		document.AuthorId = &person.Id
 		if cmd.Facts != nil {
 			document.Facts = *cmd.Facts
 		}
-		if err := st.save(&document); err != nil {
-			return none, err
-		}
-		voided, err := st.outdate(document, "")
-		if err != nil {
-			return none, err
-		}
-		if err := st.advance(document.ItemKind, document.ItemId); err != nil {
-			return none, err
-		}
-		return contracts.CommandAnswer{
-			Effect: contracts.EffectDone, Object: contracts.ObjectKindDocument, Id: document.Id,
-			Revision: document.Revision, VoidedDecisionIds: voided,
-		}, nil
+		return st.byPerson(document, version, cmd.Content)
 	})
+}
+
+// byPerson saves a text that a person wrote or accepted.
+func (s *step) byPerson(document contracts.Document, version int, content string) (contracts.CommandAnswer, error) {
+	var none contracts.CommandAnswer
+	write(&document, version, content)
+	known(&document)
+	document.AuthorId = &s.person.Id
+	if err := s.save(&document); err != nil {
+		return none, err
+	}
+	voided, err := s.outdate(document, "")
+	if err != nil {
+		return none, err
+	}
+	if err := s.advance(document.ItemKind, document.ItemId); err != nil {
+		return none, err
+	}
+	return contracts.CommandAnswer{
+		Effect: contracts.EffectDone, Object: contracts.ObjectKindDocument, Id: document.Id,
+		Revision: document.Revision, VoidedDecisionIds: voided,
+	}, nil
 }
 
 // outdate voids every yes that covers the old text, and marks the work that was

@@ -143,6 +143,7 @@ describe("a job", () => {
       await all("continue-all");
       await until(() => w.starts() === 4);
       await runner.close();
+      expect(w.reports().filter((one) => one.why === "crashed")).toEqual([]);
       expect(w.jobs().map((job) => job.crashes)).not.toContain(1);
     },
     60_000 * slow,

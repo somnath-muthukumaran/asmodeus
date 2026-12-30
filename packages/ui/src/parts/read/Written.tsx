@@ -1,6 +1,7 @@
 import Markdown, { type Components } from "react-markdown";
 import gfm from "remark-gfm";
 import { cx } from "../../cx.ts";
+import { type MarkedWords, markWords, showChanges } from "../document/words.ts";
 import styles from "./DocumentText.module.css";
 import { noHtml } from "./html.ts";
 
@@ -9,6 +10,10 @@ export type WrittenProps = {
   text: string;
   /** For one line or a few words: no paragraphs, lists or other blocks. */
   inline?: boolean;
+  /** Marks these words, for example those with a comment. */
+  marks?: MarkedWords[];
+  /** Shows what changed since this text. */
+  since?: string;
 };
 
 /** The settings at the start of a file, which are not part of its text. */
@@ -54,10 +59,15 @@ const parts: Components = {
 const phrases = ["a", "br", "code", "del", "em", "img", "strong"];
 
 /** Formatted text. HTML that stands in it is left out. */
-export function Written({ text, inline = false }: WrittenProps) {
+export function Written({ text, inline = false, marks, since }: WrittenProps) {
+  const changes = [
+    ...(since === undefined ? [] : [() => showChanges(since)]),
+    ...(marks?.length ? [() => markWords(marks)] : []),
+  ];
   const made = (
     <Markdown
       remarkPlugins={[gfm, noHtml]}
+      rehypePlugins={changes}
       components={parts}
       {...(inline && { allowedElements: phrases, unwrapDisallowed: true })}
     >

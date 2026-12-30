@@ -199,6 +199,18 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 			return err
 		}
 		return a.ask(contracts.ObjectKind(document.ItemKind), document.ItemId, wanted)
+	case contracts.ObjectKindDocumentComment:
+		comment, err := store.Get[contracts.DocumentComment](a.r, id)
+		if err != nil {
+			return err
+		}
+		return a.ask(contracts.ObjectKindDocument, comment.DocumentId, wanted)
+	case contracts.ObjectKindSuggestion:
+		suggestion, err := store.Get[contracts.Suggestion](a.r, id)
+		if err != nil {
+			return err
+		}
+		return a.ask(contracts.ObjectKindDocument, suggestion.DocumentId, wanted)
 	case contracts.ObjectKindAttachment:
 		attached, err := store.Get[contracts.Attachment](a.r, id)
 		if err != nil {

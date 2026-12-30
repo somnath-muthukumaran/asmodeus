@@ -330,7 +330,7 @@ function parts(
             : `${one.repository}: no code was changed. Do not look for a file.`,
       ),
       more.patches?.some((one) => one.since)
-        ? "Read only what is new since then, and the old findings."
+        ? "Look closely at what is new and at the old findings. The rest was reviewed before. It is in the whole change, so what stands there is done: never say that something is missing because the new part does not show it."
         : "",
     ]),
   });

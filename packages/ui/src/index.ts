@@ -52,6 +52,7 @@ export {
   type PickMenuProps,
   type PickOption,
 } from "./menu/PickMenu.tsx";
+export * from "./parts/document/index.ts";
 export * from "./parts/frame/index.ts";
 export * from "./parts/lists/index.ts";
 export * from "./parts/read/index.ts";

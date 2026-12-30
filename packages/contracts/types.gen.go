@@ -519,37 +519,46 @@ func (e CheckState) Valid() bool {
 
 // Defines values for CommandName.
 const (
-	CommandNameAsk            CommandName = "ask"
-	CommandNameAskOwner       CommandName = "ask_owner"
-	CommandNameBlocked        CommandName = "blocked"
-	CommandNameBrokeOff       CommandName = "broke_off"
-	CommandNameCancel         CommandName = "cancel"
-	CommandNameChangeDocument CommandName = "change_document"
-	CommandNameChangeRules    CommandName = "change_rules"
-	CommandNameCheckByHand    CommandName = "check_by_hand"
-	CommandNameComment        CommandName = "comment"
-	CommandNameContinue       CommandName = "continue"
-	CommandNameContinueAll    CommandName = "continue_all"
-	CommandNameDecide         CommandName = "decide"
-	CommandNameHandBack       CommandName = "hand_back"
-	CommandNameHandIn         CommandName = "hand_in"
-	CommandNamePassOn         CommandName = "pass_on"
-	CommandNamePause          CommandName = "pause"
-	CommandNamePauseAll       CommandName = "pause_all"
-	CommandNameRemind         CommandName = "remind"
-	CommandNameRunChecks      CommandName = "run_checks"
-	CommandNameSendBack       CommandName = "send_back"
-	CommandNameSettleFinding  CommandName = "settle_finding"
-	CommandNameStart          CommandName = "start"
-	CommandNameStartNow       CommandName = "start_now"
-	CommandNameTakeBack       CommandName = "take_back"
-	CommandNameTakeOver       CommandName = "take_over"
-	CommandNameTestByHand     CommandName = "test_by_hand"
+	CommandNameAnswerComment     CommandName = "answer_comment"
+	CommandNameAnswerSuggestion  CommandName = "answer_suggestion"
+	CommandNameAsk               CommandName = "ask"
+	CommandNameAskOwner          CommandName = "ask_owner"
+	CommandNameBlocked           CommandName = "blocked"
+	CommandNameBrokeOff          CommandName = "broke_off"
+	CommandNameCancel            CommandName = "cancel"
+	CommandNameChangeDocument    CommandName = "change_document"
+	CommandNameChangeRules       CommandName = "change_rules"
+	CommandNameCheckByHand       CommandName = "check_by_hand"
+	CommandNameComment           CommandName = "comment"
+	CommandNameCommentOnDocument CommandName = "comment_on_document"
+	CommandNameContinue          CommandName = "continue"
+	CommandNameContinueAll       CommandName = "continue_all"
+	CommandNameDecide            CommandName = "decide"
+	CommandNameHandBack          CommandName = "hand_back"
+	CommandNameHandIn            CommandName = "hand_in"
+	CommandNamePassOn            CommandName = "pass_on"
+	CommandNamePause             CommandName = "pause"
+	CommandNamePauseAll          CommandName = "pause_all"
+	CommandNameRemind            CommandName = "remind"
+	CommandNameResolveComment    CommandName = "resolve_comment"
+	CommandNameRunChecks         CommandName = "run_checks"
+	CommandNameSendBack          CommandName = "send_back"
+	CommandNameSettleFinding     CommandName = "settle_finding"
+	CommandNameStart             CommandName = "start"
+	CommandNameStartNow          CommandName = "start_now"
+	CommandNameSuggestChange     CommandName = "suggest_change"
+	CommandNameTakeBack          CommandName = "take_back"
+	CommandNameTakeOver          CommandName = "take_over"
+	CommandNameTestByHand        CommandName = "test_by_hand"
 )
 
 // Valid indicates whether the value is a known member of the CommandName enum.
 func (e CommandName) Valid() bool {
 	switch e {
+	case CommandNameAnswerComment:
+		return true
+	case CommandNameAnswerSuggestion:
+		return true
 	case CommandNameAsk:
 		return true
 	case CommandNameAskOwner:
@@ -567,6 +576,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameCheckByHand:
 		return true
 	case CommandNameComment:
+		return true
+	case CommandNameCommentOnDocument:
 		return true
 	case CommandNameContinue:
 		return true
@@ -586,6 +597,8 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameRemind:
 		return true
+	case CommandNameResolveComment:
+		return true
 	case CommandNameRunChecks:
 		return true
 	case CommandNameSendBack:
@@ -595,6 +608,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameStart:
 		return true
 	case CommandNameStartNow:
+		return true
+	case CommandNameSuggestChange:
 		return true
 	case CommandNameTakeBack:
 		return true
@@ -1029,42 +1044,51 @@ func (e ErrorCode) Valid() bool {
 
 // Defines values for EventCommand.
 const (
-	EventCommandAsk            EventCommand = "ask"
-	EventCommandAskOwner       EventCommand = "ask_owner"
-	EventCommandBlocked        EventCommand = "blocked"
-	EventCommandBrokeOff       EventCommand = "broke_off"
-	EventCommandByHand         EventCommand = "by_hand"
-	EventCommandCancel         EventCommand = "cancel"
-	EventCommandChange         EventCommand = "change"
-	EventCommandChangeDocument EventCommand = "change_document"
-	EventCommandChangeRules    EventCommand = "change_rules"
-	EventCommandCheckByHand    EventCommand = "check_by_hand"
-	EventCommandComment        EventCommand = "comment"
-	EventCommandContinue       EventCommand = "continue"
-	EventCommandContinueAll    EventCommand = "continue_all"
-	EventCommandCreate         EventCommand = "create"
-	EventCommandDecide         EventCommand = "decide"
-	EventCommandHandBack       EventCommand = "hand_back"
-	EventCommandHandIn         EventCommand = "hand_in"
-	EventCommandNextStep       EventCommand = "next_step"
-	EventCommandPassOn         EventCommand = "pass_on"
-	EventCommandPause          EventCommand = "pause"
-	EventCommandPauseAll       EventCommand = "pause_all"
-	EventCommandRemind         EventCommand = "remind"
-	EventCommandRunChecks      EventCommand = "run_checks"
-	EventCommandSendBack       EventCommand = "send_back"
-	EventCommandSettleFinding  EventCommand = "settle_finding"
-	EventCommandStart          EventCommand = "start"
-	EventCommandStartNow       EventCommand = "start_now"
-	EventCommandTakeBack       EventCommand = "take_back"
-	EventCommandTakeJob        EventCommand = "take_job"
-	EventCommandTakeOver       EventCommand = "take_over"
-	EventCommandTestByHand     EventCommand = "test_by_hand"
+	EventCommandAnswerComment     EventCommand = "answer_comment"
+	EventCommandAnswerSuggestion  EventCommand = "answer_suggestion"
+	EventCommandAsk               EventCommand = "ask"
+	EventCommandAskOwner          EventCommand = "ask_owner"
+	EventCommandBlocked           EventCommand = "blocked"
+	EventCommandBrokeOff          EventCommand = "broke_off"
+	EventCommandByHand            EventCommand = "by_hand"
+	EventCommandCancel            EventCommand = "cancel"
+	EventCommandChange            EventCommand = "change"
+	EventCommandChangeDocument    EventCommand = "change_document"
+	EventCommandChangeRules       EventCommand = "change_rules"
+	EventCommandCheckByHand       EventCommand = "check_by_hand"
+	EventCommandComment           EventCommand = "comment"
+	EventCommandCommentOnDocument EventCommand = "comment_on_document"
+	EventCommandContinue          EventCommand = "continue"
+	EventCommandContinueAll       EventCommand = "continue_all"
+	EventCommandCreate            EventCommand = "create"
+	EventCommandDecide            EventCommand = "decide"
+	EventCommandHandBack          EventCommand = "hand_back"
+	EventCommandHandIn            EventCommand = "hand_in"
+	EventCommandNextStep          EventCommand = "next_step"
+	EventCommandPassOn            EventCommand = "pass_on"
+	EventCommandPause             EventCommand = "pause"
+	EventCommandPauseAll          EventCommand = "pause_all"
+	EventCommandRemind            EventCommand = "remind"
+	EventCommandResolveComment    EventCommand = "resolve_comment"
+	EventCommandRunChecks         EventCommand = "run_checks"
+	EventCommandSendBack          EventCommand = "send_back"
+	EventCommandSettleFinding     EventCommand = "settle_finding"
+	EventCommandStart             EventCommand = "start"
+	EventCommandStartNow          EventCommand = "start_now"
+	EventCommandSuggestChange     EventCommand = "suggest_change"
+	EventCommandTakeBack          EventCommand = "take_back"
+	EventCommandTakeJob           EventCommand = "take_job"
+	EventCommandTakeOver          EventCommand = "take_over"
+	EventCommandTestByHand        EventCommand = "test_by_hand"
 )
 
 // Valid indicates whether the value is a known member of the EventCommand enum.
 func (e EventCommand) Valid() bool {
 	switch e {
+	case EventCommandAnswerComment:
+		return true
+	case EventCommandAnswerSuggestion:
+		return true
 	case EventCommandAsk:
 		return true
 	case EventCommandAskOwner:
@@ -1086,6 +1110,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandCheckByHand:
 		return true
 	case EventCommandComment:
+		return true
+	case EventCommandCommentOnDocument:
 		return true
 	case EventCommandContinue:
 		return true
@@ -1109,6 +1135,8 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandRemind:
 		return true
+	case EventCommandResolveComment:
+		return true
 	case EventCommandRunChecks:
 		return true
 	case EventCommandSendBack:
@@ -1118,6 +1146,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandStart:
 		return true
 	case EventCommandStartNow:
+		return true
+	case EventCommandSuggestChange:
 		return true
 	case EventCommandTakeBack:
 		return true
@@ -1761,30 +1791,32 @@ func (e NotificationKey) Valid() bool {
 
 // Defines values for ObjectKind.
 const (
-	ObjectKindActivityEntry ObjectKind = "activity_entry"
-	ObjectKindAgent         ObjectKind = "agent"
-	ObjectKindAgreement     ObjectKind = "agreement"
-	ObjectKindApp           ObjectKind = "app"
-	ObjectKindAttachment    ObjectKind = "attachment"
-	ObjectKindChat          ObjectKind = "chat"
-	ObjectKindCheck         ObjectKind = "check"
-	ObjectKindCostLine      ObjectKind = "cost_line"
-	ObjectKindDecision      ObjectKind = "decision"
-	ObjectKindDocument      ObjectKind = "document"
-	ObjectKindIdea          ObjectKind = "idea"
-	ObjectKindJob           ObjectKind = "job"
-	ObjectKindMessage       ObjectKind = "message"
-	ObjectKindOrganisation  ObjectKind = "organisation"
-	ObjectKindPage          ObjectKind = "page"
-	ObjectKindPerson        ObjectKind = "person"
-	ObjectKindRelease       ObjectKind = "release"
-	ObjectKindRepository    ObjectKind = "repository"
-	ObjectKindRun           ObjectKind = "run"
-	ObjectKindScreen        ObjectKind = "screen"
-	ObjectKindSkill         ObjectKind = "skill"
-	ObjectKindStageRun      ObjectKind = "stage_run"
-	ObjectKindTask          ObjectKind = "task"
-	ObjectKindTicket        ObjectKind = "ticket"
+	ObjectKindActivityEntry   ObjectKind = "activity_entry"
+	ObjectKindAgent           ObjectKind = "agent"
+	ObjectKindAgreement       ObjectKind = "agreement"
+	ObjectKindApp             ObjectKind = "app"
+	ObjectKindAttachment      ObjectKind = "attachment"
+	ObjectKindChat            ObjectKind = "chat"
+	ObjectKindCheck           ObjectKind = "check"
+	ObjectKindCostLine        ObjectKind = "cost_line"
+	ObjectKindDecision        ObjectKind = "decision"
+	ObjectKindDocument        ObjectKind = "document"
+	ObjectKindDocumentComment ObjectKind = "document_comment"
+	ObjectKindIdea            ObjectKind = "idea"
+	ObjectKindJob             ObjectKind = "job"
+	ObjectKindMessage         ObjectKind = "message"
+	ObjectKindOrganisation    ObjectKind = "organisation"
+	ObjectKindPage            ObjectKind = "page"
+	ObjectKindPerson          ObjectKind = "person"
+	ObjectKindRelease         ObjectKind = "release"
+	ObjectKindRepository      ObjectKind = "repository"
+	ObjectKindRun             ObjectKind = "run"
+	ObjectKindScreen          ObjectKind = "screen"
+	ObjectKindSkill           ObjectKind = "skill"
+	ObjectKindStageRun        ObjectKind = "stage_run"
+	ObjectKindSuggestion      ObjectKind = "suggestion"
+	ObjectKindTask            ObjectKind = "task"
+	ObjectKindTicket          ObjectKind = "ticket"
 )
 
 // Valid indicates whether the value is a known member of the ObjectKind enum.
@@ -1810,6 +1842,8 @@ func (e ObjectKind) Valid() bool {
 		return true
 	case ObjectKindDocument:
 		return true
+	case ObjectKindDocumentComment:
+		return true
 	case ObjectKindIdea:
 		return true
 	case ObjectKindJob:
@@ -1833,6 +1867,8 @@ func (e ObjectKind) Valid() bool {
 	case ObjectKindSkill:
 		return true
 	case ObjectKindStageRun:
+		return true
+	case ObjectKindSuggestion:
 		return true
 	case ObjectKindTask:
 		return true
@@ -2731,6 +2767,72 @@ func (e StrategyStageKey) Valid() bool {
 	}
 }
 
+// Defines values for SuggestedBy.
+const (
+	SuggestedByAgent   SuggestedBy = "agent"
+	SuggestedByOutside SuggestedBy = "outside"
+	SuggestedByPerson  SuggestedBy = "person"
+)
+
+// Valid indicates whether the value is a known member of the SuggestedBy enum.
+func (e SuggestedBy) Valid() bool {
+	switch e {
+	case SuggestedByAgent:
+		return true
+	case SuggestedByOutside:
+		return true
+	case SuggestedByPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuggestionState.
+const (
+	SuggestionStateAccepted SuggestionState = "accepted"
+	SuggestionStateOpen     SuggestionState = "open"
+	SuggestionStateRejected SuggestionState = "rejected"
+	SuggestionStateReplaced SuggestionState = "replaced"
+)
+
+// Valid indicates whether the value is a known member of the SuggestionState enum.
+func (e SuggestionState) Valid() bool {
+	switch e {
+	case SuggestionStateAccepted:
+		return true
+	case SuggestionStateOpen:
+		return true
+	case SuggestionStateRejected:
+		return true
+	case SuggestionStateReplaced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuggestionKind.
+const (
+	SuggestionKindAdd    SuggestionKind = "add"
+	SuggestionKindChange SuggestionKind = "change"
+	SuggestionKindRemove SuggestionKind = "remove"
+)
+
+// Valid indicates whether the value is a known member of the SuggestionKind enum.
+func (e SuggestionKind) Valid() bool {
+	switch e {
+	case SuggestionKindAdd:
+		return true
+	case SuggestionKindChange:
+		return true
+	case SuggestionKindRemove:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaskState.
 const (
 	TaskStateDone       TaskState = "done"
@@ -3348,6 +3450,30 @@ type AllPaused struct {
 	PersonId string    `json:"personId"`
 }
 
+// AnswerCommentCommand defines model for AnswerCommentCommand.
+type AnswerCommentCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	CommentId string    `json:"commentId"`
+	Text      string    `json:"text"`
+}
+
+// AnswerSuggestionCommand defines model for AnswerSuggestionCommand.
+type AnswerSuggestionCommand struct {
+	Accept bool `json:"accept"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId    CommandId `json:"commandId"`
+	SuggestionId string    `json:"suggestionId"`
+
+	// Why Why it is rejected, so that it is not suggested again
+	Why *string `json:"why,omitempty"`
+}
+
 // AnsweredQuestion defines model for AnsweredQuestion.
 type AnsweredQuestion struct {
 	Answer   string `json:"answer"`
@@ -3575,6 +3701,12 @@ type Brief struct {
 	// LastPoint Highest point number ever given
 	LastPoint     *int     `json:"lastPoint,omitempty"`
 	OpenQuestions []string `json:"openQuestions"`
+
+	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
+	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
+
+	// Parts The text in parts that keep their ids while it changes. Left out in lists
+	Parts *[]DocumentPart `json:"parts,omitempty"`
 
 	// Points The numbered points of requirements or a note
 	Points  *[]Point `json:"points,omitempty"`
@@ -4110,6 +4242,20 @@ type CommentCommand struct {
 	TicketId     string `json:"ticketId"`
 }
 
+// CommentOnDocumentCommand defines model for CommentOnDocumentCommand.
+type CommentOnDocumentCommand struct {
+	Before *string `json:"before,omitempty"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DocumentId string    `json:"documentId"`
+	PartId     string    `json:"partId"`
+	Text       string    `json:"text"`
+	Words      string    `json:"words"`
+}
+
 // Conflict defines model for Conflict.
 type Conflict struct {
 	// Code wrong_step: the work is not at a point where this is possible.
@@ -4507,6 +4653,12 @@ type Document struct {
 	// LastPoint Highest point number ever given
 	LastPoint *int `json:"lastPoint,omitempty"`
 
+	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
+	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
+
+	// Parts The text in parts that keep their ids while it changes. Left out in lists
+	Parts *[]DocumentPart `json:"parts,omitempty"`
+
 	// Points The numbered points of requirements or a note
 	Points *[]Point `json:"points,omitempty"`
 
@@ -4518,6 +4670,40 @@ type Document struct {
 	Version   int           `json:"version"`
 }
 
+// DocumentComment defines model for DocumentComment.
+type DocumentComment struct {
+	// Before The words in front of it, when the same ones are there twice
+	Before     *string   `json:"before,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+	DocumentId string    `json:"documentId"`
+	Id         string    `json:"id"`
+
+	// Outdated The words are no longer in the text. Worked out when it is read
+	Outdated     bool            `json:"outdated"`
+	PartId       string          `json:"partId"`
+	PersonId     string          `json:"personId"`
+	Replies      []DocumentReply `json:"replies"`
+	ResolvedAt   *time.Time      `json:"resolvedAt,omitempty"`
+	ResolvedById *string         `json:"resolvedById,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int       `json:"revision"`
+	Text      string    `json:"text"`
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Version The version it was written on
+	Version int `json:"version"`
+
+	// Words What it is about
+	Words string `json:"words"`
+}
+
+// DocumentPart A heading, a paragraph, an item of a list, a table or a block of code
+type DocumentPart struct {
+	Id   string `json:"id"`
+	Text string `json:"text"`
+}
+
 // DocumentReader defines model for DocumentReader.
 type DocumentReader string
 
@@ -4527,6 +4713,13 @@ type DocumentRef struct {
 	DocumentId  string `json:"documentId"`
 	Fingerprint string `json:"fingerprint"`
 	Version     int    `json:"version"`
+}
+
+// DocumentReply defines model for DocumentReply.
+type DocumentReply struct {
+	At       time.Time `json:"at"`
+	PersonId string    `json:"personId"`
+	Text     string    `json:"text"`
 }
 
 // DocumentState defines model for DocumentState.
@@ -4662,6 +4855,33 @@ type FilePatch struct {
 
 	// SinceLast The same against the checkpoint before. Left out when nothing changed since then, and for the first one
 	SinceLast *string `json:"sinceLast,omitempty"`
+}
+
+// FiledDocument defines model for FiledDocument.
+type FiledDocument struct {
+	Content    string `json:"content"`
+	DocumentId string `json:"documentId"`
+
+	// File Its path in the repository
+	File string `json:"file"`
+
+	// Filed The fingerprint of what the app last knew to stand there
+	Filed        *string `json:"filed,omitempty"`
+	RepositoryId string  `json:"repositoryId"`
+
+	// Title What it is
+	Title string `json:"title"`
+}
+
+// FiledFile defines model for FiledFile.
+type FiledFile struct {
+	Content    string `json:"content"`
+	DocumentId string `json:"documentId"`
+}
+
+// FiledReport defines model for FiledReport.
+type FiledReport struct {
+	Files []FiledFile `json:"files"`
 }
 
 // Finding defines model for Finding.
@@ -5718,8 +5938,14 @@ type Note struct {
 	ItemKind    ItemKind  `json:"itemKind"`
 
 	// LastPoint Highest point number ever given
-	LastPoint int     `json:"lastPoint"`
-	Points    []Point `json:"points"`
+	LastPoint int `json:"lastPoint"`
+
+	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
+	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
+
+	// Parts The text in parts that keep their ids while it changes. Left out in lists
+	Parts  *[]DocumentPart `json:"parts,omitempty"`
+	Points []Point         `json:"points"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int           `json:"revision"`
@@ -6283,8 +6509,14 @@ type Requirements struct {
 	ItemKind    ItemKind  `json:"itemKind"`
 
 	// LastPoint Highest point number ever given
-	LastPoint int     `json:"lastPoint"`
-	Points    []Point `json:"points"`
+	LastPoint int `json:"lastPoint"`
+
+	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
+	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
+
+	// Parts The text in parts that keep their ids while it changes. Left out in lists
+	Parts  *[]DocumentPart `json:"parts,omitempty"`
+	Points []Point         `json:"points"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision    int              `json:"revision"`
@@ -6295,6 +6527,16 @@ type Requirements struct {
 	Type        DocumentType     `json:"type"`
 	UpdatedAt   time.Time        `json:"updatedAt"`
 	Version     int              `json:"version"`
+}
+
+// ResolveCommentCommand defines model for ResolveCommentCommand.
+type ResolveCommentCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	CommentId string    `json:"commentId"`
+	Resolved  bool      `json:"resolved"`
 }
 
 // ReviewFinding defines model for ReviewFinding.
@@ -6988,6 +7230,66 @@ type StrategyStages struct {
 	Slicing   StageDepth `json:"slicing"`
 	Ux        StageDepth `json:"ux"`
 }
+
+// SuggestChangeCommand defines model for SuggestChangeCommand.
+type SuggestChangeCommand struct {
+	Changes []SuggestedChange `json:"changes"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DocumentId string    `json:"documentId"`
+	Why        *string   `json:"why,omitempty"`
+}
+
+// SuggestedBy outside: the file was changed in the repository, without the app
+type SuggestedBy string
+
+// SuggestedChange defines model for SuggestedChange.
+type SuggestedChange struct {
+	Kind SuggestionKind `json:"kind"`
+
+	// PartId The part that changes, or the one that new text comes after. Left out for new text in front of everything
+	PartId *string `json:"partId,omitempty"`
+	Text   *string `json:"text,omitempty"`
+}
+
+// Suggestion defines model for Suggestion.
+type Suggestion struct {
+	Agent       *AgentKey      `json:"agent,omitempty"`
+	CreatedAt   time.Time      `json:"createdAt"`
+	DecidedAt   *time.Time     `json:"decidedAt,omitempty"`
+	DecidedById *string        `json:"decidedById,omitempty"`
+	DocumentId  string         `json:"documentId"`
+	Id          string         `json:"id"`
+	Kind        SuggestionKind `json:"kind"`
+
+	// Outdated The part has changed since, so it cannot be accepted. Worked out when it is read
+	Outdated    bool    `json:"outdated"`
+	PartId      *string `json:"partId,omitempty"`
+	PersonId    *string `json:"personId,omitempty"`
+	RejectedWhy *string `json:"rejectedWhy,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision int             `json:"revision"`
+	State    SuggestionState `json:"state"`
+
+	// SuggestedBy outside: the file was changed in the repository, without the app
+	SuggestedBy SuggestedBy `json:"suggestedBy"`
+	Text        *string     `json:"text,omitempty"`
+	UpdatedAt   time.Time   `json:"updatedAt"`
+
+	// Was The text of the part at that time
+	Was *string `json:"was,omitempty"`
+	Why string  `json:"why"`
+}
+
+// SuggestionState defines model for Suggestion.State.
+type SuggestionState string
+
+// SuggestionKind defines model for SuggestionKind.
+type SuggestionKind string
 
 // TakeBackCommand Names either a decision, a ticket, a check or a remark
 type TakeBackCommand struct {
@@ -7902,6 +8204,12 @@ type CreateMessageJSONRequestBody = NewMessage
 // MoveChatJSONRequestBody defines body for MoveChat for application/json ContentType.
 type MoveChatJSONRequestBody = MoveChat
 
+// AnswerCommentJSONRequestBody defines body for AnswerComment for application/json ContentType.
+type AnswerCommentJSONRequestBody = AnswerCommentCommand
+
+// AnswerSuggestionJSONRequestBody defines body for AnswerSuggestion for application/json ContentType.
+type AnswerSuggestionJSONRequestBody = AnswerSuggestionCommand
+
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
 
@@ -7928,6 +8236,9 @@ type CheckByHandJSONRequestBody = CheckByHandCommand
 
 // CommentJSONRequestBody defines body for Comment for application/json ContentType.
 type CommentJSONRequestBody = CommentCommand
+
+// CommentOnDocumentJSONRequestBody defines body for CommentOnDocument for application/json ContentType.
+type CommentOnDocumentJSONRequestBody = CommentOnDocumentCommand
 
 // ContinueWorkJSONRequestBody defines body for ContinueWork for application/json ContentType.
 type ContinueWorkJSONRequestBody = ContinueCommand
@@ -7956,6 +8267,9 @@ type PauseAllJSONRequestBody = PauseAllCommand
 // RemindJSONRequestBody defines body for Remind for application/json ContentType.
 type RemindJSONRequestBody = RemindCommand
 
+// ResolveCommentJSONRequestBody defines body for ResolveComment for application/json ContentType.
+type ResolveCommentJSONRequestBody = ResolveCommentCommand
+
 // RunChecksJSONRequestBody defines body for RunChecks for application/json ContentType.
 type RunChecksJSONRequestBody = RunChecksCommand
 
@@ -7970,6 +8284,9 @@ type StartJSONRequestBody = StartCommand
 
 // StartNowJSONRequestBody defines body for StartNow for application/json ContentType.
 type StartNowJSONRequestBody = StartNowCommand
+
+// SuggestChangeJSONRequestBody defines body for SuggestChange for application/json ContentType.
+type SuggestChangeJSONRequestBody = SuggestChangeCommand
 
 // TakeBackJSONRequestBody defines body for TakeBack for application/json ContentType.
 type TakeBackJSONRequestBody = TakeBackCommand
@@ -7988,6 +8305,9 @@ type GoOnConnectingJSONRequestBody = ConnectionStep
 
 // ReportConnectionJSONRequestBody defines body for ReportConnection for application/json ContentType.
 type ReportConnectionJSONRequestBody = ConnectionReport
+
+// ReportFiledDocumentsJSONRequestBody defines body for ReportFiledDocuments for application/json ContentType.
+type ReportFiledDocumentsJSONRequestBody = FiledReport
 
 // CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
 type CreateIdeaJSONRequestBody = IdeaNew

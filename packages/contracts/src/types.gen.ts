@@ -1679,6 +1679,119 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/comment-on-document": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Writes a comment on words of a document
+     * @description Allowed when: the words are in the document. For everybody who may read it.
+     *     The comment stays on its words while the text around them changes.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["commentOnDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/answer-comment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answers a comment on a document
+     * @description Allowed when: any time. For everybody who may read the document.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["answerComment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/resolve-comment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Marks a comment on a document as resolved, or opens it again
+     * @description Allowed when: any time. For who wrote it, and who may change the document.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["resolveComment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/suggest-change": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Suggests changes in the text of a document
+     * @description Allowed when: the parts are in the document. For everybody who may read it.
+     *     The text stays as it is until somebody accepts.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["suggestChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/answer-suggestion": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Accepts or rejects a suggestion
+     * @description Allowed when: it is open and the part has not changed since. For everybody
+     *     who may change the document.
+     *     Voids: when accepted, the same as a change of the document.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["answerSuggestion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/hand-in": {
     parameters: {
       query?: never;
@@ -1942,6 +2055,109 @@ export interface paths {
     get: operations["getDocument"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents/{id}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Lists the versions of a document, the newest first */
+    get: operations["listDocumentVersions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents/{id}/versions/{version}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        version: number;
+      };
+      cookie?: never;
+    };
+    /** Reads one version of a document */
+    get: operations["getDocumentVersion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents/{id}/comments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Lists the comments on a document, the oldest first */
+    get: operations["listDocumentComments"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents/{id}/suggestions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Lists the suggestions for a document, the oldest first */
+    get: operations["listSuggestions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/documents/filed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the signed documents that belong into a repository
+     * @description For the computer that has the repositories. Only of apps with a repository for their documents, and none that waits for an answer to a change made in its file
+     */
+    get: operations["listFiledDocuments"];
+    put?: never;
+    /**
+     * Says what stands in the files of the documents
+     * @description A file that a person changed outside the app becomes suggestions in the
+     *     document. Nothing in the document changes by itself. Sent twice, nothing
+     *     happens.
+     */
+    post: operations["reportFiledDocuments"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2974,6 +3190,10 @@ export interface components {
       authorId?: string;
       /** @description The text of the file. Left out in lists */
       content?: string;
+      /** @description The text in parts that keep their ids while it changes. Left out in lists */
+      parts?: components["schemas"]["DocumentPart"][];
+      /** @description The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none */
+      outdatedBy?: components["schemas"]["DocumentRef"][];
       /** @description The numbered points of requirements or a note */
       points?: components["schemas"]["Point"][];
       /** @description Highest point number ever given */
@@ -4647,6 +4867,117 @@ export interface components {
       itemKind: components["schemas"]["ItemKind"];
       itemId: string;
     };
+    /** @description A heading, a paragraph, an item of a list, a table or a block of code */
+    DocumentPart: {
+      id: string;
+      text: string;
+    };
+    DocumentReply: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      text: string;
+    };
+    DocumentComment: components["schemas"]["Stored"] & {
+      documentId: string;
+      partId: string;
+      /** @description What it is about */
+      words: string;
+      /** @description The words in front of it, when the same ones are there twice */
+      before?: string;
+      /** @description The version it was written on */
+      version: number;
+      personId: string;
+      text: string;
+      replies: components["schemas"]["DocumentReply"][];
+      resolvedById?: string;
+      /** Format: date-time */
+      resolvedAt?: string;
+      /** @description The words are no longer in the text. Worked out when it is read */
+      outdated: boolean;
+    };
+    /** @enum {string} */
+    SuggestionKind: "change" | "add" | "remove";
+    /**
+     * @description outside: the file was changed in the repository, without the app
+     * @enum {string}
+     */
+    SuggestedBy: "person" | "agent" | "outside";
+    SuggestedChange: {
+      kind: components["schemas"]["SuggestionKind"];
+      /** @description The part that changes, or the one that new text comes after. Left out for new text in front of everything */
+      partId?: string;
+      text?: string;
+    };
+    Suggestion: components["schemas"]["Stored"] & {
+      documentId: string;
+      kind: components["schemas"]["SuggestionKind"];
+      partId?: string;
+      text?: string;
+      /** @description The text of the part at that time */
+      was?: string;
+      why: string;
+      suggestedBy: components["schemas"]["SuggestedBy"];
+      personId?: string;
+      agent?: components["schemas"]["AgentKey"];
+      /** @enum {string} */
+      state: "open" | "accepted" | "rejected" | "replaced";
+      decidedById?: string;
+      /** Format: date-time */
+      decidedAt?: string;
+      rejectedWhy?: string;
+      /** @description The part has changed since, so it cannot be accepted. Worked out when it is read */
+      outdated: boolean;
+    };
+    FiledDocument: {
+      documentId: string;
+      repositoryId: string;
+      /** @description Its path in the repository */
+      file: string;
+      content: string;
+      /** @description The fingerprint of what the app last knew to stand there */
+      filed?: string;
+      /** @description What it is */
+      title: string;
+    };
+    FiledFile: {
+      documentId: string;
+      content: string;
+    };
+    FiledReport: {
+      files: components["schemas"]["FiledFile"][];
+    };
+    CommentOnDocumentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      documentId: string;
+      partId: string;
+      words: string;
+      before?: string;
+      text: string;
+    };
+    AnswerCommentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      commentId: string;
+      text: string;
+    };
+    ResolveCommentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      commentId: string;
+      resolved: boolean;
+    };
+    SuggestChangeCommand: {
+      commandId: components["schemas"]["CommandId"];
+      documentId: string;
+      changes: components["schemas"]["SuggestedChange"][];
+      why?: string;
+    };
+    AnswerSuggestionCommand: {
+      commandId: components["schemas"]["CommandId"];
+      suggestionId: string;
+      accept: boolean;
+      /** @description Why it is rejected, so that it is not suggested again */
+      why?: string;
+    };
     ChangeDocumentCommand: {
       commandId: components["schemas"]["CommandId"];
       documentId: string;
@@ -4847,7 +5178,9 @@ export interface components {
       | "attachment"
       | "repository"
       | "agreement"
-      | "job";
+      | "job"
+      | "document_comment"
+      | "suggestion";
     /** @enum {string} */
     ActorKind: "person" | "agent" | "engine";
     Actor: {
@@ -4889,6 +5222,11 @@ export interface components {
       | "hand_back"
       | "ask_owner"
       | "change_document"
+      | "comment_on_document"
+      | "answer_comment"
+      | "resolve_comment"
+      | "suggest_change"
+      | "answer_suggestion"
       | "hand_in"
       | "ask"
       | "blocked"
@@ -4925,6 +5263,11 @@ export interface components {
       | "hand_back"
       | "ask_owner"
       | "change_document"
+      | "comment_on_document"
+      | "answer_comment"
+      | "resolve_comment"
+      | "suggest_change"
+      | "answer_suggestion"
       | "hand_in"
       | "ask"
       | "blocked"
@@ -8532,6 +8875,151 @@ export interface operations {
       409: components["responses"]["Conflict"];
     };
   };
+  commentOnDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CommentOnDocumentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  answerComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AnswerCommentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  resolveComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResolveCommentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  suggestChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SuggestChangeCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  answerSuggestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AnswerSuggestionCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   handIn: {
     parameters: {
       query?: never;
@@ -8883,6 +9371,163 @@ export interface operations {
           "application/json": components["schemas"]["Document"];
         };
       };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listDocumentVersions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The versions, without their text */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Document"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getDocumentVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The document as it was in this version */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Document"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listDocumentComments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The comments */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentComment"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listSuggestions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The suggestions */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Suggestion"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listFiledDocuments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What stands in which file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FiledDocument"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  reportFiledDocuments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FiledReport"];
+      };
+    };
+    responses: {
+      /** @description What stands in which file now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FiledDocument"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];

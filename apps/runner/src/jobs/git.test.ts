@@ -21,6 +21,35 @@ beforeAll(async () => {
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
+it("lets jobs that begin at once take turns in a new repository", async () => {
+  const place = join(root, "turns");
+  await mkdir(place);
+  const run = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@t", ...args],
+      {
+        cwd: place,
+      },
+    );
+  run("init", "-q", "-b", "main");
+  await writeFile(join(place, "a.txt"), "one\n");
+  run("add", ".");
+  run("commit", "-qm", "start");
+  const source = { id: "web", place, mainBranch: "main", protectedFiles: [] };
+  for (let n = 0; n < 8; n++) {
+    // Also when each has a Git of its own.
+    const git = () => createGit({ data: join(root, `turns-${n}`) });
+    const found = await Promise.all([
+      git().start(source, []),
+      git().start(source, []),
+      git().main(source),
+      git().main(source),
+    ]);
+    expect(new Set(found).size).toBe(1);
+  }
+});
+
 describe("commits outside the space", () => {
   let git: ReturnType<typeof createGit>;
   let source: Parameters<typeof git.start>[0];

@@ -39,6 +39,9 @@ type Reader interface {
 	JobToken(jobID string) ([]byte, error)
 	// Report returns what was handed in for a delivery of a job, or nothing.
 	Report(jobID string, delivery int) ([]byte, error)
+	// OldDocuments lists the versions of a document before the current one, the
+	// newest first.
+	OldDocuments(id string) ([][]byte, error)
 	// HasTimer says whether a timer is waiting.
 	HasTimer(kind, id string) (bool, error)
 	// DueTimers lists up to limit timers that are due at a time, the earliest first.

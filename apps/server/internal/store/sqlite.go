@@ -209,6 +209,22 @@ func (r reader) Report(jobID string, delivery int) ([]byte, error) {
 	return body, err
 }
 
+func (r reader) OldDocuments(id string) (bodies [][]byte, err error) {
+	rows, err := r.q.Query(`SELECT body FROM old_documents WHERE id = ? ORDER BY version DESC`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var body []byte
+		if err := rows.Scan(&body); err != nil {
+			return nil, err
+		}
+		bodies = append(bodies, body)
+	}
+	return bodies, rows.Err()
+}
+
 func (r reader) HasTimer(kind, id string) (bool, error) {
 	var count int
 	err := r.q.QueryRow(`SELECT COUNT(*) FROM timers WHERE kind = ? AND id = ?`, kind, id).Scan(&count)

@@ -135,6 +135,14 @@ func TestObjectsAndEvents(t *testing.T) {
 		first.Version, first.Content = 2, &content
 		must(t, save(&first))
 
+		old, err := s.OldDocuments(first.Id)
+		if err != nil || len(old) != 1 || !strings.Contains(string(old[0]), `"first"`) {
+			t.Fatal("the version before is not there", old, err)
+		}
+		if none, err := s.OldDocuments(second.Id); err != nil || len(none) != 0 {
+			t.Fatal(none, err)
+		}
+
 		// The numbers have no gap, also after what was taken back.
 		events, err := s.Events(0, 10)
 		must(t, err)

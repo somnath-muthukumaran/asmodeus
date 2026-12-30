@@ -438,6 +438,9 @@ describe("what a job is told about its proof", () => {
     );
     expect(entries.change?.text).toContain("web: /b/change-web.patch");
     expect(entries.change?.text).toContain("/b/new-web.patch");
+    expect(entries.change?.text).toContain(
+      "never say that something is missing",
+    );
     expect(entries.change?.text).toContain("docs: no code was changed");
     expect(entries["no-test"]?.text).toContain("A colour");
     expect(entries.settled?.text).toBe("- The name stays");

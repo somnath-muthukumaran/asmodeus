@@ -1,0 +1,130 @@
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 42rem;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.625rem;
+}
+
+.row {
+  position: relative;
+  padding-right: 2.25rem;
+}
+
+.parts :where(mark) {
+  border-radius: 2px;
+  background: var(--amTint);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.parts :where(ins),
+.suggested :where(ins),
+.both :where(ins) {
+  background: var(--grTint);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.parts :where(del),
+.suggested :where(del),
+.both :where(del) {
+  background: var(--reTint);
+  color: var(--ink);
+  text-decoration: line-through;
+}
+
+.choose {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.compared {
+  padding: 0.25rem 0.75rem;
+  border-left: 3px solid var(--line);
+}
+
+.added {
+  border-left-color: var(--ink2);
+  background: var(--grTint);
+  color: var(--ink);
+}
+
+.removed {
+  background: var(--reTint);
+  color: var(--ink);
+  text-decoration: line-through;
+}
+
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0.375rem 0;
+  padding: var(--row-pad) 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.note {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.problem {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.25rem;
+}
+
+.both {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+}
+
+.versions > section {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.title {
+  margin: 0 0 0.5rem;
+  color: var(--ink2);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}

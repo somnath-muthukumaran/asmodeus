@@ -110,6 +110,9 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 	task := contracts.Task{TicketId: ticket.Id, RepositoryId: e.repo.Id, State: contracts.TaskStateNotStarted, Flags: []contracts.Flag{}}
 	testkit.Save(t, e.store, &task)
 	document := testkit.Document(t, e.store, "idea", early.Id, "text")
+	comment := contracts.DocumentComment{DocumentId: document.Id, PersonId: "somebody", Text: "x", Replies: []contracts.DocumentReply{}}
+	suggestion := contracts.Suggestion{DocumentId: document.Id, Kind: "add", State: "open", SuggestedBy: "agent"}
+	testkit.Save(t, e.store, &comment, &suggestion)
 	run := contracts.StageRun{ItemKind: "ticket", ItemId: ticket.Id, Stage: "build", Attempt: 1, State: "waiting"}
 	testkit.Save(t, e.store, &run)
 	job := contracts.Job{StageRunId: run.Id, Size: "standard", Attempt: 1}
@@ -142,6 +145,21 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"PATCH", "/ideas/" + split.Id, contracts.IdeaChange{Revision: 99}, []question{{"ideas", "others"}}},
 		{"PATCH", "/ideas/" + early.Id, contracts.IdeaChange{Revision: 99}, []question{{"ideas", "others"}, {"early", "view"}}},
 		{"POST", "/commands/change-document", contracts.ChangeDocumentCommand{CommandId: id(), DocumentId: document.Id, Content: "x", Revision: 99},
+			[]question{{"ideas", "others"}, {"early", "view"}}},
+		{"GET", "/documents/" + document.Id + "/versions", nil, []question{{"early", "view"}}},
+		{"GET", "/documents/" + document.Id + "/versions/1", nil, []question{{"early", "view"}}},
+		{"GET", "/documents/" + document.Id + "/comments", nil, []question{{"early", "view"}}},
+		{"GET", "/documents/" + document.Id + "/suggestions", nil, []question{{"early", "view"}}},
+		{"GET", "/documents/filed", nil, nil},
+		{"POST", "/documents/filed", contracts.FiledReport{Files: []contracts.FiledFile{{DocumentId: document.Id, Content: "text"}}}, []question{{"early", "view"}}},
+		{"POST", "/commands/comment-on-document", contracts.CommentOnDocumentCommand{CommandId: id(), DocumentId: document.Id, PartId: "1", Words: "none", Text: "x"},
+			[]question{{"early", "view"}}},
+		{"POST", "/commands/answer-comment", contracts.AnswerCommentCommand{CommandId: id(), CommentId: comment.Id, Text: "x"}, []question{{"early", "view"}}},
+		{"POST", "/commands/resolve-comment", contracts.ResolveCommentCommand{CommandId: id(), CommentId: comment.Id, Resolved: true},
+			[]question{{"ideas", "others"}, {"early", "view"}}},
+		{"POST", "/commands/suggest-change", contracts.SuggestChangeCommand{CommandId: id(), DocumentId: document.Id, Changes: []contracts.SuggestedChange{{Kind: "add"}}},
+			[]question{{"early", "view"}}},
+		{"POST", "/commands/answer-suggestion", contracts.AnswerSuggestionCommand{CommandId: id(), SuggestionId: suggestion.Id},
 			[]question{{"ideas", "others"}, {"early", "view"}}},
 		{"POST", "/commands/start", start("idea", split.Id), []question{{"start", "do"}}},
 		{"POST", "/commands/start", start("idea", early.Id), []question{{"start", "do"}, {"early", "view"}}},

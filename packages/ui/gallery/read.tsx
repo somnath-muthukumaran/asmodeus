@@ -5,7 +5,11 @@ import {
   ChangeLines,
   CodeBlock,
   CommentBeside,
+  ComparedText,
+  DocumentEditor,
+  DocumentParts,
   DocumentText,
+  SuggestedText,
   Written,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
@@ -40,6 +44,17 @@ salt = 2 * water
 const big = Array.from({ length: 500 }, (_, at) => `step(${at + 1});`).join(
   "\n",
 );
+
+const oldBread = [
+  { id: "1", text: "## Bread" },
+  { id: "2", text: "Bake it in a hot oven for **thirty** minutes." },
+  { id: "3", text: "- Add seeds" },
+];
+const newBread = [
+  { id: "1", text: "## Bread" },
+  { id: "2", text: "Bake it in a hot oven for **forty** minutes." },
+  { id: "4", text: `Let it rest. ${longWord}` },
+];
 
 const same = (at: number, text: string): ChangeLine => ({
   kind: "same",
@@ -216,6 +231,54 @@ export function Read() {
           onAnswer={() => {}}
         />
         <CommentBeside who={longWord} when="now" text={longWord} />
+      </Section>
+      <Section title="Document with marked words and suggestions">
+        <DocumentParts
+          parts={newBread}
+          marks={[{ id: "c", partId: "2", words: "a hot oven" }]}
+          onMark={() => {}}
+          onChoose={() => {}}
+          below={(id) =>
+            id === "2" && (
+              <SuggestedText
+                who="Sage Miller"
+                why="It burns otherwise"
+                kind="change"
+                was={newBread[1]?.text ?? ""}
+                text="Bake it in a warm oven for **forty** minutes."
+                onAccept={() => {}}
+                onReject={() => {}}
+              />
+            )
+          }
+        />
+        <SuggestedText
+          who="Basil Green"
+          kind="remove"
+          was={longWord}
+          outdated
+          onReject={() => {}}
+        />
+      </Section>
+      <Section title="Two versions compared">
+        <ComparedText before={oldBread} after={newBread} />
+        <ComparedText before={oldBread} after={oldBread} onlyChanges />
+      </Section>
+      <Section title="Editor">
+        <DocumentEditor
+          label="Bread"
+          text="Bake it."
+          onSave={async (_, over) =>
+            over ? undefined : { text: "Bake it for long.", who: "Sage" }
+          }
+          onClose={() => {}}
+        />
+        <DocumentEditor
+          label="Bread that cannot be saved"
+          text="Bake it."
+          onSave={() => Promise.reject(new Error("offline"))}
+          onClose={() => {}}
+        />
       </Section>
     </div>
   );

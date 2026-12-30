@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -276,6 +277,17 @@ func (r mongoReader) Report(jobID string, delivery int) ([]byte, error) {
 		return nil, err
 	}
 	return []byte(o.Body), err
+}
+
+func (r mongoReader) OldDocuments(id string) ([][]byte, error) {
+	key := func(version int) bson.D { return bson.D{{Key: "id", Value: id}, {Key: "version", Value: version}} }
+	filter := bson.D{{Key: "_id", Value: bson.D{{Key: "$gte", Value: key(0)}, {Key: "$lte", Value: key(math.MaxInt32)}}}}
+	list, err := all[stored](r, "oldDocuments", filter, bson.D{{Key: "_id", Value: -1}}, 0)
+	var bodies [][]byte
+	for _, o := range list {
+		bodies = append(bodies, []byte(o.Body))
+	}
+	return bodies, err
 }
 
 func timerKey(kind, id string) bson.D {

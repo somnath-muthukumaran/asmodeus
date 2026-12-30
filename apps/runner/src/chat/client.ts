@@ -3,6 +3,8 @@ import type {
   ConnectionReport,
   ConnectionWork,
   ErrorCode,
+  FiledDocument,
+  FiledReport,
   OpeningReport,
   OpeningWork,
   Repository,
@@ -89,6 +91,12 @@ export function createMessageClient(options: {
       );
       if (!found) throw new Away("The repository was not given.");
       return found;
+    },
+    /** The signed documents that belong into a repository. */
+    filedDocuments: async () =>
+      (await send<FiledDocument[]>("/documents/filed")) ?? [],
+    async reportFiled(body: FiledReport) {
+      await send("/documents/filed", body);
     },
     waits: async () =>
       (await send<{ waiting: boolean }>("/messages/waiting"))?.waiting === true,

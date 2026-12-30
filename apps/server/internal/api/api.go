@@ -228,6 +228,13 @@ func one[T any](a *API) http.HandlerFunc {
 	}
 }
 
+func byID[T any](do func(string) (T, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		found, err := do(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	}
+}
+
 // all lists what the person may see.
 func all[T any](a *API, see func(access.Asker, T) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -412,6 +419,7 @@ func mayChange(kind contracts.ObjectKind) gate {
 
 func (a *API) routes() {
 	s := a.work
+	const document = contracts.ObjectKindDocument
 	handle := func(pattern string, ask gate, do http.HandlerFunc) {
 		a.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if err := ask(asker(r), r); err != nil {
@@ -651,6 +659,29 @@ func (a *API) routes() {
 	handle("POST /commands/change-document", byBody, command(func(who access.Asker, c contracts.ChangeDocumentCommand) error {
 		return who.Change(contracts.ObjectKindDocument, c.DocumentId)
 	}, s.ChangeDocument))
+	// A comment and a suggestion change nothing in the text, so reading is enough.
+	handle("POST /commands/comment-on-document", byBody, command(func(who access.Asker, c contracts.CommentOnDocumentCommand) error {
+		return who.See(contracts.ObjectKindDocument, c.DocumentId)
+	}, s.CommentOnDocument))
+	handle("POST /commands/answer-comment", byBody, command(func(who access.Asker, c contracts.AnswerCommentCommand) error {
+		return who.See(contracts.ObjectKindDocumentComment, c.CommentId)
+	}, s.AnswerComment))
+	handle("POST /commands/resolve-comment", byBody, command(func(who access.Asker, c contracts.ResolveCommentCommand) error {
+		comment, err := store.Get[contracts.DocumentComment](s.Store, c.CommentId)
+		if err != nil {
+			return err
+		}
+		if comment.PersonId == who.Person.Id {
+			return who.See(contracts.ObjectKindDocumentComment, c.CommentId)
+		}
+		return who.Change(contracts.ObjectKindDocumentComment, c.CommentId)
+	}, s.ResolveComment))
+	handle("POST /commands/suggest-change", byBody, command(func(who access.Asker, c contracts.SuggestChangeCommand) error {
+		return who.See(contracts.ObjectKindDocument, c.DocumentId)
+	}, s.SuggestChange))
+	handle("POST /commands/answer-suggestion", byBody, command(func(who access.Asker, c contracts.AnswerSuggestionCommand) error {
+		return who.Change(contracts.ObjectKindSuggestion, c.SuggestionId)
+	}, s.AnswerSuggestion))
 	handle("POST /commands/hand-in", byToken, runner(s.HandIn))
 	handle("POST /commands/ask", byToken, runner(s.Ask))
 	handle("POST /commands/blocked", byToken, runner(s.Blocked))
@@ -836,8 +867,29 @@ func (a *API) routes() {
 			return s.AnswerMessage(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
 		}))
 
-	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content = nil }))
-	handle("GET /documents/{id}", see(contracts.ObjectKindDocument), one[contracts.Document](a))
+	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content, d.Parts = nil, nil }))
+	handle("GET /documents/{id}", see(document), byID(s.Document))
+	handle("GET /documents/{id}/versions", see(document), byID(s.Versions))
+	handle("GET /documents/{id}/versions/{version}", see(document), func(w http.ResponseWriter, r *http.Request) {
+		version, err := strconv.Atoi(r.PathValue("version"))
+		if err != nil {
+			fail(w, invalid("Name the version with its number."))
+			return
+		}
+		found, err := s.Version(r.PathValue("id"), version)
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("GET /documents/{id}/comments", see(document), byID(s.DocumentComments))
+	handle("GET /documents/{id}/suggestions", see(document), byID(s.Suggestions))
+	// The service leaves out what the person may not read.
+	handle("GET /documents/filed", filtered, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.FiledDocuments(asker(r))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /documents/filed", byBody, in(http.StatusOK, anyBody[contracts.FiledReport],
+		func(r *http.Request, body contracts.FiledReport) ([]contracts.FiledDocument, error) {
+			return s.ReportFiled(r.Context(), person(r), asker(r), body)
+		}))
 	handle("GET /decisions", filtered, ofItem[contracts.Decision](a, nil))
 	handle("GET /decisions/{id}", see(contracts.ObjectKindDecision), one[contracts.Decision](a))
 	handle("GET /stage-runs", filtered, ofItem[contracts.StageRun](a, nil))

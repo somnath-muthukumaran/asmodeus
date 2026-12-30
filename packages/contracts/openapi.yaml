@@ -2059,6 +2059,129 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/commands/comment-on-document":
+    post:
+      operationId: commentOnDocument
+      summary: Writes a comment on words of a document
+      description: |
+        Allowed when: the words are in the document. For everybody who may read it.
+        The comment stays on its words while the text around them changes.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CommentOnDocumentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/answer-comment":
+    post:
+      operationId: answerComment
+      summary: Answers a comment on a document
+      description: |
+        Allowed when: any time. For everybody who may read the document.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AnswerCommentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/resolve-comment":
+    post:
+      operationId: resolveComment
+      summary: Marks a comment on a document as resolved, or opens it again
+      description: |
+        Allowed when: any time. For who wrote it, and who may change the document.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ResolveCommentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/suggest-change":
+    post:
+      operationId: suggestChange
+      summary: Suggests changes in the text of a document
+      description: |
+        Allowed when: the parts are in the document. For everybody who may read it.
+        The text stays as it is until somebody accepts.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SuggestChangeCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/answer-suggestion":
+    post:
+      operationId: answerSuggestion
+      summary: Accepts or rejects a suggestion
+      description: |
+        Allowed when: it is open and the part has not changed since. For everybody
+        who may change the document.
+        Voids: when accepted, the same as a change of the document.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AnswerSuggestionCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/hand-in":
     post:
       operationId: handIn
@@ -2382,6 +2505,126 @@ paths:
               application/json:
                 { schema: { "$ref": "#/components/schemas/Document" } },
             }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/documents/{id}/versions":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+    get:
+      operationId: listDocumentVersions
+      summary: Lists the versions of a document, the newest first
+      responses:
+        "200":
+          description: The versions, without their text
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/Document" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/documents/{id}/versions/{version}":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+      - {
+          name: version,
+          in: path,
+          required: true,
+          schema: { type: integer, minimum: 1 },
+        }
+    get:
+      operationId: getDocumentVersion
+      summary: Reads one version of a document
+      responses:
+        "200":
+          description: The document as it was in this version
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Document" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/documents/{id}/comments":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+    get:
+      operationId: listDocumentComments
+      summary: Lists the comments on a document, the oldest first
+      responses:
+        "200":
+          description: The comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/DocumentComment" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/documents/{id}/suggestions":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+    get:
+      operationId: listSuggestions
+      summary: Lists the suggestions for a document, the oldest first
+      responses:
+        "200":
+          description: The suggestions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/Suggestion" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/documents/filed":
+    get:
+      operationId: listFiledDocuments
+      summary: Lists the signed documents that belong into a repository
+      description: >-
+        For the computer that has the repositories. Only of apps with a repository
+        for their documents, and none that waits for an answer to a change made
+        in its file
+      responses:
+        "200":
+          description: What stands in which file
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/FiledDocument" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: reportFiledDocuments
+      summary: Says what stands in the files of the documents
+      description: |
+        A file that a person changed outside the app becomes suggestions in the
+        document. Nothing in the document changes by itself. Sent twice, nothing
+        happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/FiledReport" }
+      responses:
+        "200":
+          description: What stands in which file now
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/FiledDocument" }
+        "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
@@ -3851,6 +4094,18 @@ components:
             content:
               type: string
               description: The text of the file. Left out in lists
+            parts:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentPart" }
+              description: >-
+                The text in parts that keep their ids while it changes. Left out
+                in lists
+            outdatedBy:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentRef" }
+              description: >-
+                The documents that changed since this one was written from them.
+                Worked out when it is read. Left out when there is none
             points:
               type: array
               items: { "$ref": "#/components/schemas/Point" }
@@ -6479,6 +6734,175 @@ components:
         itemId: { type: string }
       required: [commandId, itemKind, itemId]
       additionalProperties: false
+    DocumentPart:
+      type: object
+      description: A heading, a paragraph, an item of a list, a table or a block of code
+      properties:
+        id: { type: string }
+        text: { type: string }
+      required: [id, text]
+    DocumentReply:
+      type: object
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        text: { type: string }
+      required: [personId, at, text]
+    DocumentComment:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            documentId: { type: string }
+            partId: { type: string }
+            words: { type: string, description: What it is about }
+            before:
+              type: string
+              description: The words in front of it, when the same ones are there twice
+            version:
+              { type: integer, description: The version it was written on }
+            personId: { type: string }
+            text: { type: string }
+            replies:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentReply" }
+            resolvedById: { type: string }
+            resolvedAt: { type: string, format: date-time }
+            outdated:
+              type: boolean
+              description: >-
+                The words are no longer in the text. Worked out when it is read
+          required:
+            [
+              documentId,
+              partId,
+              words,
+              version,
+              personId,
+              text,
+              replies,
+              outdated,
+            ]
+    SuggestionKind: { type: string, enum: [change, add, remove] }
+    SuggestedBy:
+      type: string
+      enum: [person, agent, outside]
+      description: >-
+        outside: the file was changed in the repository, without the app
+    SuggestedChange:
+      type: object
+      properties:
+        kind: { "$ref": "#/components/schemas/SuggestionKind" }
+        partId:
+          type: string
+          description: >-
+            The part that changes, or the one that new text comes after. Left out
+            for new text in front of everything
+        text: { type: string, maxLength: 200000 }
+      required: [kind]
+    Suggestion:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            documentId: { type: string }
+            kind: { "$ref": "#/components/schemas/SuggestionKind" }
+            partId: { type: string }
+            text: { type: string }
+            was:
+              { type: string, description: The text of the part at that time }
+            why: { type: string }
+            suggestedBy: { "$ref": "#/components/schemas/SuggestedBy" }
+            personId: { type: string }
+            agent: { "$ref": "#/components/schemas/AgentKey" }
+            state: { type: string, enum: [open, accepted, rejected, replaced] }
+            decidedById: { type: string }
+            decidedAt: { type: string, format: date-time }
+            rejectedWhy: { type: string }
+            outdated:
+              type: boolean
+              description: >-
+                The part has changed since, so it cannot be accepted. Worked out
+                when it is read
+          required: [documentId, kind, why, suggestedBy, state, outdated]
+    FiledDocument:
+      type: object
+      properties:
+        documentId: { type: string }
+        repositoryId: { type: string }
+        file: { type: string, description: Its path in the repository }
+        content: { type: string }
+        filed:
+          type: string
+          description: The fingerprint of what the app last knew to stand there
+        title: { type: string, description: What it is, for the commit }
+      required: [documentId, repositoryId, file, content, title]
+    FiledFile:
+      type: object
+      properties:
+        documentId: { type: string }
+        content: { type: string, maxLength: 2000000 }
+      required: [documentId, content]
+    FiledReport:
+      type: object
+      properties:
+        files:
+          type: array
+          items: { "$ref": "#/components/schemas/FiledFile" }
+      required: [files]
+      additionalProperties: false
+    CommentOnDocumentCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        documentId: { type: string }
+        partId: { type: string }
+        words: { type: string, minLength: 1, maxLength: 2000 }
+        before: { type: string, maxLength: 200 }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+      required: [commandId, documentId, partId, words, text]
+      additionalProperties: false
+    AnswerCommentCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        commentId: { type: string }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+      required: [commandId, commentId, text]
+      additionalProperties: false
+    ResolveCommentCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        commentId: { type: string }
+        resolved: { type: boolean }
+      required: [commandId, commentId, resolved]
+      additionalProperties: false
+    SuggestChangeCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        documentId: { type: string }
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { "$ref": "#/components/schemas/SuggestedChange" }
+        why: { type: string, maxLength: 5000 }
+      required: [commandId, documentId, changes]
+      additionalProperties: false
+    AnswerSuggestionCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        suggestionId: { type: string }
+        accept: { type: boolean }
+        why:
+          type: string
+          maxLength: 5000
+          description: Why it is rejected, so that it is not suggested again
+      required: [commandId, suggestionId, accept]
+      additionalProperties: false
     ChangeDocumentCommand:
       type: object
       properties:
@@ -6816,6 +7240,8 @@ components:
         - repository
         - agreement
         - job
+        - document_comment
+        - suggestion
     ActorKind: { type: string, enum: [person, agent, engine] }
     Actor:
       type: object
@@ -6867,6 +7293,11 @@ components:
         - hand_back
         - ask_owner
         - change_document
+        - comment_on_document
+        - answer_comment
+        - resolve_comment
+        - suggest_change
+        - answer_suggestion
         - hand_in
         - ask
         - blocked
@@ -6903,6 +7334,11 @@ components:
         - hand_back
         - ask_owner
         - change_document
+        - comment_on_document
+        - answer_comment
+        - resolve_comment
+        - suggest_change
+        - answer_suggestion
         - hand_in
         - ask
         - blocked

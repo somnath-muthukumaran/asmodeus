@@ -4,6 +4,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ToolCheckResult } from "@asmodeus/contracts";
 import type { ByApp } from "../by-app.ts";
+import { createFiling } from "../connect/filing.ts";
 import { createConnector } from "../connect/index.ts";
 import { createTools, createToolsHere } from "../jobs/index.ts";
 import { createOpener } from "../opening/index.ts";
@@ -87,6 +88,12 @@ export async function startAnswers(
     server,
     log,
   });
+  const filing = createFiling({
+    data: join(data, "connect"),
+    ...(env.PATH ? { path: env.PATH } : {}),
+    server,
+    log,
+  });
   const opener = await createOpener({ data, env, server, log });
   const checks = createChecks({
     server: {
@@ -121,6 +128,7 @@ export async function startAnswers(
         answers.close(),
         checks.close(),
         connector.close(),
+        filing.close(),
         opener.close(),
         told.close(),
         jobs?.close(),
