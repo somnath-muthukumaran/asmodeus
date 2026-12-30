@@ -37,8 +37,6 @@ export type EntryCardsGroup = {
   /** Beside the number, for example "2 at work". */
   note?: string | undefined;
   tone?: "neutral" | "you" | "bad";
-  /** Shows a choice of the cards, so their number says nothing. */
-  uncounted?: boolean;
   cards: EntryCard[];
 };
 
@@ -92,9 +90,7 @@ export function EntryCards({
             <h2 id={`${id}-${index}`} className={styles.name}>
               {group.title}
             </h2>
-            {!group.uncounted && (
-              <span className={styles.number}>{group.cards.length}</span>
-            )}
+            <span className={styles.number}>{group.cards.length}</span>
             {group.note && (
               <span className={styles.note}>
                 <span className={styles.spin} aria-hidden="true" />

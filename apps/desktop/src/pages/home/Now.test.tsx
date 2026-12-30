@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { person, start } from "../../app/testserver.ts";
 import { SessionContext } from "../../lib/session.ts";
 import { useLastVisit, useVisit } from "../../lib/visit.ts";
 import { show, wait } from "../../parts/harness.tsx";
-import { card, thing } from "../inbox/testing.ts";
 import { Home } from "./Home.tsx";
 import { made, today } from "./testing.ts";
 
@@ -71,35 +69,6 @@ it("says nothing about a last visit in the first one", async () => {
   await open();
   screen.getByText("1 agent works by itself · Nothing waits for you");
   expect(text()).not.toContain("last visit");
-});
-
-it("shows the most urgent decision with its reason, and leads to it", async () => {
-  const at = (n: number) => ({
-    openedAt: new Date(today.getTime() - minutes(n)).toISOString(),
-  });
-  world.server.answers["/inbox"] = {
-    cards: [
-      { ...card("c1", "accept", thing("1", "Refunds")), ...at(500) },
-      {
-        ...card("c2", "stuck", thing("2", "Mail"), {
-          question: "How should it go on?",
-          reason: "Three tries did not pass.",
-        }),
-        ...at(5),
-      },
-    ],
-    news: [],
-  };
-  world.server.decisions = 2;
-  await open();
-  // What stops the work comes before what waits longer.
-  screen.getByRole("heading", { name: "Work is stopped" });
-  expect(text()).toContain("Three tries did not pass.");
-  expect(text()).not.toContain("Refunds");
-  await userEvent.click(
-    screen.getByRole("button", { name: /How should it go on/ }),
-  );
-  expect(location.pathname + location.search).toBe("/inbox?item=2");
 });
 
 it("ends a visit after half an hour away", async () => {

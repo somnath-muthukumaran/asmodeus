@@ -41,24 +41,11 @@ test("a chat is seen by the person who began it, and by nobody else", async ({
   await expect(page.getByText(/No chats yet/)).toBeVisible();
 });
 
-test("the line of Home has the numbers of Running, and the first card of Inbox", async ({
-  as,
-}) => {
+test("the line of Home has the number of Running", async ({ as }) => {
   const { page } = await as("niklaus");
   const line = page.getByText(/works? by (itself|themselves)|no agent works/);
   const said = Number(
     /(\d+) agent/.exec((await line.textContent()) ?? "")?.[1] ?? 0,
-  );
-  const shown = page.getByRole("group", { name: "Most urgent" });
-  const urgent = shown.getByRole("button");
-  await expect(urgent).toHaveCount(1);
-  const text = await urgent.textContent();
-  await page.getByRole("link", { name: /^Inbox/ }).press("Enter");
-  const first = page.locator("[data-entry]").first();
-  await expect(first).toBeVisible();
-  // The same question stands first there.
-  expect(await first.textContent()).toContain(
-    text?.slice(0, 30).trim() ?? "none",
   );
   const running = page.getByRole("link", { name: /^Running/ });
   if (said) await expect(running).toContainText(String(said));

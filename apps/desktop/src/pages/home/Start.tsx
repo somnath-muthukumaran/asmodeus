@@ -13,7 +13,7 @@ import { BackButton } from "./BackButton.tsx";
 import { Chats } from "./Chats.tsx";
 import { focusBox } from "./focus.ts";
 import styles from "./Home.module.css";
-import { Now, Urgent } from "./Now.tsx";
+import { Now } from "./Now.tsx";
 import { TechnicalQuestion } from "./TechnicalQuestion.tsx";
 import { WithYou } from "./WithYou.tsx";
 import { greeting, question, shortcuts } from "./words.ts";
@@ -103,7 +103,6 @@ export function Start({ fresh }: { fresh: boolean }) {
           {may(me, "running", "view") && <WithYou />}
           <Now />
         </header>
-        <Urgent />
         <div ref={box}>
           <TalkBox
             key={round}

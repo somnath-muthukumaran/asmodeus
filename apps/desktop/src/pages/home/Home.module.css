@@ -240,7 +240,3 @@
 .now p:empty {
   display: none;
 }
-
-.urgent {
-  margin-bottom: 0.625rem;
-}
