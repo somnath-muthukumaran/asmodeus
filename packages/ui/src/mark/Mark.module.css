@@ -17,6 +17,13 @@
   border-radius: 0.4375rem;
 }
 
+.large {
+  min-width: 1.875rem;
+  height: 1.875rem;
+  padding: 0 0.1875rem;
+  border-radius: 0.5rem;
+}
+
 .small {
   padding: 0 0.3125rem;
   border-radius: 0.25rem;
@@ -30,4 +37,34 @@
 .strong {
   background: var(--primBg);
   color: var(--primFg);
+}
+
+.blue {
+  background: #2f4f8a;
+  color: #ffffff;
+}
+
+.green {
+  background: #1e7f4f;
+  color: #ffffff;
+}
+
+.amber {
+  background: #8a5a00;
+  color: #ffffff;
+}
+
+.violet {
+  background: #7a3e8a;
+  color: #ffffff;
+}
+
+.olive {
+  background: #6b5b2e;
+  color: #ffffff;
+}
+
+.grey {
+  background: #5e5e58;
+  color: #ffffff;
 }

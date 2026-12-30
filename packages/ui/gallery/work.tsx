@@ -7,8 +7,11 @@ import {
   type DecisionState,
   GateRow,
   type GateStep,
+  HowTo,
   Link,
   LogLine,
+  Meter,
+  MeterPart,
   Offers,
   PartPill,
   PartProgress,
@@ -374,6 +377,36 @@ export function Work() {
           title="Not begun"
           state={{ tone: "neutral", word: "Waiting" }}
           checkpoints={[]}
+        />
+      </Section>
+      <Section title="Meter">
+        <Meter
+          value={3}
+          most={12}
+          text="3 of 12 beds"
+          more="4 l an hour"
+          label="Beds"
+        >
+          <MeterPart
+            heading="In use"
+            rows={[
+              { name: "North", value: "2" },
+              { name: long, value: "1" },
+            ]}
+            note="At most 12 at once."
+          />
+          <MeterPart heading="Water" note={long} />
+        </Meter>
+      </Section>
+      <Section title="How to">
+        <HowTo
+          label="Connect the pump"
+          steps={[
+            { text: "Open the shed." },
+            { text: "Say this.", command: "open --slowly\nthen wait" },
+            { text: long, command: long },
+          ]}
+          onCopy={open}
         />
       </Section>
       <Section title="Log">

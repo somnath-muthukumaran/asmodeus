@@ -36,4 +36,5 @@ export {
   type SidebarSwitchItem,
   type SidebarSwitchProps,
 } from "./SidebarSwitch.tsx";
+export { Steps, type StepsProps } from "./Steps.tsx";
 export { type ViewGroup, ViewMenu, type ViewMenuProps } from "./ViewMenu.tsx";

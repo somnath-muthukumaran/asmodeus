@@ -39,7 +39,12 @@ export {
 } from "./link/Link.tsx";
 export { NoticeLink, type NoticeLinkProps } from "./link/NoticeLink.tsx";
 export { Logo, type LogoProps } from "./logo/Logo.tsx";
-export { lettersOf, Mark, type MarkProps } from "./mark/Mark.tsx";
+export {
+  lettersOf,
+  Mark,
+  type MarkColour,
+  type MarkProps,
+} from "./mark/Mark.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./menu/Menu.tsx";
 export {
   PickMenu,

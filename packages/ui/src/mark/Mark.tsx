@@ -6,9 +6,14 @@ export type MarkProps = {
   text: string;
   /** The whole name, for the pointer and for screen readers. */
   name?: string;
-  size?: "small" | "default";
+  size?: "small" | "default" | "large";
   tone?: "quiet" | "strong";
+  /** For what is told apart by its colour too, such as kinds of agents. */
+  colour?: MarkColour;
 };
+
+export type MarkColour =
+  "blue" | "green" | "amber" | "violet" | "olive" | "grey";
 
 /** The letters of an app or an organisation in a square. */
 export function Mark({
@@ -16,10 +21,11 @@ export function Mark({
   name,
   size = "default",
   tone = "quiet",
+  colour,
 }: MarkProps) {
   return (
     <span
-      className={cx(styles.mark, styles[size], styles[tone])}
+      className={cx(styles.mark, styles[size], styles[colour ?? tone])}
       title={name}
       {...(name
         ? { role: "img", "aria-label": name }

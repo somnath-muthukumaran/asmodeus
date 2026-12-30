@@ -19,6 +19,7 @@ import {
   SidebarButton,
   SidebarPerson,
   SidebarSwitch,
+  Steps,
   Switch,
   ViewMenu,
   ViewSwitch,
@@ -398,6 +399,13 @@ export function Frame() {
           <Window />
         </Row>
       </Section>
+      <Section title="Steps">
+        <Steps
+          label="From seed to plate"
+          steps={["Dig", "Sow", "Water", longName, "Pick"]}
+          current={2}
+        />
+      </Section>
       <Section title="Settings rows">
         <SettingsGroup heading="Greenhouse">
           <SettingsRow label="Light" text="Applies at once and stays so">
@@ -420,6 +428,15 @@ export function Frame() {
             />
           </SettingsRow>
           <SettingsRow label={longName} text={longWord} />
+          <SettingsRow
+            label="Sprinkler"
+            text="It is not connected"
+            tone="warn"
+            below="Turn it to the right until it clicks."
+          >
+            <Button>How to connect</Button>
+          </SettingsRow>
+          <SettingsRow label="Pump" text="It gave no water" tone="bad" />
         </SettingsGroup>
         <SettingsGroup>
           <SettingsRow label="One row alone" />

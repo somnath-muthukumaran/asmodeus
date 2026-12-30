@@ -8,7 +8,10 @@ import {
   type DecisionCardProps,
   type DecisionState,
   GateRow,
+  HowTo,
   LogLine,
+  Meter,
+  MeterPart,
   PartProgress,
   PreviewRows,
   PriceLimit,
@@ -29,6 +32,45 @@ const card: DecisionCardProps = {
 };
 
 const button = (name: string) => screen.getByRole("button", { name });
+
+describe("meter", () => {
+  it("opens what it is made of with the keyboard", async () => {
+    render(
+      <Meter value={1} most={12} text="1 of 12 beds" label="Beds">
+        <MeterPart
+          heading="In use"
+          rows={[{ name: "North", value: "1" }]}
+          note="At most 12."
+        />
+      </Meter>,
+    );
+    const user = userEvent.setup();
+    await user.tab();
+    await user.keyboard("{Enter}");
+    const open = within(screen.getByRole("dialog", { name: "Beds" }));
+    open.getByRole("heading", { name: "In use" });
+    open.getByText("North");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("1 of 12 beds")).toHaveFocus();
+  });
+});
+
+describe("how to", () => {
+  it("copies the command of a step", async () => {
+    const onCopy = vi.fn();
+    render(
+      <HowTo
+        label="Water the beds"
+        steps={[{ text: "Open the tap." }, { text: "Say.", command: "a\nb" }]}
+        onCopy={onCopy}
+      />,
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    await userEvent.setup().click(button("Copy: a"));
+    expect(onCopy).toHaveBeenCalledWith("a\nb");
+  });
+});
 
 describe("decision card", () => {
   it("is answered with the keyboard alone, and says what follows", async () => {

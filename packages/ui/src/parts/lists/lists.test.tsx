@@ -87,6 +87,36 @@ describe("RowList", () => {
     ).toEqual([-1, -1, 0]);
   });
 
+  it("shows what goes on in a row, and heads only when asked", () => {
+    const { rerender } = render(
+      list({
+        groups: [
+          {
+            id: "a",
+            title: "Needs water",
+            tone: "bad",
+            rows: [
+              {
+                id: "r1",
+                title: "Leeks",
+                lead: "LE",
+                aside: "North · Bed 4",
+                status: { word: "Dry since Monday", tone: "bad" },
+                marked: true,
+                cells: ["Twice a day"],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    button("Leeks");
+    for (const text of ["LE", "North · Bed 4", "Dry since Monday", "Bed"])
+      screen.getByText(text);
+    rerender(<RowList label="Beds" groups={groups} onOpen={() => {}} />);
+    expect(screen.queryByText("Bed")).toBeNull();
+  });
+
   it("keeps inner buttons apart from opening the row", async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();

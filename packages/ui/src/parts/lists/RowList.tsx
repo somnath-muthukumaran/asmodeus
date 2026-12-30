@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Flag, type FlagProps } from "../../chip/Status.tsx";
 import { cx } from "../../cx.ts";
+import { Spinner } from "../../feedback/Spinner.tsx";
 import { Icon } from "../../icon/Icon.tsx";
 import { Progress, type ProgressProps } from "../../progress/Progress.tsx";
 import hidden from "../../visually-hidden.module.css";
@@ -18,6 +19,18 @@ export type RowListRow = {
   id: string;
   number?: string;
   title: string;
+  /** Before all lines of the row, for example the letters of an agent. */
+  lead?: ReactNode;
+  /** Beside the title, for example what it belongs to. */
+  aside?: string;
+  /** What goes on, below the title. */
+  status?: {
+    word: string;
+    tone: "bad" | "warn" | "you" | "quiet";
+    busy?: boolean;
+  };
+  /** Marked at its edge, because a person has to look at it. */
+  marked?: boolean;
   /** A small sign before the title. It needs its own name. */
   mark?: ReactNode;
   note?: string;
@@ -30,6 +43,8 @@ export type RowListGroup = {
   id: string;
   /** Without a title the group has no head and cannot be folded. */
   title?: string;
+  /** A small heading in capitals, in this colour. */
+  tone?: "bad" | "good" | "quiet";
   line?: string;
   flags?: FlagProps[];
   progress?: ProgressProps;
@@ -43,8 +58,8 @@ export type RowListGroup = {
 export type RowListProps = {
   /** Read out as the name of the list. */
   label: string;
-  /** Head of the first column. */
-  titleHeader: string;
+  /** Head of the first column. Without it no heads are shown. */
+  titleHeader?: string;
   columns?: RowListColumn[];
   groups: RowListGroup[];
   /** Ids of the folded groups, when the caller holds them. */
@@ -110,17 +125,19 @@ export function RowList({
       }}
       onKeyDown={move}
     >
-      <div className={cx(styles.grid, styles.head)} aria-hidden="true">
-        <span>{titleHeader}</span>
-        {columns.map((column) => (
-          <span
-            key={column.header}
-            className={column.align === "end" ? styles.end : undefined}
-          >
-            {column.header}
-          </span>
-        ))}
-      </div>
+      {titleHeader && (
+        <div className={cx(styles.grid, styles.head)} aria-hidden="true">
+          <span>{titleHeader}</span>
+          {columns.map((column) => (
+            <span
+              key={column.header}
+              className={column.align === "end" ? styles.end : undefined}
+            >
+              {column.header}
+            </span>
+          ))}
+        </div>
+      )}
       {groups.map((group, index) => {
         // Only a head can fold a group away.
         const open = !group.title || !closed.has(group.id);
@@ -142,7 +159,14 @@ export function RowList({
                         name="chevron"
                         className={cx(!open && styles.closed)}
                       />
-                      <span className={styles.groupTitle} title={group.title}>
+                      <span
+                        className={cx(
+                          styles.groupTitle,
+                          group.tone && styles.capitals,
+                          group.tone && styles[group.tone],
+                        )}
+                        title={group.title}
+                      >
                         {group.title}
                       </span>
                     </button>
@@ -169,33 +193,78 @@ export function RowList({
                   aria-label={group.title ? undefined : label}
                 >
                   {group.rows.map((row) => (
-                    <li key={row.id} className={cx(styles.grid, styles.row)}>
-                      <div className={styles.main}>
-                        <button
-                          type="button"
-                          data-row
-                          className={styles.open}
-                          tabIndex={row.id === stop ? 0 : -1}
-                          onFocus={() => setStop(row.id)}
-                          onClick={() => onOpen(row.id)}
-                        >
-                          {row.number && (
-                            <span className={styles.number}>{row.number}</span>
-                          )}
-                          {row.number && " "}
-                          {row.mark}
-                          <span className={styles.title}>{row.title}</span>
-                        </button>
-                        {row.note && (
-                          <span className={styles.note}>{row.note}</span>
+                    <li
+                      key={row.id}
+                      className={cx(
+                        styles.grid,
+                        styles.row,
+                        row.marked && styles.marked,
+                      )}
+                    >
+                      <div
+                        className={cx(
+                          styles.first,
+                          row.lead !== undefined && styles.led,
                         )}
-                        {row.flags && row.flags.length > 0 && (
-                          <span className={styles.flags}>
-                            {row.flags.map((flag) => (
-                              <Flag key={flag.word} {...flag} />
-                            ))}
+                      >
+                        {row.lead}
+                        <div className={styles.main}>
+                          <span className={styles.top}>
+                            <button
+                              type="button"
+                              data-row
+                              className={styles.open}
+                              tabIndex={row.id === stop ? 0 : -1}
+                              onFocus={() => setStop(row.id)}
+                              onClick={() => onOpen(row.id)}
+                            >
+                              {row.number && (
+                                <span className={styles.number}>
+                                  {row.number}
+                                </span>
+                              )}
+                              {row.number && " "}
+                              {row.mark}
+                              <span className={styles.title}>{row.title}</span>
+                            </button>
+                            {row.aside && (
+                              <>
+                                {" "}
+                                <span className={styles.aside}>
+                                  {row.aside}
+                                </span>
+                              </>
+                            )}
                           </span>
-                        )}
+                          {row.status && (
+                            <span
+                              className={cx(
+                                styles.status,
+                                styles[row.status.tone],
+                              )}
+                            >
+                              {row.status.busy ? (
+                                <Spinner />
+                              ) : (
+                                <span
+                                  className={styles.dot}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{row.status.word}</span>
+                            </span>
+                          )}
+                          {row.note && (
+                            <span className={styles.note}>{row.note}</span>
+                          )}
+                          {row.flags && row.flags.length > 0 && (
+                            <span className={styles.flags}>
+                              {row.flags.map((flag) => (
+                                <Flag key={flag.word} {...flag} />
+                              ))}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {columns.map((column, at) => (
                         <div

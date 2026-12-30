@@ -12,6 +12,7 @@ import {
   type FilterConditionsField,
   Fold,
   LoadMore,
+  Mark,
   NoticeLink,
   RowList,
   type RowListGroup,
@@ -152,6 +153,56 @@ const groups: RowListGroup[] = [
     id: "bare",
     title: "Winter work",
     empty: "No jobs are planned for winter.",
+    rows: [],
+  },
+];
+
+const atWork: RowListGroup[] = [
+  {
+    id: "look",
+    title: "Needs a look",
+    tone: "bad",
+    rows: [
+      {
+        id: "roof",
+        title: "Glass roof",
+        lead: <Mark text="GR" size="large" colour="olive" />,
+        aside: "G-20 · Greenhouse · The big one",
+        status: { word: "A pane is broken", tone: "bad" },
+        marked: true,
+        cells: ["Two helpers", "for 3 h"],
+      },
+      {
+        id: "long",
+        title: long,
+        lead: <Mark text="LO" size="large" colour="violet" />,
+        aside: long,
+        status: { word: long, tone: "warn" },
+        marked: true,
+        cells: [long, "for 2 h"],
+      },
+    ],
+  },
+  {
+    id: "now",
+    title: "Being done",
+    tone: "good",
+    rows: [
+      {
+        id: "path",
+        title: "New path",
+        lead: <Mark text="PA" size="large" colour="blue" />,
+        aside: "G-21 · Garden",
+        status: { word: "Laying the stones", tone: "quiet", busy: true },
+        cells: ["One helper", "20 min"],
+      },
+    ],
+  },
+  {
+    id: "done",
+    title: "Done",
+    tone: "quiet",
+    empty: "Nothing was done yet.",
     rows: [],
   },
 ];
@@ -388,6 +439,18 @@ export function Lists() {
           columns={columns}
           groups={groups}
           defaultFolded={["autumn"]}
+          onOpen={setOpened}
+        />
+      </Section>
+
+      <Section title="Row list of work, without heads">
+        <RowList
+          label="Work now"
+          columns={[
+            { header: "Helpers", width: "minmax(0, 12rem)" },
+            { header: "Time", width: "5rem", align: "end" },
+          ]}
+          groups={atWork}
           onOpen={setOpened}
         />
       </Section>

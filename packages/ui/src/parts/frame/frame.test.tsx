@@ -12,6 +12,7 @@ import {
   Path,
   SettingsGroup,
   SettingsRow,
+  Steps,
   ViewMenu,
 } from "../../index.ts";
 
@@ -264,6 +265,20 @@ describe("SettingsRow", () => {
     screen.getByText("Light");
     screen.getByText("For every bed");
     button("Change");
+  });
+});
+
+describe("Steps", () => {
+  it("says which are done and which is open", () => {
+    render(<Steps label="Way" steps={["Dig", "Sow", "Pick"]} current={1} />);
+    const steps = screen.getAllByRole("listitem");
+    expect(steps.map((step) => step.getAttribute("aria-current"))).toEqual([
+      null,
+      "step",
+      null,
+    ]);
+    expect(steps[0]?.textContent).toBe("DigDone");
+    expect(steps[1]?.textContent).toBe("2Sow");
   });
 });
 

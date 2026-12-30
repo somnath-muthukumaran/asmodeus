@@ -126,6 +126,77 @@
   z-index: 1;
 }
 
+/* The edge is drawn inside, so that marked rows do not move. */
+.marked {
+  box-shadow: inset 3px 0 0 var(--emD);
+}
+
+.first {
+  min-width: 0;
+}
+
+.led {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  max-width: 100%;
+}
+
+.aside {
+  color: var(--ink3);
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.dot {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.capitals {
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bad {
+  color: var(--reT);
+}
+
+.warn {
+  color: var(--amT);
+}
+
+.good {
+  color: var(--grT);
+}
+
+.you {
+  color: var(--emT);
+}
+
+.quiet {
+  color: var(--ink2);
+}
+
 .main {
   display: flex;
   flex-direction: column;
