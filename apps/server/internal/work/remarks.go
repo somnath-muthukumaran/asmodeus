@@ -275,6 +275,13 @@ func (s *Service) SettleFinding(ctx context.Context, person contracts.Person, cm
 		if !cmd.How.Valid() {
 			return none, invalid("A finding is given to the agent or dismissed.")
 		}
+		note := strings.TrimSpace(text(cmd.Note))
+		if len([]rune(note)) > 5000 {
+			return none, invalid("The reason is too long.")
+		}
+		if cmd.How == contracts.SettleFindingCommandHowDismiss && note == "" {
+			return none, invalid("Say why it is fine as it is.")
+		}
 		finding, ok, err := st.findingOf(it, cmd.FindingId)
 		if err != nil {
 			return none, err
@@ -303,9 +310,14 @@ func (s *Service) SettleFinding(ctx context.Context, person contracts.Person, cm
 		if place := text(finding.Place); place != "" {
 			said += " (" + place + ")"
 		}
-		return st.addRemark(*it.ticket, contracts.Remark{
+		remark := contracts.Remark{
 			Id: remarkID(it.id()), Kind: kind, PersonId: person.Id, At: st.Now().UTC(), Text: cover(said), FindingId: &cmd.FindingId,
-		}, findingLine(finding))
+		}
+		if kind == contracts.RemarkKindDismissed {
+			why := cover(note)
+			remark.Note = &why
+		}
+		return st.addRemark(*it.ticket, remark, findingLine(finding))
 	})
 }
 

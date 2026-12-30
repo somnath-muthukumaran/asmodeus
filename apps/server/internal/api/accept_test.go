@@ -44,16 +44,20 @@ func TestFindingsAreGivenOrDismissed(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	settle := func(i int, how contracts.SettleFindingCommandHow) contracts.SettleFindingCommand {
-		return contracts.SettleFindingCommand{CommandId: id(), TicketId: ticket, FindingId: got.Findings[i].Id, How: how}
+		return contracts.SettleFindingCommand{CommandId: id(), TicketId: ticket, FindingId: got.Findings[i].Id, How: how, Note: ptr("The name is a word of ours, " + madeUpKey)}
 	}
 	a.twice("/commands/settle-finding", settle(0, "give"))
 	if again := a.command("settle-finding", settle(0, "give")); again.Effect != contracts.EffectNothing {
 		t.Fatalf("%+v", again)
 	}
 	refused(t, a.send("POST", "/commands/settle-finding", settle(0, "dismiss")), 409, contracts.ErrorCodeWrongStep)
+	silent := settle(1, "dismiss")
+	silent.Note = ptr("  ")
+	refused(t, a.send("POST", "/commands/settle-finding", silent), 400, contracts.ErrorCodeInvalid)
 	a.command("settle-finding", settle(1, "dismiss"))
 	one, two := a.changes(ticket).Findings[0].Remark, a.changes(ticket).Findings[1].Remark
-	if one.Kind != contracts.RemarkKindGiven || one.SentAt != nil || two.Kind != contracts.RemarkKindDismissed || two.PersonId != a.me.Id {
+	if one.Kind != contracts.RemarkKindGiven || one.SentAt != nil || two.Kind != contracts.RemarkKindDismissed || two.PersonId != a.me.Id ||
+		one.Note != nil || two.Note == nil || *two.Note != "The name is a word of ours, [covered]" {
 		t.Fatalf("%+v %+v", one, two)
 	}
 	// Both can be undone, and answered in the other way.
@@ -95,7 +99,7 @@ func TestADismissedFindingIsNotRaisedAgain(t *testing.T) {
 			cmd.Findings = &[]contracts.Finding{{Text: "Too slow", Place: ptr("src/pay.ts:2"), HowToSee: ptr("Count"), Blocks: blocks}}
 		}
 	})
-	a.command("settle-finding", contracts.SettleFindingCommand{CommandId: id(), TicketId: ticket, FindingId: a.changes(ticket).Findings[0].Id, How: "dismiss"})
+	a.command("settle-finding", contracts.SettleFindingCommand{CommandId: id(), TicketId: ticket, FindingId: a.changes(ticket).Findings[0].Id, How: "dismiss", Note: ptr("Fast enough")})
 	blocks = true
 	a.sendBack(contracts.DecisionKindAccept, "Another colour", "")
 	builds := count(a, "build")
@@ -117,10 +121,10 @@ func TestACommentOnALine(t *testing.T) {
 	other := comment(2, "x")
 	other.Path = "src/other.ts"
 	refused(t, a.send("POST", "/commands/comment", other), 404, contracts.ErrorCodeNotFound)
-	a.twice("/commands/comment", comment(2, "Call it three, not ghp_0123456789abcdefghijABCDEFGHIJ012345"))
+	a.twice("/commands/comment", comment(2, "Call it three, not "+madeUpKey))
 	a.command("comment", comment(1, "Gone again"))
 	said := a.changes(ticket).Comments
-	if len(said) != 2 || *said[0].Line != 2 || strings.Contains(said[0].Text, "ghp_0123") || said[0].SentAt != nil {
+	if len(said) != 2 || *said[0].Line != 2 || strings.Contains(said[0].Text, madeUpKey[:8]) || said[0].SentAt != nil {
 		t.Fatalf("%+v", said)
 	}
 	a.command("take-back", contracts.TakeBackCommand{CommandId: id(), RemarkId: &said[1].Id})
@@ -221,6 +225,9 @@ func TestANewWish(t *testing.T) {
 	wantState(t, a.ticketNow(ticket).State, contracts.TicketStateReadyToRelease)
 }
 
+// madeUpKey looks like a key and is none.
+var madeUpKey = "ghp_" + strings.Repeat("aB3", 12)
+
 const newRules = "# Rules\n\nAlways test the sum.\n"
 
 func proposes(texts ...contracts.RuleChange) func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
@@ -281,6 +288,17 @@ func TestNewRulesNeedAYes(t *testing.T) {
 	}
 }
 
+// The reviewer hears of a text that waits, so that it is not missed in the code.
+func TestAReviewHearsOfNewRules(t *testing.T) {
+	a := newAgents(t, "production")
+	a.change = proposes(contracts.RuleChange{Path: "AGENTS.md", Text: newRules, Why: "Why"})
+	a.quick(contracts.TicketPathQuickFix)
+	d := a.until(contracts.StageKeyReview)
+	if m := a.material(d); m.ProposedRules == nil || len(*m.ProposedRules) != 1 || (*m.ProposedRules)[0].Text != newRules || m.RuleChanges != nil {
+		t.Fatalf("%+v", m.ProposedRules)
+	}
+}
+
 func TestRulesThatNobodyCanAccept(t *testing.T) {
 	for name, one := range map[string]contracts.RuleChange{
 		"another file":   {Path: "src/pay.ts", Text: "x"},
@@ -288,7 +306,7 @@ func TestRulesThatNobodyCanAccept(t *testing.T) {
 		"not clean":      {Path: "a/../AGENTS.md", Text: "x"},
 		"git itself":     {Path: ".git/.husky/pre-commit", Text: "x"},
 		"a closed file":  {Path: ".husky/key.pem", Text: "x"},
-		"holds a secret": {Path: "AGENTS.md", Text: "ghp_0123456789abcdefghijABCDEFGHIJ012345"},
+		"holds a secret": {Path: "AGENTS.md", Text: madeUpKey},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := newAgents(t, "production")

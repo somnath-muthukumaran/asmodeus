@@ -535,6 +535,19 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		if same != "" && run.Stage == contracts.StageKeyReview {
 			m.LooksTheSame = &same
 		}
+		rules, err := s.ruleChanges(it, runs)
+		if err != nil {
+			return err
+		}
+		var proposed []contracts.RuleChange
+		for _, one := range rules {
+			if one.State == contracts.ProposedRuleChangeStateProposed {
+				proposed = append(proposed, one.Change)
+			}
+		}
+		if len(proposed) > 0 {
+			m.ProposedRules = &proposed
+		}
 		j := slices.IndexFunc(runs, func(r contracts.StageRun) bool { return r.Stage == run.Stage && r.Attempt == run.Attempt-1 })
 		if j < 0 {
 			return nil

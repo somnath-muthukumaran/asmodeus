@@ -1,2 +1,5 @@
 # Made-up values of tests that were taken for keys. Each line is one place in one commit.
 c451e0d1fda1be7def526d8cbd90787de1433513:apps/server/internal/api/connect_test.go:generic-api-key:285
+ea8d002fa06c3dc8ed4c113f8ef95b817e502c7c:apps/server/internal/api/accept_test.go:github-pat:120
+ea8d002fa06c3dc8ed4c113f8ef95b817e502c7c:apps/server/internal/api/accept_test.go:github-pat:291
+ea8d002fa06c3dc8ed4c113f8ef95b817e502c7c:apps/server/internal/api/accept_test.go:generic-api-key:369
