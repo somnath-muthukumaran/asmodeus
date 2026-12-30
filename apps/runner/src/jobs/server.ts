@@ -2,19 +2,27 @@
 import type {
   ByHandAnswer,
   ByHandReport,
+  ChangedFile,
   CommandAnswer,
   ErrorCode,
+  FilePatch,
   JobDelivery,
   JobKept,
   JobMaterial,
   JobsByHand,
   NewBriefing,
+  NewCheckpoint,
+  NewRunSteps,
   RenewJob,
   RuleVersions,
+  RunStep,
+  RunStepsKept,
   TakeJob,
   ToolsHere,
 } from "@asmodeus/contracts";
 import type { Report } from "./state.ts";
+
+export type { ChangedFile, FilePatch, NewCheckpoint, NewRunSteps, RunStep };
 
 /** The server answered and does not do it. */
 export class Refused extends Error {
@@ -109,6 +117,14 @@ export function createServerClient(options: {
       ),
     keepBriefing: (jobId: string, token: string, body: NewBriefing) =>
       post(`${job(jobId)}/briefings`, body, token),
+    keepCheckpoint: (jobId: string, token: string, body: NewCheckpoint) =>
+      post(`${job(jobId)}/checkpoints`, body, token),
+    keepRunSteps: (jobId: string, token: string, body: NewRunSteps) =>
+      post<RunStepsKept>(
+        `${job(jobId)}/steps`,
+        body,
+        token,
+      ) as Promise<RunStepsKept>,
     take: (computer: string, working: string[]) =>
       post<JobDelivery>("/jobs/take", {
         computer,

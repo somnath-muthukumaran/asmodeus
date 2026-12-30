@@ -31,6 +31,20 @@ export function cover(text: string): string {
   return result;
 }
 
+/**
+ * The same, and a text keeps its number of lines: a key over several lines is
+ * covered line by line.
+ */
+export const coverLines = (text: string): string =>
+  cover(
+    text.replace(whole[0] as RegExp, (key) =>
+      key
+        .split("\n")
+        .map(() => covered)
+        .join("\n"),
+    ),
+  );
+
 export const holdsSecret = (text: string): boolean => cover(text) !== text;
 
 /** Covers every text inside a value that is about to be saved or sent. */

@@ -310,10 +310,15 @@ export async function createWorld(programs: string) {
     reports: () =>
       query<{ delivery: number; body: Uint8Array | string }>(
         "SELECT delivery, body FROM reports ORDER BY rowid",
-      ).map(
-        ({ body }) =>
-          JSON.parse(Buffer.from(body as string).toString()) as BrokeOffCommand,
-      ),
+      )
+        .map(
+          ({ body }) =>
+            JSON.parse(
+              Buffer.from(body as string).toString(),
+            ) as BrokeOffCommand,
+        )
+        // The logs of the runs are kept beside the reports.
+        .filter((one) => !!(one as { commandId?: string }).commandId),
     /** The commits of a branch that agents made, the newest first. */
     commits(branch: string) {
       if (

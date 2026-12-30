@@ -8,7 +8,9 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { protects, ruleFiles } from "../sandbox/protected.ts";
+import { cover, coverLines } from "../sandbox/secrets.ts";
 import { moveInFolder, NeedsPerson } from "./main.ts";
+import type { ChangedFile, FilePatch } from "./server.ts";
 
 export { NeedsPerson };
 
@@ -76,6 +78,41 @@ const mergeRef = (jobId: string, which: "old" | "planned") => {
 export interface Change {
   path: string;
   how: "added" | "changed" | "deleted";
+}
+
+/** A patch that is longer than this is not shown. */
+export const longestPatch = 1_000_000;
+/** A file that is longer than this has no patch: it cannot be covered. */
+const longestFile = 5_000_000;
+
+const lockFiles =
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|go\.sum|poetry\.lock|uv\.lock|Pipfile\.lock|Gemfile\.lock|composer\.lock)$/;
+const generatedFolders = /(^|\/)(dist|node_modules|__generated__)\//;
+const generatedMark = /@generated\b|\bgenerated\b.*\bdo not edit\b/i;
+
+/**
+ * The hunks of a patch with each line taken from the covered files. The words
+ * behind a hunk header are a line of the file too, so they are left out.
+ */
+function coveredHunks(patch: string, before: string[], after: string[]) {
+  let old = 0;
+  let now = 0;
+  return patch
+    .split("\n")
+    .map((line) => {
+      const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+      if (head) {
+        old = Number(head[1]) - 1;
+        now = Number(head[2]) - 1;
+        return head[0];
+      }
+      if (line.startsWith("-")) return `-${before[old++] ?? ""}`;
+      if (line.startsWith("+")) return `+${after[now++] ?? ""}`;
+      if (!line.startsWith(" ")) return line;
+      old++;
+      return ` ${after[now++] ?? ""}`;
+    })
+    .join("\n");
 }
 
 export const jobBranch = (jobId: string) => `refs/heads/job/${jobId}`;
@@ -211,6 +248,132 @@ export function createGit(options: { data: string; path?: string }) {
   };
 
   /**
+   * The text of these objects. One that is missing or too long is not there.
+   */
+  const blobs = async (id: string, hashes: string[]) => {
+    const found = new Map<string, string>();
+    if (hashes.length === 0) return found;
+    const sizes = await git(id, ["cat-file", "--batch-check"], {
+      input: `${hashes.join("\n")}\n`,
+    });
+    const groups: string[][] = [[]];
+    let total = 0;
+    for (const line of sizes.split("\n")) {
+      const [hash, type, size] = line.split(" ");
+      if (type !== "blob" || Number(size) > longestFile) continue;
+      if (total > 50_000_000) {
+        groups.push([]);
+        total = 0;
+      }
+      total += Number(size);
+      groups.at(-1)?.push(hash as string);
+    }
+    for (const group of groups) {
+      if (group.length === 0) continue;
+      const { output } = await run(id, ["cat-file", "--batch"], {
+        input: `${group.join("\n")}\n`,
+      });
+      for (let at = 0; at < output.length; ) {
+        const end = output.indexOf("\n", at);
+        const [hash, , size] = output.slice(at, end).split(" ");
+        const from = end + 1;
+        found.set(hash as string, output.slice(from, from + Number(size)));
+        at = from + Number(size) + 1;
+      }
+    }
+    return found;
+  };
+
+  /**
+   * What changed between two commits, one entry for each file, at most `most`.
+   * Keys and passwords are covered, and no patch changes its number of lines.
+   */
+  const fileChanges = async (
+    id: string,
+    from: string,
+    to: string,
+    most: number,
+    /** How many unchanged lines stand around a change. */
+    context = 20,
+  ): Promise<{ files: Omit<FilePatch, "own">[]; total: number }> => {
+    const options = ["-r", "--no-renames", "--no-ext-diff", "--no-textconv"];
+    const diff = async (...more: string[]) =>
+      (await run(id, ["diff-tree", ...options, ...more, from, to, "--"]))
+        .output;
+    // ":mode mode hash hash letter", then the name.
+    const raw = list(await diff("-z", "--raw", "--no-abbrev"));
+    const counts = list(await diff("-z", "--numstat"));
+    // A patch that is too long for Git to give out leaves all without lines.
+    const whole = await diff("-p", `--unified=${context}`, "--no-color").catch(
+      () => "",
+    );
+    // A file that became a link has two parts with one first line.
+    const patches: { head: string; hunks: string }[] = [];
+    for (const part of whole.split(/^(?=diff --git )/m)) {
+      if (!part) continue;
+      const head = part.slice(0, part.indexOf("\n"));
+      const start = part.search(/^@@/m);
+      const hunks = start < 0 ? "" : part.slice(start);
+      const last = patches.at(-1);
+      if (last?.head === head) last.hunks += hunks;
+      else patches.push({ head, hunks });
+    }
+
+    const entries = counts.slice(0, most).map((line, i) => {
+      const [added, deleted] = line.split("\t") as [string, string];
+      const [, , before, after, letter] = (raw[i * 2] as string).split(" ");
+      return {
+        path: readable(raw[i * 2 + 1] as string),
+        how: (letter === "A"
+          ? "added"
+          : letter === "D"
+            ? "deleted"
+            : "changed") as ChangedFile["how"],
+        binary: added === "-",
+        added: Number(added) || 0,
+        deleted: Number(deleted) || 0,
+        before: before as string,
+        after: after as string,
+        hunks: patches[i]?.hunks ?? "",
+      };
+    });
+    const texts = await blobs(id, [
+      ...new Set(
+        entries
+          .filter((one) => !one.binary)
+          .flatMap((one) => [one.before, one.after])
+          .filter((hash) => !/^0+$/.test(hash)),
+      ),
+    ]);
+    const linesOf = (hash: string) => {
+      if (/^0+$/.test(hash)) return [];
+      const text = texts.get(hash);
+      return text === undefined
+        ? undefined
+        : coverLines(readable(text)).split("\n");
+    };
+
+    const files = entries.map(({ before, after, hunks, ...one }) => {
+      const old = one.binary ? undefined : linesOf(before);
+      const now = one.binary ? undefined : linesOf(after);
+      const first = (one.how === "deleted" ? old : now)?.slice(0, 5);
+      const file: ChangedFile = {
+        ...one,
+        path: cover(one.path),
+        generated:
+          lockFiles.test(one.path) ||
+          generatedFolders.test(one.path) ||
+          !!first?.some((line) => generatedMark.test(line)),
+      };
+      // Without both files nothing can be covered for sure.
+      if (!hunks || !old || !now) return { file };
+      const patch = coveredHunks(readable(hunks), old, now);
+      return patch.length > longestPatch ? { file } : { file, patch };
+    });
+    return { files, total: counts.length };
+  };
+
+  /**
    * Puts every file that writing the tests changed back into the index, as it
    * was afterwards. Returns the names of those that differed.
    */
@@ -337,6 +500,13 @@ export function createGit(options: { data: string; path?: string }) {
   return {
     find,
     changes,
+    fileChanges,
+
+    /** The last commit that both have, if they have one. */
+    async base(id: string, one: string, other: string) {
+      const { code, output } = await run(id, ["merge-base", one, other]);
+      return code === 0 ? output.trim() : undefined;
+    },
 
     /** The commit a job starts from. Fetches it when it is not here yet. */
     async start(source: Source, names: (string | undefined)[]) {

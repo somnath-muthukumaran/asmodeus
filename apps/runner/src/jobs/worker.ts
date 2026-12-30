@@ -48,6 +48,7 @@ import {
   type Result,
   type Working,
 } from "./state.ts";
+import { createStories, type Entry, recorder } from "./story.ts";
 
 export interface Repository extends Source {
   /** The name of its folder. */
@@ -185,6 +186,12 @@ export const usualTimes = {
   stop: 5000,
   /** How long a person who takes over waits for the current step. */
   step: 2 * 60_000,
+  /** How often the new steps of a run are sent. */
+  report: 2000,
+  /** A time without the server that is longer than this gets a step. */
+  gap: 20_000,
+  /** How long a report waits for the last steps before it. */
+  lastWords: 5000,
 };
 
 type Ending =
@@ -222,6 +229,8 @@ interface Live {
   /** What the chats before this one used. */
   used: Usage[];
   over: Promise<void>;
+  /** Writes down what the agent does, for people to read. */
+  record?: ReturnType<typeof recorder>;
 }
 
 /** One record for each model. */
@@ -323,6 +332,14 @@ export async function createWorker(options: WorkerOptions) {
     at("on the disk");
   };
   const live = new Map<string, Live>();
+  const stories = createStories({
+    data: options.data,
+    server,
+    git,
+    every: times.report,
+    gap: times.gap,
+    log,
+  });
   let closing = false;
   const closed = new AbortController();
   let waiting = 0;
@@ -373,7 +390,10 @@ export async function createWorker(options: WorkerOptions) {
       // never inside of it.
       const folder = join(dir, own ? "work" : "beside", name);
       await git.checkOut(id, commit, folder, join(dir, "index", id));
-      if (own) await git.begin(id, job.id, commit);
+      if (own) {
+        await git.begin(id, job.id, commit);
+        await stories.begin(job.id, job.delivery, id, commit);
+      }
       if (own) place.folder = folder;
       else place.readOnly.push(folder);
       place.folders = { ...place.folders, [id]: folder };
@@ -402,7 +422,7 @@ export async function createWorker(options: WorkerOptions) {
       await git
         .start(source, [one.start])
         .then(() => git.start(source, [one.commit]));
-    return git.save({
+    const saved = await git.save({
       ...(written ? { written } : {}),
       itemId: stageRun.itemId,
       source,
@@ -411,6 +431,48 @@ export async function createWorker(options: WorkerOptions) {
       parent,
       folder: join(dir, "work", folderName(source.name)),
       index: join(dir, "index", source.id),
+    });
+    if (saved.commit !== parent) await keepCheckpoint(given, saved.commit);
+    return saved;
+  };
+
+  /** Tells what a saved commit changed. It is sent beside the work. */
+  const keepCheckpoint = async ({ job }: JobDelivery, commit: string) => {
+    const id = job.repositoryId as string;
+    const from = job.startCommits.find((s) => s.repositoryId === id)?.commit;
+    // Another computer may have named a start that is not here yet.
+    if (from)
+      await repository(id)
+        .then((source) => git.start(source, [from]))
+        .catch((error) => log(reasonOf(error)));
+    live.get(job.id)?.record?.speak();
+    await stories.saved(job.id, job.delivery, id, commit, from);
+  };
+
+  /** The last steps of a delivery, before its reports go. */
+  const closeStory = async (given: JobDelivery, ending: Ending) => {
+    const { job } = given;
+    live.get(job.id)?.record?.finish();
+    stories.stop(job.id);
+    if ("gone" in ending) return;
+    // Saved just before the app broke off, and not noted yet.
+    if (job.repositoryId) {
+      const tip = await git
+        .find(job.repositoryId, jobBranch(job.id))
+        .catch(() => undefined);
+      if (tip) await keepCheckpoint(given, tip);
+    }
+    const why =
+      "why" in ending
+        ? ending.reason
+        : ending.result.kind === "blocked"
+          ? ending.result.reason
+          : ending.result.kind === "ask"
+            ? ending.result.question
+            : "The work is done.";
+    await stories.add(job.id, job.delivery, {
+      kind: "end",
+      text: cover(why).slice(0, 20_000),
     });
   };
 
@@ -571,6 +633,9 @@ export async function createWorker(options: WorkerOptions) {
         working.usage,
       ),
     ]);
+    await closeStory(working.given, ending).catch((error) =>
+      log(reasonOf(error)),
+    );
     at("saved");
     await change((s) => {
       delete s.working[jobId];
@@ -604,6 +669,7 @@ export async function createWorker(options: WorkerOptions) {
           ...(one.doing ? { doing: one.doing } : {}),
           ...(usage.length ? { usage } : {}),
         });
+        void stories.reached(job.id, job.delivery, true);
         one.told = sent;
         one.messages = kept.job.messages ?? one.messages;
         if (one.sealed) {
@@ -619,6 +685,8 @@ export async function createWorker(options: WorkerOptions) {
           if (one.awake > one.yields) one.end(takenOver);
         }
       } catch (error) {
+        if (error instanceof Away)
+          void stories.reached(job.id, job.delivery, false);
         if (error instanceof Refused && !one.sealed)
           one.end(
             error.code === "runner_out_of_date"
@@ -912,6 +980,11 @@ export async function createWorker(options: WorkerOptions) {
         if (one.messages.length > one.sent) one.deliver = true;
       }
     };
+    const record = recorder(
+      (entry: Entry) => void stories.add(job.id, job.delivery, entry),
+      place.folder,
+    );
+    one.record = record;
     let saving: Promise<void> | undefined;
     const steps: Step[] = [];
     let handover: string | undefined;
@@ -933,8 +1006,14 @@ export async function createWorker(options: WorkerOptions) {
         },
         reach,
       );
+      record.chat();
       run.onStep((step) => {
         options.heard?.(given, step);
+        try {
+          record.hear(step);
+        } catch (error) {
+          log(reasonOf(error));
+        }
         one.doing = doingOf(step) ?? one.doing ?? "";
         if (one.yields !== undefined && isOver(step)) one.end(takenOver);
       });
@@ -1057,6 +1136,7 @@ export async function createWorker(options: WorkerOptions) {
     };
     live.set(job.id, one);
     one.over = (async () => {
+      await stories.start(sender(given));
       const watching = watch(given, one);
       try {
         await work(given, dir, one);
@@ -1285,6 +1365,8 @@ export async function createWorker(options: WorkerOptions) {
       const report = next();
       if (!report) return true;
       const code = report.send === "hand-in" ? report.code : undefined;
+      // The server takes no steps after the end of a job.
+      await stories.send(report, times.lastWords);
       try {
         const answer = await server.report(report);
         at("server answered");
@@ -1297,6 +1379,11 @@ export async function createWorker(options: WorkerOptions) {
           at("ticket moved");
         }
         await swap(report, []);
+        if (
+          report.send === "hand-in" ||
+          (report.send === "broke-off" && report.body.why === "stopped")
+        )
+          await stories.remove(report.jobId);
       } catch (error) {
         if (!(error instanceof Refused)) {
           log(reasonOf(error));
@@ -1314,6 +1401,7 @@ export async function createWorker(options: WorkerOptions) {
             .find((one) => one.jobId === first.jobId);
           s.outbox.splice(place, 1, ...refused(first, after, error));
         });
+        if (error.code === "not_found") await stories.remove(report.jobId);
       }
     }
   };
@@ -1408,6 +1496,7 @@ export async function createWorker(options: WorkerOptions) {
       await Promise.all(proving.values());
       clearInterval(ticking);
       await flush().catch(() => false);
+      await stories.close();
     },
   };
 }
