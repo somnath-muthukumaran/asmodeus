@@ -442,7 +442,7 @@ describe("the agent at work", () => {
     await run(() => void world.happened("ticket"));
     await wait(200);
     screen.getByText("Paused. You can continue it on the ticket’s page.");
-    expect(document.activeElement?.textContent).toContain("Paused.");
+    expect(document.activeElement?.tagName).toBe("TEXTAREA");
     no("Stop");
   });
 });

@@ -102,6 +102,24 @@
   margin-left: auto;
 }
 
+.send .go,
+.send .stop {
+  width: max(24px, 2rem);
+  height: max(24px, 2rem);
+  border-radius: 50%;
+  background: var(--ctaBg);
+  color: var(--ctaFg);
+}
+
+.send .go:disabled {
+  background: var(--hover);
+  color: var(--ink3);
+}
+
+.send .stop path {
+  fill: currentColor;
+}
+
 .offline {
   margin: 0;
   color: var(--amT);

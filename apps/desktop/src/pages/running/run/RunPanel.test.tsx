@@ -424,6 +424,17 @@ describe("a message to the agent", () => {
     screen.getByText("Sent. The agent reads it at its next checkpoint.");
   });
 
+  it("stops the agent for now while the box is empty", async () => {
+    await open();
+    await userEvent.click(
+      inPanel().getByRole("button", { name: "Stop for now" }),
+    );
+    await wait();
+    expect(sent()).toEqual([
+      ["/commands/pause", { itemKind: "task", itemId: "k3" }],
+    ]);
+  });
+
   it("stays when the server refuses", async () => {
     refuses = new ApiError("wrong_step", "This agent is not working.");
     await open();

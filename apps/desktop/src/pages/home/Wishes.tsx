@@ -356,9 +356,7 @@ function Card({
       )}
       {wish.itemKind === "ticket" &&
         wish.itemId &&
-        may(me, "tickets", "view") && (
-          <AgentAtWork id={wish.itemId} own={own} />
-        )}
+        may(me, "tickets", "view") && <AgentAtWork id={wish.itemId} />}
       {first.dialog}
     </div>
   );

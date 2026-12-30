@@ -35,6 +35,7 @@ import { Documents } from "./Documents.tsx";
 import {
   flagsOf,
   isOver,
+  isPaused,
   liveRuns,
   mineOf,
   openCards,
@@ -380,6 +381,13 @@ function Full({
                   cards={cards}
                   names={names}
                   maySteer={maySteer}
+                  onStop={
+                    maySteer &&
+                    !isPaused(ticket) &&
+                    all.some((run) => run.state === "working")
+                      ? commands.pause
+                      : undefined
+                  }
                   aim={aim}
                   reload={reload}
                 />

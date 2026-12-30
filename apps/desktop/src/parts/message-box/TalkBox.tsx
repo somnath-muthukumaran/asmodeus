@@ -43,6 +43,8 @@ export type TalkBoxProps = {
   loose?: boolean;
   /** Set while an agent works on it. */
   working?: { text: string; onStop: () => void } | undefined;
+  /** Stops what works in the background, while a message can still be sent. */
+  onStop?: (() => void) | undefined;
   onSend: (message: Outgoing) => Promise<unknown>;
   /** Asked before sending. When it says no, everything stays in the box. */
   before?: (() => Promise<boolean>) | undefined;
@@ -116,6 +118,7 @@ function Box({
   inApp,
   loose = false,
   working,
+  onStop,
   onSend,
   before: mayGo,
 }: TalkBoxProps) {
@@ -127,6 +130,7 @@ function Box({
     () => telling(api, (id) => placeOf(outbox, place).add?.(id)),
     [api, outbox, place],
   );
+  const halt = working?.onStop ?? onStop;
   const files = useFiles(watched, attachTo.kind, attachTo.id);
   const [error, setError] = useState<string>();
   const [said, setSaid] = useState("");
@@ -254,7 +258,7 @@ function Box({
         onSend={send}
         busy={!!working || sending}
         busyText={working?.text ?? (sending ? "Sending…" : "")}
-        {...(working && { onStop: working.onStop })}
+        {...(halt && { onStop: halt })}
         onShiftTab={() => {
           const mode = nextMode(way.mode, loose);
           choose({ ...way, ...(mode && { mode }) });

@@ -2,10 +2,11 @@
 import type { InboxCard, Ticket, TicketEntry } from "@asmodeus/contracts";
 import {
   Button,
-  Choice,
+  Icon,
   Message,
   MessageBox,
   NotSaved,
+  PickMenu,
   TalkEvent,
   Written,
 } from "@asmodeus/ui";
@@ -31,6 +32,8 @@ type Props = {
   cards: InboxCard[];
   names: Names;
   maySteer: boolean;
+  /** Set while an agent works on it, for who may steer it. */
+  onStop: (() => void) | undefined;
   aim: { card: string } | undefined;
   reload: () => void;
 };
@@ -133,7 +136,7 @@ function Entry({
         from="person"
         name={nameOf(names, instruction.personId)}
         time={time}
-        note={instruction.readAt ? "Instruction · Read" : "Instruction"}
+        note={instruction.readAt ? "For the agents · Read" : "For the agents"}
       >
         {instruction.text}
       </Message>
@@ -206,7 +209,20 @@ function Listed({ title, items }: { title: string; items: string[] }) {
 
 const label = "Ask about this ticket or give the agents an instruction";
 
-function Write({ ticket, maySteer, reload }: Props) {
+const ways = [
+  {
+    value: "question",
+    label: "Ask",
+    note: "Answers your question. Changes nothing",
+  },
+  {
+    value: "instruction",
+    label: "Agent",
+    note: "Goes to the agents of this ticket. They act on it",
+  },
+] as const;
+
+function Write({ ticket, maySteer, onStop, reload }: Props) {
   const { me } = useParts();
   const { outbox, connection } = useSession();
   const draft = useDraft(me.person.id, `ticket/${ticket.id}`, "");
@@ -216,6 +232,8 @@ function Write({ ticket, maySteer, reload }: Props) {
   const latest = useRef(draft.value);
   latest.current = draft.value;
   const kind = maySteer ? chosen : "question";
+  const wayName = ways.find((one) => one.value === kind)?.label;
+  const [said, setSaid] = useState("");
 
   const first = useFirstWork();
   const asking = useRef(false);
@@ -261,18 +279,28 @@ function Write({ ticket, maySteer, reload }: Props) {
           draft.change(text);
         }}
         onSend={() => void send()}
+        stopLabel="Stop for now"
+        {...(onStop && { onStop })}
         {...(error && { error })}
         {...(maySteer && {
+          onShiftTab: () => {
+            const next = ways.find((one) => one.value !== kind) ?? ways[0];
+            setChosen(next.value);
+            setSaid(`Send to: ${next.label}`);
+          },
+          said,
           options: (
-            <Choice
-              small
-              label="Send as"
-              options={[
-                { value: "question", label: "Question" },
-                { value: "instruction", label: "Instruction" },
-              ]}
-              value={chosen}
-              onValueChange={setChosen}
+            <PickMenu
+              title="Send to"
+              options={[...ways]}
+              value={kind}
+              onPick={setChosen}
+              trigger={
+                <Button variant="quiet" aria-label={`Send to: ${wayName}`}>
+                  {wayName}
+                  <Icon name="chevron" />
+                </Button>
+              }
             />
           ),
         })}

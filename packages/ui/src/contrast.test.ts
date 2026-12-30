@@ -32,6 +32,8 @@ const textRules: Record<string, string[]> = {
   "button/Button.module.css .button:disabled": ["chip"],
   "button/IconButton.module.css .iconButton": [...page, "chip"],
   "button/IconButton.module.css .iconButton:hover": ["hover"],
+  "parts/talk/MessageBox.module.css .send .go, .send .stop": ["ctaBg"],
+  "parts/talk/MessageBox.module.css .send .go:disabled": ["hover"],
   'button/IconButton.module.css .iconButton:disabled, .iconButton[aria-disabled="true"]':
     [...page, "input", "chip"],
   "checkbox/Checkbox.module.css .mark": ["ink"],

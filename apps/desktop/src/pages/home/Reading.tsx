@@ -20,7 +20,7 @@ export function Reading({
   message: Said;
   /** Of the chat, when it is about an app. */
   appId?: string | undefined;
-  /** Only the person who wrote it can stop it or try again. */
+  /** Only the person who wrote it can try again. Stop is in the message box. */
   own: boolean;
   reload: () => void;
 }) {
@@ -42,18 +42,14 @@ export function Reading({
 
   if (!step || step === "done") return null;
 
-  const press = (what: "stop" | "again") => {
+  const press = () => {
     pressed.current = true;
     run(async () => {
-      await outbox.command(
-        `/messages/${message.id}/${what}`,
-        {},
-        what === "stop" ? "Stopping" : "Trying again",
-      );
+      await outbox.command(`/messages/${message.id}/again`, {}, "Trying again");
       reload();
     });
   };
-  const again = { label: "Try again", onSelect: () => press("again") };
+  const again = { label: "Try again", onSelect: press };
   const settings = {
     label: "Open Settings",
     onSelect: () => go("/settings/your-providers"),
@@ -63,7 +59,7 @@ export function Reading({
     label: "See what will work",
     onSelect: () =>
       void first.ready(appId, { show: true }).then((yes) => {
-        if (yes) press("again");
+        if (yes) press();
       }),
   };
   const actions = () => {
@@ -85,7 +81,7 @@ export function Reading({
           state="failed"
           failedWord={because}
           actions={actions()}
-          {...(own && { onRetry: () => press("again") })}
+          {...(own && { onRetry: press })}
         />
       ) : (
         <Message
@@ -96,9 +92,6 @@ export function Reading({
             message.asks
               ? "Asmodeus is looking for the answer"
               : "Asmodeus is reading your message"
-          }
-          actions={
-            own ? [{ label: "Stop", onSelect: () => press("stop") }] : []
           }
         />
       )}

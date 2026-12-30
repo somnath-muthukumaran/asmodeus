@@ -29,7 +29,7 @@ export function whyNoMessage(run: RunRow, startsAgain: boolean) {
 
 export function Message({ run, sent }: { run: RunRow; sent: () => void }) {
   const { me, done } = useParts();
-  const { api, connection } = useSession();
+  const { api, outbox, connection } = useSession();
   const text = useDraft(me.person.id, `run/${run.jobId}/message`, "");
   const { busy, refused, run: once } = useRun();
   const send = () =>
@@ -42,6 +42,19 @@ export function Message({ run, sent }: { run: RunRow; sent: () => void }) {
       done("Sent. The agent reads it at its next checkpoint.");
       sent();
     });
+  // It goes on from its last checkpoint. To end it for good is a button above.
+  const pause = () =>
+    once(async () => {
+      await outbox.command(
+        "/commands/pause",
+        run.taskId
+          ? { itemKind: "task", itemId: run.taskId }
+          : { itemKind: run.itemKind, itemId: run.itemId },
+        "Stopping for now",
+      );
+      done("Stopped for now. Continue goes on from the last checkpoint.");
+      sent();
+    });
   return (
     <div className={styles.message}>
       <MessageBox
@@ -50,6 +63,8 @@ export function Message({ run, sent }: { run: RunRow; sent: () => void }) {
         value={text.value}
         onValueChange={text.change}
         onSend={send}
+        stopLabel="Stop for now"
+        {...(!busy && { onStop: pause })}
         busy={busy}
         offline={connection.state !== "online"}
         {...(refused && { error: refused })}

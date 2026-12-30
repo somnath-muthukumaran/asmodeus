@@ -78,6 +78,20 @@ describe("message box", () => {
     expect(field()).toHaveFocus();
   });
 
+  it("offers Stop beside something at work until a message is written", async () => {
+    const send = vi.fn();
+    const stop = vi.fn();
+    render(<Box onSend={send} onStop={stop} />);
+    const user = userEvent.setup();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    await user.click(button("Stop"));
+    expect(stop).toHaveBeenCalledTimes(1);
+    await user.type(field(), "Use blue");
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    await user.click(button("Send"));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the text offline and says that sending waits", async () => {
     const send = vi.fn();
     render(<Box offline onSend={send} />);

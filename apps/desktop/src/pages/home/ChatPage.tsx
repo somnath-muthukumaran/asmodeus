@@ -17,6 +17,7 @@ import { AppButtons, MoveButton, useMove } from "./MoveChat.tsx";
 import { Reading } from "./Reading.tsx";
 import { Rename } from "./Rename.tsx";
 import { removeLabel, useRemoveChat } from "./useRemoveChat.ts";
+import { useStop } from "./useStop.ts";
 import { Wishes } from "./Wishes.tsx";
 
 /**
@@ -122,6 +123,7 @@ function Thread({
   const by =
     people?.find((p) => p.id === chat.personId)?.name ?? "somebody else";
   const messages = current(all);
+  const stop = useStop(messages, reload);
 
   // What stands under a message: its cards, and how far its answer is. The
   // latter comes after what was already said in answer.
@@ -242,6 +244,7 @@ function Thread({
               loose={!chat.appId}
               inApp={app && <Chip>in {app.name}</Chip>}
               onSend={send}
+              {...stop}
               {...(chat.appId && {
                 before: () => first.ready(chat.appId),
               })}

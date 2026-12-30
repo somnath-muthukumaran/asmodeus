@@ -183,7 +183,7 @@ describe("the conversation", () => {
     ].map((words) => all.indexOf(words));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
-    screen.getByText("Instruction · Read");
+    screen.getByText("For the agents · Read");
     screen.getByRole("article", { name: /^Builder · Backend/ });
     screen.getByText("The errors");
   });
@@ -192,7 +192,8 @@ describe("the conversation", () => {
     await open();
     await userEvent.type(box(), "Why?");
     await press("Send");
-    await userEvent.click(screen.getByRole("radio", { name: "Instruction" }));
+    await press("Send to: Ask");
+    await userEvent.click(screen.getByRole("button", { name: /^Agent/ }));
     screen.getByText(
       "All agents of this ticket read it at their next checkpoint.",
     );
@@ -204,10 +205,22 @@ describe("the conversation", () => {
     ]);
   });
 
+  it("stops for now what works, until something is written", async () => {
+    await open();
+    await userEvent.type(box(), "x");
+    expect(screen.queryByRole("button", { name: "Stop for now" })).toBeNull();
+    await userEvent.clear(box());
+    await press("Stop for now");
+    expect(sent()).toMatchObject([
+      ["POST", "/commands/pause", { itemKind: "ticket", itemId: "t1" }],
+    ]);
+  });
+
   it("offers no choice to who may not steer", async () => {
     await open(developer);
     box();
-    expect(screen.queryByRole("radio", { name: "Instruction" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop for now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Send to/ })).toBeNull();
   });
 
   it("puts a refused message back into the box", async () => {

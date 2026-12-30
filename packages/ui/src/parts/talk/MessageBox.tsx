@@ -36,7 +36,10 @@ export type MessageBoxProps = {
   onValueChange: (value: string) => void;
   onSend: () => void;
   onStop?: () => void;
-  /** An answer is being made. Send gives way to Stop. */
+  /**
+   * Nothing can be sent now. With `onStop` alone something works, and a message
+   * can still go to it: Stop stands there until something is written.
+   */
   busy?: boolean;
   /** What is being done, above the box while it is busy. */
   busyText?: string;
@@ -297,19 +300,26 @@ export function MessageBox({
           {place}
           {options}
           <span className={styles.send}>
-            {busy && onStop ? (
-              <Button
+            {onStop && (busy || (!value.trim() && !attachments.length)) ? (
+              <IconButton
+                icon="stop"
+                label={stopLabel}
+                title={stopLabel}
+                className={styles.stop}
                 onClick={() => {
                   onStop();
                   back();
                 }}
-              >
-                {stopLabel}
-              </Button>
+              />
             ) : (
-              <Button variant="main" disabled={!canSend} onClick={send}>
-                {sendLabel}
-              </Button>
+              <IconButton
+                icon="send"
+                label={sendLabel}
+                title={sendLabel}
+                className={styles.go}
+                disabled={!canSend}
+                onClick={send}
+              />
             )}
           </span>
         </div>
