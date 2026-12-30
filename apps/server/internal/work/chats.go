@@ -117,7 +117,8 @@ func written(words string) (string, error) {
 
 // write saves a message, with the files that the person kept for it.
 func (s *step) write(in *contracts.Chat, words string, way *contracts.MessageWay, attachments *[]string) (contracts.Message, error) {
-	one := contracts.Message{ChatId: in.Id, PersonId: &s.person.Id, Way: way}
+	waiting := contracts.MessageStepWaiting
+	one := contracts.Message{ChatId: in.Id, PersonId: &s.person.Id, Way: way, Step: &waiting}
 	var err error
 	if one.Text, err = written(words); err != nil {
 		return one, err
@@ -128,20 +129,11 @@ func (s *step) write(in *contracts.Chat, words string, way *contracts.MessageWay
 	files := []string{}
 	if attachments != nil {
 		for _, id := range *attachments {
-			kept, err := attachment(s, id)
+			name, err := s.give(id, contracts.AttachedToChat, in.Id)
 			if err != nil {
 				return one, err
 			}
-			// Only what waits for a message of this person, never what is attached
-			// somewhere.
-			if kept.ItemKind != contracts.AttachedToPerson || kept.ItemId != s.person.Id {
-				return one, refuse(contracts.ErrorCodeNotAllowed, "This was not kept for your message.")
-			}
-			kept.ItemKind, kept.ItemId = contracts.AttachedToChat, in.Id
-			if err := s.save(&kept); err != nil {
-				return one, err
-			}
-			files = append(files, kept.Name)
+			files = append(files, name)
 		}
 	}
 	if one.Text == "" && len(files) == 0 {
@@ -163,6 +155,19 @@ func (s *step) write(in *contracts.Chat, words string, way *contracts.MessageWay
 	// What a person writes again belongs on the list again.
 	in.Last, in.LastAt, in.Hidden = short(said, lastSigns), s.Now().UTC(), nil
 	return one, s.save(in)
+}
+
+// give attaches what this person kept for later, never what is attached somewhere.
+func (s *step) give(id string, kind contracts.AttachedTo, to string) (string, error) {
+	kept, err := attachment(s, id)
+	if err != nil {
+		return "", err
+	}
+	if kept.ItemKind != contracts.AttachedToPerson || kept.ItemId != s.person.Id {
+		return "", refuse(contracts.ErrorCodeNotAllowed, "You did not keep this file for later.")
+	}
+	kept.ItemKind, kept.ItemId = kind, to
+	return kept.Name, s.save(&kept)
 }
 
 // ChangeChat gives it another name, or takes it off the list.
@@ -213,6 +218,9 @@ func (s *Service) ChangeMessage(ctx context.Context, person contracts.Person, id
 		if one.EditedAt = &now; one.Text == "" {
 			return invalid("The message is empty.")
 		}
+		if err := st.readAnew(&one, all); err != nil {
+			return err
+		}
 		if err := st.save(&one); err != nil || all[len(all)-1].Id != one.Id {
 			return err
 		}
@@ -220,6 +228,32 @@ func (s *Service) ChangeMessage(ctx context.Context, person contracts.Person, id
 		return st.save(&in)
 	})
 	return one, err
+}
+
+// readAnew lets a changed message be read once more. What was understood before
+// is over, unless something was made from it.
+func (s *step) readAnew(one *contracts.Message, all []contracts.Message) error {
+	for _, m := range all {
+		if text(m.AnswersId) != one.Id || m.Wishes == nil {
+			continue
+		}
+		wishes := slices.Clone(*m.Wishes)
+		for i, w := range wishes {
+			if w.ItemId != nil {
+				return refuse(contracts.ErrorCodeWrongStep, "Something was made from this message. Write a new one.")
+			}
+			if w.State == contracts.WishStateOpen {
+				wishes[i].State = contracts.WishStateThrown
+			}
+		}
+		m.Wishes = &wishes
+		if err := s.save(&m); err != nil {
+			return err
+		}
+	}
+	waiting := contracts.MessageStepWaiting
+	one.Step, one.Asks, one.NoAnswerBecause = &waiting, nil, nil
+	return s.forget(*one)
 }
 
 // DeleteChat deletes a private chat: its name, its messages and its files. What
@@ -239,7 +273,10 @@ func (s *Service) DeleteChat(ctx context.Context, person contracts.Person, id st
 			return err
 		}
 		for _, m := range messages {
-			m.Text, m.Files, m.Way = "", nil, nil
+			if err := st.forget(m); err != nil {
+				return err
+			}
+			m.Text, m.Files, m.Way, m.Wishes, m.NoAnswerBecause, m.Step = "", nil, nil, nil, nil, nil
 			if err := st.save(&m); err != nil {
 				return err
 			}

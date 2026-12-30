@@ -56,6 +56,14 @@ var (
 		"The merge did not work in every repository. What now?", "What was merged stays in main.",
 		"What you choose happens.", "The work stays as it is.",
 	}
+	newWorkText = cardText{
+		"Should an agent start on “{title}”?", "Somebody who may not start work wrote this down.",
+		"An agent starts at once.", "It stays in Tickets, and nothing starts.",
+	}
+	newIdeaText = cardText{
+		"Should work on “{title}” start?", "Somebody who may not start work asked for it.",
+		"The work starts with a plan and a price.", "It stays a draft, and nothing starts.",
+	}
 	noTicketsText = cardText{
 		"Every ticket of this idea is cancelled. What now?", "Nothing is left to build.",
 		"What you choose happens.", "The idea stays as it is.",

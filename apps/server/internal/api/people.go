@@ -62,6 +62,11 @@ func (a *API) apps(w http.ResponseWriter, _ *http.Request) {
 func everyOne[T any](access.Asker, T) error { return nil }
 
 func mayAddTicket(who access.Asker, body contracts.TicketNew) error {
+	if body.ReleaseId != nil {
+		if err := who.Need(contracts.FeatureReleases, contracts.LevelEdit, false); err != nil {
+			return err
+		}
+	}
 	if body.IdeaId == nil {
 		return nil
 	}
@@ -86,10 +91,11 @@ func mayMoveTicket(who access.Asker, body contracts.TicketChange) error {
 }
 
 func mayStart(who access.Asker, body contracts.StartCommand) error {
-	if body.ItemKind != contracts.ItemKindIdea {
-		return who.Change(contracts.ObjectKind(body.ItemKind), body.ItemId)
+	see := who.Change
+	if body.ItemKind == contracts.ItemKindIdea {
+		see = who.See
 	}
-	if err := who.See(contracts.ObjectKindIdea, body.ItemId); err != nil {
+	if err := see(contracts.ObjectKind(body.ItemKind), body.ItemId); err != nil {
 		return err
 	}
 	return who.Need(contracts.FeatureStart, contracts.LevelOn, false)

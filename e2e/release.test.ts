@@ -21,6 +21,20 @@ test("the server is built without the sample data", () => {
   expect(readFileSync(binary).includes("Northwind")).toBe(false);
 });
 
+test("the runner does not load its sample", () => {
+  const found = new Set([
+    join(import.meta.dirname, "../apps/runner/src/main.ts"),
+  ]);
+  // A set also gives what is added while it is walked.
+  for (const file of found)
+    for (const [, name] of readFileSync(file, "utf8").matchAll(
+      /(?:\bfrom|\bimport)\s*\(?\s*"(\.[^"]+)"/g,
+    ))
+      found.add(join(file, "..", name as string));
+  expect(found.size).toBeGreaterThan(5);
+  expect([...found].filter((file) => file.includes("runner/dev/"))).toEqual([]);
+});
+
 test("the pages are built without a way for tests to reach a server", async () => {
   // Vitest sets this, and a release is not built as a test.
   const before = process.env.NODE_ENV;

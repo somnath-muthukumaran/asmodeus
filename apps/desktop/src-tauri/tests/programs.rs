@@ -247,9 +247,26 @@ fn stop_ends_both_and_kills_one_that_stays() {
     assert!(pids.iter().all(|&pid| !alive(pid)));
 }
 
+#[test]
+fn a_sample_folder_gives_the_runner_with_made_up_answers() {
+    let folder = Folder::new("sample");
+    let runner = || programs(folder.0.clone()).unwrap().1;
+    let ends = |program: &Program, end: &str| Path::new(&program.args[0]).ends_with(end);
+    assert!(ends(&runner(), "runner/src/main.ts"));
+    assert_eq!(
+        runner().envs,
+        [("ASMODEUS_DATA", folder.0.clone().into_os_string())]
+    );
+    std::fs::write(folder.0.join("sample"), "").unwrap();
+    assert!(ends(&runner(), "runner/dev/main.ts"));
+    assert!(Path::new(&runner().args[0]).exists());
+}
+
 // The real programs. The server is built by the test script.
 
 fn real(data: &Path) -> (Program, Program) {
+    // A test must never start a coding tool: the runner with made-up answers.
+    std::fs::write(data.join("sample"), "").unwrap();
     let (server, runner) = programs(data.to_path_buf()).unwrap();
     assert!(
         server.command.exists(),

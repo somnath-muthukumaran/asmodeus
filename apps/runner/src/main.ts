@@ -1,22 +1,7 @@
-import type { AddressInfo } from "node:net";
-import { startedByApp } from "./by-app.ts";
-import { createRunnerServer } from "./server.ts";
+import { runRunner } from "./chat/runner.ts";
 
-const host = "127.0.0.1";
-let end = (): void => process.exit();
-const app = process.argv.includes("--app")
-  ? await startedByApp(process.stdin, () => end())
-  : undefined;
-const server = createRunnerServer(app?.secret);
-
-server.listen(app ? 0 : 4701, host, () => {
-  const { port } = server.address() as AddressInfo;
-  console.log(`Runner listening on http://${host}:${port}`);
+await runRunner(async (app, data) => {
+  // Loaded only now: without the app nothing of the coding tools is needed.
+  const { startAnswers } = await import("./chat/start.ts");
+  return startAnswers(app, data);
 });
-
-end = () => {
-  server.close();
-  server.closeAllConnections();
-  if (app) process.stdin.destroy();
-};
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, end);

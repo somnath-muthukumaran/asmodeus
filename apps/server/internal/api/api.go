@@ -325,6 +325,20 @@ func (a *API) takeJob(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, delivery, err)
 }
 
+func (a *API) takeMessage(w http.ResponseWriter, r *http.Request) {
+	var body contracts.TakeMessage
+	if err := decode(w, r, &body); err != nil {
+		fail(w, err)
+		return
+	}
+	found, err := a.work.TakeMessage(r.Context(), person(r), body)
+	if err == nil && found == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	answer(w, http.StatusOK, found, err)
+}
+
 // gate is the question whether a person may use an address. Every address has
 // one: handle does not take a route without it.
 type gate func(access.Asker, *http.Request) error
@@ -397,6 +411,10 @@ func (a *API) routes() {
 	handle("PATCH /ideas/{id}", mayChange(idea), change(mayGiveIdea, pricedChange(a, s.ChangeIdea)))
 	handle("GET /tickets", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Ticket]))
 	handle("POST /tickets", need(contracts.FeatureTickets, view), create(mayAddTicket, s.CreateTicket))
+	handle("POST /tickets/origin", need(contracts.FeatureTickets, view), in(http.StatusOK, anyBody[contracts.TicketOriginQuestion],
+		func(_ *http.Request, body contracts.TicketOriginQuestion) (contracts.TicketOrigin, error) {
+			return s.Origin(body)
+		}))
 	handle("GET /ticket-progress", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, _ *http.Request) {
 		list, err := s.Progress()
 		answer(w, http.StatusOK, list, err)
@@ -534,6 +552,26 @@ func (a *API) routes() {
 			return s.Write(r.Context(), person(r), r.PathValue("id"), body)
 		}))
 	handle("PATCH /messages/{id}", mayChange(message), change(anyBody[contracts.MessageChange], s.ChangeMessage))
+	handle("POST /chats/{id}/move", mayChange(chat), change(anyBody[contracts.MoveChat], s.MoveChat))
+	pressed := func(do func(context.Context, contracts.Person, string) (contracts.Message, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			one, err := do(r.Context(), person(r), r.PathValue("id"))
+			answer(w, http.StatusOK, one, err)
+		}
+	}
+	handle("POST /messages/{id}/stop", mayChange(message), pressed(s.StopMessage))
+	handle("POST /messages/{id}/again", mayChange(message), pressed(s.ReadAgain))
+	handle("POST /messages/{id}/wish", mayChange(message), change(anyBody[contracts.WishAnswer], s.AnswerWish))
+	// The service looks only at messages of the person who asks.
+	handle("POST /messages/take", everybody, a.takeMessage)
+	handle("GET /messages/waiting", everybody, func(w http.ResponseWriter, r *http.Request) {
+		waiting, err := s.MessageWaits(person(r))
+		answer(w, http.StatusOK, contracts.MessageWaits{Waiting: waiting}, err)
+	})
+	handle("POST /messages/{id}/answer", mayChange(message), in(http.StatusOK, anyBody[contracts.MessageAnswer],
+		func(r *http.Request, body contracts.MessageAnswer) (contracts.Message, error) {
+			return s.AnswerMessage(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}))
 
 	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content = nil }))
 	handle("GET /documents/{id}", see(contracts.ObjectKindDocument), one[contracts.Document](a))

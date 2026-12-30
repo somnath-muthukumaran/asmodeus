@@ -80,13 +80,19 @@ impl Default for Times {
 }
 
 /// Where the two programs are. A build for development takes them from the
-/// repository; a release takes them from beside the app.
+/// repository; a release takes them from beside the app. In a build for
+/// development, a file "sample" in the data folder makes the runner answer with
+/// made-up words and start no coding tool. A release never looks for it.
 pub fn programs(data: PathBuf) -> std::io::Result<(Program, Program)> {
     let (server, runner, node) = if cfg!(debug_assertions) {
         let apps = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         (
             apps.join("server/dist/asmodeus-server"),
-            apps.join("runner/src/main.ts"),
+            apps.join(if data.join("sample").exists() {
+                "runner/dev/main.ts"
+            } else {
+                "runner/src/main.ts"
+            }),
             PathBuf::from("node"),
         )
     } else {
@@ -104,13 +110,13 @@ pub fn programs(data: PathBuf) -> std::io::Result<(Program, Program)> {
             args: vec!["--app".into()],
             envs: vec![
                 ("ASMODEUS_ADDRESS", "127.0.0.1:0".into()),
-                ("ASMODEUS_DATA", data.into()),
+                ("ASMODEUS_DATA", data.clone().into()),
             ],
         },
         Program {
             command: node,
             args: vec![runner.into(), "--app".into()],
-            envs: Vec::new(),
+            envs: vec![("ASMODEUS_DATA", data.into())],
         },
     ))
 }

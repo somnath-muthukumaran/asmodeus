@@ -75,6 +75,16 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 		}
 		ticket = contracts.Ticket{
 			AppId: app.Id, IdeaId: body.IdeaId, OwnerId: person.Id, Title: body.Title, Kind: body.Kind, Path: body.Path,
+			HowBad: body.HowBad, CameFromId: body.CameFromId,
+		}
+		if body.CameFromId != nil {
+			from, err := store.Get[contracts.Ticket](st, *body.CameFromId)
+			if notFound(err) || err == nil && (from.AppId != app.Id || !inMain(from)) {
+				return invalid("It can only come from a ticket of this app that is in main.")
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if err := st.newTicket(&ticket, repositories); err != nil {
 			return err
@@ -83,6 +93,31 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 			if _, err := st.writeDocument(contracts.ItemKindTicket, ticket.Id, noteDocument(*body.Note)); err != nil {
 				return err
 			}
+		}
+		if body.AttachmentIds != nil {
+			for _, id := range *body.AttachmentIds {
+				if _, err := st.give(id, contracts.AttachedToTicket, ticket.Id); err != nil {
+					return err
+				}
+			}
+		}
+		if body.ReleaseId != nil {
+			if err := st.moveTicket(&ticket, *body.ReleaseId); err != nil {
+				return err
+			}
+			if err := st.save(&ticket); err != nil {
+				return err
+			}
+		}
+		if isTrue(body.Begin) {
+			if body.IdeaId != nil {
+				return invalid("A ticket of an idea starts with its idea.")
+			}
+			if _, err := st.begin(item{kind: contracts.ItemKindTicket, ticket: &ticket}); err != nil {
+				return err
+			}
+			ticket, err = store.Get[contracts.Ticket](st, ticket.Id)
+			return err
 		}
 		if body.IdeaId == nil {
 			return nil

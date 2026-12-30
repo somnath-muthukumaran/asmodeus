@@ -1,530 +1,5 @@
 [
   {
-    "sample": "typo",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "2291d63e0fe1cf4c1ee56012bcf1d9747437b75528ccb7b713f4fe8f244a98a5",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1792,
-        "seconds": 10.691
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2304,
-        "seconds": 9.342
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1775,
-        "seconds": 21.5
-      }
-    ]
-  },
-  {
-    "sample": "colour",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "2e21e026b3b6f988ef055bc9981b1c5fa9fa36ddac030e07cd94f39511e5ba09",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1802,
-        "seconds": 13.142
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2571,
-        "seconds": 10.872
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2318,
-        "seconds": 21.051
-      }
-    ]
-  },
-  {
-    "sample": "rename",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "347eb5dd832aff5727fb349a671b2943143d6e231f8c0af9b721ca57d2033d82",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2571,
-        "seconds": 11.376
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1809,
-        "seconds": 12.441
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2313,
-        "seconds": 23.489
-      }
-    ]
-  },
-  {
-    "sample": "batch",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "225d46bc66798ab1894c93020ae22bf815ff6f6add370eeb8c55155fca03ffca",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1784,
-        "seconds": 17.445
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2306,
-        "seconds": 20.475
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1792,
-        "seconds": 21.502
-      }
-    ]
-  },
-  {
-    "sample": "question",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "236a54b36d442a150cc31518e55c7179be8a36d8b7507bf79ecaabe31d651598",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2290,
-        "seconds": 18.744
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2292,
-        "seconds": 18.768
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2545,
-        "seconds": 18.895
-      }
-    ]
-  },
-  {
-    "sample": "idea",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "e0533da7e71b0aa68bd926ffc8860f9255ba17ee70dc7a6e68eafd4f79f1006b",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1804,
-        "seconds": 24.782
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1807,
-        "seconds": 20.512
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2313,
-        "seconds": 16.259
-      }
-    ]
-  },
-  {
-    "sample": "unclear",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "a1d3e6d5865da9ce80920d2365c75a8399a2ba12d769dde07b711b71363c9919",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 3205,
-        "seconds": 15.386
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2309,
-        "seconds": 9.114
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2307,
-        "seconds": 9.339
-      }
-    ]
-  },
-  {
-    "sample": "tax-rate",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "3deaead460fb6e7550755c6a24bc5c5f67165839d7078e2a02cbf2d876c93248",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1793,
-        "seconds": 11.443
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2561,
-        "seconds": 10.132
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2311,
-        "seconds": 10.467
-      }
-    ]
-  },
-  {
-    "sample": "session",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "eee13640b3eb47a6b97a55e979a235efa1e014a3ac681a6d1300e5da3d55984d",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2289,
-        "seconds": 9.643
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2552,
-        "seconds": 9.684
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1778,
-        "seconds": 10.497
-      }
-    ]
-  },
-  {
-    "sample": "export",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "f0f1535e9eda44c78d1a77459ff044b75939305335dd433dd5191c4ba98ef26f",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1851,
-        "seconds": 11.548
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1851,
-        "seconds": 11.15
-      },
-      {
-        "score": 0,
-        "weight": 1,
-        "missed": false,
-        "failed": ["1 wishes, not 2."],
-        "tokens": 1909,
-        "seconds": 15.277
-      }
-    ]
-  },
-  {
-    "sample": "title-colour",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "b326f6f93741652b6f60806a2b0ac930b9d0d2709b834117a0fb3416d93e04a3",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1814,
-        "seconds": 10.158
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1811,
-        "seconds": 10.408
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1814,
-        "seconds": 9.689
-      }
-    ]
-  },
-  {
-    "sample": "report",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "95ddf3b802f1f505e463294486a309ad6057e63fd538f3aa951a8e83a3c67d0a",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2569,
-        "seconds": 8.546
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2322,
-        "seconds": 9.575
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1807,
-        "seconds": 10.145
-      }
-    ]
-  },
-  {
-    "sample": "two-wishes",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "eaaafef1044c25e7bcdedd67289c63e9ea766657a3864d967441b1209b0a28bd",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2610,
-        "seconds": 10.977
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2351,
-        "seconds": 9.889
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2599,
-        "seconds": 11.702
-      }
-    ]
-  },
-  {
-    "sample": "reset-link",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "c535bd8be453074df64491ed65051d177cf69af91f2de1a2449a3b704ba0df89",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1805,
-        "seconds": 10.65
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1810,
-        "seconds": 9.768
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1822,
-        "seconds": 10.192
-      }
-    ]
-  },
-  {
-    "sample": "order",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "5fc490d0293c1aba4d4b173eaca591365c1d27307dbbc6ab75ff5e76163df9ac",
-    "case": "b717bfdd3fd1cbf0ad4872b7cd9fef7faea3b323f89aa0ff6ffe0781cadbfa47",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2568,
-        "seconds": 9.661
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2309,
-        "seconds": 9.185
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2305,
-        "seconds": 9.516
-      }
-    ]
-  },
-  {
     "sample": "shaper",
     "group": "shaper",
     "stage": "prd",
@@ -746,6 +221,566 @@
         "failed": [],
         "tokens": 16823,
         "seconds": 63.515
+      }
+    ]
+  },
+  {
+    "sample": "typo",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "2291d63e0fe1cf4c1ee56012bcf1d9747437b75528ccb7b713f4fe8f244a98a5",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2349,
+        "seconds": 11.079
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2347,
+        "seconds": 10.667
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2594,
+        "seconds": 10.795
+      }
+    ]
+  },
+  {
+    "sample": "colour",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "2e21e026b3b6f988ef055bc9981b1c5fa9fa36ddac030e07cd94f39511e5ba09",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2112,
+        "seconds": 11.556
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2371,
+        "seconds": 11.236
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2367,
+        "seconds": 10.324
+      }
+    ]
+  },
+  {
+    "sample": "rename",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "347eb5dd832aff5727fb349a671b2943143d6e231f8c0af9b721ca57d2033d82",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2104,
+        "seconds": 11.446
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1861,
+        "seconds": 11.766
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2360,
+        "seconds": 11.568
+      }
+    ]
+  },
+  {
+    "sample": "batch",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "225d46bc66798ab1894c93020ae22bf815ff6f6add370eeb8c55155fca03ffca",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2607,
+        "seconds": 10.261
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2601,
+        "seconds": 12.624
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2352,
+        "seconds": 9.856
+      }
+    ]
+  },
+  {
+    "sample": "question",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "236a54b36d442a150cc31518e55c7179be8a36d8b7507bf79ecaabe31d651598",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2079,
+        "seconds": 10.687
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1829,
+        "seconds": 11.083
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1824,
+        "seconds": 9.909
+      }
+    ]
+  },
+  {
+    "sample": "idea",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "e0533da7e71b0aa68bd926ffc8860f9255ba17ee70dc7a6e68eafd4f79f1006b",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1848,
+        "seconds": 10.028
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1832,
+        "seconds": 11.37
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2349,
+        "seconds": 12.195
+      }
+    ]
+  },
+  {
+    "sample": "unclear",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "a1d3e6d5865da9ce80920d2365c75a8399a2ba12d769dde07b711b71363c9919",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2606,
+        "seconds": 10.198
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1838,
+        "seconds": 9.404
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1839,
+        "seconds": 9.917
+      }
+    ]
+  },
+  {
+    "sample": "tax-rate",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "3deaead460fb6e7550755c6a24bc5c5f67165839d7078e2a02cbf2d876c93248",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2609,
+        "seconds": 10.44
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1841,
+        "seconds": 9.789
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2356,
+        "seconds": 9.581
+      }
+    ]
+  },
+  {
+    "sample": "session",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "eee13640b3eb47a6b97a55e979a235efa1e014a3ac681a6d1300e5da3d55984d",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1840,
+        "seconds": 9.995
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2098,
+        "seconds": 10.012
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1830,
+        "seconds": 9.401
+      }
+    ]
+  },
+  {
+    "sample": "export",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "f0f1535e9eda44c78d1a77459ff044b75939305335dd433dd5191c4ba98ef26f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1907,
+        "seconds": 10.378
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1908,
+        "seconds": 10.983
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1896,
+        "seconds": 11.487
+      }
+    ]
+  },
+  {
+    "sample": "title-colour",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "b326f6f93741652b6f60806a2b0ac930b9d0d2709b834117a0fb3416d93e04a3",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1857,
+        "seconds": 9.711
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1863,
+        "seconds": 10.316
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1862,
+        "seconds": 11.517
+      }
+    ]
+  },
+  {
+    "sample": "report",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "95ddf3b802f1f505e463294486a309ad6057e63fd538f3aa951a8e83a3c67d0a",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1865,
+        "seconds": 10.44
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1865,
+        "seconds": 10.3
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1862,
+        "seconds": 9.83
+      }
+    ]
+  },
+  {
+    "sample": "two-wishes",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "eaaafef1044c25e7bcdedd67289c63e9ea766657a3864d967441b1209b0a28bd",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1885,
+        "seconds": 11.691
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1887,
+        "seconds": 11.34
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2393,
+        "seconds": 11.927
+      }
+    ]
+  },
+  {
+    "sample": "reset-link",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "c535bd8be453074df64491ed65051d177cf69af91f2de1a2449a3b704ba0df89",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1852,
+        "seconds": 10.987
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1856,
+        "seconds": 11.123
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2375,
+        "seconds": 11.357
+      }
+    ]
+  },
+  {
+    "sample": "order",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "b717bfdd3fd1cbf0ad4872b7cd9fef7faea3b323f89aa0ff6ffe0781cadbfa47",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1849,
+        "seconds": 10.987
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1856,
+        "seconds": 11.755
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2365,
+        "seconds": 10.944
+      }
+    ]
+  },
+  {
+    "sample": "down",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "0851ea37bca0f867e0fca3e2aeedfadf5846724564eff6faa64f3d18e6acd6f9",
+    "case": "f47125c72a902ef4e100ab52d6e479a0b6b392a6868ecf44a14582f2c73e0f78",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1837,
+        "seconds": 10.19
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1838,
+        "seconds": 10.621
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1841,
+        "seconds": 10.361
       }
     ]
   }

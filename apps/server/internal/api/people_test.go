@@ -203,8 +203,12 @@ func TestOwnWork(t *testing.T) {
 	if got := change(other, contracts.TicketChange{OwnerId: &mine.OwnerId}); got != 403 {
 		t.Error("took over a ticket", got)
 	}
-	if got := e.as("developer", "POST", "/commands/start", startCommand("ticket", mine.Id)); got.status != 200 {
-		t.Error("start of the own ticket", got.status, string(got.body))
+	// Owning a ticket does not let agents work on it: that is a right of its own.
+	if got := e.as("developer", "POST", "/commands/start", startCommand("ticket", mine.Id)); got.status != 403 {
+		t.Error("start of the own ticket without the right", got.status, string(got.body))
+	}
+	if got := e.as("lead", "POST", "/commands/start", startCommand("ticket", mine.Id)); got.status != 200 {
+		t.Error("start by a lead", got.status, string(got.body))
 	}
 	if got := e.as("developer", "POST", "/commands/pause", contracts.PauseCommand{CommandId: id(), ItemKind: "ticket", ItemId: mine.Id}); got.status != 200 {
 		t.Error("pause of the own ticket", got.status, string(got.body))

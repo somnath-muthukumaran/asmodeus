@@ -107,6 +107,7 @@ type waiting struct {
 	run    contracts.StageRun
 	app    string
 	paused bool
+	urgent bool
 	// hidden from the person who asks.
 	hidden bool
 }
@@ -165,10 +166,22 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if err != nil && !access.Refused(err) {
 			return nil, err
 		}
-		queue = append(queue, waiting{job, run, app, paused, err != nil})
+		urgent, err2 := s.urgent(it)
+		if err2 != nil {
+			return nil, err2
+		}
+		queue = append(queue, waiting{job, run, app, paused, urgent, err != nil})
 	}
 	queue = slices.DeleteFunc(oneMerge(queue), func(w waiting) bool { return w.hidden })
-	slices.SortStableFunc(queue, func(a, b waiting) int { return priority(a.run.Stage) - priority(b.run.Stage) })
+	slices.SortStableFunc(queue, func(a, b waiting) int {
+		if a.urgent != b.urgent {
+			if a.urgent {
+				return -1
+			}
+			return 1
+		}
+		return priority(a.run.Stage) - priority(b.run.Stage)
+	})
 	org, _, err := organisation(s)
 	if err != nil {
 		return nil, err
@@ -230,6 +243,18 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		}
 	}
 	return nil, nil
+}
+
+// urgent work goes before all other work. A ticket is as urgent as its idea.
+func (s *step) urgent(it item) (bool, error) {
+	if it.idea != nil {
+		return isTrue(it.idea.Urgent), nil
+	}
+	if it.ticket == nil || isTrue(it.ticket.Urgent) || it.ticket.IdeaId == nil {
+		return it.ticket != nil && isTrue(it.ticket.Urgent), nil
+	}
+	idea, err := store.Get[contracts.Idea](s, *it.ticket.IdeaId)
+	return isTrue(idea.Urgent), err
 }
 
 // oneMerge leaves only one ticket of each app to be merged or taken back: the one

@@ -22,6 +22,7 @@ A message of a person gets the right kind of work. You only name the kind. You s
 - Two wishes in one message are two entries. Judge each alone, as if the other were not there.
 - What the wish changes makes it risky, not the page it is on. A spelling mistake on the page for payments is a quick_fix without a risk.
 - A wish that says what shall be there, such as an export of a list, is a clear_change. It is an idea only when nobody can say yet what to build.
+- Set urgent to true only when people cannot work at this moment, such as when the app is down or nobody can pay or sign in. It says nothing about the kind or the risks.
 - Write understood and question in the language of the person.
 
 # Never
@@ -30,7 +31,7 @@ A message of a person gets the right kind of work. You only name the kind. You s
 
 # Answer
 Only this, as JSON, one entry for each wish:
-{"wishes": [{"kind": "…", "understood": "one sentence", "risks": [], "sure": true, "question": ""}]}`
+{"wishes": [{"kind": "…", "understood": "one sentence", "risks": [], "sure": true, "question": "", "urgent": false}]}`
 
 // Sorting are the instructions for sorting messages: the base instructions and
 // the skill.

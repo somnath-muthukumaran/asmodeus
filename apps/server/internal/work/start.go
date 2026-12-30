@@ -2,6 +2,7 @@ package work
 
 import (
 	"context"
+	"slices"
 
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -27,6 +28,16 @@ func (s *Service) Start(ctx context.Context, person contracts.Person, cmd contra
 			return none, err
 		}
 		if effect == contracts.EffectDone {
+			// Somebody who may start it did not wait for the card.
+			cards, err := decisionsOf(st, it.kind, it.id())
+			if err != nil {
+				return none, err
+			}
+			if _, err := st.engine().void(slices.DeleteFunc(cards, func(c contracts.Decision) bool {
+				return !isOpen(c) || c.Kind != contracts.DecisionKindBug && c.Kind != contracts.DecisionKindIdea
+			})); err != nil {
+				return none, err
+			}
 			if it.kind == contracts.ItemKindIdea {
 				changed := text((*string)(it.idea.Until)) != text((*string)(cmd.Until))
 				it.idea.Until = cmd.Until

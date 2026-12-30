@@ -74,30 +74,21 @@ export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
   return { providers, tools };
 }
 
-export function createRunner(
-  options: Omit<
-    WorkerOptions,
-    "server" | "git" | "places" | "tools" | "brief" | "merge" | "prove" | "read"
-  > &
-    Pick<MakingBriefs, "toolchains" | "fetch"> &
-    Parameters<typeof createServerClient>[0] & {
-      env: NodeJS.ProcessEnv;
-      /** The most copies on this computer. */
-      most: number;
-      /** The order in which the person likes the tools. */
-      order?: () => ToolKey[];
-    },
+/** Says for each coding tool whether it may get work, and with which models. */
+export function createToolsHere(
+  providers: ReturnType<typeof createTools>["providers"],
+  options: {
+    usedUp: (tool: ToolKey) => boolean;
+    /** The order in which the person likes the tools. */
+    order?: () => ToolKey[];
+    log?: (text: string) => void;
+  },
 ) {
-  const { data, env, most, url, session, versions, ...rest } = options;
-  const { toolchains, fetch, order, ...worker } = rest;
-  const places = createPlaces({ most });
-  const { providers, tools } = createTools({ data, env });
-  const server = createServerClient({ url, session, versions });
-  const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
+  const { order, log } = options;
   const mayWork = checkedBeforeWork(providers, {
     // Another version can have other models.
     checked: (tool) => named.delete(tool),
-    ...(worker.log ? { log: worker.log } : {}),
+    ...(log ? { log } : {}),
   });
   // Asked once: it takes a start of the tool.
   const named = new Map<ToolKey, Pick<ToolHere, "models" | "prices">>();
@@ -124,7 +115,7 @@ export function createRunner(
     if (Object.keys(models).length) named.set(tool, known);
     return known;
   };
-  const toolsHere = async (): Promise<ToolHere[]> => {
+  return async (): Promise<ToolHere[]> => {
     const all = await Promise.all(
       (order?.() ?? toolKeys).map(async (tool) => {
         // Ready: installed, signed in, its closed space passed here, and it
@@ -133,7 +124,7 @@ export function createRunner(
           ? await modelsOf(tool).catch((): Partial<ToolHere> => ({}))
           : {};
         const ready = Object.keys(models).length > 0;
-        const usedUp = places.usedUp(tool);
+        const usedUp = options.usedUp(tool);
         return { tool, ready, usedUp, models, ...prices };
       }),
     );
@@ -148,6 +139,33 @@ export function createRunner(
       };
     });
   };
+}
+
+export function createRunner(
+  options: Omit<
+    WorkerOptions,
+    "server" | "git" | "places" | "tools" | "brief" | "merge" | "prove" | "read"
+  > &
+    Pick<MakingBriefs, "toolchains" | "fetch"> &
+    Parameters<typeof createServerClient>[0] & {
+      env: NodeJS.ProcessEnv;
+      /** The most copies on this computer. */
+      most: number;
+      /** The order in which the person likes the tools. */
+      order?: () => ToolKey[];
+    },
+) {
+  const { data, env, most, url, session, versions, ...rest } = options;
+  const { toolchains, fetch, order, ...worker } = rest;
+  const places = createPlaces({ most });
+  const { providers, tools } = createTools({ data, env });
+  const server = createServerClient({ url, session, versions });
+  const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
+  const toolsHere = createToolsHere(providers, {
+    usedUp: places.usedUp,
+    ...(order ? { order } : {}),
+    ...(worker.log ? { log: worker.log } : {}),
+  });
   const testing = {
     data,
     env,

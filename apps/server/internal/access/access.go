@@ -133,7 +133,7 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 	switch kind {
 	case contracts.ObjectKindChat:
 		chat, err := store.Get[contracts.Chat](a.r, id)
-		if err == nil && !a.owns(chat.PersonId) {
+		if err == nil && !a.owns(chat.PersonId) && !(wanted == view && chat.Shared != nil && *chat.Shared) {
 			// The same answer as for a chat that does not exist: that there is one
 			// is private too.
 			err = store.ErrNotFound

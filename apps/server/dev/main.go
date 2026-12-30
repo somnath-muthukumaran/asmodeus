@@ -75,7 +75,11 @@ func run(folder string, alone bool, peopleFile string) (err error) {
 		sessions[name] = session{id, token}
 		return tx.SetSession(work.Hash(token), id)
 	})
-	if err != nil || peopleFile == "" {
+	if err != nil {
+		return err
+	}
+	// The app sees by this file that no coding tool may be started here.
+	if err := os.WriteFile(filepath.Join(folder, "sample"), nil, 0o600); err != nil || peopleFile == "" {
 		return err
 	}
 	return writeSecret(peopleFile, sessions)
