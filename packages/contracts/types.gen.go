@@ -52,6 +52,24 @@ func (e ActorKind) Valid() bool {
 	}
 }
 
+// Defines values for AfterHandBack.
+const (
+	AfterHandBackFinished AfterHandBack = "finished"
+	AfterHandBackGoOn     AfterHandBack = "go_on"
+)
+
+// Valid indicates whether the value is a known member of the AfterHandBack enum.
+func (e AfterHandBack) Valid() bool {
+	switch e {
+	case AfterHandBackFinished:
+		return true
+	case AfterHandBackGoOn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentKey.
 const (
 	AgentKeyBuilder  AgentKey = "builder"
@@ -271,6 +289,7 @@ const (
 	BreakReasonCrashed         BreakReason = "crashed"
 	BreakReasonPaused          BreakReason = "paused"
 	BreakReasonStopped         BreakReason = "stopped"
+	BreakReasonTakenOver       BreakReason = "taken_over"
 	BreakReasonTooManyRequests BreakReason = "too_many_requests"
 )
 
@@ -285,7 +304,102 @@ func (e BreakReason) Valid() bool {
 		return true
 	case BreakReasonStopped:
 		return true
+	case BreakReasonTakenOver:
+		return true
 	case BreakReasonTooManyRequests:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ByHandFileHow.
+const (
+	ByHandFileHowAdded   ByHandFileHow = "added"
+	ByHandFileHowChanged ByHandFileHow = "changed"
+	ByHandFileHowDeleted ByHandFileHow = "deleted"
+)
+
+// Valid indicates whether the value is a known member of the ByHandFileHow enum.
+func (e ByHandFileHow) Valid() bool {
+	switch e {
+	case ByHandFileHowAdded:
+		return true
+	case ByHandFileHowChanged:
+		return true
+	case ByHandFileHowDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ByHandPlace.
+const (
+	ByHandPlaceEditor   ByHandPlace = "editor"
+	ByHandPlaceFolder   ByHandPlace = "folder"
+	ByHandPlaceTerminal ByHandPlace = "terminal"
+)
+
+// Valid indicates whether the value is a known member of the ByHandPlace enum.
+func (e ByHandPlace) Valid() bool {
+	switch e {
+	case ByHandPlaceEditor:
+		return true
+	case ByHandPlaceFolder:
+		return true
+	case ByHandPlaceTerminal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ByHandState.
+const (
+	ByHandStateFinished    ByHandState = "finished"
+	ByHandStateHandingBack ByHandState = "handing_back"
+	ByHandStateOpen        ByHandState = "open"
+	ByHandStateStopping    ByHandState = "stopping"
+	ByHandStateWaitsForYes ByHandState = "waits_for_yes"
+)
+
+// Valid indicates whether the value is a known member of the ByHandState enum.
+func (e ByHandState) Valid() bool {
+	switch e {
+	case ByHandStateFinished:
+		return true
+	case ByHandStateHandingBack:
+		return true
+	case ByHandStateOpen:
+		return true
+	case ByHandStateStopping:
+		return true
+	case ByHandStateWaitsForYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ByHandTestsOutcome.
+const (
+	ByHandTestsOutcomeFailed ByHandTestsOutcome = "failed"
+	ByHandTestsOutcomeNone   ByHandTestsOutcome = "none"
+	ByHandTestsOutcomePassed ByHandTestsOutcome = "passed"
+	ByHandTestsOutcomeWanted ByHandTestsOutcome = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the ByHandTestsOutcome enum.
+func (e ByHandTestsOutcome) Valid() bool {
+	switch e {
+	case ByHandTestsOutcomeFailed:
+		return true
+	case ByHandTestsOutcomeNone:
+		return true
+	case ByHandTestsOutcomePassed:
+		return true
+	case ByHandTestsOutcomeWanted:
 		return true
 	default:
 		return false
@@ -348,15 +462,20 @@ const (
 	CommandNameCancel         CommandName = "cancel"
 	CommandNameChangeDocument CommandName = "change_document"
 	CommandNameContinue       CommandName = "continue"
+	CommandNameContinueAll    CommandName = "continue_all"
 	CommandNameDecide         CommandName = "decide"
+	CommandNameHandBack       CommandName = "hand_back"
 	CommandNameHandIn         CommandName = "hand_in"
 	CommandNamePassOn         CommandName = "pass_on"
 	CommandNamePause          CommandName = "pause"
+	CommandNamePauseAll       CommandName = "pause_all"
 	CommandNameRemind         CommandName = "remind"
 	CommandNameSendBack       CommandName = "send_back"
 	CommandNameStart          CommandName = "start"
 	CommandNameStartNow       CommandName = "start_now"
 	CommandNameTakeBack       CommandName = "take_back"
+	CommandNameTakeOver       CommandName = "take_over"
+	CommandNameTestByHand     CommandName = "test_by_hand"
 )
 
 // Valid indicates whether the value is a known member of the CommandName enum.
@@ -374,13 +493,19 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameContinue:
 		return true
+	case CommandNameContinueAll:
+		return true
 	case CommandNameDecide:
+		return true
+	case CommandNameHandBack:
 		return true
 	case CommandNameHandIn:
 		return true
 	case CommandNamePassOn:
 		return true
 	case CommandNamePause:
+		return true
+	case CommandNamePauseAll:
 		return true
 	case CommandNameRemind:
 		return true
@@ -391,6 +516,10 @@ func (e CommandName) Valid() bool {
 	case CommandNameStartNow:
 		return true
 	case CommandNameTakeBack:
+		return true
+	case CommandNameTakeOver:
+		return true
+	case CommandNameTestByHand:
 		return true
 	default:
 		return false
@@ -735,22 +864,28 @@ const (
 	EventCommandAsk            EventCommand = "ask"
 	EventCommandBlocked        EventCommand = "blocked"
 	EventCommandBrokeOff       EventCommand = "broke_off"
+	EventCommandByHand         EventCommand = "by_hand"
 	EventCommandCancel         EventCommand = "cancel"
 	EventCommandChange         EventCommand = "change"
 	EventCommandChangeDocument EventCommand = "change_document"
 	EventCommandContinue       EventCommand = "continue"
+	EventCommandContinueAll    EventCommand = "continue_all"
 	EventCommandCreate         EventCommand = "create"
 	EventCommandDecide         EventCommand = "decide"
+	EventCommandHandBack       EventCommand = "hand_back"
 	EventCommandHandIn         EventCommand = "hand_in"
 	EventCommandNextStep       EventCommand = "next_step"
 	EventCommandPassOn         EventCommand = "pass_on"
 	EventCommandPause          EventCommand = "pause"
+	EventCommandPauseAll       EventCommand = "pause_all"
 	EventCommandRemind         EventCommand = "remind"
 	EventCommandSendBack       EventCommand = "send_back"
 	EventCommandStart          EventCommand = "start"
 	EventCommandStartNow       EventCommand = "start_now"
 	EventCommandTakeBack       EventCommand = "take_back"
 	EventCommandTakeJob        EventCommand = "take_job"
+	EventCommandTakeOver       EventCommand = "take_over"
+	EventCommandTestByHand     EventCommand = "test_by_hand"
 )
 
 // Valid indicates whether the value is a known member of the EventCommand enum.
@@ -762,6 +897,8 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandBrokeOff:
 		return true
+	case EventCommandByHand:
+		return true
 	case EventCommandCancel:
 		return true
 	case EventCommandChange:
@@ -770,9 +907,13 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandContinue:
 		return true
+	case EventCommandContinueAll:
+		return true
 	case EventCommandCreate:
 		return true
 	case EventCommandDecide:
+		return true
+	case EventCommandHandBack:
 		return true
 	case EventCommandHandIn:
 		return true
@@ -781,6 +922,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandPassOn:
 		return true
 	case EventCommandPause:
+		return true
+	case EventCommandPauseAll:
 		return true
 	case EventCommandRemind:
 		return true
@@ -793,6 +936,10 @@ func (e EventCommand) Valid() bool {
 	case EventCommandTakeBack:
 		return true
 	case EventCommandTakeJob:
+		return true
+	case EventCommandTakeOver:
+		return true
+	case EventCommandTestByHand:
 		return true
 	default:
 		return false
@@ -1324,6 +1471,24 @@ func (e ModelSize) Valid() bool {
 	case ModelSizeStandard:
 		return true
 	case ModelSizeStrong:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewTicketMessageKind.
+const (
+	NewTicketMessageKindInstruction NewTicketMessageKind = "instruction"
+	NewTicketMessageKindQuestion    NewTicketMessageKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the NewTicketMessageKind enum.
+func (e NewTicketMessageKind) Valid() bool {
+	switch e {
+	case NewTicketMessageKindInstruction:
+		return true
+	case NewTicketMessageKindQuestion:
 		return true
 	default:
 		return false
@@ -2488,6 +2653,10 @@ type Actor struct {
 // ActorKind defines model for ActorKind.
 type ActorKind string
 
+// AfterHandBack go_on: the agent goes on from what the person changed.
+// finished: the checks of the task run, and it goes to review.
+type AfterHandBack string
+
 // Agent defines model for Agent.
 type Agent struct {
 	// CopyOf Set for an own agent
@@ -2576,6 +2745,12 @@ type Agreement struct {
 
 // AgreementKind defines model for AgreementKind.
 type AgreementKind string
+
+// AllPaused Somebody paused all agents
+type AllPaused struct {
+	At       time.Time `json:"at"`
+	PersonId string    `json:"personId"`
+}
 
 // AnsweredQuestion defines model for AnsweredQuestion.
 type AnsweredQuestion struct {
@@ -2744,6 +2919,7 @@ type BlockedCommand struct {
 // stopped: the job had ended, for example because it was cancelled.
 // asked: a card was opened, and the job waits for its answer.
 // too_many_requests: the plan does not take more work at the moment.
+// taken_over: a person works on it now.
 type BreakReason string
 
 // Brief defines model for Brief.
@@ -2825,6 +3001,7 @@ type BrokeOffCommand struct {
 	// stopped: the job had ended, for example because it was cancelled.
 	// asked: a card was opened, and the job waits for its answer.
 	// too_many_requests: the plan does not take more work at the moment.
+	// taken_over: a person works on it now.
 	Why BreakReason `json:"why"`
 }
 
@@ -2836,6 +3013,104 @@ type BuiltInAgent struct {
 	Size           ModelSize `json:"size"`
 	SizeForAnswers ModelSize `json:"sizeForAnswers"`
 }
+
+// ByHand A person works on a job in the place of its agent
+type ByHand struct {
+	AtOnce *bool `json:"atOnce,omitempty"`
+
+	// Files What the person changed so far
+	Files []ByHandFile `json:"files"`
+
+	// Next go_on: the agent goes on from what the person changed.
+	// finished: the checks of the task run, and it goes to review.
+	Next *AfterHandBack `json:"next,omitempty"`
+	Note *string        `json:"note,omitempty"`
+
+	// Opens How often the person asked to open it
+	Opens    int    `json:"opens"`
+	PersonId string `json:"personId"`
+
+	// Problem Why it could not be opened or given back
+	Problem *string   `json:"problem,omitempty"`
+	Reason  *string   `json:"reason,omitempty"`
+	Since   time.Time `json:"since"`
+
+	// State stopping: the agent ends its step and saves its work.
+	// open: the folder is open, and the agent does nothing.
+	// handing_back: the work of the person is being saved.
+	// waits_for_yes: a protected file was changed, and somebody else has to
+	// say yes.
+	// finished: the person said that the task is done.
+	State ByHandState  `json:"state"`
+	Tests *ByHandTests `json:"tests,omitempty"`
+	Where ByHandPlace  `json:"where"`
+}
+
+// ByHandAnswer defines model for ByHandAnswer.
+type ByHandAnswer struct {
+	Job   Job     `json:"job"`
+	Token *string `json:"token,omitempty"`
+}
+
+// ByHandCommand defines model for ByHandCommand.
+type ByHandCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	JobId     string    `json:"jobId"`
+}
+
+// ByHandFile defines model for ByHandFile.
+type ByHandFile struct {
+	How ByHandFileHow `json:"how"`
+
+	// Outside It is no file of the task
+	Outside   bool   `json:"outside"`
+	Path      string `json:"path"`
+	Protected bool   `json:"protected"`
+}
+
+// ByHandFileHow defines model for ByHandFile.How.
+type ByHandFileHow string
+
+// ByHandPlace defines model for ByHandPlace.
+type ByHandPlace string
+
+// ByHandReport defines model for ByHandReport.
+type ByHandReport struct {
+	// Files The server says itself which are outside of the task
+	Files *[]ByHandFile `json:"files,omitempty"`
+
+	// Opened The count of ByHand.opens that was carried out
+	Opened  *int    `json:"opened,omitempty"`
+	Problem *string `json:"problem,omitempty"`
+
+	// Saved All that is in the folder is saved on the branch of the job. Only then the job is given back
+	Saved *bool        `json:"saved,omitempty"`
+	Tests *ByHandTests `json:"tests,omitempty"`
+}
+
+// ByHandState stopping: the agent ends its step and saves its work.
+// open: the folder is open, and the agent does nothing.
+// handing_back: the work of the person is being saved.
+// waits_for_yes: a protected file was changed, and somebody else has to
+// say yes.
+// finished: the person said that the task is done.
+type ByHandState string
+
+// ByHandTests defines model for ByHandTests.
+type ByHandTests struct {
+	// Failed Names, when they are known
+	Failed   *[]string `json:"failed,omitempty"`
+	Happened *string   `json:"happened,omitempty"`
+
+	// Outcome none means that the repository has no tests that can run
+	Outcome ByHandTestsOutcome `json:"outcome"`
+}
+
+// ByHandTestsOutcome none means that the repository has no tests that can run
+type ByHandTestsOutcome string
 
 // CancelCommand defines model for CancelCommand.
 type CancelCommand struct {
@@ -2895,7 +3170,10 @@ type Chat struct {
 	Revision int `json:"revision"`
 
 	// Shared It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person
-	Shared    *bool     `json:"shared,omitempty"`
+	Shared *bool `json:"shared,omitempty"`
+
+	// TicketId It holds the questions of the person about this ticket. Whoever sees the ticket reads them there. It is in no list of chats
+	TicketId  *string   `json:"ticketId,omitempty"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -3393,6 +3671,7 @@ type Event struct {
 	// create: a new object was written.
 	// change: fields were changed.
 	// take_job: a runner took a job.
+	// by_hand: the computer of a person said how their work on a job is.
 	// next_step: the engine went on by itself.
 	Command EventCommand `json:"command"`
 	Id      string       `json:"id"`
@@ -3409,6 +3688,7 @@ type Event struct {
 // create: a new object was written.
 // change: fields were changed.
 // take_job: a runner took a job.
+// by_hand: the computer of a person said how their work on a job is.
 // next_step: the engine went on by itself.
 type EventCommand string
 
@@ -3506,6 +3786,25 @@ type GrantLevels struct {
 	Lead      Level `json:"lead"`
 	Product   Level `json:"product"`
 	Qa        Level `json:"qa"`
+}
+
+// HandBackCommand defines model for HandBackCommand.
+type HandBackCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	JobId     string    `json:"jobId"`
+
+	// Next go_on: the agent goes on from what the person changed.
+	// finished: the checks of the task run, and it goes to review.
+	Next AfterHandBack `json:"next"`
+
+	// Note For the agent
+	Note *string `json:"note,omitempty"`
+
+	// Reason Why the task is finished although a test fails. The review reads it
+	Reason *string `json:"reason,omitempty"`
 }
 
 // HandInCommand defines model for HandInCommand.
@@ -3823,6 +4122,9 @@ type Job struct {
 	// BrokeOff Why the last delivery ended without a result. Left out while one is running
 	BrokeOff *BreakReason `json:"brokeOff,omitempty"`
 
+	// ByHand A person works on a job in the place of its agent
+	ByHand *ByHand `json:"byHand,omitempty"`
+
 	// Computer The computer that has the job. Only a person moves it to another
 	Computer *string `json:"computer,omitempty"`
 
@@ -3853,6 +4155,9 @@ type Job struct {
 
 	// OutOfDate A document that the job read has changed. The job finishes, and its result is held
 	OutOfDate bool `json:"outOfDate"`
+
+	// PersonId The person whose computer that is
+	PersonId *string `json:"personId,omitempty"`
 
 	// RepositoryId The only repository the job may change. Left out when it writes only documents
 	RepositoryId *string `json:"repositoryId,omitempty"`
@@ -3976,6 +4281,19 @@ type JobMessage struct {
 	ReadAt *time.Time `json:"readAt,omitempty"`
 	Text   string     `json:"text"`
 	Time   time.Time  `json:"time"`
+}
+
+// JobsByHand defines model for JobsByHand.
+type JobsByHand struct {
+	Jobs []struct {
+		Job      Job      `json:"job"`
+		StageRun StageRun `json:"stageRun"`
+	} `json:"jobs"`
+}
+
+// JobsByHandQuestion defines model for JobsByHandQuestion.
+type JobsByHandQuestion struct {
+	Computer string `json:"computer"`
 }
 
 // KnowledgeExtract defines model for KnowledgeExtract.
@@ -4246,6 +4564,19 @@ type NewTest struct {
 	File      string `json:"file"`
 }
 
+// NewTicketMessage defines model for NewTicketMessage.
+type NewTicketMessage struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId            `json:"commandId"`
+	Kind      NewTicketMessageKind `json:"kind"`
+	Text      string               `json:"text"`
+}
+
+// NewTicketMessageKind defines model for NewTicketMessage.Kind.
+type NewTicketMessageKind string
+
 // Note defines model for Note.
 type Note struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
@@ -4314,9 +4645,12 @@ type ObjectKind string
 // Organisation defines model for Organisation.
 type Organisation struct {
 	// Access Only what differs from the defaults
-	Access    *AccessTable `json:"access,omitempty"`
-	CreatedAt time.Time    `json:"createdAt"`
-	Currency  string       `json:"currency"`
+	Access *AccessTable `json:"access,omitempty"`
+
+	// AgentsPaused Somebody paused all agents
+	AgentsPaused *AllPaused `json:"agentsPaused,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	Currency     string     `json:"currency"`
 
 	// DocsPlace Where documents are kept
 	DocsPlace string `json:"docsPlace"`
@@ -4412,6 +4746,14 @@ type PassedOn struct {
 	At   time.Time `json:"at"`
 	ById string    `json:"byId"`
 	ToId string    `json:"toId"`
+}
+
+// PauseAllCommand defines model for PauseAllCommand.
+type PauseAllCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
 }
 
 // PauseCommand defines model for PauseCommand.
@@ -4612,8 +4954,14 @@ type RemindCommand struct {
 type RenewJob struct {
 	Delivery int `json:"delivery"`
 
+	// Doing What the agent does now. It is shown and not kept
+	Doing *string `json:"doing,omitempty"`
+
 	// Read How many of Job.messages the agent has read
 	Read *int `json:"read,omitempty"`
+
+	// Usage What this delivery used so far. It is shown and not kept. The end of the delivery says what counts
+	Usage *[]Usage `json:"usage,omitempty"`
 
 	// Versions The versions of the texts and rules a run works with
 	Versions RuleVersions `json:"versions"`
@@ -4770,6 +5118,31 @@ type RunDatabaseKind string
 // RunKind defines model for RunKind.
 type RunKind string
 
+// RunList defines model for RunList.
+type RunList struct {
+	// AllPaused Somebody paused all agents
+	AllPaused *AllPaused `json:"allPaused,omitempty"`
+
+	// Apps How many copies work in each app, and how many may
+	Apps []struct {
+		AppId   string `json:"appId"`
+		Most    int    `json:"most"`
+		Working int    `json:"working"`
+	} `json:"apps"`
+
+	// LastHour What was used in the last hour
+	LastHour struct {
+		PriceNotKnown bool `json:"priceNotKnown"`
+
+		// Usd Left out for people who may not see costs
+		Usd *float64 `json:"usd,omitempty"`
+	} `json:"lastHour"`
+	Runs []RunRow `json:"runs"`
+
+	// Working Agents that work now, on all computers
+	Working int `json:"working"`
+}
+
 // RunNeed defines model for RunNeed.
 type RunNeed struct {
 	RepositoryId string `json:"repositoryId"`
@@ -4805,6 +5178,64 @@ type RunPart struct {
 type RunRecipe struct {
 	// Parts In the order they start
 	Parts []RunPart `json:"parts"`
+}
+
+// RunRow What one agent does, with what a list shows about it
+type RunRow struct {
+	AppId string `json:"appId"`
+
+	// Because Why it does not work
+	Because *string `json:"because,omitempty"`
+
+	// ByHand A person works on a job in the place of its agent
+	ByHand   *ByHand `json:"byHand,omitempty"`
+	Computer *string `json:"computer,omitempty"`
+	Copy     *string `json:"copy,omitempty"`
+
+	// DecisionId The card that it waits for
+	DecisionId *string `json:"decisionId,omitempty"`
+
+	// Doing What the agent does now, in short
+	Doing    *string  `json:"doing,omitempty"`
+	ItemId   string   `json:"itemId"`
+	ItemKind ItemKind `json:"itemKind"`
+	JobId    string   `json:"jobId"`
+	MaySteer bool     `json:"maySteer"`
+
+	// MayTakeOver Also false when it runs on the computer of somebody else
+	MayTakeOver bool    `json:"mayTakeOver"`
+	Model       *string `json:"model,omitempty"`
+
+	// Number Of the idea or the ticket
+	Number string `json:"number"`
+
+	// Part Short name of a part of a ticket
+	//
+	// Example: BE
+	Part *PartName `json:"part,omitempty"`
+
+	// PersonId Whose computer has it. Left out before it has begun
+	PersonId      *string `json:"personId,omitempty"`
+	PriceNotKnown bool    `json:"priceNotKnown"`
+	Provider      *string `json:"provider,omitempty"`
+	RepositoryId  *string `json:"repositoryId,omitempty"`
+
+	// Since Since when it is in this state
+	Since  time.Time `json:"since"`
+	Size   ModelSize `json:"size"`
+	Stage  StageKey  `json:"stage"`
+	State  RunState  `json:"state"`
+	TaskId *string   `json:"taskId,omitempty"`
+
+	// TaskNumber Example: PAY-131-BE.T3
+	TaskNumber *TaskNumber `json:"taskNumber,omitempty"`
+
+	// Title Of the idea or the ticket
+	Title  string `json:"title"`
+	Tokens int64  `json:"tokens"`
+
+	// Usd Left out for people who may not see costs
+	Usd *float64 `json:"usd,omitempty"`
 }
 
 // RunState defines model for RunState.
@@ -5140,6 +5571,19 @@ type TakeMessage struct {
 	Versions RuleVersions `json:"versions"`
 }
 
+// TakeOverCommand defines model for TakeOverCommand.
+type TakeOverCommand struct {
+	// AtOnce Does not wait for the end of the step
+	AtOnce *bool `json:"atOnce,omitempty"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId   `json:"commandId"`
+	JobId     string      `json:"jobId"`
+	Where     ByHandPlace `json:"where"`
+}
+
 // Task defines model for Task.
 type Task struct {
 	AgreementIds []string  `json:"agreementIds"`
@@ -5264,8 +5708,11 @@ type Ticket struct {
 
 // TicketChange defines model for TicketChange.
 type TicketChange struct {
-	Kind    *TicketKind `json:"kind,omitempty"`
-	OwnerId *string     `json:"ownerId,omitempty"`
+	Kind *TicketKind `json:"kind,omitempty"`
+
+	// Limit Only for people who may decide about the budget
+	Limit   *float64 `json:"limit,omitempty"`
+	OwnerId *string  `json:"ownerId,omitempty"`
 
 	// ReleaseId An empty text takes the ticket out of its release
 	ReleaseId *string `json:"releaseId,omitempty"`
@@ -5273,11 +5720,52 @@ type TicketChange struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// TicketConversation defines model for TicketConversation.
+type TicketConversation struct {
+	Entries []TicketEntry `json:"entries"`
+}
+
 // TicketCovers defines model for TicketCovers.
 type TicketCovers struct {
 	// Points Numbers of the points
 	Points    []int    `json:"points"`
 	ScreenIds []string `json:"screenIds"`
+}
+
+// TicketEntry One of message, instruction, report, event and decision
+type TicketEntry struct {
+	At       time.Time `json:"at"`
+	Decision *Decision `json:"decision,omitempty"`
+	Event    *struct {
+		// Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
+		Event Event `json:"event"`
+
+		// Part Short name of a part of a ticket
+		//
+		// Example: BE
+		Part  *PartName `json:"part,omitempty"`
+		Stage *StageKey `json:"stage,omitempty"`
+	} `json:"event,omitempty"`
+
+	// Instruction What a person told an agent while it worked
+	Instruction *JobMessage `json:"instruction,omitempty"`
+
+	// Message A question of a person, or its answer
+	Message *Message `json:"message,omitempty"`
+
+	// Report What an agent said when its work was done
+	Report *struct {
+		// ByHand A person finished the work
+		ByHand *bool    `json:"byHand,omitempty"`
+		Done   []string `json:"done"`
+		Open   []string `json:"open"`
+
+		// Part Short name of a part of a ticket
+		//
+		// Example: BE
+		Part  *PartName `json:"part,omitempty"`
+		Stage StageKey  `json:"stage"`
+	} `json:"report,omitempty"`
 }
 
 // TicketKind defines model for TicketKind.
@@ -5698,6 +6186,12 @@ type WatchEventsParams struct {
 	After *After `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListRunsParams defines parameters for ListRuns.
+type ListRunsParams struct {
+	ItemKind *ItemKind `form:"itemKind,omitempty" json:"itemKind,omitempty"`
+	ItemId   *string   `form:"itemId,omitempty" json:"itemId,omitempty"`
+}
+
 // ListStageRunsParams defines parameters for ListStageRuns.
 type ListStageRunsParams struct {
 	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
@@ -5757,8 +6251,14 @@ type ChangeDocumentJSONRequestBody = ChangeDocumentCommand
 // ContinueWorkJSONRequestBody defines body for ContinueWork for application/json ContentType.
 type ContinueWorkJSONRequestBody = ContinueCommand
 
+// ContinueAllJSONRequestBody defines body for ContinueAll for application/json ContentType.
+type ContinueAllJSONRequestBody = PauseAllCommand
+
 // DecideJSONRequestBody defines body for Decide for application/json ContentType.
 type DecideJSONRequestBody = DecideCommand
+
+// HandBackJSONRequestBody defines body for HandBack for application/json ContentType.
+type HandBackJSONRequestBody = HandBackCommand
 
 // HandInJSONRequestBody defines body for HandIn for application/json ContentType.
 type HandInJSONRequestBody = HandInCommand
@@ -5768,6 +6268,9 @@ type PassOnJSONRequestBody = PassOnCommand
 
 // PauseJSONRequestBody defines body for Pause for application/json ContentType.
 type PauseJSONRequestBody = PauseCommand
+
+// PauseAllJSONRequestBody defines body for PauseAll for application/json ContentType.
+type PauseAllJSONRequestBody = PauseAllCommand
 
 // RemindJSONRequestBody defines body for Remind for application/json ContentType.
 type RemindJSONRequestBody = RemindCommand
@@ -5784,17 +6287,29 @@ type StartNowJSONRequestBody = StartNowCommand
 // TakeBackJSONRequestBody defines body for TakeBack for application/json ContentType.
 type TakeBackJSONRequestBody = TakeBackCommand
 
+// TakeOverJSONRequestBody defines body for TakeOver for application/json ContentType.
+type TakeOverJSONRequestBody = TakeOverCommand
+
+// TestByHandJSONRequestBody defines body for TestByHand for application/json ContentType.
+type TestByHandJSONRequestBody = ByHandCommand
+
 // CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
 type CreateIdeaJSONRequestBody = IdeaNew
 
 // ChangeIdeaJSONRequestBody defines body for ChangeIdea for application/json ContentType.
 type ChangeIdeaJSONRequestBody = IdeaChange
 
+// ListJobsByHandJSONRequestBody defines body for ListJobsByHand for application/json ContentType.
+type ListJobsByHandJSONRequestBody = JobsByHandQuestion
+
 // TakeJobJSONRequestBody defines body for TakeJob for application/json ContentType.
 type TakeJobJSONRequestBody = TakeJob
 
 // KeepBriefingJSONRequestBody defines body for KeepBriefing for application/json ContentType.
 type KeepBriefingJSONRequestBody = NewBriefing
+
+// ReportByHandJSONRequestBody defines body for ReportByHand for application/json ContentType.
+type ReportByHandJSONRequestBody = ByHandReport
 
 // GetJobMaterialJSONRequestBody defines body for GetJobMaterial for application/json ContentType.
 type GetJobMaterialJSONRequestBody = ToolsHere
@@ -5834,3 +6349,6 @@ type FindTicketOriginJSONRequestBody = TicketOriginQuestion
 
 // ChangeTicketJSONRequestBody defines body for ChangeTicket for application/json ContentType.
 type ChangeTicketJSONRequestBody = TicketChange
+
+// WriteAboutTicketJSONRequestBody defines body for WriteAboutTicket for application/json ContentType.
+type WriteAboutTicketJSONRequestBody = NewTicketMessage

@@ -585,6 +585,30 @@ paths:
         "101": { description: Switching to WebSocket }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/runs":
+    get:
+      operationId: listRuns
+      summary: Lists what agents do now, and what ended in the last hour
+      description: >-
+        With an item, it lists everything of the current stages of this item,
+        also what ended earlier. A merge is not in it, because no agent does it
+      parameters:
+        - {
+            name: itemKind,
+            in: query,
+            schema: { "$ref": "#/components/schemas/ItemKind" },
+          }
+        - { name: itemId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The runs
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/RunList" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/ideas":
     get:
       operationId: listIdeas
@@ -776,6 +800,45 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/tickets/{id}/conversation":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getTicketConversation
+      summary: Reads messages, events and decisions of a ticket, the oldest first
+      responses:
+        "200":
+          description: What happened
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/TicketConversation" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/messages":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: writeAboutTicket
+      summary: Asks about a ticket, or tells its agents something
+      description: >-
+        A question is answered by an agent that can only read. An instruction
+        goes to every agent that works on the ticket or will, and needs the right
+        to steer them
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewTicketMessage" }
+      responses:
+        "200":
+          description: The conversation with the message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/TicketConversation" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/releases":
     get:
       operationId: listReleases
@@ -1200,6 +1263,128 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/pause-all":
+    post:
+      operationId: pauseAll
+      summary: Pauses the agents of all computers
+      description: |
+        Allowed when: always. Merges that have begun end first.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/PauseAllCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/continue-all":
+    post:
+      operationId: continueAll
+      summary: Lets the agents of all computers go on
+      description: |
+        Allowed when: always. What was paused by itself stays paused.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/PauseAllCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/take-over":
+    post:
+      operationId: takeOver
+      summary: Gives the code of a job to a person
+      description: |
+        Allowed when: the job changes a repository, has begun, and is on a
+        computer of the person. The agent ends its step and saves its work first.
+        Voids: nothing.
+        Sent twice: the folder is opened once more, also in another program.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/TakeOverCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/test-by-hand":
+    post:
+      operationId: testByHand
+      summary: Runs the tests on the work of a person
+      description: |
+        Allowed when: the person has the job.
+        Voids: nothing.
+        Sent twice: they run again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ByHandCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/hand-back":
+    post:
+      operationId: handBack
+      summary: Gives a job back to its agent, or says that it is finished
+      description: |
+        Allowed when: the person has the job. Finishing while a test fails needs a
+        reason. A change of a protected file waits for a yes of somebody else.
+        Voids: the open cards of the job.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/HandBackCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/change-document":
     post:
       operationId: changeDocument
@@ -1444,6 +1629,51 @@ paths:
               application/json:
                 { schema: { "$ref": "#/components/schemas/JobKept" } },
             }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/by-hand":
+    post:
+      operationId: listJobsByHand
+      summary: Lists the jobs that the person has on a computer
+      description: >-
+        For the runner. It opens the folder of each job, and says what is in it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/JobsByHandQuestion" }
+      responses:
+        "200":
+          description: The jobs
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/JobsByHand" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/by-hand":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: reportByHand
+      summary: Says how the work of a person on a job is
+      description: >-
+        For the runner of the person who has the job. The answer to the first one
+        has a new token of the job, for its tests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ByHandReport" }
+      responses:
+        "200":
+          description: The job as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ByHandAnswer" }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
@@ -2121,6 +2351,7 @@ components:
             logTime: { type: string, description: How long run logs are kept }
             docsPlace: { type: string, description: Where documents are kept }
             limits: { "$ref": "#/components/schemas/Limits" }
+            agentsPaused: { "$ref": "#/components/schemas/AllPaused" }
             access:
               allOf: [{ "$ref": "#/components/schemas/AccessTable" }]
               description: Only what differs from the defaults
@@ -2338,6 +2569,11 @@ components:
             personId: { type: string }
             appId: { type: string }
             title: { type: string }
+            ticketId:
+              type: string
+              description: >-
+                It holds the questions of the person about this ticket. Whoever
+                sees the ticket reads them there. It is in no list of chats
             private:
               type: boolean
               description: It is in no app, so nobody else reads it
@@ -3921,6 +4157,10 @@ components:
               type: string
               description: >-
                 The computer that has the job. Only a person moves it to another
+            personId:
+              type: string
+              description: The person whose computer that is
+            byHand: { "$ref": "#/components/schemas/ByHand" }
             leaseUntil:
               type: string
               format: date-time
@@ -3979,15 +4219,311 @@ components:
             - versions
             - failures
             - outOfDate
+    PauseAllCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+      required: [commandId]
+      additionalProperties: false
+    ByHandPlace: { type: string, enum: [terminal, editor, folder] }
+    TakeOverCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        where: { "$ref": "#/components/schemas/ByHandPlace" }
+        atOnce:
+          type: boolean
+          description: Does not wait for the end of the step
+      required: [commandId, jobId, where]
+      additionalProperties: false
+    ByHandCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+      required: [commandId, jobId]
+      additionalProperties: false
+    AfterHandBack:
+      type: string
+      enum: [go_on, finished]
+      description: |
+        go_on: the agent goes on from what the person changed.
+        finished: the checks of the task run, and it goes to review.
+    HandBackCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        next: { "$ref": "#/components/schemas/AfterHandBack" }
+        note:
+          type: string
+          maxLength: 4000
+          description: For the agent
+        reason:
+          type: string
+          maxLength: 1000
+          description: >-
+            Why the task is finished although a test fails. The review reads it
+      required: [commandId, jobId, next]
+      additionalProperties: false
+    ByHandState:
+      type: string
+      enum: [stopping, open, handing_back, waits_for_yes, finished]
+      description: |
+        stopping: the agent ends its step and saves its work.
+        open: the folder is open, and the agent does nothing.
+        handing_back: the work of the person is being saved.
+        waits_for_yes: a protected file was changed, and somebody else has to
+        say yes.
+        finished: the person said that the task is done.
+    ByHandFile:
+      type: object
+      properties:
+        path: { type: string }
+        how: { type: string, enum: [added, changed, deleted] }
+        outside:
+          type: boolean
+          description: It is no file of the task
+        protected: { type: boolean }
+      required: [path, how, outside, protected]
+    ByHandTests:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum: [wanted, passed, failed, none]
+          description: >-
+            none means that the repository has no tests that can run
+        failed:
+          type: array
+          items: { type: string }
+          description: Names, when they are known
+        happened: { type: string }
+      required: [outcome]
+    ByHand:
+      type: object
+      description: A person works on a job in the place of its agent
+      properties:
+        personId: { type: string }
+        since: { type: string, format: date-time }
+        state: { "$ref": "#/components/schemas/ByHandState" }
+        where: { "$ref": "#/components/schemas/ByHandPlace" }
+        atOnce: { type: boolean }
+        opens:
+          type: integer
+          description: How often the person asked to open it
+        problem:
+          type: string
+          description: Why it could not be opened or given back
+        files:
+          type: array
+          items: { "$ref": "#/components/schemas/ByHandFile" }
+          description: What the person changed so far
+        tests: { "$ref": "#/components/schemas/ByHandTests" }
+        next: { "$ref": "#/components/schemas/AfterHandBack" }
+        note: { type: string }
+        reason: { type: string }
+      required: [personId, since, state, where, opens, files]
+    JobsByHandQuestion:
+      type: object
+      properties: { computer: { type: string } }
+      required: [computer]
+      additionalProperties: false
+    JobsByHand:
+      type: object
+      properties:
+        jobs:
+          type: array
+          items:
+            type: object
+            properties:
+              job: { "$ref": "#/components/schemas/Job" }
+              stageRun: { "$ref": "#/components/schemas/StageRun" }
+            required: [job, stageRun]
+      required: [jobs]
+    ByHandReport:
+      type: object
+      properties:
+        opened:
+          type: integer
+          description: The count of ByHand.opens that was carried out
+        problem: { type: string, maxLength: 1000 }
+        files:
+          type: array
+          maxItems: 5000
+          items: { "$ref": "#/components/schemas/ByHandFile" }
+          description: The server says itself which are outside of the task
+        tests: { "$ref": "#/components/schemas/ByHandTests" }
+        saved:
+          type: boolean
+          description: >-
+            All that is in the folder is saved on the branch of the job. Only then
+            the job is given back
+      additionalProperties: false
+    ByHandAnswer:
+      type: object
+      properties:
+        job: { "$ref": "#/components/schemas/Job" }
+        token: { type: string }
+      required: [job]
+    RunList:
+      type: object
+      properties:
+        runs:
+          type: array
+          items: { "$ref": "#/components/schemas/RunRow" }
+        working:
+          type: integer
+          description: Agents that work now, on all computers
+        apps:
+          type: array
+          description: How many copies work in each app, and how many may
+          items:
+            type: object
+            properties:
+              appId: { type: string }
+              working: { type: integer }
+              most: { type: integer }
+            required: [appId, working, most]
+        lastHour:
+          type: object
+          description: What was used in the last hour
+          properties:
+            usd:
+              type: number
+              format: double
+              description: Left out for people who may not see costs
+            priceNotKnown: { type: boolean }
+          required: [priceNotKnown]
+        allPaused: { "$ref": "#/components/schemas/AllPaused" }
+      required: [runs, working, apps, lastHour]
+    AllPaused:
+      type: object
+      description: Somebody paused all agents
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+      required: [personId, at]
+    RunRow:
+      type: object
+      description: What one agent does, with what a list shows about it
+      properties:
+        jobId: { type: string }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        number: { type: string, description: Of the idea or the ticket }
+        title: { type: string, description: Of the idea or the ticket }
+        appId: { type: string }
+        stage: { "$ref": "#/components/schemas/StageKey" }
+        taskId: { type: string }
+        taskNumber: { "$ref": "#/components/schemas/TaskNumber" }
+        part: { "$ref": "#/components/schemas/PartName" }
+        copy: { type: string }
+        repositoryId: { type: string }
+        personId:
+          type: string
+          description: Whose computer has it. Left out before it has begun
+        computer: { type: string }
+        provider: { type: string }
+        model: { type: string }
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        state: { "$ref": "#/components/schemas/RunState" }
+        because:
+          type: string
+          description: Why it does not work
+        decisionId:
+          type: string
+          description: The card that it waits for
+        doing:
+          type: string
+          description: What the agent does now, in short
+        since:
+          type: string
+          format: date-time
+          description: Since when it is in this state
+        tokens: { type: integer, format: int64 }
+        usd:
+          type: number
+          format: double
+          description: Left out for people who may not see costs
+        priceNotKnown: { type: boolean }
+        byHand: { "$ref": "#/components/schemas/ByHand" }
+        maySteer: { type: boolean }
+        mayTakeOver:
+          type: boolean
+          description: Also false when it runs on the computer of somebody else
+      required:
+        - jobId
+        - itemKind
+        - itemId
+        - number
+        - title
+        - appId
+        - stage
+        - size
+        - state
+        - since
+        - tokens
+        - priceNotKnown
+        - maySteer
+        - mayTakeOver
+    TicketConversation:
+      type: object
+      properties:
+        entries:
+          type: array
+          items: { "$ref": "#/components/schemas/TicketEntry" }
+      required: [entries]
+    TicketEntry:
+      type: object
+      description: >-
+        One of message, instruction, report, event and decision
+      properties:
+        at: { type: string, format: date-time }
+        message:
+          allOf: [{ "$ref": "#/components/schemas/Message" }]
+          description: A question of a person, or its answer
+        instruction: { "$ref": "#/components/schemas/JobMessage" }
+        report:
+          type: object
+          description: What an agent said when its work was done
+          properties:
+            stage: { "$ref": "#/components/schemas/StageKey" }
+            part: { "$ref": "#/components/schemas/PartName" }
+            byHand:
+              type: boolean
+              description: A person finished the work
+            done: { type: array, items: { type: string } }
+            open: { type: array, items: { type: string } }
+          required: [stage, done, open]
+        event:
+          type: object
+          properties:
+            event: { "$ref": "#/components/schemas/Event" }
+            stage: { "$ref": "#/components/schemas/StageKey" }
+            part: { "$ref": "#/components/schemas/PartName" }
+          required: [event]
+        decision: { "$ref": "#/components/schemas/Decision" }
+      required: [at]
+    NewTicketMessage:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        text: { type: string, minLength: 1, maxLength: 4000 }
+        kind: { type: string, enum: [question, instruction] }
+      required: [commandId, text, kind]
+      additionalProperties: false
     BreakReason:
       type: string
-      enum: [crashed, paused, stopped, asked, too_many_requests]
+      enum: [crashed, paused, stopped, asked, too_many_requests, taken_over]
       description: |
         crashed: the agent or the app broke off, or took too long.
         paused: the work was paused, the computer slept, or the app was closed.
         stopped: the job had ended, for example because it was cancelled.
         asked: a card was opened, and the job waits for its answer.
         too_many_requests: the plan does not take more work at the moment.
+        taken_over: a person works on it now.
     JobKept:
       type: object
       properties:
@@ -4025,6 +4561,16 @@ components:
           type: integer
           minimum: 0
           description: How many of Job.messages the agent has read
+        doing:
+          type: string
+          maxLength: 200
+          description: What the agent does now. It is shown and not kept
+        usage:
+          type: array
+          items: { "$ref": "#/components/schemas/Usage" }
+          description: >-
+            What this delivery used so far. It is shown and not kept. The end of
+            the delivery says what counts
       required: [delivery, versions]
       additionalProperties: false
     NewJobMessage:
@@ -4658,6 +5204,11 @@ components:
           description: An empty text takes the ticket out of its release
         title: { type: string }
         kind: { "$ref": "#/components/schemas/TicketKind" }
+        limit:
+          type: number
+          format: double
+          minimum: 0
+          description: Only for people who may decide about the budget
       required: [revision]
       additionalProperties: false
     ReleaseChange:
@@ -4750,6 +5301,11 @@ components:
         - cancel
         - pause
         - continue
+        - pause_all
+        - continue_all
+        - take_over
+        - test_by_hand
+        - hand_back
         - change_document
         - hand_in
         - ask
@@ -4762,6 +5318,7 @@ components:
         create: a new object was written.
         change: fields were changed.
         take_job: a runner took a job.
+        by_hand: the computer of a person said how their work on a job is.
         next_step: the engine went on by itself.
       enum:
         - start
@@ -4774,6 +5331,11 @@ components:
         - cancel
         - pause
         - continue
+        - pause_all
+        - continue_all
+        - take_over
+        - test_by_hand
+        - hand_back
         - change_document
         - hand_in
         - ask
@@ -4782,6 +5344,7 @@ components:
         - create
         - change
         - take_job
+        - by_hand
         - next_step
     Event:
       type: object
