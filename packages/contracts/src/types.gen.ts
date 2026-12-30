@@ -1300,7 +1300,7 @@ export interface paths {
      * @description Allowed when: the finding is of the latest review, and the ticket is not in
      *     main. For everybody who may change tickets, and its owner.
      *     What is given waits and goes along when the ticket is sent back. What is
-     *     dismissed is not raised again.
+     *     dismissed needs a reason, and is not raised again.
      *     Voids: nothing.
      *     Sent twice: nothing happens.
      */
@@ -3617,6 +3617,8 @@ export interface components {
       testsOnly?: boolean;
       /** @description Nothing else is done. The runner puts these texts in, which a person has accepted, outside the closed space and without an agent */
       ruleChanges?: components["schemas"]["RuleChange"][];
+      /** @description For a review. Texts of files with rules that wait for the yes of a person, so they are not in the code yet */
+      proposedRules?: components["schemas"]["RuleChange"][];
       /** @description The builder writes a new test itself, or says why none makes sense */
       needsTest?: boolean;
       /** @description The tests that were written before the code. The builder may not change them */
@@ -3820,6 +3822,8 @@ export interface components {
       /** Format: date-time */
       at: string;
       text: string;
+      /** @description Why a finding that was dismissed is fine as it is */
+      note?: string;
       findingId?: string;
       repositoryId?: string;
       path?: string;
@@ -4507,6 +4511,8 @@ export interface components {
       findingId: string;
       /** @enum {string} */
       how: "give" | "dismiss";
+      /** @description Why it is fine as it is. Needed to dismiss a finding */
+      note?: string;
     };
     ChangeRulesCommand: {
       commandId: components["schemas"]["CommandId"];

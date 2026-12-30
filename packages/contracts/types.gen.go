@@ -5197,6 +5197,9 @@ type JobMaterial struct {
 	NoTest  *string       `json:"noTest,omitempty"`
 	Outside []OutsideText `json:"outside"`
 
+	// ProposedRules For a review. Texts of files with rules that wait for the yes of a person, so they are not in the code yet
+	ProposedRules *[]RuleChange `json:"proposedRules,omitempty"`
+
 	// Recipe How the app runs. Left out when nobody has set it
 	Recipe *RunRecipe `json:"recipe,omitempty"`
 
@@ -6064,15 +6067,18 @@ type ReleaseState string
 
 // Remark A comment on a line, or what a person did with a finding
 type Remark struct {
-	At           time.Time  `json:"at"`
-	Commit       *string    `json:"commit,omitempty"`
-	FindingId    *string    `json:"findingId,omitempty"`
-	Id           string     `json:"id"`
-	Kind         RemarkKind `json:"kind"`
-	Line         *int       `json:"line,omitempty"`
-	Path         *string    `json:"path,omitempty"`
-	PersonId     string     `json:"personId"`
-	RepositoryId *string    `json:"repositoryId,omitempty"`
+	At        time.Time  `json:"at"`
+	Commit    *string    `json:"commit,omitempty"`
+	FindingId *string    `json:"findingId,omitempty"`
+	Id        string     `json:"id"`
+	Kind      RemarkKind `json:"kind"`
+	Line      *int       `json:"line,omitempty"`
+
+	// Note Why a finding that was dismissed is fine as it is
+	Note         *string `json:"note,omitempty"`
+	Path         *string `json:"path,omitempty"`
+	PersonId     string  `json:"personId"`
+	RepositoryId *string `json:"repositoryId,omitempty"`
 
 	// SentAt When it went to an agent. Before that it waits for the ticket to be sent back
 	SentAt *time.Time `json:"sentAt,omitempty"`
@@ -6568,7 +6574,10 @@ type SettleFindingCommand struct {
 	CommandId CommandId               `json:"commandId"`
 	FindingId string                  `json:"findingId"`
 	How       SettleFindingCommandHow `json:"how"`
-	TicketId  string                  `json:"ticketId"`
+
+	// Note Why it is fine as it is. Needed to dismiss a finding
+	Note     *string `json:"note,omitempty"`
+	TicketId string  `json:"ticketId"`
 }
 
 // SettleFindingCommandHow defines model for SettleFindingCommand.How.

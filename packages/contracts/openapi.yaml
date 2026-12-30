@@ -1602,7 +1602,7 @@ paths:
         Allowed when: the finding is of the latest review, and the ticket is not in
         main. For everybody who may change tickets, and its owner.
         What is given waits and goes along when the ticket is sent back. What is
-        dismissed is not raised again.
+        dismissed needs a reason, and is not raised again.
         Voids: nothing.
         Sent twice: nothing happens.
       requestBody:
@@ -4909,6 +4909,12 @@ components:
           description: >-
             Nothing else is done. The runner puts these texts in, which a person
             has accepted, outside the closed space and without an agent
+        proposedRules:
+          type: array
+          items: { "$ref": "#/components/schemas/RuleChange" }
+          description: >-
+            For a review. Texts of files with rules that wait for the yes of a
+            person, so they are not in the code yet
         needsTest:
           type: boolean
           description: >-
@@ -5222,6 +5228,9 @@ components:
         personId: { type: string }
         at: { type: string, format: date-time }
         text: { type: string }
+        note:
+          type: string
+          description: Why a finding that was dismissed is fine as it is
         findingId: { type: string }
         repositoryId: { type: string }
         path: { type: string }
@@ -6235,6 +6244,10 @@ components:
         ticketId: { type: string }
         findingId: { type: string }
         how: { type: string, enum: [give, dismiss] }
+        note:
+          type: string
+          maxLength: 5000
+          description: Why it is fine as it is. Needed to dismiss a finding
       required: [commandId, ticketId, findingId, how]
       additionalProperties: false
     ChangeRulesCommand:
