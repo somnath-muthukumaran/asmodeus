@@ -13,6 +13,7 @@ import {
   Flag,
   LinkButton,
   Status,
+  Written,
 } from "@asmodeus/ui";
 import { useParts } from "../../../parts/context.ts";
 import { useTechnical } from "../../../parts/technical.tsx";
@@ -68,7 +69,7 @@ export function Side({
             card
             title={
               <LinkButton onClick={() => onFlag({ card: decision.id })}>
-                {decision.question}
+                <Written inline text={decision.question} />
               </LinkButton>
             }
             note={decisionName(decision.kind)}

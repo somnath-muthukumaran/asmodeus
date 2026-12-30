@@ -11,6 +11,7 @@ import { Controls } from "./controls.tsx";
 import { Frame } from "./frame.tsx";
 import styles from "./gallery.module.css";
 import { Lists } from "./lists.tsx";
+import { Message } from "./message.tsx";
 import { Read } from "./read.tsx";
 import { query, views } from "./section.tsx";
 import { Shared } from "./shared.tsx";
@@ -25,6 +26,7 @@ const pages: Record<string, ComponentType> = {
   talk: Talk,
   read: Read,
   shared: Shared,
+  message: Message,
 };
 
 function Gallery() {

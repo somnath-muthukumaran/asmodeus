@@ -44,6 +44,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The lines of a paragraph stay as they were written. */
+.text p {
+  white-space: pre-line;
+}
+
 .writing {
   display: flex;
   align-items: center;

@@ -4,7 +4,7 @@ import hidden from "../visually-hidden.module.css";
 import styles from "./Field.module.css";
 
 export type FieldProps = {
-  label: string;
+  label: ReactNode;
   /** The label is still read out. */
   hideLabel?: boolean | undefined;
   hint?: string | undefined;

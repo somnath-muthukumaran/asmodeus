@@ -1,7 +1,7 @@
 // What was said, the oldest first. Every message can be copied, and the own
 // last one can be changed.
 import type { PersonShort, Message as Said } from "@asmodeus/contracts";
-import { Button, Message, TextArea } from "@asmodeus/ui";
+import { Button, Message, TextArea, Written } from "@asmodeus/ui";
 import {
   type ReactNode,
   useEffect,
@@ -213,8 +213,10 @@ function One({
               <Button onClick={close}>Cancel</Button>
             </div>
           </div>
-        ) : (
+        ) : message.personId ? (
           message.text
+        ) : (
+          <Written text={message.text} />
         )}
       </Message>
       {below}

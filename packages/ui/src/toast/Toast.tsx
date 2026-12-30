@@ -1,4 +1,5 @@
 import { Toast as Radix } from "radix-ui";
+import { useCallback } from "react";
 import { IconButton } from "../button/IconButton.tsx";
 import styles from "./Toast.module.css";
 
@@ -11,6 +12,12 @@ export type ToastProps = {
   duration?: number;
 };
 
+/**
+ * Says how high the message is, so that the page and what lies over it can end
+ * above it and no button is covered.
+ */
+const room = "--message-room";
+
 /** One message at the bottom. F8 moves the focus to it. */
 export function Toast({
   message,
@@ -18,6 +25,20 @@ export function Toast({
   onClose,
   duration = 10_000,
 }: ToastProps) {
+  const measured = useCallback((list: HTMLOListElement | null) => {
+    if (!list || !globalThis.ResizeObserver) return;
+    const { style } = document.documentElement;
+    const seen = new ResizeObserver(() => {
+      const { height } = list.getBoundingClientRect();
+      if (height) style.setProperty(room, `${height}px`);
+      else style.removeProperty(room);
+    });
+    seen.observe(list);
+    return () => {
+      seen.disconnect();
+      style.removeProperty(room);
+    };
+  }, []);
   return (
     <Radix.Provider duration={duration} swipeDirection="down">
       {message && (
@@ -44,7 +65,7 @@ export function Toast({
           </Radix.Close>
         </Radix.Root>
       )}
-      <Radix.Viewport className={styles.viewport} />
+      <Radix.Viewport ref={measured} className={styles.viewport} />
     </Radix.Provider>
   );
 }

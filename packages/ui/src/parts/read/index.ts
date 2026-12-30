@@ -7,3 +7,4 @@ export {
 export { CodeBlock, type CodeBlockProps } from "./CodeBlock.tsx";
 export { CommentBeside, type CommentBesideProps } from "./CommentBeside.tsx";
 export { DocumentText, type DocumentTextProps } from "./DocumentText.tsx";
+export { Written, type WrittenProps } from "./Written.tsx";

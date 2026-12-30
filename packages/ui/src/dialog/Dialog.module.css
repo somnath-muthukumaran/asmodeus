@@ -21,11 +21,11 @@
 }
 
 .centre {
-  top: 50%;
+  top: calc((100% - var(--message-room, 0px)) / 2);
   left: 50%;
   width: 27.5rem;
   max-width: calc(100% - 3rem);
-  max-height: calc(100% - 3rem);
+  max-height: calc(100% - 3rem - var(--message-room, 0px));
   border-radius: var(--radius-12);
   transform: translate(-50%, -50%);
 }
@@ -33,7 +33,7 @@
 .side {
   top: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--message-room, 0px);
   width: 27.5rem;
   max-width: 100%;
   border-width: 0 0 0 1px;

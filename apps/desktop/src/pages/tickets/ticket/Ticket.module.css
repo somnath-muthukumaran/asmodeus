@@ -224,10 +224,6 @@
   padding: 1rem 1.5rem;
 }
 
-.written {
-  white-space: pre-wrap;
-}
-
 .form {
   display: flex;
   flex-direction: column;

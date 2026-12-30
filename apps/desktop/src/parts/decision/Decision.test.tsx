@@ -320,11 +320,12 @@ describe("asking for changes", () => {
     made.world.answers["/documents"] = [requirements];
     made.world.answers["/documents/d1"] = {
       ...requirements,
-      content: "Refunds go back to the card.",
+      content: "# Refunds\n\nThey go back to the **card**.",
     };
     await open(card("c1", "what", idea, { versions }));
     await press(/Read the document/);
-    screen.getByText("Refunds go back to the card.");
+    screen.getByRole("heading", { level: 2, name: "Refunds" });
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/#|\*/);
   });
 });
 
@@ -477,6 +478,43 @@ describe("other kinds", () => {
       answer: "try_again",
       note: "Use the other account",
     });
+  });
+});
+
+describe("what was tried", () => {
+  const stuck = (part = {}) =>
+    card("c1", "stuck", ticket, { facts: ["Nothing is in main."], ...part });
+  const rows = (name: string) =>
+    within(screen.getByRole("region", { name }))
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+
+  it("lists each try with what came of it, apart from the facts", async () => {
+    await open(
+      stuck({
+        tried: [
+          {
+            what: "Sent the **payment**",
+            result: "`test` refused",
+            why: "failed",
+          },
+          { what: "A new account", why: "crashed" },
+          { what: "A fresh start", why: "blocked" },
+        ],
+      }),
+    );
+    expect(rows("What was tried")).toEqual([
+      "First try · Sent the paymenttest refusedFailed",
+      "Second try · A new accountStopped by itself",
+      "Third try · A fresh startDid not help",
+    ]);
+    expect(rows("What to know")).toEqual(["Nothing is in main."]);
+  });
+
+  it("shows only the facts without tries", async () => {
+    await open(stuck());
+    expect(rows("What was tried")).toEqual(["Nothing is in main."]);
+    expect(screen.queryByRole("region", { name: "What to know" })).toBeNull();
   });
 });
 

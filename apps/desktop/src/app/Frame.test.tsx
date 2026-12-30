@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { accessDefaults, type Role } from "@asmodeus/contracts";
 import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -193,6 +195,47 @@ describe("a page that may not be seen", () => {
     await screen.findAllByText(text("Design workspace"));
     await act(() => vi.advanceTimersByTimeAsync(5500));
     expect(shown()).toBe(0);
+  });
+});
+
+describe("a message at the bottom", () => {
+  it("gets its own room, and leaves none behind", async () => {
+    let measure = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(changed: () => void) {
+          measure = changed;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const room = () =>
+      document.documentElement.style.getPropertyValue("--message-room");
+    let height = 58;
+    const size = vi
+      .spyOn(HTMLOListElement.prototype, "getBoundingClientRect")
+      .mockImplementation(() => ({ height }) as DOMRect);
+    start("/inbox");
+    const access = table();
+    access.designs = { developer: "off" };
+    server.me = person(["developer"], { access });
+    open();
+    await title("Inbox");
+    await follow("/designs");
+    act(() => measure());
+    expect(room()).toBe("58px");
+    await userEvent.click(button("Dismiss"));
+    height = 0;
+    act(() => measure());
+    expect(room()).toBe("");
+    size.mockRestore();
+    vi.unstubAllGlobals();
+    // jsdom lays nothing out: the page ends above the room by this rule.
+    expect(
+      readFileSync(join(import.meta.dirname, "Frame.module.css"), "utf8"),
+    ).toContain("height: calc(100vh - var(--message-room, 0px));");
   });
 });
 

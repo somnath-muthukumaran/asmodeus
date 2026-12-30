@@ -13,15 +13,20 @@ const kit = read(source, /\.tsx?$/).filter(
 );
 
 describe("the kit stands alone", () => {
-  it("takes only React, Radix and its own files", () => {
+  it("takes only React, Radix, Markdown and its own files", () => {
     expect(kit.length).toBeGreaterThan(30);
     for (const [file, code] of kit) {
       for (const [, from = ""] of code.matchAll(
         /(?:from|import)\s*\(?\s*["']([^"']+)["']/g,
       )) {
         expect(
-          ["react", "react-dom", "radix-ui"].includes(from) ||
-            /^\.\.?\//.test(from),
+          [
+            "react",
+            "react-dom",
+            "radix-ui",
+            "react-markdown",
+            "remark-gfm",
+          ].includes(from) || /^\.\.?\//.test(from),
           `${file}: ${from}`,
         ).toBe(true);
         expect(from, file).not.toMatch(/apps\/|contracts|gallery/);

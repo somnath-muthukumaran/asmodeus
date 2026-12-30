@@ -1,6 +1,7 @@
 import { IconButton } from "../../button/IconButton.tsx";
 import { Spinner } from "../../feedback/Spinner.tsx";
 import { Icon, type IconName } from "../../icon/Icon.tsx";
+import { Written } from "../read/Written.tsx";
 import styles from "./ChatRows.module.css";
 
 export type ChatRow = {
@@ -33,7 +34,11 @@ export function ChatRows({ label, rows, empty }: ChatRowsProps) {
             </span>
             <span className={styles.text}>
               <span className={styles.title}>{title}</span>
-              {line && <span className={styles.line}>{line}</span>}
+              {line && (
+                <span className={styles.line}>
+                  <Written inline text={line} />
+                </span>
+              )}
             </span>
             <span className={styles.when}>{when}</span>
           </button>

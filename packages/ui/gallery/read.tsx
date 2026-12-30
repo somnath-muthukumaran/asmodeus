@@ -6,6 +6,7 @@ import {
   CodeBlock,
   CommentBeside,
   DocumentText,
+  Written,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
 import local from "./read.module.css";
@@ -17,6 +18,24 @@ const recipe = `const jar = { cabbage: 800, salt: 16 };
 function wait(days) {
   return days > 10 ? "sour" : "crisp";
 }
+`;
+const note = `---
+kind: recipe
+---
+# Pickled beets
+
+Boil until **soft**, then _slice_ them. See [the jar guide](https://example.com/jars).
+
+- [x] Jars scalded
+- [ ] Labels written
+
+| Step | Minutes |
+| --- | --- |
+| Boil | 40 |
+
+\`\`\`
+salt = 2 * water
+\`\`\`
 `;
 const big = Array.from({ length: 500 }, (_, at) => `step(${at + 1});`).join(
   "\n",
@@ -59,6 +78,14 @@ export function Read() {
   const [resolved, setResolved] = useState(false);
   return (
     <div className={styles.sections}>
+      <Section title="Written text">
+        <DocumentText>
+          <Written text={note} />
+        </DocumentText>
+        <p>
+          <Written inline text="Use **coarse** salt, not `table` salt." />
+        </p>
+      </Section>
       <Section title="Document">
         <DocumentText>
           <h1>Sourdough at home</h1>

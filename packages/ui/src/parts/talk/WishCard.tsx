@@ -4,6 +4,7 @@ import { cx } from "../../cx.ts";
 import { Spinner } from "../../feedback/Spinner.tsx";
 import { LinkButton } from "../../link/Link.tsx";
 import { ViewSwitch } from "../../view-switch/ViewSwitch.tsx";
+import { Written } from "../read/Written.tsx";
 import { useAnswered } from "../work/useAnswered.ts";
 import styles from "./WishCard.module.css";
 
@@ -138,9 +139,11 @@ export function WishCard({
     >
       <span className={cx(styles.kind, open && styles.yours)}>{kind}</span>
       <h3 id={id} className={styles.title}>
-        {title}
+        <Written inline text={title} />
       </h3>
-      <p className={styles.text}>{text}</p>
+      <p className={styles.text}>
+        <Written inline text={text} />
+      </p>
       {(price || priceLine) && (
         <p className={styles.price}>
           {price && <strong className={styles.amount}>{price}</strong>}

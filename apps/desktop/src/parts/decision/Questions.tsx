@@ -1,4 +1,4 @@
-import { TextField } from "@asmodeus/ui";
+import { TextField, Written } from "@asmodeus/ui";
 import { useRef, useState } from "react";
 import { useDraft } from "../../lib/drafts.ts";
 import { useParts } from "../context.ts";
@@ -40,7 +40,7 @@ export function Questions({ ctx }: { ctx: Ctx }) {
                 ref={(field) => {
                   fields.current[at] = field;
                 }}
-                label={text}
+                label={<Written inline text={text} />}
                 placeholder="Your answer"
                 value={draft.value[at] ?? ""}
                 {...(tried &&

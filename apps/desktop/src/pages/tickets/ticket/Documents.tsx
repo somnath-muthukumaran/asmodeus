@@ -1,6 +1,12 @@
 // What the agents read and wrote, with a reader beside the list.
 import type { Document } from "@asmodeus/contracts";
-import { Button, DocumentText, EmptyState, PageState } from "@asmodeus/ui";
+import {
+  Button,
+  DocumentText,
+  EmptyState,
+  PageState,
+  Written,
+} from "@asmodeus/ui";
 import { useState } from "react";
 import { useLoaded } from "../../../lib/session.ts";
 import { documentNames } from "../../../parts/decision/words.ts";
@@ -78,7 +84,7 @@ function Reader({ document }: { document: Document }) {
       {read.error && <p role="alert">{read.error}</p>}
       {read.data && (
         <DocumentText>
-          <p className={styles.written}>{read.data.content}</p>
+          <Written text={read.data.content ?? ""} />
         </DocumentText>
       )}
     </article>

@@ -3,6 +3,7 @@ import { Status, type StatusProps } from "../../chip/Status.tsx";
 import { cx } from "../../cx.ts";
 import { Icon, type IconName } from "../../icon/Icon.tsx";
 import { Mark } from "../../mark/Mark.tsx";
+import { Written } from "../read/Written.tsx";
 import styles from "./EntryCards.module.css";
 import { step, useRoving } from "./roving.ts";
 
@@ -123,16 +124,20 @@ export function EntryCards({
                     <span className={styles.word}>{card.kind}</span>{" "}
                     <span className={styles.age}>{card.age}</span>
                   </span>{" "}
-                  <span className={styles.title}>{card.title}</span>{" "}
+                  <span className={styles.title}>
+                    <Written inline text={card.title} />
+                  </span>{" "}
                   {typeof card.text === "string" ? (
-                    <span className={styles.text}>{card.text}</span>
+                    <span className={styles.text}>
+                      <Written inline text={card.text} />
+                    </span>
                   ) : (
                     card.text?.map((line, at) => (
                       <span
                         key={at}
                         className={cx(styles.line, line.waiting && styles.dot)}
                       >
-                        {line.text}{" "}
+                        <Written inline text={line.text} />{" "}
                       </span>
                     ))
                   )}{" "}

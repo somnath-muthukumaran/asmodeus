@@ -31,7 +31,9 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "radix-ui": "catalog:"
+    "radix-ui": "catalog:",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:"
   },
   "peerDependencies": {
     "react": "catalog:",

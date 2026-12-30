@@ -5,6 +5,7 @@ import {
   type DocumentType,
   decisionDefaults,
   type GateKey,
+  type Try,
 } from "@asmodeus/contracts";
 
 type Words = {
@@ -78,6 +79,18 @@ export function offerLine(key: string, all: { key: string }[]) {
 
 export const isGate = (kind: DecisionKind): kind is GateKey =>
   (decisionDefaults.gates as string[]).includes(kind);
+
+const nth =
+  "First Second Third Fourth Fifth Sixth Seventh Eighth Ninth Tenth".split(" ");
+
+export const tryName = (at: number) =>
+  nth[at] ? `${nth[at]} try` : `Try ${at + 1}`;
+
+export const tryWords: Record<Try["why"], string> = {
+  failed: "Failed",
+  crashed: "Stopped by itself",
+  blocked: "Did not help",
+};
 
 export const documentNames: Partial<Record<DocumentType, string>> = {
   note: "Note",

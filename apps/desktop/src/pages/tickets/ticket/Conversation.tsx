@@ -1,6 +1,13 @@
 // Messages, events and decisions in time order, and the box to write in.
 import type { InboxCard, Ticket, TicketEntry } from "@asmodeus/contracts";
-import { Choice, Message, MessageBox, NotSaved, TalkEvent } from "@asmodeus/ui";
+import {
+  Choice,
+  Message,
+  MessageBox,
+  NotSaved,
+  TalkEvent,
+  Written,
+} from "@asmodeus/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDraft } from "../../../lib/drafts.ts";
 import { useSession } from "../../../lib/session.ts";
@@ -152,7 +159,7 @@ function Entry({
       name={message.personId ? nameOf(names, message.personId) : "Asmodeus"}
       time={time}
     >
-      {message.text}
+      {message.personId ? message.text : <Written text={message.text} />}
       {message.noAnswerBecause && (
         <p className={styles.quiet}>No answer: {message.noAnswerBecause}</p>
       )}
@@ -167,7 +174,9 @@ function Listed({ title, items }: { title: string; items: string[] }) {
       <p className={styles.quiet}>{title}</p>
       <ul>
         {items.map((item) => (
-          <li key={item}>{item}</li>
+          <li key={item}>
+            <Written inline text={item} />
+          </li>
         ))}
       </ul>
     </>

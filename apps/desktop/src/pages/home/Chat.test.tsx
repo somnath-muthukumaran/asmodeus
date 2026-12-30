@@ -54,6 +54,15 @@ describe("a chat", () => {
     expect(location.pathname + location.search).toBe("/");
   });
 
+  it("formats an answer, and keeps what was typed as it is", async () => {
+    const answer = message(2, { text: "It is **done**." });
+    delete answer.personId;
+    world.server.messages = [message(1, { text: "Keep **this**" }), answer];
+    await open();
+    screen.getByText("Keep **this**");
+    expect(screen.getByText("done").tagName).toBe("STRONG");
+  });
+
   it("sends a reply once", async () => {
     await open();
     await userEvent.type(reply(), "One more{Enter}{Enter}");

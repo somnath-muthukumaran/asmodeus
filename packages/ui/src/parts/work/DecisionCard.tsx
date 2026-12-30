@@ -6,6 +6,7 @@ import { Spinner } from "../../feedback/Spinner.tsx";
 import { TextArea } from "../../field/TextArea.tsx";
 import { Icon, type IconName } from "../../icon/Icon.tsx";
 import type { MenuItem } from "../../menu/Menu.tsx";
+import { Written } from "../read/Written.tsx";
 import { type Answer, Answers } from "./Answers.tsx";
 import styles from "./DecisionCard.module.css";
 import { GateRow, type GateStep } from "./GateRow.tsx";
@@ -125,9 +126,13 @@ export function DecisionCard({
         </div>
         <div>
           <h2 id={id} className={styles.question}>
-            {question}
+            <Written inline text={question} />
           </h2>
-          {reason && <p className={styles.reason}>{reason}</p>}
+          {reason && (
+            <p className={styles.reason}>
+              <Written inline text={reason} />
+            </p>
+          )}
         </div>
         <div
           ref={status}

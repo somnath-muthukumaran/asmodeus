@@ -7,6 +7,7 @@ import {
   PreviewBox,
   PreviewRows,
   SidePanel,
+  Written,
 } from "@asmodeus/ui";
 import { useState } from "react";
 import { useLoaded } from "../../lib/session.ts";
@@ -83,7 +84,7 @@ function Reader({
       {read.error && <p role="alert">{read.error}</p>}
       {read.data && (
         <DocumentText>
-          <p className={styles.written}>{read.data.content}</p>
+          <Written text={read.data.content ?? ""} />
         </DocumentText>
       )}
     </SidePanel>

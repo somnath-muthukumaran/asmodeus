@@ -7,6 +7,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Takes the text around it where that is smaller, such as in a message. */
+.document.written {
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
+
 .document > :first-child {
   margin-top: 0;
 }
@@ -15,7 +22,7 @@
   margin-bottom: 0;
 }
 
-.document :where(h1, h2, h3, h4) {
+.document :where(h1, h2, h3, h4, h5, h6) {
   margin: 1.5rem 0 0.5rem;
   font-weight: 650;
 }
@@ -35,7 +42,7 @@
   line-height: 1.25rem;
 }
 
-.document :where(h4) {
+.document :where(h4, h5, h6) {
   font-size: 0.8125rem;
   line-height: 1.125rem;
 }

@@ -3,6 +3,7 @@ import { Button } from "../../button/Button.tsx";
 import { Flag } from "../../chip/Status.tsx";
 import type { Tone } from "../../chip/tone.ts";
 import hidden from "../../visually-hidden.module.css";
+import { Written } from "../read/Written.tsx";
 import styles from "./PreviewRows.module.css";
 
 export type PreviewOpen = { label: string; onOpen: () => void };
@@ -19,6 +20,8 @@ export type PreviewRow = {
   id: string;
   label: string;
   value?: string;
+  /** Below the label, more quietly. */
+  line?: string | undefined;
   state?: { tone: Tone; word: string };
   open?: PreviewOpen;
   choice?: PreviewChoice;
@@ -103,8 +106,20 @@ export function PreviewRows({
           {rows.map((row) => (
             <li key={row.id} className={styles.row}>
               <span className={styles.text}>
-                <strong className={styles.label}>{row.label}</strong>
-                {row.value && <span> · {row.value}</span>}
+                <strong className={styles.label}>
+                  <Written inline text={row.label} />
+                </strong>
+                {row.value && (
+                  <span>
+                    {" · "}
+                    <Written inline text={row.value} />
+                  </span>
+                )}
+                {row.line && (
+                  <span className={styles.line}>
+                    <Written inline text={row.line} />
+                  </span>
+                )}
               </span>
               {row.state && <Flag {...row.state} />}
               {row.open && (
