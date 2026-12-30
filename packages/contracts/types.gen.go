@@ -529,6 +529,93 @@ func (e CommandName) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionState.
+const (
+	ConnectionStateChanging ConnectionState = "changing"
+	ConnectionStateFailed   ConnectionState = "failed"
+	ConnectionStateFound    ConnectionState = "found"
+	ConnectionStateLooking  ConnectionState = "looking"
+	ConnectionStateStarted  ConnectionState = "started"
+	ConnectionStateStarting ConnectionState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionState enum.
+func (e ConnectionState) Valid() bool {
+	switch e {
+	case ConnectionStateChanging:
+		return true
+	case ConnectionStateFailed:
+		return true
+	case ConnectionStateFound:
+		return true
+	case ConnectionStateLooking:
+		return true
+	case ConnectionStateStarted:
+		return true
+	case ConnectionStateStarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionStepDo.
+const (
+	ConnectionStepDoBeginGit    ConnectionStepDo = "begin_git"
+	ConnectionStepDoLook        ConnectionStepDo = "look"
+	ConnectionStepDoSaveChanges ConnectionStepDo = "save_changes"
+	ConnectionStepDoStart       ConnectionStepDo = "start"
+	ConnectionStepDoStop        ConnectionStepDo = "stop"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionStepDo enum.
+func (e ConnectionStepDo) Valid() bool {
+	switch e {
+	case ConnectionStepDoBeginGit:
+		return true
+	case ConnectionStepDoLook:
+		return true
+	case ConnectionStepDoSaveChanges:
+		return true
+	case ConnectionStepDoStart:
+		return true
+	case ConnectionStepDoStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionWorkDo.
+const (
+	ConnectionWorkDoAddRules    ConnectionWorkDo = "add_rules"
+	ConnectionWorkDoBeginGit    ConnectionWorkDo = "begin_git"
+	ConnectionWorkDoLook        ConnectionWorkDo = "look"
+	ConnectionWorkDoSaveChanges ConnectionWorkDo = "save_changes"
+	ConnectionWorkDoStart       ConnectionWorkDo = "start"
+	ConnectionWorkDoStop        ConnectionWorkDo = "stop"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionWorkDo enum.
+func (e ConnectionWorkDo) Valid() bool {
+	switch e {
+	case ConnectionWorkDoAddRules:
+		return true
+	case ConnectionWorkDoBeginGit:
+		return true
+	case ConnectionWorkDoLook:
+		return true
+	case ConnectionWorkDoSaveChanges:
+		return true
+	case ConnectionWorkDoStart:
+		return true
+	case ConnectionWorkDoStop:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CostEstimateFrom.
 const (
 	CostEstimateFromApp        CostEstimateFrom = "app"
@@ -1066,6 +1153,27 @@ func (e FlagKind) Valid() bool {
 	}
 }
 
+// Defines values for FoundRepositoryGit.
+const (
+	FoundRepositoryGitEmpty FoundRepositoryGit = "empty"
+	FoundRepositoryGitNone  FoundRepositoryGit = "none"
+	FoundRepositoryGitReady FoundRepositoryGit = "ready"
+)
+
+// Valid indicates whether the value is a known member of the FoundRepositoryGit enum.
+func (e FoundRepositoryGit) Valid() bool {
+	switch e {
+	case FoundRepositoryGitEmpty:
+		return true
+	case FoundRepositoryGitNone:
+		return true
+	case FoundRepositoryGitReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GateKey.
 const (
 	GateKeyAccept    GateKey = "accept"
@@ -1429,6 +1537,27 @@ func (e LimitKind) Valid() bool {
 	case LimitKindOrganisationMonth:
 		return true
 	case LimitKindTicket:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MainTestsOutcome.
+const (
+	MainTestsOutcomeDidNotRun MainTestsOutcome = "did_not_run"
+	MainTestsOutcomeFailed    MainTestsOutcome = "failed"
+	MainTestsOutcomePassed    MainTestsOutcome = "passed"
+)
+
+// Valid indicates whether the value is a known member of the MainTestsOutcome enum.
+func (e MainTestsOutcome) Valid() bool {
+	switch e {
+	case MainTestsOutcomeDidNotRun:
+		return true
+	case MainTestsOutcomeFailed:
+		return true
+	case MainTestsOutcomePassed:
 		return true
 	default:
 		return false
@@ -2176,6 +2305,33 @@ func (e StageRunState) Valid() bool {
 	}
 }
 
+// Defines values for StartedPartWent.
+const (
+	StartedPartWentFailed     StartedPartWent = "failed"
+	StartedPartWentNotStarted StartedPartWent = "not_started"
+	StartedPartWentRan        StartedPartWent = "ran"
+	StartedPartWentStarted    StartedPartWent = "started"
+	StartedPartWentWaiting    StartedPartWent = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the StartedPartWent enum.
+func (e StartedPartWent) Valid() bool {
+	switch e {
+	case StartedPartWentFailed:
+		return true
+	case StartedPartWentNotStarted:
+		return true
+	case StartedPartWentRan:
+		return true
+	case StartedPartWentStarted:
+		return true
+	case StartedPartWentWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StateObject.
 const (
 	StateObjectAgent    StateObject = "agent"
@@ -2838,6 +2994,11 @@ type AgentStage string
 // AgentState defines model for AgentState.
 type AgentState string
 
+// AgreeFirstWork defines model for AgreeFirstWork.
+type AgreeFirstWork struct {
+	Models ModelChoices `json:"models"`
+}
+
 // Agreement defines model for Agreement.
 type Agreement struct {
 	CreatedAt        time.Time     `json:"createdAt"`
@@ -2879,8 +3040,11 @@ type AnsweredWish struct {
 
 // App defines model for App.
 type App struct {
-	Archived  bool      `json:"archived"`
-	CreatedAt time.Time `json:"createdAt"`
+	Archived bool `json:"archived"`
+
+	// AskBeforeWork No agent begins until a person has seen which tool and model will work and what it may cost
+	AskBeforeWork *bool     `json:"askBeforeWork,omitempty"`
+	CreatedAt     time.Time `json:"createdAt"`
 
 	// DecisionRules Rules that differ for this app, by the kind of decision
 	DecisionRules *map[string]RoleRule `json:"decisionRules,omitempty"`
@@ -3366,6 +3530,14 @@ type CheckTools struct {
 	Tools *[]string `json:"tools,omitempty"`
 }
 
+// ChosenRepository defines model for ChosenRepository.
+type ChosenRepository struct {
+	Key string `json:"key"`
+
+	// Run How one repository runs, as code read it or a person corrected it. {port} stands for the port it is given
+	Run FoundRun `json:"run"`
+}
+
 // CommandAnswer defines model for CommandAnswer.
 type CommandAnswer struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -3420,6 +3592,69 @@ type Conflict struct {
 	// Sent What was sent
 	Sent map[string]any `json:"sent"`
 }
+
+// ConnectCode defines model for ConnectCode.
+type ConnectCode struct {
+	// From A folder on this computer, or the address of a repository
+	From string `json:"from"`
+}
+
+// Connection Code that a person wants to work on, before it belongs to an app
+type Connection struct {
+	From string `json:"from"`
+	Id   string `json:"id"`
+
+	// Reason Why it failed
+	Reason       *string           `json:"reason,omitempty"`
+	Repositories []FoundRepository `json:"repositories"`
+
+	// Saved The branch that holds what was not saved in Git
+	Saved *string `json:"saved,omitempty"`
+
+	// Start How unchanged main started
+	Start *StartReport    `json:"start,omitempty"`
+	State ConnectionState `json:"state"`
+}
+
+// ConnectionReport One of them. Only what is new
+type ConnectionReport struct {
+	Found   *[]FoundRepository `json:"found,omitempty"`
+	Problem *string            `json:"problem,omitempty"`
+	Saved   *string            `json:"saved,omitempty"`
+
+	// Start How unchanged main started
+	Start *StartReport `json:"start,omitempty"`
+}
+
+// ConnectionState defines model for ConnectionState.
+type ConnectionState string
+
+// ConnectionStep defines model for ConnectionStep.
+type ConnectionStep struct {
+	Do ConnectionStepDo `json:"do"`
+
+	// Key The repository, for begin_git and save_changes
+	Key *string `json:"key,omitempty"`
+
+	// Run For start, those that belong to the app, in their order
+	Run *[]ChosenRepository `json:"run,omitempty"`
+}
+
+// ConnectionStepDo defines model for ConnectionStep.Do.
+type ConnectionStepDo string
+
+// ConnectionWork defines model for ConnectionWork.
+type ConnectionWork struct {
+	Do   ConnectionWorkDo `json:"do"`
+	From string           `json:"from"`
+	Id   string           `json:"id"`
+
+	// Repositories What the step is about, with what a person corrected
+	Repositories []FoundRepository `json:"repositories"`
+}
+
+// ConnectionWorkDo defines model for ConnectionWork.Do.
+type ConnectionWorkDo string
 
 // Contested defines model for Contested.
 type Contested struct {
@@ -3884,6 +4119,25 @@ type FirstQuestion struct {
 	Question string `json:"question"`
 }
 
+// FirstWork defines model for FirstWork.
+type FirstWork struct {
+	// Needed Nobody has said yes yet, so no agent begins
+	Needed bool `json:"needed"`
+
+	// PriceNotKnown One of the models has no known price
+	PriceNotKnown *bool `json:"priceNotKnown,omitempty"`
+
+	// QuickFix What one quick fix will probably cost. Left out for people who may not see costs
+	QuickFix *PriceRange `json:"quickFix,omitempty"`
+
+	// Tools What could be chosen instead
+	Tools []ToolModels `json:"tools"`
+
+	// Waits Why nothing could work now
+	Waits *string      `json:"waits,omitempty"`
+	Work  []WorkOfSize `json:"work"`
+}
+
 // Flag defines model for Flag.
 type Flag struct {
 	// ClearedBy The person or decision that clears the flag
@@ -3897,6 +4151,61 @@ type Flag struct {
 
 // FlagKind defines model for FlagKind.
 type FlagKind string
+
+// FoundRepository What code read in one folder. No model saw it
+type FoundRepository struct {
+	// BelongsTo The app that has this repository already
+	BelongsTo *string    `json:"belongsTo,omitempty"`
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// Commit The last commit of main
+	Commit *string `json:"commit,omitempty"`
+
+	// Git None without Git, empty without a commit
+	Git FoundRepositoryGit `json:"git"`
+
+	// HasRules It has an AGENTS.md. Nobody writes over it
+	HasRules bool `json:"hasRules"`
+	HasTests bool `json:"hasTests"`
+
+	// Key Its name in this connection
+	Key            string        `json:"key"`
+	Languages      []string      `json:"languages"`
+	MainBranch     *string       `json:"mainBranch,omitempty"`
+	Missing        []MissingTool `json:"missing"`
+	Name           string        `json:"name"`
+	Place          string        `json:"place"`
+	ProtectedFiles []string      `json:"protectedFiles"`
+
+	// Rules What an AGENTS.md could say, when there is none
+	Rules *string `json:"rules,omitempty"`
+
+	// Run How one repository runs, as code read it or a person corrected it. {port} stands for the port it is given
+	Run FoundRun `json:"run"`
+
+	// Unsaved Changed and new files that are not saved in Git
+	Unsaved int `json:"unsaved"`
+}
+
+// FoundRepositoryGit None without Git, empty without a commit
+type FoundRepositoryGit string
+
+// FoundRun How one repository runs, as code read it or a person corrected it. {port} stands for the port it is given
+type FoundRun struct {
+	Address *string `json:"address,omitempty"`
+	Build   *string `json:"build,omitempty"`
+
+	// Database A database that is made for one run and thrown away with it. Its address takes the place of whatever the setting holds
+	Database  *RunDatabase `json:"database,omitempty"`
+	Install   *string      `json:"install,omitempty"`
+	Kind      RunKind      `json:"kind"`
+	ReadyWhen *string      `json:"readyWhen,omitempty"`
+
+	// Settings Names of the settings it needs, never their values
+	Settings []string `json:"settings"`
+	Start    *string  `json:"start,omitempty"`
+	Test     *string  `json:"test,omitempty"`
+}
 
 // GateDefault defines model for GateDefault.
 type GateDefault struct {
@@ -4470,6 +4779,18 @@ type Limits struct {
 	TicketUSD    *float64 `json:"ticketUSD,omitempty"`
 }
 
+// MainTests The tests of unchanged main
+type MainTests struct {
+	// Failed Names of those that fail already
+	Failed  []string         `json:"failed"`
+	Lines   *[]string        `json:"lines,omitempty"`
+	Outcome MainTestsOutcome `json:"outcome"`
+	Passed  *int             `json:"passed,omitempty"`
+}
+
+// MainTestsOutcome defines model for MainTests.Outcome.
+type MainTestsOutcome string
+
 // Me defines model for Me.
 type Me struct {
 	// Access The rows by the key of the feature
@@ -4604,6 +4925,13 @@ type MessageWork struct {
 	Tool  string      `json:"tool"`
 }
 
+// MissingTool The tool of a language that is not on this computer
+type MissingTool struct {
+	// Command How to install it. The app never runs it
+	Command *string `json:"command,omitempty"`
+	Name    string  `json:"name"`
+}
+
 // ModelChoice defines model for ModelChoice.
 type ModelChoice struct {
 	Model    string `json:"model"`
@@ -4640,6 +4968,26 @@ type MoveChat struct {
 	//
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
+}
+
+// NewApp defines model for NewApp.
+type NewApp struct {
+	// AddRules The repositories that get the AGENTS.md that was shown
+	AddRules *[]string `json:"addRules,omitempty"`
+
+	// AddTests Writes a first ticket for a small basic set of tests
+	AddTests     *bool  `json:"addTests,omitempty"`
+	ConnectionId string `json:"connectionId"`
+
+	// Key IDEA is reserved, so that ticket and idea numbers never match
+	//
+	// Example: PAY
+	Key  AppKey `json:"key"`
+	Name string `json:"name"`
+
+	// Repositories In the order they start
+	Repositories []ChosenRepository `json:"repositories"`
+	Strategy     string             `json:"strategy"`
 }
 
 // NewBriefing defines model for NewBriefing.
@@ -5145,8 +5493,11 @@ type Repository struct {
 		Test    *string `json:"test,omitempty"`
 	} `json:"commands"`
 	CreatedAt time.Time `json:"createdAt"`
-	Id        string    `json:"id"`
-	Languages []string  `json:"languages"`
+
+	// FailingTests Tests that failed on main before agents worked on it
+	FailingTests *[]string `json:"failingTests,omitempty"`
+	Id           string    `json:"id"`
+	Languages    []string  `json:"languages"`
 
 	// LastGoodCommit The last commit known to work
 	LastGoodCommit *string `json:"lastGoodCommit,omitempty"`
@@ -5626,6 +5977,38 @@ type StartNowCommand struct {
 	DecisionId string    `json:"decisionId"`
 }
 
+// StartReport How unchanged main started
+type StartReport struct {
+	// Address Where the person can look at it while it runs
+	Address *string `json:"address,omitempty"`
+
+	// Doing What happens now
+	Doing *string `json:"doing,omitempty"`
+
+	// Done False while it still installs, starts or tests
+	Done  bool          `json:"done"`
+	Parts []StartedPart `json:"parts"`
+
+	// TestsOnly Why nothing was started
+	TestsOnly *string `json:"testsOnly,omitempty"`
+}
+
+// StartedPart defines model for StartedPart.
+type StartedPart struct {
+	Key string `json:"key"`
+
+	// Lines The end of its log
+	Lines   *[]string `json:"lines,omitempty"`
+	Problem *string   `json:"problem,omitempty"`
+
+	// Tests The tests of unchanged main
+	Tests *MainTests      `json:"tests,omitempty"`
+	Went  StartedPartWent `json:"went"`
+}
+
+// StartedPartWent defines model for StartedPart.Went.
+type StartedPartWent string
+
 // StateObject defines model for StateObject.
 type StateObject string
 
@@ -6100,6 +6483,9 @@ type ToolHere struct {
 	// Efforts The efforts that each of its models knows. A model without any is left out
 	Efforts *map[string][]Effort `json:"efforts,omitempty"`
 
+	// Listed Every model it has, as it names them
+	Listed *[]string `json:"listed,omitempty"`
+
 	// Models Its own model for each size, as the tool names it. Without a size it does not take work of that size.
 	Models *struct {
 		Small    *string `json:"small,omitempty"`
@@ -6116,6 +6502,12 @@ type ToolHere struct {
 
 	// UsedUp Its plan takes no more work at the moment
 	UsedUp bool `json:"usedUp"`
+}
+
+// ToolModels defines model for ToolModels.
+type ToolModels struct {
+	Models   []string `json:"models"`
+	Provider string   `json:"provider"`
 }
 
 // ToolRules What agents may reach. Never wins over ask, ask over run
@@ -6135,6 +6527,11 @@ type ToolRulesInternet string
 // ToolsHere defines model for ToolsHere.
 type ToolsHere struct {
 	// Tools In the order of the person
+	Tools []ToolHere `json:"tools"`
+}
+
+// ToolsReport defines model for ToolsReport.
+type ToolsReport struct {
 	Tools []ToolHere `json:"tools"`
 }
 
@@ -6312,6 +6709,14 @@ type WishPlace struct {
 // answered: a question. Nothing was changed.
 type WishState string
 
+// WorkOfSize defines model for WorkOfSize.
+type WorkOfSize struct {
+	Model      string    `json:"model"`
+	PriceKnown bool      `json:"priceKnown"`
+	Provider   string    `json:"provider"`
+	Size       ModelSize `json:"size"`
+}
+
 // WrittenTests defines model for WrittenTests.
 type WrittenTests struct {
 	// Commit The commit with the tests
@@ -6440,8 +6845,14 @@ type GetUsageParams struct {
 // ChangeAccessJSONRequestBody defines body for ChangeAccess for application/json ContentType.
 type ChangeAccessJSONRequestBody = AccessChange
 
+// CreateAppJSONRequestBody defines body for CreateApp for application/json ContentType.
+type CreateAppJSONRequestBody = NewApp
+
 // ChangeDecisionRuleJSONRequestBody defines body for ChangeDecisionRule for application/json ContentType.
 type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange
+
+// AgreeFirstWorkJSONRequestBody defines body for AgreeFirstWork for application/json ContentType.
+type AgreeFirstWorkJSONRequestBody = AgreeFirstWork
 
 // AttachLinkJSONRequestBody defines body for AttachLink for application/json ContentType.
 type AttachLinkJSONRequestBody = NewLink
@@ -6524,6 +6935,15 @@ type TakeOverJSONRequestBody = TakeOverCommand
 // TestByHandJSONRequestBody defines body for TestByHand for application/json ContentType.
 type TestByHandJSONRequestBody = ByHandCommand
 
+// ConnectCodeJSONRequestBody defines body for ConnectCode for application/json ContentType.
+type ConnectCodeJSONRequestBody = ConnectCode
+
+// GoOnConnectingJSONRequestBody defines body for GoOnConnecting for application/json ContentType.
+type GoOnConnectingJSONRequestBody = ConnectionStep
+
+// ReportConnectionJSONRequestBody defines body for ReportConnection for application/json ContentType.
+type ReportConnectionJSONRequestBody = ConnectionReport
+
 // CreateIdeaJSONRequestBody defines body for CreateIdea for application/json ContentType.
 type CreateIdeaJSONRequestBody = IdeaNew
 
@@ -6592,3 +7012,6 @@ type CheckToolsJSONRequestBody = CheckTools
 
 // ReportToolCheckJSONRequestBody defines body for ReportToolCheck for application/json ContentType.
 type ReportToolCheckJSONRequestBody = ToolCheckResult
+
+// ReportToolsHereJSONRequestBody defines body for ReportToolsHere for application/json ContentType.
+type ReportToolsHereJSONRequestBody = ToolsReport

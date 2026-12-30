@@ -523,6 +523,27 @@ paths:
                 type: array
                 items: { "$ref": "#/components/schemas/AppShort" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+    post:
+      operationId: createApp
+      summary: Makes an app of code that was looked at
+      description: |
+        Nothing is made before this. No agent begins in the new app until
+        somebody has seen which tool and model will work.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewApp" }
+      responses:
+        "200":
+          description: The new app
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppShort" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/organisation":
     put:
       operationId: setUpOrganisation
@@ -609,6 +630,178 @@ paths:
               schema: { "$ref": "#/components/schemas/ToolChecks" }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/connections":
+    post:
+      operationId: connectCode
+      summary: Lets the runner of the person look at a folder or an address
+      description: |
+        Only code looks at it, no model. Nothing is kept until an app is made of
+        it: a new start of the server forgets it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ConnectCode" }
+      responses:
+        "200":
+          description: What is known so far
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Connection" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/connections/take":
+    post:
+      operationId: takeConnection
+      summary: Gives the runner the next thing to do for its person
+      responses:
+        "200":
+          description: Given out once
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ConnectionWork" }
+        "204": { description: Nothing to do }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/connections/{id}":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getConnection
+      summary: Says what was found and how it started
+      responses:
+        "200":
+          description: What is known so far
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Connection" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: goOnConnecting
+      summary: Asks for the next step with what was found
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ConnectionStep" }
+      responses:
+        "200":
+          description: What is known so far
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Connection" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    delete:
+      operationId: forgetConnection
+      summary: Forgets what was found, and ends what was started
+      responses:
+        "204": { description: Forgotten }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/connections/{id}/report":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: reportConnection
+      summary: Says what the runner found or did
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ConnectionReport" }
+      responses:
+        "200":
+          description: What is known so far
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Connection" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/tools-here":
+    put:
+      operationId: reportToolsHere
+      summary: Says which coding tools the runner can give work to
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ToolsReport" }
+      responses:
+        "204": { description: Kept }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/apps/{id}/first-work":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getFirstWork
+      summary: Says which tool and model will work in an app, and what it may cost
+      responses:
+        "200":
+          description: What a person is asked before the first job
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/FirstWork" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: agreeFirstWork
+      summary: Lets the agents begin in an app
+      description: |
+        Until then no job of the app is given out. Refused when something else
+        would work than what the person saw.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AgreeFirstWork" }
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/FirstWork" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: Something else would work now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/repositories/{id}":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getRepository
+      summary: Reads a repository of an app
+      responses:
+        "200":
+          description: The repository
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Repository" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
   "/access/{feature}":
     parameters:
@@ -2526,6 +2719,11 @@ components:
             runRecipe: { "$ref": "#/components/schemas/RunRecipe" }
             models: { "$ref": "#/components/schemas/ModelChoices" }
             strategy: { type: string, description: Key of the strategy }
+            askBeforeWork:
+              type: boolean
+              description: >-
+                No agent begins until a person has seen which tool and model will
+                work and what it may cost
             peopleIds: { type: array, items: { type: string } }
             archived: { type: boolean }
             decisionRules:
@@ -2591,6 +2789,10 @@ components:
             lastGoodCommit:
               type: string
               description: The last commit known to work
+            failingTests:
+              type: array
+              items: { type: string }
+              description: Tests that failed on main before agents worked on it
           required:
             - appId
             - name
@@ -4049,6 +4251,11 @@ components:
           additionalProperties:
             type: array
             items: { "$ref": "#/components/schemas/Effort" }
+        listed:
+          type: array
+          maxItems: 5000
+          items: { type: string }
+          description: Every model it has, as it names them
         prices:
           type: array
           maxItems: 5000
@@ -5662,6 +5869,273 @@ components:
     ToolCheckState:
       type: string
       enum: [checking, works, not_installed, needs_sign_in, failed]
+    ConnectCode:
+      type: object
+      properties:
+        from:
+          type: string
+          description: A folder on this computer, or the address of a repository
+      required: [from]
+      additionalProperties: false
+    ConnectionState:
+      type: string
+      enum: [looking, found, changing, starting, started, failed]
+    Connection:
+      type: object
+      description: >-
+        Code that a person wants to work on, before it belongs to an app
+      properties:
+        id: { type: string }
+        from: { type: string }
+        state: { "$ref": "#/components/schemas/ConnectionState" }
+        reason: { type: string, description: Why it failed, in plain words }
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundRepository" }
+        start: { "$ref": "#/components/schemas/StartReport" }
+        saved:
+          type: string
+          description: The branch that holds what was not saved in Git
+      required: [id, from, state, repositories]
+    FoundRepository:
+      type: object
+      description: What code read in one folder. No model saw it
+      properties:
+        key: { type: string, description: Its name in this connection }
+        name: { type: string }
+        place: { type: string }
+        git:
+          type: string
+          enum: [ready, none, empty]
+          description: None without Git, empty without a commit
+        unsaved:
+          type: integer
+          minimum: 0
+          description: Changed and new files that are not saved in Git
+        mainBranch: { type: string }
+        commit: { type: string, description: The last commit of main }
+        changedAt: { type: string, format: date-time }
+        languages: { type: array, items: { type: string } }
+        protectedFiles: { type: array, items: { type: string } }
+        hasTests: { type: boolean }
+        hasRules:
+          type: boolean
+          description: It has an AGENTS.md. Nobody writes over it
+        rules:
+          type: string
+          description: What an AGENTS.md could say, when there is none
+        run: { "$ref": "#/components/schemas/FoundRun" }
+        missing:
+          type: array
+          items: { "$ref": "#/components/schemas/MissingTool" }
+        belongsTo:
+          type: string
+          description: The app that has this repository already
+      required:
+        - key
+        - name
+        - place
+        - git
+        - unsaved
+        - languages
+        - protectedFiles
+        - hasTests
+        - hasRules
+        - run
+        - missing
+      additionalProperties: false
+    FoundRun:
+      type: object
+      description: >-
+        How one repository runs, as code read it or a person corrected it. {port}
+        stands for the port it is given
+      properties:
+        kind: { "$ref": "#/components/schemas/RunKind" }
+        install: { type: string }
+        build: { type: string }
+        test: { type: string }
+        start: { type: string }
+        address: { type: string }
+        readyWhen: { type: string }
+        settings:
+          type: array
+          items: { type: string }
+          description: Names of the settings it needs, never their values
+        database: { "$ref": "#/components/schemas/RunDatabase" }
+      required: [kind, settings]
+      additionalProperties: false
+    MissingTool:
+      type: object
+      description: The tool of a language that is not on this computer
+      properties:
+        name: { type: string }
+        command:
+          type: string
+          description: How to install it. The app never runs it
+      required: [name]
+      additionalProperties: false
+    ConnectionStep:
+      type: object
+      properties:
+        do:
+          type: string
+          enum: [look, begin_git, save_changes, start, stop]
+        key:
+          type: string
+          description: The repository, for begin_git and save_changes
+        run:
+          type: array
+          items: { "$ref": "#/components/schemas/ChosenRepository" }
+          description: For start, those that belong to the app, in their order
+      required: [do]
+      additionalProperties: false
+    ChosenRepository:
+      type: object
+      properties:
+        key: { type: string }
+        run: { "$ref": "#/components/schemas/FoundRun" }
+      required: [key, run]
+      additionalProperties: false
+    ConnectionWork:
+      type: object
+      properties:
+        id: { type: string }
+        from: { type: string }
+        do:
+          type: string
+          enum: [look, begin_git, save_changes, start, stop, add_rules]
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundRepository" }
+          description: What the step is about, with what a person corrected
+      required: [id, from, do, repositories]
+    ConnectionReport:
+      type: object
+      description: One of them. Only what is new
+      properties:
+        found:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundRepository" }
+        start: { "$ref": "#/components/schemas/StartReport" }
+        saved: { type: string }
+        problem: { type: string }
+      additionalProperties: false
+    StartReport:
+      type: object
+      description: How unchanged main started
+      properties:
+        done:
+          type: boolean
+          description: False while it still installs, starts or tests
+        doing: { type: string, description: What happens now }
+        address:
+          type: string
+          description: Where the person can look at it while it runs
+        testsOnly: { type: string, description: Why nothing was started }
+        parts:
+          type: array
+          items: { "$ref": "#/components/schemas/StartedPart" }
+      required: [done, parts]
+      additionalProperties: false
+    StartedPart:
+      type: object
+      properties:
+        key: { type: string }
+        went:
+          type: string
+          enum: [waiting, started, ran, not_started, failed]
+        problem: { type: string }
+        lines:
+          type: array
+          items: { type: string }
+          description: The end of its log
+        tests: { "$ref": "#/components/schemas/MainTests" }
+      required: [key, went]
+      additionalProperties: false
+    MainTests:
+      type: object
+      description: The tests of unchanged main
+      properties:
+        outcome: { type: string, enum: [passed, failed, did_not_run] }
+        passed: { type: integer, minimum: 0 }
+        failed:
+          type: array
+          items: { type: string }
+          description: Names of those that fail already
+        lines: { type: array, items: { type: string } }
+      required: [outcome, failed]
+      additionalProperties: false
+    NewApp:
+      type: object
+      properties:
+        name: { type: string }
+        key: { "$ref": "#/components/schemas/AppKey" }
+        strategy: { type: string }
+        connectionId: { type: string }
+        repositories:
+          type: array
+          minItems: 1
+          items: { "$ref": "#/components/schemas/ChosenRepository" }
+          description: In the order they start
+        addRules:
+          type: array
+          items: { type: string }
+          description: The repositories that get the AGENTS.md that was shown
+        addTests:
+          type: boolean
+          description: Writes a first ticket for a small basic set of tests
+      required: [name, key, strategy, connectionId, repositories]
+      additionalProperties: false
+    ToolsReport:
+      type: object
+      properties:
+        tools:
+          { type: array, items: { "$ref": "#/components/schemas/ToolHere" } }
+      required: [tools]
+      additionalProperties: false
+    FirstWork:
+      type: object
+      properties:
+        needed:
+          type: boolean
+          description: Nobody has said yes yet, so no agent begins
+        waits: { type: string, description: Why nothing could work now }
+        work:
+          type: array
+          items: { "$ref": "#/components/schemas/WorkOfSize" }
+        quickFix:
+          allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+          description: >-
+            What one quick fix will probably cost. Left out for people who may not
+            see costs
+        priceNotKnown:
+          type: boolean
+          description: One of the models has no known price
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolModels" }
+          description: What could be chosen instead
+      required: [needed, work, tools]
+    WorkOfSize:
+      type: object
+      properties:
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        provider: { type: string }
+        model: { type: string }
+        priceKnown: { type: boolean }
+      required: [size, provider, model, priceKnown]
+    ToolModels:
+      type: object
+      properties:
+        provider: { type: string }
+        models: { type: array, items: { type: string } }
+      required: [provider, models]
+    AgreeFirstWork:
+      type: object
+      properties:
+        models: { "$ref": "#/components/schemas/ModelChoices" }
+      required: [models]
+      additionalProperties: false
     ToolCheck:
       type: object
       description: What is known of one coding tool on the computer of a person

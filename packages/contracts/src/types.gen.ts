@@ -434,7 +434,12 @@ export interface paths {
     /** Lists the names of all apps */
     get: operations["listApps"];
     put?: never;
-    post?: never;
+    /**
+     * Makes an app of code that was looked at
+     * @description Nothing is made before this. No agent begins in the new app until
+     *     somebody has seen which tool and model will work.
+     */
+    post: operations["createApp"];
     delete?: never;
     options?: never;
     head?: never;
@@ -516,6 +521,144 @@ export interface paths {
     get?: never;
     /** Says what the runner found out about a tool */
     put: operations["reportToolCheck"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/connections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets the runner of the person look at a folder or an address
+     * @description Only code looks at it, no model. Nothing is kept until an app is made of
+     *     it: a new start of the server forgets it.
+     */
+    post: operations["connectCode"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/connections/take": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Gives the runner the next thing to do for its person */
+    post: operations["takeConnection"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/connections/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Says what was found and how it started */
+    get: operations["getConnection"];
+    put?: never;
+    /** Asks for the next step with what was found */
+    post: operations["goOnConnecting"];
+    /** Forgets what was found, and ends what was started */
+    delete: operations["forgetConnection"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/connections/{id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Says what the runner found or did */
+    put: operations["reportConnection"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tools-here": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Says which coding tools the runner can give work to */
+    put: operations["reportToolsHere"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/first-work": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Says which tool and model will work in an app, and what it may cost */
+    get: operations["getFirstWork"];
+    put?: never;
+    /**
+     * Lets the agents begin in an app
+     * @description Until then no job of the app is given out. Refused when something else
+     *     would work than what the person saw.
+     */
+    post: operations["agreeFirstWork"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/repositories/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Reads a repository of an app */
+    get: operations["getRepository"];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -2020,6 +2163,8 @@ export interface components {
       models?: components["schemas"]["ModelChoices"];
       /** @description Key of the strategy */
       strategy: string;
+      /** @description No agent begins until a person has seen which tool and model will work and what it may cost */
+      askBeforeWork?: boolean;
       peopleIds: string[];
       archived: boolean;
       /** @description Rules that differ for this app, by the kind of decision */
@@ -2065,6 +2210,8 @@ export interface components {
       protectedFiles: string[];
       /** @description The last commit known to work */
       lastGoodCommit?: string;
+      /** @description Tests that failed on main before agents worked on it */
+      failingTests?: string[];
     };
     Agreement: components["schemas"]["Stored"] & {
       fromRepositoryId: string;
@@ -2964,6 +3111,8 @@ export interface components {
       efforts?: {
         [key: string]: components["schemas"]["Effort"][];
       };
+      /** @description Every model it has, as it names them */
+      listed?: string[];
       /** @description List prices that the tool names itself, for its models */
       prices?: components["schemas"]["ModelPrice"][];
     };
@@ -4037,6 +4186,183 @@ export interface components {
       | "not_installed"
       | "needs_sign_in"
       | "failed";
+    ConnectCode: {
+      /** @description A folder on this computer, or the address of a repository */
+      from: string;
+    };
+    /** @enum {string} */
+    ConnectionState:
+      | "looking"
+      | "found"
+      | "changing"
+      | "starting"
+      | "started"
+      | "failed";
+    /** @description Code that a person wants to work on, before it belongs to an app */
+    Connection: {
+      id: string;
+      from: string;
+      state: components["schemas"]["ConnectionState"];
+      /** @description Why it failed */
+      reason?: string;
+      repositories: components["schemas"]["FoundRepository"][];
+      start?: components["schemas"]["StartReport"];
+      /** @description The branch that holds what was not saved in Git */
+      saved?: string;
+    };
+    /** @description What code read in one folder. No model saw it */
+    FoundRepository: {
+      /** @description Its name in this connection */
+      key: string;
+      name: string;
+      place: string;
+      /**
+       * @description None without Git, empty without a commit
+       * @enum {string}
+       */
+      git: "ready" | "none" | "empty";
+      /** @description Changed and new files that are not saved in Git */
+      unsaved: number;
+      mainBranch?: string;
+      /** @description The last commit of main */
+      commit?: string;
+      /** Format: date-time */
+      changedAt?: string;
+      languages: string[];
+      protectedFiles: string[];
+      hasTests: boolean;
+      /** @description It has an AGENTS.md. Nobody writes over it */
+      hasRules: boolean;
+      /** @description What an AGENTS.md could say, when there is none */
+      rules?: string;
+      run: components["schemas"]["FoundRun"];
+      missing: components["schemas"]["MissingTool"][];
+      /** @description The app that has this repository already */
+      belongsTo?: string;
+    };
+    /** @description How one repository runs, as code read it or a person corrected it. {port} stands for the port it is given */
+    FoundRun: {
+      kind: components["schemas"]["RunKind"];
+      install?: string;
+      build?: string;
+      test?: string;
+      start?: string;
+      address?: string;
+      readyWhen?: string;
+      /** @description Names of the settings it needs, never their values */
+      settings: string[];
+      database?: components["schemas"]["RunDatabase"];
+    };
+    /** @description The tool of a language that is not on this computer */
+    MissingTool: {
+      name: string;
+      /** @description How to install it. The app never runs it */
+      command?: string;
+    };
+    ConnectionStep: {
+      /** @enum {string} */
+      do: "look" | "begin_git" | "save_changes" | "start" | "stop";
+      /** @description The repository, for begin_git and save_changes */
+      key?: string;
+      /** @description For start, those that belong to the app, in their order */
+      run?: components["schemas"]["ChosenRepository"][];
+    };
+    ChosenRepository: {
+      key: string;
+      run: components["schemas"]["FoundRun"];
+    };
+    ConnectionWork: {
+      id: string;
+      from: string;
+      /** @enum {string} */
+      do:
+        | "look"
+        | "begin_git"
+        | "save_changes"
+        | "start"
+        | "stop"
+        | "add_rules";
+      /** @description What the step is about, with what a person corrected */
+      repositories: components["schemas"]["FoundRepository"][];
+    };
+    /** @description One of them. Only what is new */
+    ConnectionReport: {
+      found?: components["schemas"]["FoundRepository"][];
+      start?: components["schemas"]["StartReport"];
+      saved?: string;
+      problem?: string;
+    };
+    /** @description How unchanged main started */
+    StartReport: {
+      /** @description False while it still installs, starts or tests */
+      done: boolean;
+      /** @description What happens now */
+      doing?: string;
+      /** @description Where the person can look at it while it runs */
+      address?: string;
+      /** @description Why nothing was started */
+      testsOnly?: string;
+      parts: components["schemas"]["StartedPart"][];
+    };
+    StartedPart: {
+      key: string;
+      /** @enum {string} */
+      went: "waiting" | "started" | "ran" | "not_started" | "failed";
+      problem?: string;
+      /** @description The end of its log */
+      lines?: string[];
+      tests?: components["schemas"]["MainTests"];
+    };
+    /** @description The tests of unchanged main */
+    MainTests: {
+      /** @enum {string} */
+      outcome: "passed" | "failed" | "did_not_run";
+      passed?: number;
+      /** @description Names of those that fail already */
+      failed: string[];
+      lines?: string[];
+    };
+    NewApp: {
+      name: string;
+      key: components["schemas"]["AppKey"];
+      strategy: string;
+      connectionId: string;
+      /** @description In the order they start */
+      repositories: components["schemas"]["ChosenRepository"][];
+      /** @description The repositories that get the AGENTS.md that was shown */
+      addRules?: string[];
+      /** @description Writes a first ticket for a small basic set of tests */
+      addTests?: boolean;
+    };
+    ToolsReport: {
+      tools: components["schemas"]["ToolHere"][];
+    };
+    FirstWork: {
+      /** @description Nobody has said yes yet, so no agent begins */
+      needed: boolean;
+      /** @description Why nothing could work now */
+      waits?: string;
+      work: components["schemas"]["WorkOfSize"][];
+      /** @description What one quick fix will probably cost. Left out for people who may not see costs */
+      quickFix?: components["schemas"]["PriceRange"];
+      /** @description One of the models has no known price */
+      priceNotKnown?: boolean;
+      /** @description What could be chosen instead */
+      tools: components["schemas"]["ToolModels"][];
+    };
+    WorkOfSize: {
+      size: components["schemas"]["ModelSize"];
+      provider: string;
+      model: string;
+      priceKnown: boolean;
+    };
+    ToolModels: {
+      provider: string;
+      models: string[];
+    };
+    AgreeFirstWork: {
+      models: components["schemas"]["ModelChoices"];
+    };
     /** @description What is known of one coding tool on the computer of a person */
     ToolCheck: {
       tool: string;
@@ -5333,6 +5659,34 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
     };
   };
+  createApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewApp"];
+      };
+    };
+    responses: {
+      /** @description The new app */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppShort"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   setUpOrganisation: {
     parameters: {
       query?: never;
@@ -5454,6 +5808,278 @@ export interface operations {
       };
       400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  connectCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectCode"];
+      };
+    };
+    responses: {
+      /** @description What is known so far */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Connection"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  takeConnection: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Given out once */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ConnectionWork"];
+        };
+      };
+      /** @description Nothing to do */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getConnection: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What is known so far */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Connection"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  goOnConnecting: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectionStep"];
+      };
+    };
+    responses: {
+      /** @description What is known so far */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Connection"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  forgetConnection: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Forgotten */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  reportConnection: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConnectionReport"];
+      };
+    };
+    responses: {
+      /** @description What is known so far */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Connection"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  reportToolsHere: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ToolsReport"];
+      };
+    };
+    responses: {
+      /** @description Kept */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getFirstWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What a person is asked before the first job */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FirstWork"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  agreeFirstWork: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AgreeFirstWork"];
+      };
+    };
+    responses: {
+      /** @description As it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FirstWork"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description Something else would work now */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  getRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The repository */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Repository"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
     };
   };
