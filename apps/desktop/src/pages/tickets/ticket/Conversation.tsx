@@ -1,10 +1,5 @@
 // Messages, events and decisions in time order, and the box to write in.
-import type {
-  InboxCard,
-  RunRow,
-  Ticket,
-  TicketEntry,
-} from "@asmodeus/contracts";
+import type { InboxCard, ItemEntry, RunRow } from "@asmodeus/contracts";
 import {
   Button,
   Icon,
@@ -33,9 +28,19 @@ import { AtWork, Worked } from "./AtWork.tsx";
 import styles from "./Ticket.module.css";
 import { agentName, eventText, type Names, nameOf } from "./words.ts";
 
+/** The idea or the ticket that it is about. */
+export type Talked = {
+  kind: "idea" | "ticket";
+  id: string;
+  number: string;
+  title: string;
+  appId: string;
+  ownerId: string;
+};
+
 type Props = {
-  ticket: Ticket;
-  entries: TicketEntry[];
+  item: Talked;
+  entries: ItemEntry[];
   cards: InboxCard[];
   names: Names;
   maySteer: boolean;
@@ -109,12 +114,7 @@ export function Conversation(props: Props) {
   );
 }
 
-function Entry({
-  entry,
-  ticket,
-  cards,
-  names,
-}: Props & { entry: TicketEntry }) {
+function Entry({ entry, item, cards, names }: Props & { entry: ItemEntry }) {
   const { at, message, instruction, report, event, decision } = entry;
   const [technical] = useTechnical();
   const now = new Date();
@@ -170,14 +170,7 @@ function Entry({
   if (decision) {
     const card = cards.find((c) => c.decision.id === decision.id) ?? {
       decision,
-      item: {
-        kind: "ticket" as const,
-        id: ticket.id,
-        title: ticket.title,
-        number: ticket.number,
-        appId: ticket.appId,
-        ownerId: ticket.ownerId,
-      },
+      item,
       openedAt: decision.createdAt,
       waitsForIds: [],
     };
@@ -224,13 +217,14 @@ function Entry({
       from={message.personId ? "person" : "app"}
       name={message.personId ? nameOf(names, message.personId) : "Asmodeus"}
       time={time}
+      {...(message.toOwner && { note: "For the owner" })}
     >
       {message.personId ? message.text : <Written text={message.text} />}
       {message.noAnswerBecause && (
         <p className={styles.quiet}>No answer: {message.noAnswerBecause}</p>
       )}
       {message.noAnswerBecause === sayYesFirst && (
-        <SeeWhatWorks appId={ticket.appId} />
+        <SeeWhatWorks appId={item.appId} />
       )}
     </Message>
   );
@@ -265,9 +259,7 @@ function Listed({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-const label = "Ask about this ticket or give the agents an instruction";
-
-const ways = [
+const waysOf = (kind: Talked["kind"]) => [
   {
     value: "question",
     label: "Ask",
@@ -276,14 +268,16 @@ const ways = [
   {
     value: "instruction",
     label: "Agent",
-    note: "Goes to the agents of this ticket. They act on it",
+    note: `Goes to the agents of this ${kind}. They act on it`,
   },
-] as const;
+];
 
-function Write({ ticket, maySteer, onStop, reload }: Props) {
+function Write({ item, maySteer, onStop, reload }: Props) {
   const { me } = useParts();
   const { outbox, connection } = useSession();
-  const draft = useDraft(me.person.id, `ticket/${ticket.id}`, "");
+  const ways = waysOf(item.kind);
+  const label = `Ask about this ${item.kind} or give the agents an instruction`;
+  const draft = useDraft(me.person.id, `${item.kind}/${item.id}`, "");
   const [chosen, setChosen] = useState("question");
   const [error, setError] = useState<string>();
   const [waits, setWaits] = useState(false);
@@ -299,7 +293,7 @@ function Write({ ticket, maySteer, onStop, reload }: Props) {
     if (!draft.value.trim() || asking.current) return;
     // A model reads the code to answer. On a no the text stays.
     asking.current = true;
-    const go = kind !== "question" || (await first.ready(ticket.appId));
+    const go = kind !== "question" || (await first.ready(item.appId));
     asking.current = false;
     const text = latest.current.trim();
     if (!go || !text) return;
@@ -307,9 +301,9 @@ function Write({ ticket, maySteer, onStop, reload }: Props) {
     setWaits(!!connection.wait);
     // The outbox has written it down, so the draft can go.
     const answer = outbox.command(
-      `/tickets/${ticket.id}/messages`,
+      `/${item.kind}s/${item.id}/messages`,
       { text, kind },
-      `The message about ${ticket.number}`,
+      `The message about ${item.number}`,
     );
     latest.current = "";
     draft.clear();
@@ -342,7 +336,8 @@ function Write({ ticket, maySteer, onStop, reload }: Props) {
         {...(error && { error })}
         {...(maySteer && {
           onShiftTab: () => {
-            const next = ways.find((one) => one.value !== kind) ?? ways[0];
+            const next = ways.find((one) => one.value !== kind);
+            if (!next) return;
             setChosen(next.value);
             setSaid(`Send to: ${next.label}`);
           },
@@ -350,7 +345,7 @@ function Write({ ticket, maySteer, onStop, reload }: Props) {
           options: (
             <PickMenu
               title="Send to"
-              options={[...ways]}
+              options={ways}
               value={kind}
               onPick={setChosen}
               trigger={
@@ -365,7 +360,7 @@ function Write({ ticket, maySteer, onStop, reload }: Props) {
       />
       {kind === "instruction" && (
         <p className={styles.quiet}>
-          All agents of this ticket read it at their next checkpoint.
+          All agents of this {item.kind} read it at their next checkpoint.
         </p>
       )}
       <p role="status" className={styles.quiet}>

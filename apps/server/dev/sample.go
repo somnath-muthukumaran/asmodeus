@@ -274,6 +274,20 @@ func (s *sampled) organisation() {
 	}
 }
 
+// screenMaps are the screens that ideas add or change.
+var screenMaps = map[string][]contracts.MapRow{
+	"IDEA-14": {
+		{Id: "S1", Name: "Payouts list", Change: "new", Why: "Merchants see every payout and its state."},
+		{Id: "S2", Name: "Payout detail", Change: "new", Why: "It shows which orders are in a payout."},
+		{Id: "S3", Name: "Delay alert", Change: "new", Why: "It says why a payout is late."},
+		{Id: "S4", Name: "Payout settings", Change: "changed", Why: "Merchants choose who gets the alert."},
+	},
+	"IDEA-7": {
+		{Id: "S1", Name: "Refund an order", Change: "changed", Why: "A part of the payment can be refunded."},
+		{Id: "S2", Name: "Refund status", Change: "new", Why: "It shows where a refund is."},
+	},
+}
+
 type ideaStage struct {
 	stage    contracts.StageKey
 	state    contracts.IdeaState
@@ -354,6 +368,11 @@ func (s *sampled) addIdea(d ideaData) {
 		content := fmt.Sprintf("# %s\n\n%s\n", d.title, d.problem)
 		s.documents[d.number+"/"+string(x.document)] =
 			s.document(contracts.ItemKindIdea, idea.Id, d.number, x.document, 1, nil, state, content, when)
+		if rows, ok := screenMaps[d.number]; ok && x.document == contracts.DocumentTypeScreenMap {
+			screenMap := s.documents[d.number+"/screen_map"]
+			screenMap.Screens = &rows
+			s.change(store.Change{Object: screenMap}, when)
+		}
 	}
 	// The requirements of the refunds changed after they were signed.
 	if d.number != "IDEA-7" {

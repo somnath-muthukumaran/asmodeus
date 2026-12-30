@@ -247,14 +247,14 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 	if got == nil || got.Text != "Make the button blue" || got.State == nil || *got.State != contracts.CheckStatePassed || len(got.Done) == 0 {
 		t.Fatalf("%+v", got)
 	}
-	talk := want[contracts.TicketConversation](t, a.send("GET", "/tickets/"+ticket+"/conversation", nil), 200)
-	i := slices.IndexFunc(talk.Entries, func(e contracts.TicketEntry) bool { return e.Asked != nil })
+	talk := want[contracts.ItemConversation](t, a.send("GET", "/tickets/"+ticket+"/conversation", nil), 200)
+	i := slices.IndexFunc(talk.Entries, func(e contracts.ItemEntry) bool { return e.Asked != nil })
 	if i < 0 || talk.Entries[i].Asked.Text != "Make the button blue" || talk.Entries[i].Asked.PersonId != a.me.Id ||
 		*talk.Entries[i].Asked.Stage != contracts.StageKeyBuild {
 		t.Fatalf("%+v", talk.Entries)
 	}
 	// So does why the review sent it back, once and after what was asked.
-	backs := []contracts.TicketEntry{}
+	backs := []contracts.ItemEntry{}
 	for _, e := range talk.Entries[i:] {
 		if e.Back != nil {
 			backs = append(backs, e)
@@ -265,7 +265,7 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 	}
 	// The same words again are the same check, and stand in the talk again.
 	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")
-	talk = want[contracts.TicketConversation](t, a.send("GET", "/tickets/"+ticket+"/conversation", nil), 200)
+	talk = want[contracts.ItemConversation](t, a.send("GET", "/tickets/"+ticket+"/conversation", nil), 200)
 	requests := 0
 	for _, e := range talk.Entries {
 		if e.Asked != nil {

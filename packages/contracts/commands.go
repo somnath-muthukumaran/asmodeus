@@ -174,10 +174,24 @@ func CheckReopen(w Work) (Effect, error) {
 	switch w.State {
 	case string(IdeaStateNew):
 		return EffectNothing, nil
-	case string(IdeaStateDeclined):
+	case string(IdeaStateDeclined), string(IdeaStateCancelled):
 		return EffectDone, nil
 	}
 	return "", w.refuse("opened again")
+}
+
+// CheckArchive judges the command archive: whether this changes something.
+func CheckArchive(w Work, archived bool) (Effect, error) {
+	if (w.State == string(IdeaStateArchived)) == archived {
+		return EffectNothing, nil
+	}
+	if !archived {
+		return EffectDone, nil
+	}
+	if err := CheckStep(Step{Object: StateObjectIdea, From: w.State, To: string(IdeaStateArchived)}); err != nil {
+		return "", w.refuse("archived")
+	}
+	return EffectDone, nil
 }
 
 // CheckPause judges the command pause.

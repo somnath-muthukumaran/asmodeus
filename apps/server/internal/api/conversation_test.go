@@ -14,13 +14,13 @@ func TestAskAboutATicket(t *testing.T) {
 	a := &agents{env: e.env}
 	ticket := a.quick(contracts.TicketPathQuickFix)
 	path := "/tickets/" + ticket.Id
-	ask := func(text string, kind contracts.NewTicketMessageKind) contracts.NewTicketMessage {
-		return contracts.NewTicketMessage{CommandId: id(), Text: text, Kind: kind}
+	ask := func(text string, kind contracts.NewItemMessageKind) contracts.NewItemMessage {
+		return contracts.NewItemMessage{CommandId: id(), Text: text, Kind: kind}
 	}
 	e.token = "qa"
 	question := ask("Is it only in the totals?", "question")
-	want[contracts.TicketConversation](t, e.send("POST", path+"/messages", question), 200)
-	want[contracts.TicketConversation](t, e.send("POST", path+"/messages", question), 200)
+	want[contracts.ItemConversation](t, e.send("POST", path+"/messages", question), 200)
+	want[contracts.ItemConversation](t, e.send("POST", path+"/messages", question), 200)
 	// It is no chat of the person, and nobody but their runner gets it.
 	if chats := e.chats(); len(chats) != 0 {
 		t.Error("the question is on Home", chats)
@@ -37,7 +37,7 @@ func TestAskAboutATicket(t *testing.T) {
 
 	refused(t, e.send("POST", path+"/messages", ask("Use the shared button", "instruction")), 403, "not_allowed")
 	e.token = "lead"
-	told := want[contracts.TicketConversation](t, e.send("POST", path+"/messages", ask("Use the shared button", "instruction")), 200)
+	told := want[contracts.ItemConversation](t, e.send("POST", path+"/messages", ask("Use the shared button", "instruction")), 200)
 	d := e.take("mac")
 	if m := d.Job.Messages; m == nil || len(*m) != 1 || (*m)[0].Text != "Use the shared button" {
 		t.Fatal("the agent does not get the instruction")
@@ -45,7 +45,7 @@ func TestAskAboutATicket(t *testing.T) {
 	cmd := a.result(d)
 	cmd.Handover.Done = []string{"The totals are right now"}
 	a.handIn(d, cmd)
-	all := want[contracts.TicketConversation](t, e.as("design", "GET", path+"/conversation", nil), 200)
+	all := want[contracts.ItemConversation](t, e.as("design", "GET", path+"/conversation", nil), 200)
 	var kinds []string
 	for i, entry := range all.Entries {
 		if i > 0 && entry.At.Before(all.Entries[i-1].At) {

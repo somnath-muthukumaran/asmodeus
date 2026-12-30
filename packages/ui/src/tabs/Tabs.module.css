@@ -89,6 +89,12 @@
   cursor: pointer;
 }
 
+.start {
+  display: inline-flex;
+  margin-right: 0.375rem;
+  vertical-align: middle;
+}
+
 .tab:hover {
   color: var(--ink);
 }

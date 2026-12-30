@@ -130,7 +130,7 @@ func TestNothingIsMadeBeforeTheYes(t *testing.T) {
 // firstWords are the messages of people in the talk of a ticket.
 func (e *env) firstWords(ticket string) []string {
 	var all []string
-	for _, entry := range want[contracts.TicketConversation](e.t, e.send("GET", "/tickets/"+ticket+"/conversation", nil), 200).Entries {
+	for _, entry := range want[contracts.ItemConversation](e.t, e.send("GET", "/tickets/"+ticket+"/conversation", nil), 200).Entries {
 		if entry.Message != nil && entry.Message.PersonId != nil {
 			all = append(all, entry.Message.Text)
 		}

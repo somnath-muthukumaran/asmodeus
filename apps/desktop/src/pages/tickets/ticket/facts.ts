@@ -3,6 +3,7 @@ import type {
   AppShort,
   Idea,
   InboxCard,
+  ItemEntry,
   PartOfTicket,
   PersonShort,
   Release,
@@ -10,7 +11,6 @@ import type {
   RunRow,
   Task,
   Ticket,
-  TicketEntry,
   TicketState,
 } from "@asmodeus/contracts";
 import type { Tone } from "@asmodeus/ui";
@@ -217,7 +217,7 @@ export function linkedOf(
 
 export function peopleOf(
   ticket: Ticket,
-  entries: TicketEntry[],
+  entries: ItemEntry[],
   runs: RunRow[],
   people: PersonShort[],
 ) {

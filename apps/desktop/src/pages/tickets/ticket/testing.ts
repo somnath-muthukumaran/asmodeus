@@ -5,13 +5,13 @@ import type {
   Event,
   Idea,
   InboxCard,
+  ItemEntry,
   Release,
   RunRow,
   Task,
   Ticket,
   TicketChanges,
   TicketChecks,
-  TicketEntry,
   TicketProgress,
 } from "@asmodeus/contracts";
 import { type Api, ApiError } from "../../../app/api.ts";
@@ -25,7 +25,7 @@ export const at = "2026-03-09T10:00:00Z";
 export const event = (
   command: Event["command"],
   part: Partial<Event> = {},
-): TicketEntry => ({
+): ItemEntry => ({
   at,
   event: {
     event: {
@@ -85,7 +85,7 @@ export const decision = (id: string): InboxCard => {
   return made;
 };
 
-export const entryOf = (of: Decision): TicketEntry => ({ at, decision: of });
+export const entryOf = (of: Decision): ItemEntry => ({ at, decision: of });
 
 export const document = (
   id: string,
@@ -158,7 +158,7 @@ export function world(connection: Connection["state"] = "online") {
     /** Set when the app still asks before the first work. */
     firstWork: undefined as unknown,
     cards: [] as InboxCard[],
-    entries: [] as TicketEntry[],
+    entries: [] as ItemEntry[],
     runs: [] as RunRow[],
     documents: [] as Document[],
     ideaDocuments: [] as Document[],

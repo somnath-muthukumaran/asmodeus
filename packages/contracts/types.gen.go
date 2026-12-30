@@ -521,6 +521,7 @@ func (e CheckState) Valid() bool {
 const (
 	CommandNameAnswerComment     CommandName = "answer_comment"
 	CommandNameAnswerSuggestion  CommandName = "answer_suggestion"
+	CommandNameArchive           CommandName = "archive"
 	CommandNameAsk               CommandName = "ask"
 	CommandNameAskOwner          CommandName = "ask_owner"
 	CommandNameBlocked           CommandName = "blocked"
@@ -563,6 +564,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameAnswerComment:
 		return true
 	case CommandNameAnswerSuggestion:
+		return true
+	case CommandNameArchive:
 		return true
 	case CommandNameAsk:
 		return true
@@ -1061,6 +1064,7 @@ func (e ErrorCode) Valid() bool {
 const (
 	EventCommandAnswerComment     EventCommand = "answer_comment"
 	EventCommandAnswerSuggestion  EventCommand = "answer_suggestion"
+	EventCommandArchive           EventCommand = "archive"
 	EventCommandAsk               EventCommand = "ask"
 	EventCommandAskOwner          EventCommand = "ask_owner"
 	EventCommandBlocked           EventCommand = "blocked"
@@ -1108,6 +1112,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandAnswerComment:
 		return true
 	case EventCommandAnswerSuggestion:
+		return true
+	case EventCommandArchive:
 		return true
 	case EventCommandAsk:
 		return true
@@ -1547,6 +1553,7 @@ const (
 	InboxNewsKindFinished InboxNewsKind = "finished"
 	InboxNewsKindMerged   InboxNewsKind = "merged"
 	InboxNewsKindWorking  InboxNewsKind = "working"
+	InboxNewsKindWrote    InboxNewsKind = "wrote"
 )
 
 // Valid indicates whether the value is a known member of the InboxNewsKind enum.
@@ -1561,6 +1568,8 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindMerged:
 		return true
 	case InboxNewsKindWorking:
+		return true
+	case InboxNewsKindWrote:
 		return true
 	default:
 		return false
@@ -1789,18 +1798,21 @@ func (e ModelSize) Valid() bool {
 	}
 }
 
-// Defines values for NewTicketMessageKind.
+// Defines values for NewItemMessageKind.
 const (
-	NewTicketMessageKindInstruction NewTicketMessageKind = "instruction"
-	NewTicketMessageKindQuestion    NewTicketMessageKind = "question"
+	NewItemMessageKindInstruction NewItemMessageKind = "instruction"
+	NewItemMessageKindQuestion    NewItemMessageKind = "question"
+	NewItemMessageKindToOwner     NewItemMessageKind = "to_owner"
 )
 
-// Valid indicates whether the value is a known member of the NewTicketMessageKind enum.
-func (e NewTicketMessageKind) Valid() bool {
+// Valid indicates whether the value is a known member of the NewItemMessageKind enum.
+func (e NewItemMessageKind) Valid() bool {
 	switch e {
-	case NewTicketMessageKindInstruction:
+	case NewItemMessageKindInstruction:
 		return true
-	case NewTicketMessageKindQuestion:
+	case NewItemMessageKindQuestion:
+		return true
+	case NewItemMessageKindToOwner:
 		return true
 	default:
 		return false
@@ -3625,6 +3637,17 @@ type AppShort struct {
 	Strategy string `json:"strategy"`
 }
 
+// ArchiveCommand defines model for ArchiveCommand.
+type ArchiveCommand struct {
+	Archived bool `json:"archived"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	IdeaId    string    `json:"ideaId"`
+}
+
 // AskCommand defines model for AskCommand.
 type AskCommand struct {
 	// Access Set when the agent asks for a permission
@@ -4086,6 +4109,9 @@ type Chat struct {
 	// Hidden Taken off the list
 	Hidden *bool  `json:"hidden,omitempty"`
 	Id     string `json:"id"`
+
+	// IdeaId The same for an idea
+	IdeaId *string `json:"ideaId,omitempty"`
 
 	// Last The start of the last message
 	Last     string    `json:"last"`
@@ -5488,7 +5514,7 @@ type InboxNews struct {
 	// At When it began, or happened
 	At time.Time `json:"at"`
 
-	// By Of declined, the name of who said it
+	// By Of declined and wrote, the name of who said it
 	By *string `json:"by,omitempty"`
 
 	// ByHand Of asked, whether the reader works on it themselves
@@ -5500,21 +5526,73 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
 	Stage *StageKey `json:"stage,omitempty"`
 
-	// Why Of declined, the reason
+	// Why Of declined the reason, of wrote the message
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
 type InternetAccess string
+
+// ItemConversation defines model for ItemConversation.
+type ItemConversation struct {
+	Entries []ItemEntry `json:"entries"`
+}
+
+// ItemEntry One of message, instruction, report, event, decision, asked and back
+type ItemEntry struct {
+	// Asked What a person sent the result back with
+	Asked *ChangeRequest `json:"asked,omitempty"`
+	At    time.Time      `json:"at"`
+
+	// Back Work that came back to an agent without a person, because something failed or a review found something
+	Back *struct {
+		Reasons []string `json:"reasons"`
+		Stage   StageKey `json:"stage"`
+	} `json:"back,omitempty"`
+	Decision *Decision `json:"decision,omitempty"`
+	Event    *struct {
+		// Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
+		Event Event `json:"event"`
+
+		// Part Short name of a part of a ticket
+		//
+		// Example: BE
+		Part  *PartName `json:"part,omitempty"`
+		Stage *StageKey `json:"stage,omitempty"`
+	} `json:"event,omitempty"`
+
+	// Instruction What a person told an agent while it worked
+	Instruction *JobMessage `json:"instruction,omitempty"`
+
+	// Message A question of a person, or its answer
+	Message *Message `json:"message,omitempty"`
+
+	// Report What an agent said when its work was done
+	Report *struct {
+		// ByHand A person finished the work
+		ByHand *bool    `json:"byHand,omitempty"`
+		Done   []string `json:"done"`
+
+		// JobId Its steps can be read, as long as they are kept
+		JobId string   `json:"jobId"`
+		Open  []string `json:"open"`
+
+		// Part Short name of a part of a ticket
+		//
+		// Example: BE
+		Part  *PartName `json:"part,omitempty"`
+		Stage StageKey  `json:"stage"`
+	} `json:"report,omitempty"`
+}
 
 // ItemKind defines model for ItemKind.
 type ItemKind string
@@ -5834,9 +5912,12 @@ type Message struct {
 	Revision int `json:"revision"`
 
 	// Step How far the answer is. Left out when an agent wrote the message, and for a message from before there were answers
-	Step      *MessageStep `json:"step,omitempty"`
-	Text      string       `json:"text"`
-	UpdatedAt time.Time    `json:"updatedAt"`
+	Step *MessageStep `json:"step,omitempty"`
+	Text string       `json:"text"`
+
+	// ToOwner It is for the owner of the idea, and no agent answers
+	ToOwner   *bool     `json:"toOwner,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 
 	// Way How the agent works on a message. What is left out is set by the app
 	Way *MessageWay `json:"way,omitempty"`
@@ -6019,6 +6100,21 @@ type NewCheckpoint struct {
 	RepositoryId string `json:"repositoryId"`
 }
 
+// NewItemMessage defines model for NewItemMessage.
+type NewItemMessage struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Kind to_owner: for the owner of an idea, who reads it in Inbox
+	Kind NewItemMessageKind `json:"kind"`
+	Text string             `json:"text"`
+}
+
+// NewItemMessageKind to_owner: for the owner of an idea, who reads it in Inbox
+type NewItemMessageKind string
+
 // NewJobMessage defines model for NewJobMessage.
 type NewJobMessage struct {
 	Text string `json:"text"`
@@ -6075,19 +6171,6 @@ type NewTest struct {
 	FailsWith string `json:"failsWith"`
 	File      string `json:"file"`
 }
-
-// NewTicketMessage defines model for NewTicketMessage.
-type NewTicketMessage struct {
-	// CommandId A UUID that the sender makes up, once for each command
-	//
-	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
-	CommandId CommandId            `json:"commandId"`
-	Kind      NewTicketMessageKind `json:"kind"`
-	Text      string               `json:"text"`
-}
-
-// NewTicketMessageKind defines model for NewTicketMessage.Kind.
-type NewTicketMessageKind string
 
 // Note defines model for Note.
 type Note struct {
@@ -7744,63 +7827,11 @@ type TicketChecks struct {
 	WhyNotByHand *string `json:"whyNotByHand,omitempty"`
 }
 
-// TicketConversation defines model for TicketConversation.
-type TicketConversation struct {
-	Entries []TicketEntry `json:"entries"`
-}
-
 // TicketCovers defines model for TicketCovers.
 type TicketCovers struct {
 	// Points Numbers of the points
 	Points    []int    `json:"points"`
 	ScreenIds []string `json:"screenIds"`
-}
-
-// TicketEntry One of message, instruction, report, event, decision, asked and back
-type TicketEntry struct {
-	// Asked What a person sent the result back with
-	Asked *ChangeRequest `json:"asked,omitempty"`
-	At    time.Time      `json:"at"`
-
-	// Back Work that came back to an agent without a person, because something failed or a review found something
-	Back *struct {
-		Reasons []string `json:"reasons"`
-		Stage   StageKey `json:"stage"`
-	} `json:"back,omitempty"`
-	Decision *Decision `json:"decision,omitempty"`
-	Event    *struct {
-		// Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
-		Event Event `json:"event"`
-
-		// Part Short name of a part of a ticket
-		//
-		// Example: BE
-		Part  *PartName `json:"part,omitempty"`
-		Stage *StageKey `json:"stage,omitempty"`
-	} `json:"event,omitempty"`
-
-	// Instruction What a person told an agent while it worked
-	Instruction *JobMessage `json:"instruction,omitempty"`
-
-	// Message A question of a person, or its answer
-	Message *Message `json:"message,omitempty"`
-
-	// Report What an agent said when its work was done
-	Report *struct {
-		// ByHand A person finished the work
-		ByHand *bool    `json:"byHand,omitempty"`
-		Done   []string `json:"done"`
-
-		// JobId Its steps can be read, as long as they are kept
-		JobId string   `json:"jobId"`
-		Open  []string `json:"open"`
-
-		// Part Short name of a part of a ticket
-		//
-		// Example: BE
-		Part  *PartName `json:"part,omitempty"`
-		Stage StageKey  `json:"stage"`
-	} `json:"report,omitempty"`
 }
 
 // TicketKind defines model for TicketKind.
@@ -8418,6 +8449,9 @@ type AnswerCommentJSONRequestBody = AnswerCommentCommand
 // AnswerSuggestionJSONRequestBody defines body for AnswerSuggestion for application/json ContentType.
 type AnswerSuggestionJSONRequestBody = AnswerSuggestionCommand
 
+// ArchiveIdeaJSONRequestBody defines body for ArchiveIdea for application/json ContentType.
+type ArchiveIdeaJSONRequestBody = ArchiveCommand
+
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
 
@@ -8538,6 +8572,9 @@ type CreateIdeaJSONRequestBody = IdeaNew
 // ChangeIdeaJSONRequestBody defines body for ChangeIdea for application/json ContentType.
 type ChangeIdeaJSONRequestBody = IdeaChange
 
+// WriteAboutIdeaJSONRequestBody defines body for WriteAboutIdea for application/json ContentType.
+type WriteAboutIdeaJSONRequestBody = NewItemMessage
+
 // ListJobsByHandJSONRequestBody defines body for ListJobsByHand for application/json ContentType.
 type ListJobsByHandJSONRequestBody = JobsByHandQuestion
 
@@ -8602,7 +8639,7 @@ type FindTicketOriginJSONRequestBody = TicketOriginQuestion
 type ChangeTicketJSONRequestBody = TicketChange
 
 // WriteAboutTicketJSONRequestBody defines body for WriteAboutTicket for application/json ContentType.
-type WriteAboutTicketJSONRequestBody = NewTicketMessage
+type WriteAboutTicketJSONRequestBody = NewItemMessage
 
 // CheckToolsJSONRequestBody defines body for CheckTools for application/json ContentType.
 type CheckToolsJSONRequestBody = CheckTools

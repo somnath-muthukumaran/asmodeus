@@ -9,6 +9,8 @@ export type TabsProps = {
   tabs: {
     value: string;
     label: string;
+    /** Stands before the name, such as a mark. */
+    start?: ReactNode;
     /** A number behind the name. Nothing is shown without one. */
     count?: ReactNode;
     /** The number says what waits for the person. */
@@ -52,6 +54,7 @@ export function Tabs({
               className={styles.tab}
               value={tab.value}
             >
+              {tab.start && <span className={styles.start}>{tab.start}</span>}
               {tab.label}
               {!!tab.count && (
                 <>

@@ -164,6 +164,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 	if err := s.asked(who, about, add); err != nil {
 		return err
 	}
+	if err := s.wrote(who, about, since, add); err != nil {
+		return err
+	}
 	slices.SortStableFunc(inbox.News, func(a, b contracts.InboxNews) int {
 		return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.Item.Id, b.Item.Id))
 	})
@@ -200,6 +203,44 @@ func (s *Service) asked(who access.Asker, about objects, add func(contracts.Inbo
 			if err := add(contracts.InboxNews{
 				Kind: contracts.InboxNewsKindAsked, Item: item, At: q.At, Stage: &run.Stage, Asks: &asks.Name, JobId: &job.Id, ByHand: &byHand,
 			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// wrote adds what others wrote to this person about their ideas.
+func (s *Service) wrote(who access.Asker, about objects, since time.Time, add func(contracts.InboxNews) error) error {
+	chats, err := store.List[contracts.Chat](s.Store, store.Of{})
+	if err != nil {
+		return err
+	}
+	for _, c := range chats {
+		if c.IdeaId == nil || c.PersonId == who.Person.Id || c.LastAt.Before(since) {
+			continue
+		}
+		idea, err := store.Get[contracts.Idea](s.Store, *c.IdeaId)
+		if err != nil {
+			return err
+		}
+		item, ok := about[contracts.ObjectKindIdea][idea.Id]
+		if !ok || idea.OwnerId != who.Person.Id {
+			continue
+		}
+		messages, err := messagesOf(s.Store, c.Id)
+		if err != nil {
+			return err
+		}
+		by, err := store.Get[contracts.Person](s.Store, c.PersonId)
+		if err != nil {
+			return err
+		}
+		for _, m := range messages {
+			if !isTrue(m.ToOwner) || m.CreatedAt.Before(since) {
+				continue
+			}
+			if err := add(contracts.InboxNews{Kind: contracts.InboxNewsKindWrote, Item: item, At: m.CreatedAt, By: &by.Name, Why: &m.Text}); err != nil {
 				return err
 			}
 		}

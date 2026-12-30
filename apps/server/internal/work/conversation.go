@@ -11,26 +11,27 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
-// aboutSigns is how much of each document of a ticket an agent reads with a
+// aboutSigns is how much of each document of an item an agent reads with a
 // question about it.
 const aboutSigns = 6000
 
 // toldStates are the states of tasks that the conversation tells about.
 var toldStates = []string{string(contracts.TaskStateStuck), string(contracts.TaskStateWaiting), string(contracts.TaskStateDone), string(contracts.TaskStateStopped)}
 
-// Conversation is everything that happened to a ticket, the oldest first.
-func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, error) {
-	r, all := s.Store, contracts.TicketConversation{Entries: []contracts.TicketEntry{}}
-	add := func(entry contracts.TicketEntry) { all.Entries = append(all.Entries, entry) }
+// Conversation is everything that happened to an idea or a ticket, the oldest
+// first.
+func (s *Service) Conversation(kind contracts.ItemKind, itemID string) (contracts.ItemConversation, error) {
+	r, all := s.Store, contracts.ItemConversation{Entries: []contracts.ItemEntry{}}
+	add := func(entry contracts.ItemEntry) { all.Entries = append(all.Entries, entry) }
 	event := func(e contracts.Event, stage *contracts.StageKey, part *contracts.PartName) {
-		entry := contracts.TicketEntry{At: e.At, Event: &struct {
+		entry := contracts.ItemEntry{At: e.At, Event: &struct {
 			Event contracts.Event     `json:"event"`
 			Part  *contracts.PartName `json:"part,omitempty"`
 			Stage *contracts.StageKey `json:"stage,omitempty"`
 		}{e, part, stage}}
 		add(entry)
 	}
-	history, err := r.History(contracts.ObjectKindTicket, ticketID)
+	history, err := r.History(contracts.ObjectKind(kind), itemID)
 	if err != nil {
 		return all, err
 	}
@@ -40,7 +41,7 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			event(e, nil, nil)
 		}
 	}
-	tasks, err := store.List[contracts.Task](r, of(contracts.ItemKindTicket, ticketID))
+	tasks, err := store.List[contracts.Task](r, of(kind, itemID))
 	if err != nil {
 		return all, err
 	}
@@ -57,7 +58,7 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			}
 		}
 	}
-	runs, err := runsOf(r, contracts.ItemKindTicket, ticketID)
+	runs, err := runsOf(r, kind, itemID)
 	if err != nil {
 		return all, err
 	}
@@ -76,11 +77,11 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			}
 			for _, m := range *job.Messages {
 				// One instruction goes to several agents. It was read when the first one did.
-				i := slices.IndexFunc(all.Entries, func(e contracts.TicketEntry) bool {
+				i := slices.IndexFunc(all.Entries, func(e contracts.ItemEntry) bool {
 					return e.Instruction != nil && e.Instruction.PersonId == m.PersonId && e.Instruction.Text == m.Text && e.At.Equal(m.Time)
 				})
 				if i < 0 {
-					add(contracts.TicketEntry{At: m.Time, Instruction: &m})
+					add(contracts.ItemEntry{At: m.Time, Instruction: &m})
 				} else if before := all.Entries[i].Instruction; before.ReadAt == nil {
 					before.ReadAt = m.ReadAt
 				}
@@ -91,7 +92,7 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			return all, err
 		}
 		for _, one := range reports {
-			entry := contracts.TicketEntry{At: one.job.UpdatedAt}
+			entry := contracts.ItemEntry{At: one.job.UpdatedAt}
 			entry.Report = &struct {
 				// ByHand A person finished the work
 				ByHand *bool    `json:"byHand,omitempty"`
@@ -116,34 +117,36 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 	}
 	// After the reports, because it follows from them.
 	all.Entries = append(all.Entries, backs...)
-	cards, err := decisionsOf(r, contracts.ItemKindTicket, ticketID)
+	cards, err := decisionsOf(r, kind, itemID)
 	if err != nil {
 		return all, err
 	}
 	for _, card := range cards {
 		if card.State != contracts.DecisionStateVoid {
-			add(contracts.TicketEntry{At: card.CreatedAt, Decision: &card})
+			add(contracts.ItemEntry{At: card.CreatedAt, Decision: &card})
 		}
 	}
 	st := &step{Tx: onlyReads{s.Store}, Service: s}
-	it, err := load(st, contracts.ItemKindTicket, ticketID)
+	it, err := load(st, kind, itemID)
 	if err != nil {
 		return all, err
 	}
-	requests, err := st.changeRequests(it)
-	if err != nil {
-		return all, err
+	var requests []contracts.ChangeRequest
+	if it.ticket != nil {
+		if requests, err = st.changeRequests(it); err != nil {
+			return all, err
+		}
 	}
 	for _, one := range requests {
-		add(contracts.TicketEntry{At: one.At, Asked: &one})
+		add(contracts.ItemEntry{At: one.At, Asked: &one})
 	}
 	chats, err := store.List[contracts.Chat](r, store.Of{})
 	if err != nil {
 		return all, err
 	}
 	for _, c := range chats {
-		about := text(c.TicketId) == ticketID
-		// Whoever wrote the ticket may have wished for it in a chat of their own.
+		about := isAbout(c, kind, itemID)
+		// Whoever wrote it down may have wished for it in a chat of their own.
 		if !about && (len(history) == 0 || c.PersonId != text(history[0].Actor.Id) || c.CreatedAt.After(history[0].At)) {
 			continue
 		}
@@ -152,24 +155,32 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			return all, err
 		}
 		if !about {
-			if first := wishFor(messages, ticketID); first != nil {
-				add(contracts.TicketEntry{At: first.CreatedAt, Message: first})
+			if first := wishFor(messages, itemID); first != nil {
+				add(contracts.ItemEntry{At: first.CreatedAt, Message: first})
 			}
 			continue
 		}
 		for _, m := range messages {
-			add(contracts.TicketEntry{At: m.CreatedAt, Message: &m})
+			add(contracts.ItemEntry{At: m.CreatedAt, Message: &m})
 		}
 	}
-	slices.SortStableFunc(all.Entries, func(a, b contracts.TicketEntry) int { return a.At.Compare(b.At) })
+	slices.SortStableFunc(all.Entries, func(a, b contracts.ItemEntry) int { return a.At.Compare(b.At) })
 	return all, nil
 }
 
-// wishFor is the message that a ticket was made from. One with other wishes in
+// isAbout says whether a chat holds what a person asked about an item.
+func isAbout(c contracts.Chat, kind contracts.ItemKind, id string) bool {
+	if kind == contracts.ItemKindIdea {
+		return text(c.IdeaId) == id
+	}
+	return text(c.TicketId) == id
+}
+
+// wishFor is the message that an item was made from. One with other wishes in
 // it is left out: those are nobody else's business.
-func wishFor(messages []contracts.Message, ticketID string) *contracts.Message {
+func wishFor(messages []contracts.Message, itemID string) *contracts.Message {
 	for _, answer := range messages {
-		if answer.Wishes == nil || len(*answer.Wishes) != 1 || text((*answer.Wishes)[0].ItemId) != ticketID {
+		if answer.Wishes == nil || len(*answer.Wishes) != 1 || text((*answer.Wishes)[0].ItemId) != itemID {
 			continue
 		}
 		i := slices.IndexFunc(messages, func(m contracts.Message) bool { return m.Id == text(answer.AnswersId) })
@@ -181,8 +192,8 @@ func wishFor(messages []contracts.Message, ticketID string) *contracts.Message {
 }
 
 // cameBackIn says when the work came back to an agent without a person, and why.
-func cameBackIn(r store.Reader, runs []contracts.StageRun) ([]contracts.TicketEntry, error) {
-	var all []contracts.TicketEntry
+func cameBackIn(r store.Reader, runs []contracts.StageRun) ([]contracts.ItemEntry, error) {
+	var all []contracts.ItemEntry
 	last := map[string]time.Time{}
 	for _, run := range runs {
 		reason, ok := strings.CutPrefix(text(run.Reason), rework)
@@ -209,7 +220,7 @@ func cameBackIn(r store.Reader, runs []contracts.StageRun) ([]contracts.TicketEn
 		if len(reasons) == 0 {
 			reasons = strings.Split(cover(reason), "\n")
 		}
-		all = append(all, contracts.TicketEntry{At: run.UpdatedAt, Back: &struct {
+		all = append(all, contracts.ItemEntry{At: run.UpdatedAt, Back: &struct {
 			Reasons []string           `json:"reasons"`
 			Stage   contracts.StageKey `json:"stage"`
 		}{reasons, run.Stage}})
@@ -217,35 +228,43 @@ func cameBackIn(r store.Reader, runs []contracts.StageRun) ([]contracts.TicketEn
 	return all, nil
 }
 
-// WriteAbout asks a question about a ticket, or tells its agents something.
-func (s *Service) WriteAbout(ctx context.Context, person contracts.Person, ticketID string, body contracts.NewTicketMessage) (contracts.TicketConversation, error) {
-	said := cover(strings.TrimSpace(body.Text))
-	if said == "" {
-		return contracts.TicketConversation{}, invalid("The message is empty.")
-	}
-	id := ""
-	err := s.once(ctx, person, &body.CommandId, map[string]any{ticketID: body}, func(string) error { return nil }, func(st *step) error {
-		ticket, err := store.Get[contracts.Ticket](st, ticketID)
-		if err != nil {
+// WriteAbout asks a question about an idea or a ticket, or tells its agents or
+// the owner of the idea something.
+func (s *Service) WriteAbout(kind contracts.ItemKind) func(context.Context, contracts.Person, string, contracts.NewItemMessage) (contracts.ItemConversation, error) {
+	return func(ctx context.Context, person contracts.Person, itemID string, body contracts.NewItemMessage) (contracts.ItemConversation, error) {
+		var none contracts.ItemConversation
+		said := cover(strings.TrimSpace(body.Text))
+		if said == "" {
+			return none, invalid("The message is empty.")
+		}
+		toOwner := body.Kind == contracts.NewItemMessageKindToOwner
+		if toOwner && kind != contracts.ItemKindIdea {
+			return none, invalid("Only the owner of an idea can be written to.")
+		}
+		id := ""
+		err := s.once(ctx, person, &body.CommandId, map[string]any{itemID: body}, func(string) error { return nil }, func(st *step) error {
+			it, err := load(st, kind, itemID)
+			if err != nil {
+				return err
+			}
+			if body.Kind == contracts.NewItemMessageKindInstruction {
+				id = itemID
+				return st.instruct(it, said)
+			}
+			id, err = st.writeAbout(it, said, toOwner)
 			return err
+		}, func() string { return id })
+		if err != nil {
+			return none, err
 		}
-		if body.Kind == contracts.NewTicketMessageKindInstruction {
-			id = ticket.Id
-			return st.instruct(ticket, said)
-		}
-		id, err = st.askAbout(ticket, said)
-		return err
-	}, func() string { return id })
-	if err != nil {
-		return contracts.TicketConversation{}, err
+		return s.Conversation(kind, itemID)
 	}
-	return s.Conversation(ticketID)
 }
 
-// instruct leaves a message for every agent that works on the ticket, or that
+// instruct leaves a message for every agent that works on the item, or that
 // will with the work that is planned now.
-func (s *step) instruct(ticket contracts.Ticket, said string) error {
-	runs, err := runsOf(s, contracts.ItemKindTicket, ticket.Id)
+func (s *step) instruct(it item, said string) error {
+	runs, err := runsOf(s, it.kind, it.id())
 	if err != nil {
 		return err
 	}
@@ -274,23 +293,28 @@ func (s *step) instruct(ticket contracts.Ticket, said string) error {
 		}
 	}
 	if !told {
-		return refuse(contracts.ErrorCodeWrongStep, "No agent works on this ticket now, so nobody would read it.")
+		return refuse(contracts.ErrorCodeWrongStep, "No agent works on this "+string(it.kind)+" now, so nobody would read it.")
 	}
 	return nil
 }
 
-// askAbout writes a question into the chat that this person has with the ticket.
-func (s *step) askAbout(ticket contracts.Ticket, said string) (string, error) {
+// writeAbout writes into the chat that this person has with the item.
+func (s *step) writeAbout(it item, said string, toOwner bool) (string, error) {
 	chats, err := store.List[contracts.Chat](s, store.Of{Kind: string(contracts.ObjectKindPerson), ID: s.person.Id})
 	if err != nil {
 		return "", err
 	}
-	i := slices.IndexFunc(chats, func(c contracts.Chat) bool { return text(c.TicketId) == ticket.Id })
+	i := slices.IndexFunc(chats, func(c contracts.Chat) bool { return isAbout(c, it.kind, it.id()) })
 	var in contracts.Chat
 	if i >= 0 {
 		in = chats[i]
 	} else {
-		in = contracts.Chat{PersonId: s.person.Id, AppId: &ticket.AppId, TicketId: &ticket.Id, LastAt: s.Now().UTC()}
+		in = contracts.Chat{PersonId: s.person.Id, LastAt: s.Now().UTC()}
+		if it.idea != nil {
+			in.AppId, in.IdeaId = &it.idea.AppId, &it.idea.Id
+		} else {
+			in.AppId, in.TicketId = &it.ticket.AppId, &it.ticket.Id
+		}
 		if err := s.save(&in); err != nil {
 			return "", err
 		}
@@ -299,30 +323,50 @@ func (s *step) askAbout(ticket contracts.Ticket, said string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	asks := true
-	one.Asks = &asks
+	if toOwner {
+		// A person reads it, so no agent waits for it.
+		one.ToOwner, one.Step = new(true), nil
+	} else {
+		one.Asks = new(true)
+	}
 	return one.Id, s.save(&one)
 }
 
-// aboutTicket is what an agent has to know before it answers about a ticket.
-func (s *step) aboutTicket(id string) (string, error) {
-	ticket, err := store.Get[contracts.Ticket](s, id)
-	if err != nil {
-		return "", err
-	}
-	tasks, err := s.tasksOf(id)
-	if err != nil {
-		return "", err
-	}
+// aboutItem is what an agent has to know before it answers about an item.
+func (s *step) aboutItem(it item) (string, error) {
 	var b strings.Builder
-	b.WriteString("It is about the ticket " + string(ticket.Number) + ", “" + ticket.Title + "”. State: " + string(ticket.State) + ".")
-	for _, flag := range ticket.Flags {
-		b.WriteString(" " + string(flag.Kind) + ": " + flag.Reason + ".")
+	about := func(number, title string) {
+		b.WriteString("It is about the " + string(it.kind) + " " + number + ", “" + title + "”. State: " + it.state() + ".")
+		for _, flag := range *it.flags() {
+			b.WriteString(" " + string(flag.Kind) + ": " + flag.Reason + ".")
+		}
 	}
-	for _, task := range tasks {
-		b.WriteString("\nTask " + string(task.Number) + " (" + string(task.Part) + "): " + string(task.State))
+	if it.idea != nil {
+		about(string(it.idea.Number), it.idea.Title)
+		if it.idea.Problem != nil {
+			b.WriteString("\nThe problem: " + *it.idea.Problem)
+		}
+		if it.idea.WhoFor != nil {
+			b.WriteString("\nWho it is for: " + *it.idea.WhoFor)
+		}
+		tickets, err := ticketsOf(s, it.idea.Id)
+		if err != nil {
+			return "", err
+		}
+		for _, t := range tickets {
+			b.WriteString("\nTicket " + string(t.Number) + " (" + t.Title + "): " + string(t.State))
+		}
+	} else {
+		about(string(it.ticket.Number), it.ticket.Title)
+		tasks, err := s.tasksOf(it.ticket.Id)
+		if err != nil {
+			return "", err
+		}
+		for _, task := range tasks {
+			b.WriteString("\nTask " + string(task.Number) + " (" + string(task.Part) + "): " + string(task.State))
+		}
 	}
-	documents, err := store.List[contracts.Document](s, of(contracts.ItemKindTicket, id))
+	documents, err := store.List[contracts.Document](s, of(it.kind, it.id()))
 	if err != nil {
 		return "", err
 	}

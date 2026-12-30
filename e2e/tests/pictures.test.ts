@@ -28,6 +28,10 @@ const ticket = (title: string, tab?: string) => async (page: Page) => {
   await page.getByRole("button", { name: title }).first().press("Enter");
   if (tab) await page.getByRole("tab", { name: tab }).press("Enter");
 };
+const idea = (title: string) => async (page: Page) => {
+  await ideas(page);
+  await page.getByRole("button", { name: title }).first().press("Enter");
+};
 /** The card that was chosen is the first one of the pane. */
 const first = (page: Page) => page.getByRole("article").first();
 
@@ -85,6 +89,15 @@ const pictures: Record<string, Picture> = {
     as: "priya",
     open: ideas,
     shows: (page) => page.getByRole("button", { name: "Saved cards redesign" }),
+  },
+  "idea-overview": {
+    as: "priya",
+    open: idea("Refunds overhaul"),
+    shows: (page) => page.getByRole("tablist", { name: "Stages" }),
+  },
+  "alone-idea": {
+    open: idea("Merchant payouts dashboard"),
+    shows: (page) => page.getByRole("tablist", { name: "Stages" }),
   },
   "idea-new": {
     as: "priya",

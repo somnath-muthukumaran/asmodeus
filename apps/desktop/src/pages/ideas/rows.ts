@@ -64,14 +64,19 @@ const byId = <T extends { id: string }>(all: T[]) =>
 
 export function itemsOf(
   data: Data,
-  { me, now, alone }: { me: string; now: Date; alone: boolean },
+  {
+    me,
+    now,
+    alone,
+    archived = false,
+  }: { me: string; now: Date; alone: boolean; archived?: boolean },
 ): Item[] {
   const people = byId(data.people);
   const releases = byId(data.releases ?? []);
   const progress = new Map(data.progress.map((p) => [p.ideaId, p]));
 
   return data.ideas
-    .filter((idea) => !hidden.includes(idea.state))
+    .filter((idea) => archived || !hidden.includes(idea.state))
     .map((idea): Item => {
       const at = progress.get(idea.id);
       const owner = people.get(idea.ownerId);

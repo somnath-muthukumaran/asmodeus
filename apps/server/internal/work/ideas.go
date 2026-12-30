@@ -117,10 +117,34 @@ func (s *step) decline(it item, reason string) error {
 	return s.change(store.Change{Object: it.object(), Note: reason})
 }
 
-// Reopen makes a declined idea new again.
+// Reopen makes a declined idea new again, and lets a cancelled one go on.
 func (s *Service) Reopen(ctx context.Context, person contracts.Person, cmd contracts.ReopenCommand) (contracts.CommandAnswer, error) {
 	return s.onItem(ctx, person, contracts.CommandNameReopen, cmd.CommandId, cmd, contracts.ItemKindIdea, cmd.IdeaId,
-		contracts.CheckReopen, func(st *step, it item) ([]string, error) { return nil, st.reopen(it) })
+		contracts.CheckReopen, func(st *step, it item) ([]string, error) {
+			// A declined one waits until somebody starts it.
+			goesOn := it.idea.State == contracts.IdeaStateCancelled
+			if err := st.engine().reopen(it); err != nil || !goesOn {
+				return nil, err
+			}
+			return nil, st.engine().move(it.kind, it.id(), true)
+		})
+}
+
+// Archive takes an idea out of the lists, or brings it back to where its work
+// has come in the meantime.
+func (s *Service) Archive(ctx context.Context, person contracts.Person, cmd contracts.ArchiveCommand) (contracts.CommandAnswer, error) {
+	judge := func(w contracts.Work) (contracts.Effect, error) { return contracts.CheckArchive(w, cmd.Archived) }
+	return s.onItem(ctx, person, contracts.CommandNameArchive, cmd.CommandId, cmd, contracts.ItemKindIdea, cmd.IdeaId, judge,
+		func(st *step, it item) ([]string, error) {
+			if cmd.Archived {
+				it.setState(string(contracts.IdeaStateArchived))
+				return nil, st.save(it.object())
+			}
+			if err := st.engine().reopen(it); err != nil {
+				return nil, err
+			}
+			return nil, st.engine().move(it.kind, it.id(), false)
+		})
 }
 
 // ending is the event with which an idea came into its state.

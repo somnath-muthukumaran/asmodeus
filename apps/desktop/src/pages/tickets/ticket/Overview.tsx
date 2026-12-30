@@ -3,12 +3,12 @@ import {
   type CheckCount,
   decisionDefaults,
   type InboxCard,
+  type ItemEntry,
   type Release,
   type RunRow,
   states,
   type Task,
   type Ticket,
-  type TicketEntry,
 } from "@asmodeus/contracts";
 import { Button, Flag, PartProgress } from "@asmodeus/ui";
 import { useParts } from "../../../parts/context.ts";
@@ -44,7 +44,7 @@ type Props = {
   names: Names;
   /** The open cards that wait for this person. */
   cards: InboxCard[];
-  entries: TicketEntry[];
+  entries: ItemEntry[];
   onFlag: (to: Target) => void;
 };
 

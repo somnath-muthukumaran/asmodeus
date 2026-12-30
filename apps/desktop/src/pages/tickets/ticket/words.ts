@@ -1,14 +1,17 @@
 // The words of the page of one ticket.
 import {
   agentDefaults,
+  type Event,
+  type IdeaState,
+  type ItemEntry,
   type PersonShort,
   type RunRow,
   type StageKey,
   states,
   type Ticket,
-  type TicketEntry,
   type TicketState,
 } from "@asmodeus/contracts";
+import { stateName as ideaState } from "../../ideas/words.ts";
 import { limit, partName, spent, stateName } from "../words.ts";
 
 export type Names = { me: string; alone: boolean; people: PersonShort[] };
@@ -59,6 +62,24 @@ export function withWhom(names: Names, id: string) {
   return `With ${nameOf(names, id)}`;
 }
 
+const ideaEvents: Partial<Record<Event["command"], [string, string]>> = {
+  create: ["wrote this idea", "This idea was written"],
+  decline: ["declined the idea", "The idea was declined"],
+  reopen: ["opened the idea again", "The idea was opened again"],
+  cancel: ["cancelled the idea", "The idea was cancelled"],
+};
+
+/** What happened to an idea, with and without a person. Nothing for a new stage. */
+function ideaEvent({ command, before, after }: Event) {
+  if (command !== "archive") return ideaEvents[command];
+  if (after === "archived") {
+    return ["archived the idea", "The idea was archived"];
+  }
+  return before === "archived"
+    ? ["brought the idea back", "The idea was brought back"]
+    : undefined;
+}
+
 const taskEvents: Record<string, string> = {
   done: "a task is done",
   stuck: "a task is stuck",
@@ -68,7 +89,7 @@ const taskEvents: Record<string, string> = {
 
 /** One short sentence for what happened. */
 export function eventText(
-  { event, part }: NonNullable<TicketEntry["event"]>,
+  { event, part }: NonNullable<ItemEntry["event"]>,
   names: Names,
 ) {
   const who =
@@ -79,6 +100,8 @@ export function eventText(
     const what = taskEvents[event.after ?? ""] ?? "a task changed";
     return `${partName(part)}: ${what}.`;
   }
+  const [did, without] = (event.object === "idea" && ideaEvent(event)) || [];
+  if (did && without) return by(did, without);
   switch (event.command) {
     case "create":
       return by("wrote this ticket", "This ticket was written");
@@ -90,13 +113,22 @@ export function eventText(
       return by("cancelled the ticket", "The ticket was cancelled");
   }
   const after = event.after ?? "";
+  if (event.object === "idea") {
+    return Object.hasOwn(states.idea.states, after)
+      ? `The idea moved to “${ideaState(after as IdeaState)}”.`
+      : "The idea changed.";
+  }
   return Object.hasOwn(states.ticket.states, after)
     ? `The ticket moved to “${stateName(after as TicketState)}”.`
     : "The ticket changed.";
 }
 
 /** What was spent against the limit. An unknown amount is never shown as 0. */
-export function spendLine({ spend, limit: max, priceNotKnown }: Ticket) {
+export function spendLine({
+  spend,
+  limit: max,
+  priceNotKnown,
+}: Pick<Ticket, "spend" | "limit" | "priceNotKnown">) {
   const some = priceNotKnown ? "some work has no known price" : undefined;
   if (spend === undefined) {
     const words = [

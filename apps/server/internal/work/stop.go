@@ -98,6 +98,7 @@ func (s *step) cancel(it item, reason string, all *cancelled) error {
 	all.cards = append(all.cards, cards...)
 	*it.flags() = slices.DeleteFunc(*it.flags(), isPaused)
 
+	with := endedWith{TicketIDs: []string{}, TaskIDs: []string{}}
 	switch it.kind {
 	case contracts.ItemKindIdea:
 		tickets, err := ticketsOf(s, it.idea.Id)
@@ -111,6 +112,7 @@ func (s *step) cancel(it item, reason string, all *cancelled) error {
 			if err := s.cancel(item{kind: contracts.ItemKindTicket, ticket: &t}, reason, all); err != nil {
 				return err
 			}
+			with.TicketIDs = append(with.TicketIDs, t.Id)
 		}
 	case contracts.ItemKindTicket:
 		tasks, err := store.List[contracts.Task](s, of(contracts.ItemKindTicket, it.ticket.Id))
@@ -124,6 +126,7 @@ func (s *step) cancel(it item, reason string, all *cancelled) error {
 			if err := s.cancel(item{kind: contracts.ItemKindTask, task: &t}, reason, all); err != nil {
 				return err
 			}
+			with.TaskIDs = append(with.TaskIDs, t.Id)
 		}
 	case contracts.ItemKindTask:
 		jobs, err := store.List[contracts.Job](s, store.Of{})
@@ -159,7 +162,10 @@ func (s *step) cancel(it item, reason string, all *cancelled) error {
 		}
 	}
 	it.setState(string(contracts.IdeaStateCancelled))
-	return s.change(store.Change{Object: it.object(), Note: reason})
+	if err := s.change(store.Change{Object: it.object(), Note: reason}); err != nil {
+		return err
+	}
+	return s.keep(endedWithKey(it.id(), it.revision()), with)
 }
 
 // Pause pauses work.

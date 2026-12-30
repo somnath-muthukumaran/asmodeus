@@ -584,19 +584,23 @@ func (a *API) routes() {
 	})
 	handle("GET /tickets/{id}", see(ticket), oneItem[contracts.Ticket](a))
 	handle("PATCH /tickets/{id}", mayChange(ticket), change(mayMoveTicket, pricedChange(a, s.ChangeTicket)))
-	handle("GET /tickets/{id}/conversation", see(ticket), func(w http.ResponseWriter, r *http.Request) {
-		found, err := s.Conversation(r.PathValue("id"))
-		answer(w, http.StatusOK, found, err)
-	})
-	handle("POST /tickets/{id}/messages", see(ticket), func(w http.ResponseWriter, r *http.Request) {
-		steers := func(who access.Asker, body contracts.NewTicketMessage) error {
-			if body.Kind != contracts.NewTicketMessageKindInstruction {
-				return nil
+	talks := func(kind contracts.ObjectKind, path string) {
+		handle("GET "+path+"/{id}/conversation", see(kind), func(w http.ResponseWriter, r *http.Request) {
+			found, err := s.Conversation(contracts.ItemKind(kind), r.PathValue("id"))
+			answer(w, http.StatusOK, found, err)
+		})
+		handle("POST "+path+"/{id}/messages", see(kind), func(w http.ResponseWriter, r *http.Request) {
+			steers := func(who access.Asker, body contracts.NewItemMessage) error {
+				if body.Kind != contracts.NewItemMessageKindInstruction {
+					return nil
+				}
+				return who.Steer(kind, r.PathValue("id"))
 			}
-			return who.Steer(ticket, r.PathValue("id"))
-		}
-		change(steers, s.WriteAbout)(w, r)
-	})
+			change(steers, s.WriteAbout(contracts.ItemKind(kind)))(w, r)
+		})
+	}
+	talks(ticket, "/tickets")
+	talks(idea, "/ideas")
 	handle("GET /runs", need(contracts.FeatureRunning, view), a.runs)
 	handle("GET /releases", need(contracts.FeatureReleases, view), all(a, everyOne[contracts.Release]))
 	handle("POST /releases", need(contracts.FeatureReleases, edit), create(anyBody[contracts.ReleaseNew], s.CreateRelease))
@@ -645,6 +649,9 @@ func (a *API) routes() {
 	handle("POST /commands/reopen", byBody, command(func(who access.Asker, c contracts.ReopenCommand) error {
 		return mayStartIdea(who, c.IdeaId)
 	}, s.Reopen))
+	handle("POST /commands/archive", byBody, command(func(who access.Asker, c contracts.ArchiveCommand) error {
+		return who.Change(contracts.ObjectKindIdea, c.IdeaId)
+	}, s.Archive))
 	handle("POST /commands/cancel", byBody, command(func(who access.Asker, c contracts.CancelCommand) error {
 		if err := who.See(contracts.ObjectKind(c.ItemKind), c.ItemId); err != nil {
 			return err

@@ -182,8 +182,16 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if m.Files != nil {
 		work.Files = *m.Files
 	}
-	if in.TicketId != nil {
-		about, err := s.aboutTicket(*in.TicketId)
+	if in.TicketId != nil || in.IdeaId != nil {
+		kind, id := contracts.ItemKindTicket, text(in.TicketId)
+		if in.IdeaId != nil {
+			kind, id = contracts.ItemKindIdea, *in.IdeaId
+		}
+		it, err := load(s, kind, id)
+		if err != nil {
+			return nil, err
+		}
+		about, err := s.aboutItem(it)
 		if err != nil {
 			return nil, err
 		}

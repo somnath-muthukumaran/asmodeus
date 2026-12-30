@@ -7,29 +7,33 @@ import {
   PageState,
   Written,
 } from "@asmodeus/ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useLoaded } from "../../../lib/session.ts";
 import { documentNames } from "../../../parts/decision/words.ts";
 import styles from "./Ticket.module.css";
 
-const stateWords = {
+export const stateWords = {
   writing: "being written",
   in_review: "in review",
   signed: "signed",
 };
 
-const nameOf = (d: Document) => documentNames[d.type] ?? "Document";
+export const documentName = (d: Document) =>
+  documentNames[d.type] ?? "Document";
 
 export function Documents({
   documents,
   loading,
   error,
   onRetry,
+  end,
 }: {
   documents: Document[];
   loading: boolean;
   error: string | undefined;
   onRetry: () => void;
+  /** Stands below the name, such as a way to its own place. */
+  end?: (document: Document) => ReactNode;
 }) {
   const [chosen, setChosen] = useState<string>();
   if (error) {
@@ -56,7 +60,7 @@ export function Documents({
               aria-current={d === open || undefined}
               onClick={() => setChosen(d.id)}
             >
-              <strong>{nameOf(d)}</strong>
+              <strong>{documentName(d)}</strong>
               <span className={styles.quiet}>
                 v{d.version} · {stateWords[d.state]}
               </span>
@@ -64,22 +68,29 @@ export function Documents({
           </li>
         ))}
       </ul>
-      <Reader key={open.id} document={open} />
+      <Reader key={open.id} document={open} end={end?.(open)} />
     </div>
   );
 }
 
-function Reader({ document }: { document: Document }) {
+export function Reader({
+  document,
+  end,
+}: {
+  document: Document;
+  end?: ReactNode;
+}) {
   const read = useLoaded<Document>(`/documents/${document.id}`, [
     "document",
     "decision",
   ]);
   return (
-    <article className={styles.reader} aria-label={nameOf(document)}>
+    <article className={styles.reader} aria-label={documentName(document)}>
       <p className={styles.quiet}>
         v{document.version} · {stateWords[document.state]}
       </p>
-      <h3>{nameOf(document)}</h3>
+      <h3>{documentName(document)}</h3>
+      {end}
       {read.loading && <PageState kind="loading" />}
       {read.error && <p role="alert">{read.error}</p>}
       {read.data && (

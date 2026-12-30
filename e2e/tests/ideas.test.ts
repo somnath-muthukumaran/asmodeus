@@ -123,3 +123,56 @@ test("who may not start work suggests an idea with the same form", async ({
     page.getByText(/^IDEA-\d+ is sent to .+ in Inbox\.$/),
   ).toBeVisible();
 });
+
+test("an idea is read, cancelled and opened again on its page", async ({
+  as,
+}) => {
+  const { page } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  const title = "Merchant payouts dashboard";
+  await page.getByRole("button", { name: title }).first().press("Enter");
+  await expect(page).toHaveURL(/\/ideas\/IDEA-14$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+
+  const views = page.getByRole("tablist", { name: "Views of the idea" });
+  await views.getByRole("tab", { name: /^Overview/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/tab=requirements$/);
+  await expect(
+    page.getByRole("article", { name: "Requirements" }),
+  ).toContainText("Merchants cannot see when a payout arrives");
+  await page.reload();
+  await expect(
+    views.getByRole("tab", { name: "Requirements" }),
+  ).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("button", { name: "More actions" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Cancel idea" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Cancel IDEA-14?" });
+  await expect(dialog).toContainText("5 tickets close");
+  await dialog.getByRole("button", { name: "Cancel the idea" }).press("Enter");
+  await expect(page.getByText("This idea was cancelled")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await expect(page.getByText("This idea was cancelled")).toHaveCount(0);
+  await views.getByRole("tab", { name: /^Tickets/ }).focus();
+  await expect(views.getByRole("tab", { name: /^Tickets/ })).toHaveText(
+    "Tickets 5",
+  );
+});
+
+test("who may only look at an idea asks its owner", async ({ as }) => {
+  const { page } = await as("meera");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page
+    .getByRole("button", { name: "Refunds overhaul" })
+    .first()
+    .press("Enter");
+  await expect(page.getByText(/^You can view this idea\./)).toBeVisible();
+  await page.getByRole("button", { name: "Ask Priya" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Ask Priya?" });
+  await dialog.getByRole("textbox").fill("Can shipping be refunded too?");
+  await dialog.getByRole("button", { name: "Send" }).press("Enter");
+  await expect(page.getByText("Sent to Priya.", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /^Conversation/ }).focus();
+  await expect(page.getByText("Can shipping be refunded too?")).toBeVisible();
+});

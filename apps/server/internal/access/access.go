@@ -159,6 +159,9 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 		if err == nil && chat.TicketId != nil && wanted == view {
 			return a.ask(contracts.ObjectKindTicket, *chat.TicketId, view)
 		}
+		if err == nil && chat.IdeaId != nil && wanted == view {
+			return a.ask(contracts.ObjectKindIdea, *chat.IdeaId, view)
+		}
 		if err == nil && !a.owns(chat.PersonId) && !(wanted == view && chat.Shared != nil && *chat.Shared) {
 			// The same answer as for a chat that does not exist: that there is one
 			// is private too.

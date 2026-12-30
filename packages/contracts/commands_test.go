@@ -309,7 +309,21 @@ func TestCheckDeclineAndReopen(t *testing.T) {
 	checkWork(t, CheckReopen, map[string]judged{
 		"declined":  {idea(IdeaStateDeclined), EffectDone, ""},
 		"twice":     {idea(IdeaStateNew), EffectNothing, ""},
-		"cancelled": {idea(IdeaStateCancelled), "", "This idea is “Cancelled” and cannot be opened again."},
+		"cancelled": {idea(IdeaStateCancelled), EffectDone, ""},
+		"running":   {idea(IdeaStateScreens), "", "This idea is “Screens” and cannot be opened again."},
+	})
+	away := func(w Work) (Effect, error) { return CheckArchive(w, true) }
+	checkWork(t, away, map[string]judged{
+		"running":   {idea(IdeaStateScreens), EffectDone, ""},
+		"done":      {idea(IdeaStateDone), EffectDone, ""},
+		"twice":     {idea(IdeaStateArchived), EffectNothing, ""},
+		"new":       {idea(IdeaStateNew), "", "This idea is “New” and cannot be archived."},
+		"cancelled": {idea(IdeaStateCancelled), "", "This idea is “Cancelled” and cannot be archived."},
+	})
+	back := func(w Work) (Effect, error) { return CheckArchive(w, false) }
+	checkWork(t, back, map[string]judged{
+		"archived": {idea(IdeaStateArchived), EffectDone, ""},
+		"twice":    {idea(IdeaStateScreens), EffectNothing, ""},
 	})
 	wants := func(w Work) (Effect, error) { return CheckWant(w, false, true) }
 	checkWork(t, wants, map[string]judged{

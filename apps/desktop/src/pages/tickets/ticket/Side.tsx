@@ -1,9 +1,9 @@
 import type {
   AppShort,
   InboxCard,
+  ItemEntry,
   RunRow,
   Ticket,
-  TicketEntry,
 } from "@asmodeus/contracts";
 import {
   Avatar,
@@ -45,7 +45,7 @@ export function Side({
   appOf: (id: string) => AppShort | undefined;
   parts: Part[];
   runs: RunRow[];
-  entries: TicketEntry[];
+  entries: ItemEntry[];
   cards: InboxCard[];
   names: Names;
   onFlag: (to: Target) => void;

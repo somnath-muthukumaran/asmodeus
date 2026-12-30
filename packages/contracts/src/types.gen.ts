@@ -913,6 +913,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/ideas/{id}/conversation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Reads messages, events and decisions of an idea, the oldest first */
+    get: operations["getIdeaConversation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/ideas/{id}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks about an idea, or tells its agents or its owner something
+     * @description A question is answered by an agent that can only read. An instruction goes to every agent that works on the idea or will, and needs the right to steer them. A message to the owner reaches their Inbox
+     */
+    post: operations["writeAboutIdea"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tickets": {
     parameters: {
       query?: never;
@@ -1849,12 +1890,37 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Makes a declined idea new again
-     * @description Allowed when: the idea is declined. For who may start an idea.
+     * Opens a declined or cancelled idea again
+     * @description Allowed when: the idea is declined, and is new again; or cancelled, and
+     *     goes on where it was, with the tickets and tasks that ended with it. For
+     *     who may start an idea.
      *     Voids: nothing.
      *     Sent twice: nothing happens.
      */
     post: operations["reopenIdea"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes an idea out of the lists, or brings it back
+     * @description Allowed when: the idea has started and is not cancelled. For who may
+     *     change it. Work and decisions go on.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["archiveIdea"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3022,6 +3088,8 @@ export interface components {
       title: string;
       /** @description It holds the questions of the person about this ticket. Whoever sees the ticket reads them there. It is in no list of chats */
       ticketId?: string;
+      /** @description The same for an idea */
+      ideaId?: string;
       /** @description It is in no app, so nobody else reads it */
       private: boolean;
       /** @description It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person */
@@ -3039,6 +3107,8 @@ export interface components {
       /** @description Left out when an agent wrote the message */
       personId?: string;
       text: string;
+      /** @description It is for the owner of the idea, and no agent answers */
+      toOwner?: boolean;
       way?: components["schemas"]["MessageWay"];
       /** @description Names of what was attached to it */
       files?: string[];
@@ -4665,11 +4735,11 @@ export interface components {
       /** @description Set when the reader has asked the person who has it now */
       asked?: boolean;
     };
-    TicketConversation: {
-      entries: components["schemas"]["TicketEntry"][];
+    ItemConversation: {
+      entries: components["schemas"]["ItemEntry"][];
     };
     /** @description One of message, instruction, report, event, decision, asked and back */
-    TicketEntry: {
+    ItemEntry: {
       /** Format: date-time */
       at: string;
       /** @description A question of a person, or its answer */
@@ -4700,11 +4770,14 @@ export interface components {
         reasons: string[];
       };
     };
-    NewTicketMessage: {
+    NewItemMessage: {
       commandId: components["schemas"]["CommandId"];
       text: string;
-      /** @enum {string} */
-      kind: "question" | "instruction";
+      /**
+       * @description to_owner: for the owner of an idea, who reads it in Inbox
+       * @enum {string}
+       */
+      kind: "question" | "instruction" | "to_owner";
     };
     /**
      * @description crashed: the agent or the app broke off, or took too long.
@@ -5166,6 +5239,11 @@ export interface components {
       commandId: components["schemas"]["CommandId"];
       ideaId: string;
     };
+    ArchiveCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+      archived: boolean;
+    };
     ResolveCommentCommand: {
       commandId: components["schemas"]["CommandId"];
       commentId: string;
@@ -5437,6 +5515,7 @@ export interface components {
       | "want"
       | "decline"
       | "reopen"
+      | "archive"
       | "bring_document"
       | "send_idea"
       | "resolve_comment"
@@ -5483,6 +5562,7 @@ export interface components {
       | "want"
       | "decline"
       | "reopen"
+      | "archive"
       | "bring_document"
       | "send_idea"
       | "resolve_comment"
@@ -5954,10 +6034,10 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours
        * @enum {string}
        */
-      kind: "working" | "merged" | "finished" | "asked" | "declined";
+      kind: "working" | "merged" | "finished" | "asked" | "declined" | "wrote";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -5970,9 +6050,9 @@ export interface components {
       agents?: number;
       /** @description Of asked, the name of who asks */
       asks?: string;
-      /** @description Of declined, the name of who said it */
+      /** @description Of declined and wrote, the name of who said it */
       by?: string;
-      /** @description Of declined, the reason */
+      /** @description Of declined the reason, of wrote the message */
       why?: string;
       /** @description Of asked, the run */
       jobId?: string;
@@ -7997,6 +8077,62 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
     };
   };
+  getIdeaConversation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What happened */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemConversation"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  writeAboutIdea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewItemMessage"];
+      };
+    };
+    responses: {
+      /** @description The conversation with the message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemConversation"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   listTickets: {
     parameters: {
       query?: never;
@@ -8171,7 +8307,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["TicketConversation"];
+          "application/json": components["schemas"]["ItemConversation"];
         };
       };
       401: components["responses"]["NotSignedIn"];
@@ -8298,7 +8434,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["NewTicketMessage"];
+        "application/json": components["schemas"]["NewItemMessage"];
       };
     };
     responses: {
@@ -8308,7 +8444,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["TicketConversation"];
+          "application/json": components["schemas"]["ItemConversation"];
         };
       };
       400: components["responses"]["Invalid"];
@@ -9329,6 +9465,35 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["ReopenCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  archiveIdea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ArchiveCommand"];
       };
     };
     responses: {

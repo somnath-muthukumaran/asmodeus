@@ -3,13 +3,13 @@ import {
   type Document,
   type Idea,
   type Inbox,
+  type ItemConversation,
   may,
   type PersonShort,
   type Release,
   type RunList,
   type Task,
   type Ticket,
-  type TicketConversation,
   type TicketProgress,
 } from "@asmodeus/contracts";
 import { Button, EmptyState, IconButton, PageState, Tabs } from "@asmodeus/ui";
@@ -200,7 +200,7 @@ function Full({
     "task",
     "ticket",
   ]);
-  const talk = useLoaded<TicketConversation>(
+  const talk = useLoaded<ItemConversation>(
     `/tickets/${ticket.id}/conversation`,
     [
       "message",
@@ -386,7 +386,7 @@ function Full({
               waits: mine.length > 0,
               content: (
                 <Conversation
-                  ticket={ticket}
+                  item={{ ...ticket, kind: "ticket" }}
                   entries={entries}
                   cards={cards}
                   names={names}

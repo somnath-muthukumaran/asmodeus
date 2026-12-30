@@ -168,6 +168,13 @@ export function newsWords({ news }: NewsRow): {
       text: `${news.by ?? "Somebody"} declined your idea${news.why ? `: ${news.why}` : "."}`,
     };
   }
+  if (news.kind === "wrote") {
+    return {
+      kind: "Message",
+      icon: "inbox",
+      text: `${news.by ?? "Somebody"} wrote to you about your idea: ${news.why ?? ""}`,
+    };
+  }
   if (news.kind === "asked") {
     const who = news.asks ?? "Somebody";
     return {

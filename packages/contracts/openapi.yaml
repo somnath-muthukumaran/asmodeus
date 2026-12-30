@@ -1105,6 +1105,45 @@ paths:
               schema: { "$ref": "#/components/schemas/IdeasProgress" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/ideas/{id}/conversation":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getIdeaConversation
+      summary: Reads messages, events and decisions of an idea, the oldest first
+      responses:
+        "200":
+          description: What happened
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ItemConversation" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/ideas/{id}/messages":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: writeAboutIdea
+      summary: Asks about an idea, or tells its agents or its owner something
+      description: >-
+        A question is answered by an agent that can only read. An instruction
+        goes to every agent that works on the idea or will, and needs the right
+        to steer them. A message to the owner reaches their Inbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewItemMessage" }
+      responses:
+        "200":
+          description: The conversation with the message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ItemConversation" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/tickets":
     get:
       operationId: listTickets
@@ -1231,7 +1270,7 @@ paths:
           description: What happened
           content:
             application/json:
-              schema: { "$ref": "#/components/schemas/TicketConversation" }
+              schema: { "$ref": "#/components/schemas/ItemConversation" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
@@ -1327,13 +1366,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { "$ref": "#/components/schemas/NewTicketMessage" }
+            schema: { "$ref": "#/components/schemas/NewItemMessage" }
       responses:
         "200":
           description: The conversation with the message
           content:
             application/json:
-              schema: { "$ref": "#/components/schemas/TicketConversation" }
+              schema: { "$ref": "#/components/schemas/ItemConversation" }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
@@ -2235,9 +2274,11 @@ paths:
   "/commands/reopen":
     post:
       operationId: reopenIdea
-      summary: Makes a declined idea new again
+      summary: Opens a declined or cancelled idea again
       description: |
-        Allowed when: the idea is declined. For who may start an idea.
+        Allowed when: the idea is declined, and is new again; or cancelled, and
+        goes on where it was, with the tickets and tasks that ended with it. For
+        who may start an idea.
         Voids: nothing.
         Sent twice: nothing happens.
       requestBody:
@@ -2245,6 +2286,31 @@ paths:
         content:
           application/json:
             schema: { "$ref": "#/components/schemas/ReopenCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/archive":
+    post:
+      operationId: archiveIdea
+      summary: Takes an idea out of the lists, or brings it back
+      description: |
+        Allowed when: the idea has started and is not cancelled. For who may
+        change it. Work and decisions go on.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ArchiveCommand" }
       responses:
         "200":
           description: The answer, also when it was sent before
@@ -3770,6 +3836,9 @@ components:
               description: >-
                 It holds the questions of the person about this ticket. Whoever
                 sees the ticket reads them there. It is in no list of chats
+            ideaId:
+              type: string
+              description: The same for an idea
             private:
               type: boolean
               description: It is in no app, so nobody else reads it
@@ -3799,6 +3868,9 @@ components:
                 description: Left out when an agent wrote the message,
               }
             text: { type: string }
+            toOwner:
+              type: boolean
+              description: It is for the owner of the idea, and no agent answers
             way: { "$ref": "#/components/schemas/MessageWay" }
             files:
               type: array
@@ -6387,14 +6459,14 @@ components:
         - priceNotKnown
         - maySteer
         - mayTakeOver
-    TicketConversation:
+    ItemConversation:
       type: object
       properties:
         entries:
           type: array
-          items: { "$ref": "#/components/schemas/TicketEntry" }
+          items: { "$ref": "#/components/schemas/ItemEntry" }
       required: [entries]
-    TicketEntry:
+    ItemEntry:
       type: object
       description: >-
         One of message, instruction, report, event, decision, asked and back
@@ -6440,12 +6512,15 @@ components:
             reasons: { type: array, items: { type: string } }
           required: [stage, reasons]
       required: [at]
-    NewTicketMessage:
+    NewItemMessage:
       type: object
       properties:
         commandId: { "$ref": "#/components/schemas/CommandId" }
         text: { type: string, minLength: 1, maxLength: 4000 }
-        kind: { type: string, enum: [question, instruction] }
+        kind:
+          type: string
+          enum: [question, instruction, to_owner]
+          description: "to_owner: for the owner of an idea, who reads it in Inbox"
       required: [commandId, text, kind]
       additionalProperties: false
     BreakReason:
@@ -7145,6 +7220,14 @@ components:
         ideaId: { type: string }
       required: [commandId, ideaId]
       additionalProperties: false
+    ArchiveCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+        archived: { type: boolean }
+      required: [commandId, ideaId, archived]
+      additionalProperties: false
     ResolveCommentCommand:
       type: object
       properties:
@@ -7582,6 +7665,7 @@ components:
         - want
         - decline
         - reopen
+        - archive
         - bring_document
         - send_idea
         - resolve_comment
@@ -7628,6 +7712,7 @@ components:
         - want
         - decline
         - reopen
+        - archive
         - bring_document
         - send_idea
         - resolve_comment
@@ -8308,12 +8393,13 @@ components:
       properties:
         kind:
           type: string
-          enum: [working, merged, finished, asked, declined]
+          enum: [working, merged, finished, asked, declined, wrote]
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
             if the reader still works on a run. declined: an idea of the reader
-            is not going ahead, since the last 26 hours
+            is not going ahead, since the last 26 hours. wrote: somebody wrote
+            to the reader about their idea, since the last 26 hours
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string
@@ -8328,8 +8414,15 @@ components:
           description: Of working, how many copies are at it
         asks: { type: string, description: "Of asked, the name of who asks" }
         by:
-          { type: string, description: "Of declined, the name of who said it" }
-        why: { type: string, description: "Of declined, the reason" }
+          {
+            type: string,
+            description: "Of declined and wrote, the name of who said it",
+          }
+        why:
+          {
+            type: string,
+            description: "Of declined the reason, of wrote the message",
+          }
         jobId: { type: string, description: "Of asked, the run" }
         byHand:
           type: boolean

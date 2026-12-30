@@ -2,6 +2,7 @@ package work
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -46,10 +47,11 @@ func (s *step) move(kind contracts.ItemKind, id string, starting bool) error {
 	return s.moveIdeaOn(id, starting)
 }
 
-// closedStates are left only by the command of a person.
+// closedState says that no work goes on. Work on an archived idea does: it is
+// only out of the lists.
 func closedState(state string) bool {
 	return state == string(contracts.IdeaStateCancelled) || state == string(contracts.IdeaStateDeclined) ||
-		state == string(contracts.IdeaStateArchived) || state == string(contracts.TicketStateReleased)
+		state == string(contracts.TicketStateReleased)
 }
 
 // stateNow works out the state of an idea or a ticket from its stage runs.
@@ -117,7 +119,8 @@ func skippedStates(it item, runs []contracts.StageRun) []string {
 // settle saves the state of an idea or a ticket that follows from its stage runs.
 func (s *step) settle(kind contracts.ItemKind, id string) error {
 	it, err := load(s, kind, id)
-	if err != nil || closedState(it.state()) {
+	// Only a person brings an archived idea back.
+	if err != nil || closedState(it.state()) || it.state() == string(contracts.IdeaStateArchived) {
 		return err
 	}
 	runs, err := runsOf(s, kind, id)
@@ -189,26 +192,87 @@ func (it item) setState(state string) {
 	}
 }
 
-// reopen brings a cancelled or declined item back to the state it had, before
-// the engine goes on with it.
+// reopen brings an item back to the state it had before it was cancelled,
+// declined or archived, before the engine goes on with it.
 func (s *step) reopen(it item) error {
-	if it.state() == string(contracts.IdeaStateDeclined) {
+	switch it.state() {
+	case string(contracts.IdeaStateDeclined):
 		it.setState(string(contracts.IdeaStateNew))
 		return s.save(it.object())
+	case string(contracts.IdeaStateArchived):
+		_, err := s.goBack(it)
+		return err
+	case string(contracts.IdeaStateCancelled):
+		ended, err := s.goBack(it)
+		if err != nil {
+			return err
+		}
+		return s.reopenBelow(it, ended.Revision)
 	}
-	if it.state() != string(contracts.IdeaStateCancelled) {
-		return nil
-	}
+	return nil
+}
+
+// goBack sets the state before the last one, and returns the event that ended it.
+func (s *step) goBack(it item) (contracts.Event, error) {
 	history, err := s.History(contracts.ObjectKind(it.kind), it.id())
 	if err != nil {
-		return err
+		return contracts.Event{}, err
 	}
-	var previous string
+	var last contracts.Event
 	for _, event := range history {
-		if event.After != nil && *event.After == it.state() && event.Before != nil {
-			previous = *event.Before
+		if event.Before != nil && text(event.After) == it.state() && *event.Before != it.state() {
+			last = event
 		}
 	}
-	it.setState(previous)
-	return s.change(store.Change{Object: it.object(), Previous: previous})
+	it.setState(text(last.Before))
+	return last, s.change(store.Change{Object: it.object(), Previous: text(last.Before)})
+}
+
+// endedWith is what was cancelled because the item above it was.
+type endedWith struct {
+	TicketIDs []string `json:"ticketIds"`
+	TaskIDs   []string `json:"taskIds"`
+}
+
+func endedWithKey(id string, revision int) string {
+	return "ended-with/" + id + "/" + strconv.Itoa(revision)
+}
+
+// reopenBelow brings back what ended with the item. What a person had cancelled
+// before stays as it is.
+func (s *step) reopenBelow(it item, revision int) error {
+	var with endedWith
+	if err := s.kept(endedWithKey(it.id(), revision), &with); err != nil {
+		return err
+	}
+	for _, id := range with.TicketIDs {
+		ticket, err := load(s, contracts.ItemKindTicket, id)
+		if err != nil {
+			return err
+		}
+		if err := s.reopen(ticket); err != nil {
+			return err
+		}
+	}
+	for _, id := range with.TaskIDs {
+		task, err := load(s, contracts.ItemKindTask, id)
+		if err != nil {
+			return err
+		}
+		if task.task.State != contracts.TaskStateStopped {
+			continue
+		}
+		last, err := s.goBack(task)
+		if err != nil {
+			return err
+		}
+		// Its card or its job is gone. The build gives it a new one.
+		if text(last.Before) != string(contracts.TaskStateNotStarted) && task.task.State != contracts.TaskStateWorking {
+			task.task.State = contracts.TaskStateWorking
+			if err := s.save(task.task); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

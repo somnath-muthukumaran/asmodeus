@@ -193,7 +193,8 @@
       },
       "stopped": {
         "name": "Stopped",
-        "next": ["working"]
+        "next": ["working"],
+        "returns": true
       }
     }
   },
