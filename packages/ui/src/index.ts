@@ -25,6 +25,7 @@ export {
 export { Dialog, type DialogProps, SidePanel } from "./dialog/Dialog.tsx";
 export { EmptyState, type EmptyStateProps } from "./feedback/EmptyState.tsx";
 export { Loading } from "./feedback/Loading.tsx";
+export { Spinner } from "./feedback/Spinner.tsx";
 export { NumberField, type NumberFieldProps } from "./field/NumberField.tsx";
 export { SearchField, type SearchFieldProps } from "./field/SearchField.tsx";
 export { TextArea, type TextAreaProps } from "./field/TextArea.tsx";
