@@ -4288,6 +4288,9 @@ type FileChange struct {
 type FilePatch struct {
 	File ChangedFile `json:"file"`
 
+	// Own The job changed it itself. False when it only comes from work before it, such as another task of the ticket
+	Own bool `json:"own"`
+
 	// Patch The hunks of a unified diff. Left out for a file without lines and for one that is too long
 	Patch *string `json:"patch,omitempty"`
 
@@ -5214,7 +5217,7 @@ type NewCheckpoint struct {
 	Delivery int         `json:"delivery"`
 	Files    []FilePatch `json:"files"`
 
-	// From The commit the job started from
+	// From Where the work of the ticket left main
 	From         string `json:"from"`
 	RepositoryId string `json:"repositoryId"`
 }

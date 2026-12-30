@@ -3347,11 +3347,13 @@ export interface components {
       patch?: string;
       /** @description The same against the checkpoint before. Left out when nothing changed since then, and for the first one */
       sinceLast?: string;
+      /** @description The job changed it itself. False when it only comes from work before it, such as another task of the ticket */
+      own: boolean;
     };
     NewCheckpoint: {
       delivery: number;
       repositoryId: string;
-      /** @description The commit the job started from */
+      /** @description Where the work of the ticket left main */
       from: string;
       commit: string;
       files: components["schemas"]["FilePatch"][];

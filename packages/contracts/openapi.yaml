@@ -4630,14 +4630,19 @@ components:
           description: >-
             The same against the checkpoint before. Left out when nothing changed
             since then, and for the first one
-      required: [file]
+        own:
+          type: boolean
+          description: >-
+            The job changed it itself. False when it only comes from work before
+            it, such as another task of the ticket
+      required: [file, own]
       additionalProperties: false
     NewCheckpoint:
       type: object
       properties:
         delivery: { type: integer, minimum: 1 }
         repositoryId: { type: string }
-        from: { type: string, description: The commit the job started from }
+        from: { type: string, description: Where the work of the ticket left main }
         commit: { type: string }
         files:
           type: array
