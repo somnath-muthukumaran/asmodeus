@@ -34,8 +34,25 @@ var assumed = map[string][]contracts.Fact{"IDEA-7/requirements/2": {
 	{Text: "Tax is rounded for each item, not for the whole order", Trust: contracts.FactTrustAssumed},
 }}
 
-// models are only names here. Nothing of the sample ever asks one.
+// models are only names here. Nothing of the sample ever asks one. All have a
+// price in the list.
 var models = map[string]string{"claude": "claude-sonnet-5-5", "codex": "gpt-5"}
+
+// localModel runs on the person's own computer, so it has no price.
+const localModel = "local/qwen3-coder"
+
+// toolModels are the models of a tool, from small to strong.
+func toolModels(small, standard, strong string) *struct {
+	Small    *string `json:"small,omitempty"`
+	Standard *string `json:"standard,omitempty"`
+	Strong   *string `json:"strong,omitempty"`
+} {
+	return &struct {
+		Small    *string `json:"small,omitempty"`
+		Standard *string `json:"standard,omitempty"`
+		Strong   *string `json:"strong,omitempty"`
+	}{&small, &standard, &strong}
+}
 
 var ruleVersions = contracts.RuleVersions{Base: "1", Skills: "1", Rules: "1"}
 

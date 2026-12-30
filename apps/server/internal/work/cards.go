@@ -153,11 +153,11 @@ func (s *step) engineCard(it item) (bool, error) {
 }
 
 // stuck asks a person what to do, unless the item already asks.
-func (s *step) stuck(it item, texts cardText, options []contracts.DecisionOption, facts []string) error {
+func (s *step) stuck(it item, texts cardText, options []contracts.DecisionOption, facts []string, tried []contracts.Try) error {
 	if held, err := s.engineCard(it); err != nil || held {
 		return err
 	}
-	_, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindStuck, Options: &options, Facts: facts}, texts)
+	_, err := s.openCard(it, contracts.Decision{Kind: contracts.DecisionKindStuck, Options: &options, Facts: facts, Tried: shownTries(tried)}, texts)
 	return err
 }
 

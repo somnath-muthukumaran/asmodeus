@@ -275,8 +275,8 @@ func TestSecondReaderThatBlocks(t *testing.T) {
 		t.Fatal(stages(a))
 	}
 	card := a.card(contracts.DecisionKindStuck)
-	if !strings.Contains(card.Facts[0], "The total is missing") {
-		t.Fatal(card.Facts)
+	if got := said(card); len(got) != 4 || !strings.Contains(got[3], "The total is missing") {
+		t.Fatal(got)
 	}
 	a.answer(card, "try_again")
 	a.change = nil

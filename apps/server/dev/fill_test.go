@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/costs"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/testkit"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
@@ -220,6 +221,88 @@ func TestCounts(t *testing.T) {
 		if err != nil || counts.Decisions != one.decisions || counts.Agents != one.agents {
 			t.Errorf("alone %v: %+v %v", one.alone, counts, err)
 		}
+	}
+}
+
+// Every model of the sample but one has a price, and one card says so.
+func TestPrices(t *testing.T) {
+	database, people := filled(t, false)
+	niklaus := testkit.Get[contracts.Person](t, database, people["niklaus"].ID)
+	named := map[[2]string]bool{}
+	for _, tool := range *niklaus.Tools {
+		for _, model := range []*string{tool.Models.Small, tool.Models.Standard, tool.Models.Strong} {
+			named[[2]string{tool.Tool, *model}] = true
+		}
+	}
+	for _, app := range testkit.List[contracts.App](t, database) {
+		if m := app.Models; m != nil {
+			for _, choice := range []*contracts.ModelChoice{m.Small, m.Standard, m.Strong} {
+				named[[2]string{choice.Provider, choice.Model}] = true
+			}
+		}
+	}
+	for _, line := range testkit.List[contracts.CostLine](t, database) {
+		named[[2]string{line.Provider, line.Model}] = true
+	}
+	var without []string
+	for one := range named {
+		if _, ok := costs.PriceOf(one[0], one[1]); !ok {
+			without = append(without, one[1])
+		}
+	}
+	if !slices.Equal(without, []string{localModel}) {
+		t.Errorf("without a price: %v", without)
+	}
+
+	cards := 0
+	for _, message := range testkit.List[contracts.Message](t, database) {
+		if message.Wishes == nil {
+			continue
+		}
+		for _, wish := range *message.Wishes {
+			if wish.PriceNotKnown != nil && *wish.PriceNotKnown {
+				cards++
+			}
+		}
+	}
+	service, err := work.New(database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, card := range testkit.List[contracts.Decision](t, database) {
+		if strings.Contains(strings.Join(card.Facts, " "), "Price not known") {
+			cards++
+		}
+		if card.ItemKind != contracts.ObjectKindIdea && card.ItemKind != contracts.ObjectKindTicket {
+			continue
+		}
+		estimate, err := service.Estimate(context.Background(), niklaus, contracts.ItemKind(card.ItemKind), card.ItemId)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if estimate.NoPrice != nil {
+			t.Errorf("%s: no price for %v", card.Question, *estimate.NoPrice)
+		}
+	}
+	if cards != 1 {
+		t.Errorf("%d cards say that the price is not known", cards)
+	}
+}
+
+func TestStuckCardsShowWhatWasTried(t *testing.T) {
+	database, _ := filled(t, false)
+	stuck := 0
+	for _, card := range testkit.List[contracts.Decision](t, database) {
+		if card.Kind != contracts.DecisionKindStuck || card.JobId == nil {
+			continue
+		}
+		stuck++
+		if card.Tried == nil || len(*card.Tried) == 0 {
+			t.Errorf("%s: nothing was tried", card.Question)
+		}
+	}
+	if stuck == 0 {
+		t.Error("no card is about something stuck")
 	}
 }
 

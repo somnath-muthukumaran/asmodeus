@@ -141,8 +141,9 @@ func TestTheFourthCrashAsksAPerson(t *testing.T) {
 		crash()
 		card := a.card(contracts.DecisionKindStuck)
 		job := e.jobNow(d.Job.Id)
-		if card.Question != "The agent broke off four times. What now?" || *card.JobId != job.Id || len(card.Facts) != 4 ||
-			card.Facts[0] != "It stopped" || len(*card.Options) != 4 || job.End != nil || job.Crashes != 4 {
+		if card.Question != "The agent broke off four times. What now?" || *card.JobId != job.Id || len(card.Facts) != 0 ||
+			!slices.Equal(said(card), slices.Repeat([]string{"crashed | An agent was started on this work | It stopped"}, 4)) ||
+			len(*card.Options) != 4 || job.End != nil || job.Crashes != 4 {
 			t.Fatalf("%+v %+v", card, job)
 		}
 		if state := testkit.Get[contracts.Task](t, e.store, *job.TaskId).State; state != contracts.TaskStateStuck {
@@ -152,7 +153,11 @@ func TestTheFourthCrashAsksAPerson(t *testing.T) {
 			t.Fatalf("a job that waits was given out: %s", r.body)
 		}
 		a.answer(card, choice)
-		if job = e.jobNow(job.Id); job.Crashes != 0 {
+		// The agent still gets the list with its job.
+		if job = e.jobNow(job.Id); choice == "simpler" && !slices.Equal(job.Failures[len(job.Failures)-1].Tried, slices.Repeat([]string{"It stopped"}, 4)) {
+			t.Fatalf("%+v", job.Failures)
+		}
+		if job.Crashes != 0 {
 			t.Fatal("crashes", job.Crashes)
 		}
 		next := e.take("mac")

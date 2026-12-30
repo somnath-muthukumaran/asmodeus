@@ -3,6 +3,7 @@ package work
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -76,7 +77,8 @@ func (s *step) mergeRun(w ticketWork, run contracts.StageRun) error {
 			contracts.StageKeyReview, contracts.StageKeyTesting, contracts.StageKeyRelease)
 	case m.failed != nil:
 		fact := strconv.Itoa(count) + " of " + strconv.Itoa(len(ticket.Repositories)) + " merged"
-		return s.stuck(w.item, mergeText, mergeOptions, append([]string{fact}, linesOf(m.failed)...))
+		tried := newTry(mergeTried, strings.Join(linesOf(m.failed), "; "), contracts.TryWhyFailed)
+		return s.stuck(w.item, mergeText, mergeOptions, []string{fact}, []contracts.Try{tried})
 	}
 	for _, r := range ticket.Repositories {
 		if !r.Merged {
@@ -241,7 +243,8 @@ func (s *step) takeBackRun(w ticketWork, run contracts.StageRun) error {
 		return err
 	}
 	if m.failed != nil {
-		return s.stuck(w.item, mergeText, mergeOptions[:1], linesOf(m.failed))
+		tried := newTry(takeBackGone, strings.Join(linesOf(m.failed), "; "), contracts.TryWhyFailed)
+		return s.stuck(w.item, mergeText, mergeOptions[:1], nil, []contracts.Try{tried})
 	}
 	for _, r := range slices.Backward(w.ticket.Repositories) {
 		if r.Merged && !slices.Contains(m.done, r.RepositoryId) {

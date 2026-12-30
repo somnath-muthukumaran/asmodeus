@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -115,8 +116,10 @@ func TestAFailedMergeHasNoCommit(t *testing.T) {
 	refused(t, a.send("POST", "/commands/hand-in", cmd, "Job-Token", d.Token), 400, contracts.ErrorCodeInvalid)
 	cmd.Commit = nil
 	a.handIn(d, cmd)
-	if card := a.card(contracts.DecisionKindStuck); card.Facts[0] != "1 of 2 merged" {
-		t.Fatal(card.Facts)
+	card := a.card(contracts.DecisionKindStuck)
+	if !slices.Equal(card.Facts, []string{"1 of 2 merged"}) ||
+		!slices.Equal(said(card), []string{"failed | The merge into main was tried | Tests on main: expected pass, got fail"}) {
+		t.Fatal(card.Facts, said(card))
 	}
 	if got := a.ticketNow(ticket.Id); !got.Repositories[0].Merged || got.Repositories[1].Merged {
 		t.Fatalf("%+v", got.Repositories)

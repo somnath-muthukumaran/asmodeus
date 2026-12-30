@@ -458,7 +458,7 @@ func (s *step) breakOff(job *contracts.Job, token string, cmd contracts.BrokeOff
 		return err
 	}
 	_, err = s.jobCard(job.Id, cmd.Delivery, token, contracts.TaskStateStuck, crashText, contracts.Decision{
-		Kind: contracts.DecisionKindStuck, Facts: facts, Options: &stuckOptions,
+		Kind: contracts.DecisionKindStuck, Facts: facts, Tried: shownTries(crashTries(facts)), Options: &stuckOptions,
 	})
 	return err
 }
@@ -754,8 +754,25 @@ func (s *step) jobCard(jobID string, number int, token string, task contracts.Ta
 		return none, err
 	}
 	card.JobId = &job.Id
+	// The list of what was tried is shown as tries. The agent gets it back whole.
+	told := append([]string{}, card.Facts...)
+	if card.Kind == contracts.DecisionKindStuck {
+		if card.Tried == nil {
+			all, err := s.blockedTries(run, job, told)
+			if err != nil {
+				return none, err
+			}
+			card.Tried = shownTries(all)
+		}
+		card.Facts = nil
+	}
 	if card, err = s.openCard(it, card, texts); err != nil {
 		return none, err
+	}
+	if card.Kind == contracts.DecisionKindStuck {
+		if err := s.keep(toldKey(card.Id), told); err != nil {
+			return none, err
+		}
 	}
 	if job.TaskId != nil {
 		if err := s.engine().setTask(*job.TaskId, task); err != nil {

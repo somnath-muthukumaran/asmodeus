@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/testkit"
@@ -103,7 +104,7 @@ func TestAskAndBlocked(t *testing.T) {
 	}
 	blocked := contracts.BlockedCommand{CommandId: id(), JobId: taken.Job.Id, Delivery: 1, Reason: "No key", Tried: []string{"looked"}}
 	stuck := e.twice("/commands/blocked", blocked, "Job-Token", taken.Token).Decision
-	if stuck.Kind != contracts.DecisionKindStuck || len(stuck.Facts) != 1 {
+	if stuck.Kind != contracts.DecisionKindStuck || len(stuck.Facts) != 0 || !slices.Equal(said(*stuck), []string{"blocked | looked"}) {
 		t.Fatalf("card %+v", stuck)
 	}
 

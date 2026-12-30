@@ -384,7 +384,7 @@ func (s *step) askWithoutTickets(id string) error {
 		return err
 	}
 	if none {
-		return s.stuck(it, noTicketsText, noTicketsOptions, nil)
+		return s.stuck(it, noTicketsText, noTicketsOptions, nil, nil)
 	}
 	cards, err := decisionsOf(s, it.kind, id)
 	if err != nil {

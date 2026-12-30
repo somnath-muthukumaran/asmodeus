@@ -222,7 +222,9 @@ func (s *sampled) organisation() {
 		}
 		if p.name == "niklaus" {
 			person.Tools = &[]contracts.ToolHere{
-				{Tool: "claude", Ready: true}, {Tool: "codex", Ready: true}, {Tool: "opencode"},
+				{Tool: "claude", Ready: true, Models: toolModels("claude-haiku-5-5", models["claude"], "claude-opus-5-5")},
+				{Tool: "codex", Ready: true, Models: toolModels("gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra")},
+				{Tool: "opencode", Ready: true, Models: toolModels(localModel, localModel, localModel)},
 			}
 		}
 		s.create(person, start)
@@ -244,6 +246,11 @@ func (s *sampled) organisation() {
 		if data.key == "PAY" {
 			month := 300.0
 			app.Limits = &contracts.Limits{MonthUSD: &month}
+		}
+		// The sandbox tries a model of its own.
+		if data.key == "LAB" {
+			local := &contracts.ModelChoice{Provider: "opencode", Model: localModel}
+			app.Models = &contracts.ModelChoices{Small: local, Standard: local, Strong: local}
 		}
 		s.create(app, start)
 		s.apps[data.key] = app
@@ -644,6 +651,14 @@ type cardData struct {
 	notReady  string
 	// signed by these people, so it is done.
 	signed []string
+	// tried is what the agents did before they got stuck.
+	tried []contracts.Try
+}
+
+// refused is one try that the bank's test system did not take.
+func refused(what string) contracts.Try {
+	result := "Refused"
+	return contracts.Try{What: what, Result: &result, Why: contracts.TryWhyFailed}
 }
 
 var cards = []cardData{
@@ -663,6 +678,10 @@ var cards = []cardData{
 	{item: "PAY-140", app: "PAY", kind: "stuck", age: 12,
 		question: "The bank's test system refuses the first payment",
 		reason:   "The Builder tried three times, and the same test failed each time. Now it is your turn.", job: "PAY-140/stuck",
+		tried: []contracts.Try{
+			refused("Sent the payment as the bank's guide says"), refused("Sent it again with a new test account"),
+			refused("A fresh start with a stronger model"),
+		},
 		afterYes: "The agents go on with your answer.", afterNo: "The ticket waits."},
 	{item: "IDEA-12", app: "PAY", kind: "questions", age: 1440,
 		question: "Answer 2 questions about Multi-currency wallets", reason: "The Shaper cannot go on without them.",
@@ -778,6 +797,9 @@ func (s *sampled) cards() {
 				{Key: "try_again", Text: "Try again"}, {Key: "simpler", Text: "Make it simpler"},
 				{Key: "skip", Text: "Skip it"}, {Key: "help", Text: "Get help"},
 			}
+		}
+		if c.tried != nil {
+			card.Tried = &c.tried
 		}
 		if c.kind == contracts.DecisionKindBudget {
 			card.Money = &contracts.DecisionMoney{Limit: 8, Spent: 8, Needed: 3, Proposed: 12}

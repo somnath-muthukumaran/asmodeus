@@ -404,7 +404,11 @@ func (s *step) unstickJob(it item, card contracts.Decision, choice string) error
 		return s.save(&job)
 	case optionSimpler:
 		job.Crashes = 0
-		job.Failures = append(job.Failures, contracts.Failure{Check: "Sent back", Happened: "Make it simpler", Tried: card.Facts})
+		told := card.Facts
+		if err := s.kept(toldKey(card.Id), &told); err != nil {
+			return err
+		}
+		job.Failures = append(job.Failures, contracts.Failure{Check: "Sent back", Happened: "Make it simpler", Tried: told})
 		return s.save(&job)
 	case optionSkip:
 		if job.TaskId == nil && it.ticket != nil {

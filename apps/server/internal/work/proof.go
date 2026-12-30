@@ -50,12 +50,12 @@ func (c cameBack) has(line string) bool {
 	return slices.ContainsFunc(c.Failures, func(f contracts.Failure) bool { return lineOf(f) == line })
 }
 
-// before are the runs of a stage that were sent back one after another, the
+// sentBackRow are the runs of a stage that were sent back one after another, the
 // latest first. A word of a person ends the row.
-func (s *step) before(runs []contracts.StageRun, stage contracts.StageKey) ([]cameBack, error) {
+func sentBackRow(runs []contracts.StageRun, stage contracts.StageKey) []contracts.StageRun {
 	mine := slices.DeleteFunc(slices.Clone(runs), func(r contracts.StageRun) bool { return r.Stage != stage })
 	slices.SortStableFunc(mine, func(a, b contracts.StageRun) int { return b.Attempt - a.Attempt })
-	var all []cameBack
+	var row []contracts.StageRun
 	for _, run := range mine {
 		if !run.SentBack {
 			continue
@@ -66,6 +66,15 @@ func (s *step) before(runs []contracts.StageRun, stage contracts.StageKey) ([]ca
 		if run.Reason == nil || !strings.HasPrefix(*run.Reason, rework) {
 			break
 		}
+		row = append(row, run)
+	}
+	return row
+}
+
+// before is what the runs of the row were sent back with.
+func (s *step) before(runs []contracts.StageRun, stage contracts.StageKey) ([]cameBack, error) {
+	var all []cameBack
+	for _, run := range sentBackRow(runs, stage) {
 		var one cameBack
 		if err := s.kept(cameBackKey(run.Id), &one); err != nil {
 			return nil, err
@@ -113,11 +122,26 @@ func (s *step) retry(it item, stage contracts.StageKey, found []contracts.Failur
 		}
 	}
 	lines := linesOf(found)
+	var question *cardText
 	switch {
 	case same > 2:
-		return s.stuck(it, sameText, stuckOptions, lines)
+		question = &sameText
 	case triesUsed(runs, stage) >= extraTries:
-		return s.stuck(it, triesText, stuckOptions, lines)
+		question = &triesText
+	}
+	if question != nil {
+		all, err := s.earlierTries(runs, stage)
+		if err != nil {
+			return err
+		}
+		if run, ok := latestRun(runs, stage); ok {
+			last, err := s.runTry(run, lines)
+			if err != nil {
+				return err
+			}
+			all = append(all, last)
+		}
+		return s.stuck(it, *question, stuckOptions, nil, all)
 	}
 	return s.sendBackStages(it, rework+strings.Join(lines, "\n"), stages...)
 }
@@ -141,11 +165,16 @@ func (s *step) keepCameBack(runs []contracts.StageRun, found []contracts.Failure
 
 // tried is what the agents of the latest run of a stage say they did.
 func (s *step) tried(runs []contracts.StageRun, stage contracts.StageKey) ([]string, error) {
-	tried := []string{}
 	run, ok := latestRun(runs, stage)
 	if !ok {
-		return tried, nil
+		return []string{}, nil
 	}
+	done, err := s.done(run)
+	return done[:min(len(done), 10)], err
+}
+
+// done is what the agents of a run say they did.
+func (s *step) done(run contracts.StageRun) ([]string, error) {
 	jobs, err := jobsOf(s, run.Id)
 	if err != nil {
 		return nil, err
@@ -154,10 +183,11 @@ func (s *step) tried(runs []contracts.StageRun, stage contracts.StageKey) ([]str
 	if err != nil {
 		return nil, err
 	}
+	done := []string{}
 	for _, r := range reports {
-		tried = append(tried, r.Handover.Done...)
+		done = append(done, r.Handover.Done...)
 	}
-	return tried[:min(len(tried), 10)], nil
+	return done, nil
 }
 
 // failuresOf is what the agent gets back from the run before.
