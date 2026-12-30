@@ -1,0 +1,16 @@
+.scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  /* The list keeps the place itself. */
+  overflow-anchor: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+}
+
+.space {
+  list-style: none;
+}

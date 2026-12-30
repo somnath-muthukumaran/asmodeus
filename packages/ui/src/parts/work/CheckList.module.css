@@ -13,7 +13,7 @@
   padding: var(--row-pad) 0.75rem;
 }
 
-.row + .row {
+.item + .item {
   border-top: 1px solid var(--line);
 }
 
@@ -34,4 +34,95 @@
 .empty {
   margin: 0;
   color: var(--ink3);
+}
+
+/* Only these take the width of their place, to know when to wrap. */
+.list:has(.full) {
+  container-type: inline-size;
+}
+
+.state {
+  flex: none;
+}
+
+/* With a test and evidence, the rows line up as columns. */
+.full {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(
+      0,
+      1.2fr
+    ) 7.5rem;
+  align-items: start;
+}
+
+.full .text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.cell {
+  min-width: 0;
+  color: var(--ink3);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.headings {
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Too narrow for columns: they stand under the text. */
+@container (max-width: 34rem) {
+  .full {
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  }
+
+  .headings {
+    display: none;
+  }
+
+  .full .cell {
+    grid-column: 2 / -1;
+  }
+
+  .full .state {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+
+.toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink3);
+  cursor: pointer;
+}
+
+.toggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  transform: rotate(-90deg);
+}
+
+.toggle[aria-expanded="true"] svg {
+  transform: none;
+}
+
+.details {
+  padding: 0 0.75rem 0.875rem 2rem;
 }

@@ -70,3 +70,18 @@ it("keeps everything of a card with long words inside it", async () => {
   });
   expect(out).toEqual([]);
 });
+
+it("shows the names of the columns only where there is room", async () => {
+  const page = await open("page=work");
+  const list = page.getByRole("list", { name: "Checks that open" });
+  const names = list.locator("li[aria-hidden]");
+  for (const [width, shown] of [
+    ["44rem", true],
+    ["26rem", false],
+  ] as const) {
+    await list.evaluate((el, width) => {
+      (el as HTMLElement).style.width = width;
+    }, width);
+    await expect.poll(() => names.isVisible()).toBe(shown);
+  }
+});

@@ -10,6 +10,7 @@ import {
   HowTo,
   Link,
   LogLine,
+  LogLines,
   Meter,
   MeterPart,
   Offers,
@@ -24,7 +25,7 @@ import {
   TextField,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
-import { Section } from "./section.tsx";
+import { query, Section } from "./section.tsx";
 
 const long =
   "Raspberrycanesandgooseberrybushesalongthesouthernwallofthewalledgarden";
@@ -39,6 +40,45 @@ const steps: GateStep[] = [
 ];
 
 const open = () => {};
+
+const logged = Array.from(
+  { length: Number(query.get("lines") ?? 200) },
+  (_, index) => index + 1,
+);
+
+function LongLog() {
+  const [shut, setShut] = useState(false);
+  const [tenth, setTenth] = useState(false);
+  const [follow, setFollow] = useState(false);
+  const shown = tenth ? logged.filter((n) => n % 10 === 0) : logged;
+  return (
+    <>
+      <Button onClick={() => setShut(!shut)}>Open or shut</Button>
+      <Button onClick={() => setTenth(!tenth)}>Every tenth</Button>
+      <Button aria-pressed={follow} onClick={() => setFollow(!follow)}>
+        Follow
+      </Button>
+      <div style={{ display: "flex", flexDirection: "column", height: 320 }}>
+        {!shut && (
+          <LogLines
+            label="Long log"
+            keys={shown.map(String)}
+            follow={follow}
+            onFollowChange={setFollow}
+            line={(index, row) => (
+              <LogLine
+                time="10:01"
+                kind="Oven"
+                text={`Loaf ${shown[index]}`}
+                row={row}
+              />
+            )}
+          />
+        )}
+      </div>
+    </>
+  );
+}
 
 const card: DecisionCardProps = {
   kind: "Planting",
@@ -290,6 +330,29 @@ export function Work() {
             proof: { label: "Proof", onOpen: open },
           }))}
         />
+        <CheckList
+          label="Checks that open"
+          headings={{
+            number: "#",
+            text: "Criterion",
+            cells: ["Test", "Evidence"],
+            state: "Status",
+          }}
+          checks={[false, true].map((shown) => ({
+            id: `${shown}`,
+            number: shown ? "AC2" : "AC1",
+            text: shown ? long : "The bread rises overnight",
+            state: { tone: "bad", word: "Failing" },
+            source: "From the recipe: point 2",
+            cells: ["The oven test", "Tried by a person"],
+            details: {
+              label: "Proof of",
+              open: shown,
+              onToggle: open,
+              content: "The loaf stayed flat.",
+            },
+          }))}
+        />
         <CheckList checks={[]} />
       </Section>
       <Section title="Many checks">
@@ -420,7 +483,21 @@ export function Work() {
             details={`door: open\nheat: 180\n${long}`}
           />
           <LogLine time="10:01" kind={long} text={long} details="ok" />
+          <LogLine
+            time="10:02"
+            kind="Saved"
+            text="First batch"
+            mark="point"
+            note="4 l an hour"
+            code={`bake --long ${long}`}
+            actions={<Button onClick={open}>See the loaf</Button>}
+          />
+          <LogLine time="10:03" kind="Break" text="Power was off" mark="gap" />
+          <LogLine time="10:04" kind="Found" text="Here" mark="here" />
         </ul>
+      </Section>
+      <Section title="Long log">
+        <LongLog />
       </Section>
     </div>
   );

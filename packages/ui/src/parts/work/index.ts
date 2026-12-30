@@ -8,6 +8,7 @@ export {
 export { GateRow, type GateRowProps, type GateStep } from "./GateRow.tsx";
 export { HowTo, type HowToProps, type HowToStep } from "./HowTo.tsx";
 export { LogLine, type LogLineProps } from "./LogLine.tsx";
+export { LogLines, type LogLinesProps } from "./LogLines.tsx";
 export {
   Meter,
   MeterPart,

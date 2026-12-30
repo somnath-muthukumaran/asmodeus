@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import {
   GateRow,
   HowTo,
   LogLine,
+  LogLines,
   Meter,
   MeterPart,
   PartProgress,
@@ -349,6 +350,47 @@ describe("smaller parts", () => {
     expect(screen.getByRole("list").children).toHaveLength(500);
   });
 
+  it("opens what is under a check, and shows its source and columns", async () => {
+    const onToggle = vi.fn();
+    const one = (shown: boolean) => ({
+      ...check(1),
+      source: "From the recipe",
+      cells: ["The lid test"],
+      details: {
+        label: "Proof of",
+        open: shown,
+        onToggle,
+        content: "It held",
+      },
+    });
+    const { rerender } = render(<CheckList checks={[one(false)]} />);
+    screen.getByText("From the recipe");
+    screen.getByText("The lid test");
+    expect(screen.queryByText("It held")).toBeNull();
+    const toggle = button("Proof of 1");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onToggle).toHaveBeenCalled();
+    rerender(<CheckList checks={[one(true)]} />);
+    screen.getByText("It held");
+  });
+
+  it("names the columns over them and with each cell", () => {
+    render(
+      <CheckList
+        headings={{ number: "#", text: "Jar", cells: ["Lid"], state: "Seal" }}
+        checks={[{ ...check(1), cells: ["Tight"] }]}
+      />,
+    );
+    const [row] = screen.getAllByRole("listitem");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(row?.textContent).toBe("1Jar 1Lid: TightSeal: Sealed");
+    expect(
+      screen.getByRole("list").querySelector("[aria-hidden=true]")?.textContent,
+    ).toBe("#JarLidSeal");
+  });
+
   it("says progress in words", () => {
     render(
       <PartProgress
@@ -447,5 +489,59 @@ describe("a row with a choice", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Not right" }));
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LogLines", () => {
+  const keys = Array.from({ length: 1000 }, (_, i) => `k${i}`);
+  const list = (more: Partial<Parameters<typeof LogLines>[0]> = {}) => (
+    <LogLines
+      label="Log"
+      keys={keys}
+      line={(i, row) => (
+        <LogLine time="10:00" kind="Oven" text={`Loaf ${i}`} row={row} />
+      )}
+      {...more}
+    />
+  );
+
+  it("draws only some of many lines, and says where each one is", () => {
+    render(list());
+    const drawn = screen.getAllByRole("listitem");
+    expect(drawn.length).toBeLessThan(60);
+    expect(drawn[0]).toHaveAttribute("aria-setsize", "1000");
+    expect(drawn[0]).toHaveAttribute("aria-posinset", "1");
+    screen.getByRole("region", { name: "Log" });
+    expect(screen.queryByText("Loaf 500")).toBeNull();
+  });
+
+  it("brings a line into view and gives it the focus", () => {
+    const { rerender } = render(list());
+    rerender(list({ aim: { key: "k500" } }));
+    expect(document.activeElement?.textContent).toContain("Loaf 500");
+  });
+
+  it("keeps what is open in the hands of the list", async () => {
+    const change = vi.fn();
+    const line = (open: boolean) => (
+      <ul>
+        <LogLine
+          time="10:00"
+          kind="Oven"
+          text="Baked"
+          details="crumbs"
+          tools={<button type="button">Copy</button>}
+          open={open}
+          onOpenChange={change}
+        />
+      </ul>
+    );
+    const { rerender } = render(line(false));
+    expect(screen.queryByText("crumbs")).toBeNull();
+    await userEvent.click(screen.getByText("Details"));
+    await waitFor(() => expect(change).toHaveBeenCalledWith(true));
+    rerender(line(true));
+    screen.getByText("crumbs");
+    screen.getByRole("button", { name: "Copy" });
   });
 });
