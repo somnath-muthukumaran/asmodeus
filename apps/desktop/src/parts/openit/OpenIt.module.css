@@ -1,0 +1,37 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.address {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.quiet {
+  color: var(--ink3);
+  font-size: 0.78125rem;
+}
+
+.bad {
+  color: var(--reT);
+}
+
+.lines {
+  max-width: 100%;
+  max-height: 14rem;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -136,6 +136,12 @@ export function world(connection: Connection["state"] = "online") {
       findings: [],
       jobs: [],
       protected: [],
+      comments: [],
+      ruleChanges: [],
+      newPackages: [],
+      notChecked: [],
+      mayRemark: false,
+      mayChangeRules: false,
     } as TicketChanges,
     /** The answer for one changed file. */
     file: (_: URLSearchParams): unknown => ({}),

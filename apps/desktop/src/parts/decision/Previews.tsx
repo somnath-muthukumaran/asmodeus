@@ -1,7 +1,6 @@
-import { PreviewBox, PreviewRows } from "@asmodeus/ui";
+import { PreviewRows } from "@asmodeus/ui";
 import { useDraft } from "../../lib/drafts.ts";
 import { useParts } from "../context.ts";
-import { useTechnical } from "../technical.tsx";
 import { Card } from "./Card.tsx";
 import { coveredBy, Documents, documentsThere } from "./Documents.tsx";
 import { Facts } from "./Facts.tsx";
@@ -72,31 +71,6 @@ export function Look({ ctx }: { ctx: Ctx }) {
           <>
             <Documents ctx={ctx} label="Menu and screens" />
             <Facts ctx={ctx} />
-          </>
-        ),
-      }}
-    />
-  );
-}
-
-export function Accept({ ctx }: { ctx: Ctx }) {
-  const [technical] = useTechnical();
-  const { commits } = ctx.decision;
-  return (
-    <Card
-      ctx={ctx}
-      body={{
-        show: (
-          <>
-            {ctx.openIt}
-            <Facts ctx={ctx} />
-            {technical && commits.length > 0 && (
-              <PreviewBox label="Code" padded>
-                {commits.map((c) => (
-                  <p key={c.repositoryId}>Commit {c.commit.slice(0, 7)}</p>
-                ))}
-              </PreviewBox>
-            )}
           </>
         ),
       }}

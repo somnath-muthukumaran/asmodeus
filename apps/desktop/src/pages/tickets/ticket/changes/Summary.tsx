@@ -2,6 +2,8 @@
 // task did. It shows no file name unless technical details are on.
 import type { Task, TicketChanges } from "@asmodeus/contracts";
 import { Flag, LinkButton, visible } from "@asmodeus/ui";
+import type { ReactNode } from "react";
+import { RuleChanges } from "../../../../parts/decision/RuleChanges.tsx";
 import { Time } from "../../../../parts/time.tsx";
 import styles from "./Changes.module.css";
 import { Finding } from "./Finding.tsx";
@@ -15,6 +17,7 @@ import {
   protectedWords,
   total,
 } from "./facts.ts";
+import type { Remarks } from "./remarks.ts";
 
 type State = { title: string; text?: string };
 
@@ -63,7 +66,16 @@ export function Summary({
   technical,
   alone,
   onFile,
+  remarks,
+  card,
+  ticketId,
+  reload,
 }: {
+  remarks: Remarks;
+  /** The decision about this code, the same as in the Inbox. */
+  card: ReactNode;
+  ticketId: string;
+  reload: () => void;
   changes: TicketChanges;
   /** Those of the chosen scope. */
   files: FileOfJob[];
@@ -115,7 +127,8 @@ export function Summary({
           </p>
         )}
       </div>
-      {state && (
+      {!scope && card}
+      {state && !card && (
         <div className={styles.state}>
           <strong>{state.title}</strong>
           {state.text && <span>{state.text}</span>}
@@ -127,11 +140,12 @@ export function Summary({
             {count(findings.length, "thing")} to look at
           </h3>
           <ul className={styles.plain}>
-            {findings.map((one, at) => {
+            {findings.map((one) => {
               const file = files.find((f) => f.findings.includes(one));
               return (
-                <li key={at}>
+                <li key={one.id}>
                   <Finding
+                    remarks={remarks}
                     one={one}
                     technical={technical}
                     plain={plain}
@@ -142,6 +156,16 @@ export function Summary({
             })}
           </ul>
         </section>
+      )}
+      {!card && (
+        // The card shows them itself, with the yes.
+        <RuleChanges
+          ticketId={ticketId}
+          all={changes.ruleChanges}
+          commits={[]}
+          may={false}
+          reload={reload}
+        />
       )}
       <section>
         <h3 className={styles.heading}>What changed</h3>

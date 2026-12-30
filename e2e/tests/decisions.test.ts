@@ -86,3 +86,48 @@ test("who may not decide sees who can, and no button", async ({ as }) => {
     app.page.getByRole("dialog", { name: "Who decides what" }),
   ).toContainText("The Owner can stand in for any role.");
 });
+
+test("a result is accepted, and before that asked about when nobody opened it", async ({
+  as,
+}) => {
+  const app = await as("sana");
+  const { card, now } = await open(app, /refund email show the right amount/);
+  await expect(card.getByText("Open it first").first()).toBeVisible();
+  await card
+    .getByRole("button", { name: "Accept", exact: true })
+    .press("Enter");
+  await expect(card.getByText(/You have not opened it yet/)).toBeVisible();
+  expect((await now())?.signatures).toHaveLength(0);
+  await card.getByRole("button", { name: "Accept anyway" }).press("Enter");
+  await expect(card.getByText(/You signed|You answered/).first()).toBeVisible();
+  expect((await now())?.signatures).toHaveLength(1);
+});
+
+test("a new wish goes back as one, and who may not see costs sees no price", async ({
+  as,
+}) => {
+  const app = await as("sana");
+  const { card, now } = await open(app, /refund email show the right amount/);
+  await card.getByRole("button", { name: "Ask for changes" }).press("Enter");
+  await card
+    .getByRole("radio", { name: /something else as well/ })
+    .press("Space");
+  await expect(card.getByText(/^Estimate:/)).toHaveCount(0);
+  // The answers at the bottom of the window cover nothing of the form.
+  await expect
+    .poll(async () => {
+      const [send, row] = await Promise.all(
+        ["Send back", "Ask for changes"].map((name) =>
+          card.getByRole("button", { name }).boundingBox(),
+        ),
+      );
+      return !!send && !!row && send.y > 0 && send.y + send.height <= row.y;
+    })
+    .toBe(true);
+  await card.getByRole("textbox").fill("Show the date of the refund too");
+  await card.getByRole("button", { name: "Send back" }).press("Enter");
+  await expect(card.getByText("Sent back", { exact: true })).toBeVisible();
+  const sent = await now();
+  expect(sent?.state).toBe("sent_back");
+  expect(sent?.sentBackWhy).toBe("new_wish");
+});

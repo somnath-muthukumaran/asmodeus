@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { example, patch } from "./example.ts";
-import { linesOf, plainly, protectedWords } from "./facts.ts";
+import { diffOf, linesOf, plainly, protectedWords, unfolded } from "./facts.ts";
 
 describe("the lines of a diff", () => {
   it("numbers both sides and counts what is left out between hunks", () => {
@@ -69,5 +69,32 @@ describe("plain words", () => {
       "Protected · needs a yes from Lead or Admin",
     );
     expect(protectedWords(["lead"], true)).toBe("Protected · needs your yes");
+  });
+});
+
+describe("the difference between two texts", () => {
+  const kinds = (before: string, text: string) =>
+    diffOf(before, text).map((l) =>
+      l.kind === "fold" || l.kind === "gap" ? l.kind : `${l.kind} ${l.text}`,
+    );
+
+  it("keeps what both have", () => {
+    expect(kinds("a\nb\nc\n", "a\nx\nc\nd\n")).toEqual([
+      "same a",
+      "removed b",
+      "added x",
+      "same c",
+      "added d",
+    ]);
+  });
+
+  it("is all added for a new file", () => {
+    expect(kinds("", "a\nb\n")).toEqual(["added a", "added b"]);
+  });
+
+  it("takes a commented line out of a fold", () => {
+    const text = `${Array.from({ length: 20 }, (_, i) => i).join("\n")}\n`;
+    const lines = unfolded(diffOf(text, `${text}end\n`), new Set([5]));
+    expect(lines.some((l) => "after" in l && l.after === 5)).toBe(true);
   });
 });

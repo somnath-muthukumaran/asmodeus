@@ -86,7 +86,7 @@ export async function chooseFolder(): Promise<string | undefined> {
   return (await invoke<string | null>("choose_folder")) ?? undefined;
 }
 
-const local = /^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/|$)/;
+const local = /^https?:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/|$)/;
 
 /** Opens an app that runs on this computer in the browser of the system. */
 export async function openAddress(address: string): Promise<void> {

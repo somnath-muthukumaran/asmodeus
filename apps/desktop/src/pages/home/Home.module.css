@@ -228,3 +228,19 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.now {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+}
+
+.now p:empty {
+  display: none;
+}
+
+.urgent {
+  margin-bottom: 0.625rem;
+}

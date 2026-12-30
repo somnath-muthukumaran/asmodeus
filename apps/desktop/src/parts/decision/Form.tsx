@@ -1,7 +1,7 @@
 // What has to be written before an answer goes off.
 import type { StageKey } from "@asmodeus/contracts";
 import { Button, TextArea, ViewSwitch } from "@asmodeus/ui";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import styles from "./Decision.module.css";
 
 export type FormProps = {
@@ -9,6 +9,8 @@ export type FormProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
+  /** Stands above the field. */
+  before?: ReactNode;
   error?: string | undefined;
   stages?:
     | {
@@ -18,7 +20,9 @@ export type FormProps = {
       }
     | undefined;
   /** Left out when a button of the card sends it. */
-  confirm?: { label: string; onPress: () => void } | undefined;
+  confirm?:
+    | { label: string; onPress: () => void; disabled?: boolean }
+    | undefined;
   onCancel: () => void;
   busy: boolean;
 };
@@ -28,6 +32,7 @@ export function Form({
   label,
   value,
   onValueChange,
+  before,
   error,
   stages,
   confirm,
@@ -35,9 +40,21 @@ export function Form({
   busy,
 }: FormProps) {
   const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => field.current?.focus(), []);
+  const box = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    field.current?.focus();
+    const form = box.current;
+    if (!form || typeof ResizeObserver === "undefined") return;
+    // Its buttons stay in view, also when a price comes in above them.
+    const watch = new ResizeObserver(() =>
+      form.scrollIntoView({ block: "nearest" }),
+    );
+    watch.observe(form);
+    return () => watch.disconnect();
+  }, []);
   return (
-    <fieldset className={styles.form} aria-label={title}>
+    <fieldset ref={box} className={styles.form} aria-label={title}>
+      {before}
       <TextArea
         ref={field}
         label={label}
@@ -58,7 +75,12 @@ export function Form({
       )}
       <div className={styles.line}>
         {confirm && (
-          <Button variant="main" busy={busy} onClick={confirm.onPress}>
+          <Button
+            variant="main"
+            busy={busy}
+            disabled={confirm.disabled}
+            onClick={confirm.onPress}
+          >
             {confirm.label}
           </Button>
         )}

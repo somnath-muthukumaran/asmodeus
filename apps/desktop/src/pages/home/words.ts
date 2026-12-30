@@ -1,4 +1,6 @@
+import type { SinceLastVisit } from "@asmodeus/contracts";
 import type { IconName } from "@asmodeus/ui";
+import { dollars } from "../../parts/decision/money.ts";
 import { when } from "../../parts/time.tsx";
 
 export function greeting(now: Date, name: string) {
@@ -15,6 +17,24 @@ export const waiting = (count: number) =>
   count === 1
     ? "1 decision waits in Inbox"
     : `${count} decisions wait in Inbox`;
+
+export const working = (agents: number) =>
+  agents === 1
+    ? "1 agent works by itself"
+    : `${agents} agents work by themselves`;
+
+export const nothing = "Nothing waits for you, and no agent works";
+
+/** What was done since the last visit, and what it cost. */
+export function sinceWords({ done, usd = 0, notKnown }: SinceLastVisit) {
+  const cost = usd > 0 && dollars(usd);
+  const said = [
+    done > 0 && `${done} done`,
+    cost && `${cost} spent`,
+    notKnown && `${cost ? "some" : "work"} without a known price`,
+  ].filter(Boolean);
+  return said.length ? `Since your last visit: ${said.join(", ")}` : "";
+}
 
 /** Each puts the start of a sentence into the box. */
 export const shortcuts: { label: string; icon: IconName; start: string }[] = [

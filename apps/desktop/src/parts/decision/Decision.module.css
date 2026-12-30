@@ -35,6 +35,8 @@
 }
 
 .form {
+  /* The answers of the card stay below it. */
+  scroll-margin: 1rem 0 5rem;
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -58,4 +60,20 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.125rem;
+}
+
+.unseen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 10px;
+  background: var(--amTint);
+  color: var(--amT);
+}
+
+.unseen p {
+  flex: 1;
+  min-width: 180px;
 }

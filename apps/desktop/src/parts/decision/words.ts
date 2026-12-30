@@ -27,7 +27,7 @@ export const kindWords: Record<DecisionKind, Words> = {
     yes: "Start the work",
     no: "Ask for changes",
   },
-  accept: { facts: "Checks and proof", yes: "Accept", no: "Ask for changes" },
+  accept: { facts: "What to know", yes: "Accept", no: "Ask for changes" },
   release: { facts: "What goes live", yes: "Release it", no: "Not yet" },
   budget: { facts: "The amounts", yes: "Add more", no: "Leave paused" },
   access: {

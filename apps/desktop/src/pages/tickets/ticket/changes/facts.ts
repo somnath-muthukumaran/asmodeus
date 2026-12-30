@@ -143,7 +143,7 @@ export const plainly = (changes: TicketChanges) =>
 const around = 3;
 
 /** Folds the long runs of unchanged lines. */
-function folded(lines: ChangeLine[]): Entry[] {
+export function folded(lines: ChangeLine[]): Entry[] {
   const out: Entry[] = [];
   for (let from = 0; from < lines.length; ) {
     let to = from;
@@ -218,4 +218,95 @@ export function linesOf(patch: string): Entry[] {
   }
   end();
   return out;
+}
+
+/** A table of this size is still quick. Beyond it, all old then all new. */
+const largest = 4_000_000;
+
+/** The lines that differ between two whole texts, numbered and folded. */
+export function diffOf(before: string, text: string): Entry[] {
+  const split = (all: string) =>
+    all ? all.replace(/\n$/, "").split("\n") : [];
+  const old = split(before);
+  const next = split(text);
+  let head = 0;
+  while (head < old.length && head < next.length && old[head] === next[head]) {
+    head++;
+  }
+  let tail = 0;
+  while (
+    tail < old.length - head &&
+    tail < next.length - head &&
+    old[old.length - 1 - tail] === next[next.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  const a = old.slice(head, old.length - tail);
+  const b = next.slice(head, next.length - tail);
+  const width = b.length + 1;
+  // How many lines the rest of both have in common.
+  const common =
+    a.length * b.length <= largest
+      ? new Uint32Array((a.length + 1) * width)
+      : undefined;
+  const at = (i: number, j: number) => common?.[i * width + j] ?? 0;
+  if (common) {
+    for (let i = a.length - 1; i >= 0; i--) {
+      for (let j = b.length - 1; j >= 0; j--) {
+        common[i * width + j] =
+          a[i] === b[j]
+            ? at(i + 1, j + 1) + 1
+            : Math.max(at(i + 1, j), at(i, j + 1));
+      }
+    }
+  }
+  const lines: ChangeLine[] = [];
+  let i = 0;
+  let j = 0;
+  const same = (line: string) => {
+    lines.push({ kind: "same", before: i + 1, after: j + 1, text: line });
+    i++;
+    j++;
+  };
+  for (const line of old.slice(0, head)) same(line);
+  const stop = [old.length - tail, next.length - tail] as const;
+  while (i < stop[0] || j < stop[1]) {
+    if (common && i < stop[0] && j < stop[1] && old[i] === next[j]) {
+      same(old[i] as string);
+    } else if (
+      i < stop[0] &&
+      (j >= stop[1] ||
+        !common ||
+        at(i + 1 - head, j - head) >= at(i - head, j + 1 - head))
+    ) {
+      lines.push({ kind: "removed", before: i + 1, text: old[i] as string });
+      i++;
+    } else {
+      lines.push({ kind: "added", after: j + 1, text: next[j] as string });
+      j++;
+    }
+  }
+  for (const line of old.slice(old.length - tail)) same(line);
+  return folded(lines);
+}
+
+/** Takes these lines out of the folds, so that what stands under them is seen. */
+export function unfolded(lines: Entry[], wanted: ReadonlySet<number>) {
+  return lines.flatMap((entry): Entry[] => {
+    if (entry.kind !== "fold") return [entry];
+    const out: Entry[] = [];
+    let run: ChangeLine[] = [];
+    const end = () => {
+      if (run.length) out.push({ kind: "fold", lines: run });
+      run = [];
+    };
+    for (const line of entry.lines) {
+      if (line.after !== undefined && wanted.has(line.after)) {
+        end();
+        out.push(line);
+      } else run.push(line);
+    }
+    end();
+    return out;
+  });
 }

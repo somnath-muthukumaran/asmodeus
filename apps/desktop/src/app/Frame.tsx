@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef } from "react";
 import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
+import { useVisit } from "../lib/visit.ts";
 import { useInboxMessages } from "../pages/inbox/messages.ts";
 import { setupIsOpen } from "../pages/setup/steps.ts";
 import { useAsking } from "../parts/asking.tsx";
@@ -43,6 +44,7 @@ import { notSeen, roleNames } from "./words.ts";
 /** Tells the person on the desktop what starts to wait, on every page. */
 function Messages() {
   useInboxMessages();
+  useVisit(useParts().me.person.id);
   return null;
 }
 

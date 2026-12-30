@@ -1,6 +1,6 @@
 // One file, line by line. It is read only when it is opened.
 
-import type { FileChange } from "@asmodeus/contracts";
+import type { FileChange, Remark } from "@asmodeus/contracts";
 import {
   Button,
   ChangeLines,
@@ -10,9 +10,10 @@ import {
   ViewSwitch,
   visible,
 } from "@asmodeus/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLoaded } from "../../../../lib/session.ts";
 import styles from "./Changes.module.css";
+import { Comment, NewComment } from "./Comments.tsx";
 import { Finding } from "./Finding.tsx";
 import {
   type Entry,
@@ -21,7 +22,9 @@ import {
   lastOf,
   linesOf,
   protectedWords,
+  unfolded,
 } from "./facts.ts";
+import type { Remarks } from "./remarks.ts";
 
 /** Lines that are drawn at first, and with each press for more. */
 const step = 400;
@@ -43,7 +46,12 @@ export function FileView({
   onViewed,
   onPrevious,
   onNext,
+  comments,
+  remarks,
 }: {
+  /** Those on this file. */
+  comments: Remark[];
+  remarks: Remarks;
   ticketId: string;
   one: FileOfJob;
   /** The line to bring into view. */
@@ -132,6 +140,10 @@ export function FileView({
           </span>
         )}
       </p>
+      {(file.binary || (file.generated && !anyway)) &&
+        comments.map((c) => (
+          <Comment key={c.id} one={c} remarks={remarks} place={lineOf(c)} />
+        ))}
       {file.generated && !anyway ? (
         <EmptyState
           title="Generated file"
@@ -150,6 +162,9 @@ export function FileView({
           since={from?.number}
           line={line}
           split={split}
+          ticketId={ticketId}
+          comments={comments}
+          remarks={remarks}
         />
       )}
     </article>
@@ -162,15 +177,23 @@ function Lines({
   since,
   line,
   split,
+  ticketId,
+  comments,
+  remarks,
 }: {
   path: string;
   one: FileOfJob;
   since: number | undefined;
   line: number | undefined;
   split: boolean;
+  ticketId: string;
+  comments: Remark[];
+  remarks: Remarks;
 }) {
   const read = useLoaded<FileChange>(path, []);
   const [shown, setShown] = useState<number>();
+  const [writing, setWriting] = useState<number>();
+  const box = useRef<HTMLDivElement>(null);
   if (read.error) {
     return (
       <PageState
@@ -181,41 +204,109 @@ function Lines({
     );
   }
   if (!read.data) return <PageState kind="loading" />;
-  const lines = linesOf(read.data.patch ?? "");
+  const { commit, repositoryId } = one.checkpoint;
+  // Only a comment on this version of the file stands under its line.
+  const here = new Set(
+    comments.flatMap((c) => (c.commit === commit && c.line ? [c.line] : [])),
+  );
+  const wantedLines = new Set([
+    ...here,
+    ...one.findings.flatMap((f) => (f.line ? [f.line] : [])),
+    ...(line ? [line] : []),
+  ]);
+  const lines = unfolded(linesOf(read.data.patch ?? ""), wantedLines);
+  const listed = comments.filter(
+    (c) =>
+      c.commit !== commit ||
+      !lines.some((entry) => "after" in entry && entry.after === c.line),
+  );
+  const above = listed.map((c) => (
+    <Comment key={c.id} one={c} remarks={remarks} place={lineOf(c)} />
+  ));
   if (!lines.length) {
     return (
-      <EmptyState
-        title={
-          since === undefined
-            ? "No lines to show"
-            : `Nothing to show since checkpoint ${since}`
-        }
-        text="Either the lines did not change, or there are too many to show."
-      />
+      <>
+        {above}
+        <EmptyState
+          title={
+            since === undefined
+              ? "No lines to show"
+              : `Nothing to show since checkpoint ${since}`
+          }
+          text="Either the lines did not change, or there are too many to show."
+        />
+      </>
     );
   }
 
-  // A finding stands under its line. One whose line is not here stands above.
   const at = (entry: Entry, wanted: number) =>
-    entry.kind === "fold"
-      ? entry.lines.some((l) => l.after === wanted)
-      : entry.kind !== "gap" && entry.after === wanted;
+    entry.kind !== "fold" && entry.kind !== "gap" && entry.after === wanted;
+  // A finding stands under its line. One whose line is not here stands above.
   const rest = new Set(one.findings);
   const card = (finding: FileOfJob["findings"][number], reveal: boolean) => (
     <div ref={reveal ? bring : undefined}>
-      <Finding one={finding} technical plain={(text) => text} />
+      <Finding
+        one={finding}
+        technical
+        plain={(text) => text}
+        remarks={remarks}
+      />
     </div>
   );
+  /** Back to the number of the line that was commented. */
+  const close = (number: number) => {
+    setWriting(undefined);
+    setTimeout(() =>
+      box.current
+        ?.querySelector<HTMLElement>(`[data-stop$=":${number}"]`)
+        ?.focus(),
+    );
+  };
   const drawn = lines.map((entry) => {
     if (entry.kind === "fold" || entry.kind === "gap") return entry;
     const found = [...rest].filter((f) => f.line && at(entry, f.line));
     for (const f of found) rest.delete(f);
-    return found.length
+    const number = entry.after;
+    const said = comments.filter(
+      (c) => c.commit === commit && number !== undefined && c.line === number,
+    );
+    const field = number !== undefined && writing === number;
+    const of = `${one.file.path}:${number}`;
+    return found.length || said.length || field
       ? {
           ...entry,
-          below: found.map((f, i) => (
-            <div key={i}>{card(f, f.line === line)}</div>
-          )),
+          below: (
+            <>
+              {found.map((f) => (
+                <div key={f.id}>{card(f, f.line === line)}</div>
+              ))}
+              {said.map((c) => (
+                <Comment key={c.id} one={c} remarks={remarks} />
+              ))}
+              {field && (
+                <NewComment
+                  draft={`comment/${ticketId}/${repositoryId}/${commit}/${of}`}
+                  title={`Comment on line ${number}`}
+                  busy={remarks.busy}
+                  disabled={!remarks.online}
+                  error={remarks.error(of)}
+                  onSend={(text) =>
+                    remarks.comment(
+                      of,
+                      {
+                        repositoryId,
+                        path: one.file.path,
+                        line: number,
+                        commit,
+                      },
+                      text,
+                    )
+                  }
+                  onClose={() => close(number)}
+                />
+              )}
+            </>
+          ),
         }
       : entry;
   });
@@ -223,23 +314,30 @@ function Lines({
   const limit = shown ?? Math.max(step, wanted + step / 2);
   const left = drawn.length - limit;
   return (
-    <>
-      {[...rest].map((finding, i) => (
-        <div key={i}>{card(finding, false)}</div>
+    <div ref={box} className={styles.lines}>
+      {above}
+      {[...rest].map((finding) => (
+        <div key={finding.id}>{card(finding, false)}</div>
       ))}
       <ChangeLines
         label={`Lines of ${visible(one.file.path)}`}
         lines={left > 0 ? drawn.slice(0, limit) : drawn}
         split={split}
+        {...(remarks.mayRemark && {
+          onComment: (to) => setWriting(to.after),
+          canComment: (to) => to.after !== undefined,
+        })}
       />
       {left > 0 && (
         <Button onClick={() => setShown(limit + step)}>
           Show {Math.min(step, left)} more lines
         </Button>
       )}
-    </>
+    </div>
   );
 }
+
+const lineOf = (c: Remark) => `Line ${c.line} of an earlier version`;
 
 const bring = (element: HTMLElement | null) =>
   element?.scrollIntoView?.({ block: "center" });

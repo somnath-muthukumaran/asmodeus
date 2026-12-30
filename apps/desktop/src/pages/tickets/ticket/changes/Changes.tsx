@@ -1,6 +1,11 @@
 // The tab "Changes" of a ticket: what changed, in plain words first, then line
-// by line. Accepting and commenting happen on the card in the Inbox.
-import type { Task, Ticket, TicketChanges } from "@asmodeus/contracts";
+// by line. Lines are commented here; the card to accept is the one of the Inbox.
+import type {
+  InboxCard,
+  Task,
+  Ticket,
+  TicketChanges,
+} from "@asmodeus/contracts";
 import {
   Button,
   EmptyState,
@@ -11,8 +16,8 @@ import {
   visible,
 } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
-import { useLoaded } from "../../../../lib/session.ts";
 import { useParts } from "../../../../parts/context.ts";
+import { Decision } from "../../../../parts/decision/Decision.tsx";
 import { useTechnical } from "../../../../parts/technical.tsx";
 import { when } from "../../../../parts/time.tsx";
 import styles from "./Changes.module.css";
@@ -27,23 +32,19 @@ import {
   total,
 } from "./facts.ts";
 import { useSplit, useViewed } from "./kept.ts";
+import type { useChanges } from "./load.ts";
+import { useRemarks } from "./remarks.ts";
 import { Summary } from "./Summary.tsx";
-
-export const useChanges = (ticketId: string) =>
-  useLoaded<TicketChanges>(`/tickets/${ticketId}/changes`, [
-    "job",
-    "stage_run",
-    "decision",
-    "ticket",
-    "task",
-  ]);
 
 export function Changes({
   ticket,
   changes,
   tasks,
   repositories,
+  cards,
 }: {
+  /** The open decisions about the ticket. */
+  cards: InboxCard[];
   ticket: Ticket;
   changes: ReturnType<typeof useChanges>;
   tasks: Task[];
@@ -59,7 +60,7 @@ export function Changes({
       />
     );
   }
-  if (loading || !data) return <PageState kind="loading" />;
+  if (loading || !data?.jobs) return <PageState kind="loading" />;
   if (!data.jobs.length) {
     return (
       <EmptyState
@@ -76,6 +77,7 @@ export function Changes({
       repositories={repositories}
       old={old}
       reload={reload}
+      card={cards.find((one) => one.decision.id === data.decisionId)}
     />
   );
 }
@@ -91,7 +93,9 @@ function Shown({
   repositories,
   old,
   reload,
+  card,
 }: {
+  card: InboxCard | undefined;
   ticket: Ticket;
   changes: TicketChanges;
   tasks: Task[];
@@ -114,6 +118,7 @@ function Shown({
     return filesOf(changes).find((one) => one.file.path === path);
   });
   const main = useRef<HTMLDivElement>(null);
+  const remarks = useRemarks(ticket.id, changes.mayRemark, reload);
 
   const scope = changes.jobs.find((job) => job.jobId === chosen)?.jobId;
   const jobs = changes.jobs.filter((job) => !scope || job.jobId === scope);
@@ -309,6 +314,12 @@ function Shown({
               onViewed={mark}
               onPrevious={toFile(files[at - 1])}
               onNext={toFile(files[at + 1])}
+              remarks={remarks}
+              comments={changes.comments.filter(
+                (c) =>
+                  c.repositoryId === open.job.repositoryId &&
+                  c.path === open.file.path,
+              )}
             />
           ) : (
             <Summary
@@ -319,6 +330,10 @@ function Shown({
               repositoryName={repositoryName}
               technical={technical}
               alone={me.alone}
+              remarks={remarks}
+              ticketId={ticket.id}
+              reload={reload}
+              card={card && <Decision card={card} now={Date.now()} chosen />}
               onFile={(key, line) => {
                 setTechnical(true);
                 show(key, line);

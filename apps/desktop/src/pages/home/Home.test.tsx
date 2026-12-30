@@ -73,8 +73,9 @@ describe("the head of the page", () => {
     expect(location.pathname).toBe("/inbox");
   });
 
-  it("says nothing about Inbox when nothing waits", async () => {
+  it("says in one line that there is nothing to do", async () => {
     await open();
+    screen.getByText("Nothing waits for you, and no agent works");
     expect(screen.queryByRole("button", { name: /in Inbox/ })).toBeNull();
   });
 });

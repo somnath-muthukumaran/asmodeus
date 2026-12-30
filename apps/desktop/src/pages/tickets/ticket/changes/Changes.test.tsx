@@ -7,7 +7,7 @@ import { SessionContext } from "../../../../lib/session.ts";
 import { show, wait } from "../../../../parts/harness.tsx";
 import { TicketPage } from "../TicketPage.tsx";
 import { world as made, task } from "../testing.ts";
-import { changed, example, job, patch, point } from "./example.ts";
+import { changed, example, job, nothingSaid, patch, point } from "./example.ts";
 
 const me = person(["owner"]);
 const alone = person(["owner"], { alone: true });
@@ -324,6 +324,7 @@ describe("the states", () => {
       findings: [],
       jobs: [],
       protected: [],
+      ...nothingSaid,
     };
     await open();
     screen.getByText("No changes yet");
@@ -391,6 +392,7 @@ describe("a large change", () => {
       findings: [],
       jobs: [job("j1", files)],
       protected: [],
+      ...nothingSaid,
     };
     world.server.file = () => ({
       file: files[0],

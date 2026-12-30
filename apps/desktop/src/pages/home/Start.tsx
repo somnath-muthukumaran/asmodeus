@@ -1,9 +1,8 @@
 // The start page: one box to ask, start or report anything.
-import { type Counts, may } from "@asmodeus/contracts";
-import { Button, Icon, NoticeLink } from "@asmodeus/ui";
+import { may } from "@asmodeus/contracts";
+import { Button, Icon } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/drafts.ts";
-import { useLoaded } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
 import { useFirstWork } from "../../parts/first-work/FirstWork.tsx";
@@ -14,9 +13,10 @@ import { BackButton } from "./BackButton.tsx";
 import { Chats } from "./Chats.tsx";
 import { focusBox } from "./focus.ts";
 import styles from "./Home.module.css";
+import { Now, Urgent } from "./Now.tsx";
 import { TechnicalQuestion } from "./TechnicalQuestion.tsx";
 import { WithYou } from "./WithYou.tsx";
-import { greeting, question, shortcuts, waiting } from "./words.ts";
+import { greeting, question, shortcuts } from "./words.ts";
 
 const place = "home";
 const starts = shortcuts.map((one) => one.start);
@@ -50,7 +50,6 @@ function Fill({
 
 export function Start({ fresh }: { fresh: boolean }) {
   const { me, go } = useParts();
-  const counts = useLoaded<Counts>("/counts", ["decision", "job", "stage_run"]);
   const { apps, app: open } = useApps();
   const start = useStartChat();
   const first = useFirstWork();
@@ -91,8 +90,6 @@ export function Start({ fresh }: { fresh: boolean }) {
     if (round) focusBox(box.current);
   }, [round]);
 
-  const decisions = counts.data?.decisions ?? 0;
-
   return (
     <div className={styles.start}>
       <BackButton />
@@ -104,12 +101,9 @@ export function Start({ fresh }: { fresh: boolean }) {
             works out where it goes.
           </p>
           {may(me, "running", "view") && <WithYou />}
-          {decisions > 0 && (
-            <NoticeLink onPress={() => go("/inbox")}>
-              {waiting(decisions)}
-            </NoticeLink>
-          )}
+          <Now />
         </header>
+        <Urgent />
         <div ref={box}>
           <TalkBox
             key={round}

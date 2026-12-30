@@ -4,6 +4,7 @@ import type {
   Document,
   InboxCard,
   PersonShort,
+  Ticket,
 } from "@asmodeus/contracts";
 import type { ReactNode } from "react";
 
@@ -31,7 +32,8 @@ export type Ctx = {
   now: number;
   /** The answers stay in reach while this card is in view. */
   chosen: boolean;
-  openIt?: ReactNode;
+  /** The ticket that the card is about, once it is read. */
+  ticket?: Ticket | undefined;
   onAskFirst?: (() => void) | undefined;
   answered: (decision: Decision) => void;
   reload: () => void;
@@ -46,6 +48,17 @@ export type Body = {
   yes?: string;
   /** What goes with a yes. Nothing when a field is missing, which it shows. */
   send?: () => Record<string, unknown> | undefined;
+  /** What is asked for a no, in place of the usual field. */
+  back?: {
+    before: ReactNode;
+    label: string;
+    /** What goes with it. Then no stage is chosen. */
+    send: Record<string, unknown>;
+    /** False while something that is shown first is not there. */
+    ready: boolean;
+  };
+  /** Not looked at yet: a yes asks once more, and leads to it. */
+  unseen?: { text: string; word: string; look: () => void } | undefined;
   /** Marked as not right: a yes turns into a change. */
   wrong?: string[];
   /** After an answer. */

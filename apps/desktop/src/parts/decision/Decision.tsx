@@ -5,14 +5,15 @@ import type {
   PersonShort,
   Ticket,
 } from "@asmodeus/contracts";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { useApps } from "../apps.ts";
 import { useParts } from "../context.ts";
+import { Accept } from "./Accept.tsx";
 import { Budget } from "./Budget.tsx";
 import { Plain } from "./Plain.tsx";
 import { Plan } from "./Plan.tsx";
-import { Accept, Look, What } from "./Previews.tsx";
+import { Look, What } from "./Previews.tsx";
 import { Questions } from "./Questions.tsx";
 import { isOpen, rightsOf } from "./rights.ts";
 import type { Ctx, Read } from "./types.ts";
@@ -24,8 +25,6 @@ export type DecisionProps = {
   chosen?: boolean;
   /** Without it, asking a question first is not offered. */
   onAskFirst?: (() => void) | undefined;
-  /** The button that opens the running result. */
-  openIt?: ReactNode;
 };
 
 /** One decision with all that is needed to take it. */
@@ -42,10 +41,10 @@ function OfTicket(props: DecisionProps) {
   const ticket = useLoaded<Ticket>(`/tickets/${props.card.item.id}`, [
     "ticket",
   ]);
-  return <OfItem {...props} coders={ticket.data?.codeAuthorIds} />;
+  return <OfItem {...props} ticket={ticket.data} />;
 }
 
-function OfItem(props: DecisionProps & { coders?: string[] | undefined }) {
+function OfItem(props: DecisionProps & { ticket?: Ticket | undefined }) {
   const { item } = props.card;
   const of = `itemKind=${item.kind}&itemId=${item.id}`;
   const decisions = useLoaded<Decided[]>(`/decisions?${of}`, ["decision"]);
@@ -63,14 +62,13 @@ function Shown({
   now,
   chosen = false,
   onAskFirst,
-  openIt,
   decisions,
   documents,
-  coders,
+  ticket,
 }: DecisionProps & {
   decisions?: Read<Decided[]>;
   documents?: Read<Document[]>;
-  coders?: string[] | undefined;
+  ticket?: Ticket | undefined;
 }) {
   const { me } = useParts();
   const { connection } = useSession();
@@ -91,7 +89,7 @@ function Shown({
     ...(documents?.data ?? [])
       .filter((d) => decision.versions.some((v) => v.documentId === d.id))
       .flatMap((d) => (d.authorId ? [d.authorId] : [])),
-    ...(coders ?? []),
+    ...(ticket?.codeAuthorIds ?? []),
   ];
   const { may, standAs } = rightsOf(card, decision, me, authors);
 
@@ -107,7 +105,7 @@ function Shown({
       isOpen(decision) && (may || !!standAs) && connection.state === "online",
     now,
     chosen,
-    openIt,
+    ticket,
     onAskFirst,
     answered: setSaid,
     reload: () => {

@@ -47,6 +47,7 @@ export function made() {
     chats: [] as Chat[],
     messages: [] as Message[],
     decisions: 0,
+    agents: 0,
     apps: [
       { id: "a1", name: "Green Apples", key: "GA", strategy: "mvp" },
       { id: "a2", name: "Blue Boats", key: "BB", strategy: "mvp" },
@@ -69,7 +70,8 @@ export function made() {
   };
   const read = (path: string) => {
     if (path === "/chats") return server.chats.filter((one) => !one.hidden);
-    if (path === "/counts") return { decisions: server.decisions };
+    if (path === "/counts")
+      return { decisions: server.decisions, agents: server.agents };
     if (path === "/apps") return server.apps;
     if (path === "/people") return server.people;
     if (path in server.answers) return server.answers[path];

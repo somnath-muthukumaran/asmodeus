@@ -1,5 +1,11 @@
 // A made-up server for the decision card.
-import type { Event, PersonShort, Role } from "@asmodeus/contracts";
+import type {
+  Event,
+  PersonShort,
+  Role,
+  TicketChanges,
+  TicketChecks,
+} from "@asmodeus/contracts";
 import { type Api, ApiError } from "../../app/api.ts";
 import type { Connection } from "../../lib/connection.ts";
 import type { Outbox } from "../../lib/outbox.ts";
@@ -15,6 +21,28 @@ export const team: PersonShort[] = (
     ["p6", "Sam", ["owner"]],
   ] as [string, string, Role[]][]
 ).map(([id, name, roles]) => ({ id, name, roles, status: "active" }));
+
+export const noChanges = (): TicketChanges => ({
+  state: "ready",
+  findings: [],
+  jobs: [],
+  protected: [],
+  comments: [],
+  ruleChanges: [],
+  newPackages: [],
+  notChecked: [],
+  mayRemark: false,
+  mayChangeRules: false,
+});
+
+export const noChecks = (): TicketChecks => ({
+  checks: [],
+  commits: [],
+  running: false,
+  mayRunAgain: false,
+  mayCheckByHand: false,
+  byHandRoles: [],
+});
 
 export function server(connection: Connection["state"] = "online") {
   const world = {
@@ -35,7 +63,11 @@ export function server(connection: Connection["state"] = "online") {
         if (world.broken.has(short)) {
           throw new ApiError("internal", "The server does not answer.");
         }
-        return world.answers[path] ?? world.answers[short] ?? [];
+        const found = world.answers[path] ?? world.answers[short];
+        if (found !== undefined) return found;
+        if (short.endsWith("/changes")) return noChanges();
+        if (short.endsWith("/checks")) return noChecks();
+        return [];
       },
     } as unknown as Api,
     connection: { state: connection },

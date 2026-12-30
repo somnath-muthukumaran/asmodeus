@@ -415,6 +415,7 @@ describe("where work starts", () => {
     );
     await wait();
     await press("Accept");
+    await press("Accept anyway");
     await press("Not now");
     expect(at1.world.sent).toEqual([]);
     await press("Accept");

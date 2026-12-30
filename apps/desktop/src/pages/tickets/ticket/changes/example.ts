@@ -48,7 +48,17 @@ export const job = (
   ...part,
 });
 
+export const nothingSaid = {
+  comments: [],
+  ruleChanges: [],
+  newPackages: [],
+  notChecked: [],
+  mayRemark: false,
+  mayChangeRules: false,
+};
+
 export const example = (): TicketChanges => ({
+  ...nothingSaid,
   state: "writing",
   summary: {
     lines: ["Support can refund part of a payment."],
@@ -57,6 +67,7 @@ export const example = (): TicketChanges => ({
   },
   findings: [
     {
+      id: "f1",
       finding: {
         text: "Two refunds in service.ts could both pass `amount > rest`.",
         place: "src/refunds/service.ts:2",
@@ -66,7 +77,10 @@ export const example = (): TicketChanges => ({
       path: "src/refunds/service.ts",
       line: 2,
     },
-    { finding: { text: "The currency may be wrong.", blocks: false } },
+    {
+      id: "f2",
+      finding: { text: "The currency may be wrong.", blocks: false },
+    },
   ],
   jobs: [
     job(

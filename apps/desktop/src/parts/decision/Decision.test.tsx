@@ -165,6 +165,7 @@ describe("who may decide", () => {
     await press("Decide as QA");
     screen.getByText("You decide in place of QA. The record says so.");
     await press("Accept");
+    await press("Accept anyway");
     expect(sent()[0]?.path).toBe("/commands/decide");
   });
 
@@ -210,7 +211,8 @@ describe("a yes", () => {
     let answer = (_: unknown) => {};
     made.world.reply = () => new Promise((done) => (answer = done));
     await open(accept());
-    const yes = button("Accept");
+    await press("Accept");
+    const yes = button("Accept anyway");
     fireEvent.click(yes);
     fireEvent.click(yes);
     await wait();
@@ -227,6 +229,7 @@ describe("a yes", () => {
     await open(accept({ notReadyBecause: "one check failed" }));
     screen.getByText(/one check failed/);
     await press("Accept with a reason");
+    await press("Accept anyway");
     const field = screen.getByRole("textbox", { name: /Why is this fine/ });
     expect(document.activeElement).toBe(field);
     await press("Accept with a reason");
@@ -242,6 +245,7 @@ describe("a yes", () => {
     made.world.answers["/tickets/1"] = { codeAuthorIds: ["p1"] };
     await open(accept());
     await press("Accept with a reason");
+    await press("Accept anyway");
     screen.getByRole("textbox", { name: "Why is your own work right?" });
     await press("Cancel");
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -254,6 +258,7 @@ describe("a yes", () => {
     };
     await open(accept({ notReadyBecause: "late" }));
     await press("Accept with a reason");
+    await press("Accept anyway");
     await type(/Why is this fine/, "Fine");
     made.world.asked.length = 0;
     await press("Accept with a reason");
@@ -276,18 +281,17 @@ describe("a yes", () => {
 
 describe("asking for changes", () => {
   it("needs a note and takes the chosen stage", async () => {
-    await open(accept());
+    await open(
+      card("c1", "what", idea, { versions, commits, backTo: ["prd", "map"] }),
+    );
     await press("Ask for changes");
     expect(document.activeElement).toBe(
       screen.getByRole("textbox", { name: "What should change?" }),
     );
-    expect(
-      screen.getByRole("radio", { name: "Build" }).getAttribute("aria-checked"),
-    ).toBe("true");
     await press("Send back");
     screen.getByText("Write something first.");
     await type("What should change?", "The total is wrong");
-    await userEvent.click(screen.getByRole("radio", { name: /plan/i }));
+    await userEvent.click(screen.getByRole("radio", { name: /requirements/i }));
     await press("Send back");
     expect(sent()).toEqual([
       {
@@ -295,7 +299,7 @@ describe("asking for changes", () => {
         body: {
           decisionId: "c1",
           note: "The total is wrong",
-          stage: "plan",
+          stage: "prd",
           versions,
           commits,
         },

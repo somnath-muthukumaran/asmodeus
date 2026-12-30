@@ -1,7 +1,12 @@
 // The card itself: what it asks, who may answer, and what the answers do.
 import type { StageKey } from "@asmodeus/contracts";
 import { strategyDefaults } from "@asmodeus/contracts";
-import { DecisionCard, type MenuItem, type ReadyItem } from "@asmodeus/ui";
+import {
+  Button,
+  DecisionCard,
+  type MenuItem,
+  type ReadyItem,
+} from "@asmodeus/ui";
 import { useRef, useState } from "react";
 import { roleNames } from "../../app/words.ts";
 import { useDraft } from "../../lib/drafts.ts";
@@ -67,6 +72,10 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
   const note = useDraft(id, `decision/${d.id}/note`, "");
   const { busy, error, send, dialog } = useSending(ctx);
 
+  /** The yes was pressed for something that nobody opened. */
+  const [unseen, setUnseen] = useState(false);
+  const anyway = useRef(false);
+
   const answering = may || (standing && !!standAs);
   const needsReason = !!d.notReadyBecause || own;
   const wrong = body.wrong ?? [];
@@ -124,6 +133,10 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
 
   const yes = () => {
     if (wrong.length) return ask({ for: "no" });
+    if (body.unseen && !anyway.current) {
+      opener.current = document.activeElement;
+      return setUnseen(true);
+    }
     if (!needsReason) return decide("yes", "");
     if (body.send && !body.send()) return;
     if (asking?.for !== "yes") return ask({ for: "yes" });
@@ -136,9 +149,14 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
   const sendBack = () => {
     const text = note.value.trim();
     if (!text) return setMissing(true);
+    if (body.back && !body.back.ready) return;
     void send(
       "send-back",
-      { note: text, ...(backTo && { stage: backTo }), ...seen },
+      {
+        note: text,
+        ...(body.back ? body.back.send : backTo && { stage: backTo }),
+        ...seen,
+      },
       cleared,
     );
   };
@@ -156,12 +174,15 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
         <Form
           {...shared}
           title={words.no}
-          label={d.backTo ? "What should change?" : "Why?"}
+          before={body.back?.before}
+          label={
+            body.back?.label ?? (d.backTo ? "What should change?" : "Why?")
+          }
           value={note.value}
           onValueChange={note.change}
           error={error}
           stages={
-            stages.length > 1 && backTo
+            !body.back && stages.length > 1 && backTo
               ? {
                   options: stages.map((value) => ({
                     value,
@@ -175,6 +196,7 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
           confirm={{
             label: d.backTo ? "Send back" : words.no,
             onPress: sendBack,
+            disabled: body.back?.ready === false,
           }}
         />
       );
@@ -335,6 +357,31 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
         )}
         {body.show}
         {form()}
+        {body.unseen && unseen && answers && (
+          <div role="alert" className={styles.unseen}>
+            <p>{body.unseen.text}</p>
+            <Button
+              onClick={() => {
+                setUnseen(false);
+                body.unseen?.look();
+              }}
+            >
+              {body.unseen.word}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                anyway.current = true;
+                setUnseen(false);
+                // This button is about to go, and the reason comes back to that.
+                (opener.current as HTMLElement | null)?.focus();
+                yes();
+              }}
+            >
+              Accept anyway
+            </Button>
+          </div>
+        )}
         {(me.alone || !signers.length) && <div>{rules}</div>}
       </DecisionCard>
       <PassOn

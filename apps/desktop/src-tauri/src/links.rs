@@ -40,9 +40,14 @@ pub fn page(page: &str) -> Option<String> {
 /// An address of an app that runs on this computer, such as
 /// `http://localhost:3000/start`. Nothing else is handed to the system.
 pub fn local_address(address: &str) -> Option<&str> {
-    let rest = ["http://localhost:", "http://127.0.0.1:"]
-        .iter()
-        .find_map(|start| address.strip_prefix(start))?;
+    let rest = [
+        "http://localhost:",
+        "http://127.0.0.1:",
+        "https://localhost:",
+        "https://127.0.0.1:",
+    ]
+    .iter()
+    .find_map(|start| address.strip_prefix(start))?;
     let (port, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
     let port_is_good =
         port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|port| port > 0);
@@ -84,6 +89,7 @@ mod tests {
         for good in [
             "http://localhost:3000",
             "http://localhost:3000/",
+            "https://localhost:3000",
             "http://127.0.0.1:65535/a/b.html?x=1&y=%20#top",
         ] {
             assert_eq!(local_address(good), Some(good), "{good}");
@@ -98,7 +104,7 @@ mod tests {
             "http://localhost:65536",
             "http://localhost:+80",
             "http://localhost:80a",
-            "https://localhost:3000",
+            "https://localhost.evil.test:3000",
             "HTTP://localhost:3000",
             "http://localhost:3000@evil.test/",
             "http://localhost:@evil.test",

@@ -1,0 +1,273 @@
+// The button that starts the result of a ticket on this computer, and the dialog
+// that says how far it is. Nothing is opened in the browser without a press.
+import type { Opening } from "@asmodeus/contracts";
+import { Button, Dialog, Loading, visible } from "@asmodeus/ui";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { useSession } from "../../lib/session.ts";
+import { openAddress } from "../../shell/index.ts";
+import { plain } from "../asking.tsx";
+import styles from "./OpenIt.module.css";
+
+/** Only an app on this computer is handed to the browser. */
+export const onThisComputer = (address: string) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/[^\s\\]*)?$/.test(address);
+
+/** Milliseconds until it is asked again. */
+const again = { starting: 1000, open: 10_000 };
+
+export const notReal = (missing: string[]) =>
+  `Not real here: ${visible(missing.join(", "))} ${missing.length === 1 ? "has" : "have"} no value on this computer.`;
+
+export function OpenIt({
+  ticketId,
+  number,
+  word = "Open it",
+  main = false,
+  closeWord = "Close and decide",
+  onProof,
+  onMissing,
+  onStart,
+  starter,
+}: {
+  ticketId: string;
+  number: string | undefined;
+  word?: string;
+  main?: boolean;
+  closeWord?: string;
+  /** Leads to the proof, for what cannot be opened. */
+  onProof?: (() => void) | undefined;
+  /** Hears which settings had no value. */
+  onMissing?: ((missing: string[]) => void) | undefined;
+  /** Hears that the person wanted to see it. */
+  onStart?: (() => void) | undefined;
+  /** Lets another button start it too. */
+  starter?: RefObject<(() => void) | undefined>;
+}) {
+  const { api, connection } = useSession();
+  const [shown, setShown] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [opening, setOpening] = useState<Opening>();
+  /** What the server said instead of starting it. */
+  const [refused, setRefused] = useState<string>();
+  /** The last question had no answer. */
+  const [silent, setSilent] = useState<string>();
+  const [wrong, setWrong] = useState<string>();
+  /** Which start the answers belong to. Zero while nothing is open. */
+  const run = useRef(0);
+  const starts = useRef(0);
+  const [asked, setAsked] = useState(0);
+  const path = `/tickets/${ticketId}/open`;
+  const online = connection.state === "online";
+
+  const end = () => {
+    if (!run.current) return;
+    run.current = 0;
+    void api.request(path, { method: "DELETE" }).catch(() => {});
+  };
+  const ending = useRef(end);
+  ending.current = end;
+  // Leaving the page ends it too.
+  useEffect(() => () => ending.current(), []);
+
+  const take = (next: Opening) => {
+    setOpening(next);
+    setSilent(undefined);
+    if (next.missing.length) onMissing?.(next.missing);
+  };
+
+  const start = async () => {
+    const mine = ++starts.current;
+    run.current = mine;
+    setShown(true);
+    setOpened(true);
+    onStart?.();
+    setOpening(undefined);
+    setRefused(undefined);
+    setSilent(undefined);
+    setWrong(undefined);
+    try {
+      const next = await api.request<Opening>(path, { method: "POST" });
+      if (run.current === mine) {
+        take(next);
+        setAsked((n) => n + 1);
+      } else if (!run.current) {
+        // It was closed before the answer came.
+        void api.request(path, { method: "DELETE" }).catch(() => {});
+      }
+    } catch (reason) {
+      if (run.current === mine) setRefused(plain(reason));
+    }
+  };
+
+  useEffect(() => {
+    if (starter) starter.current = () => void start();
+  });
+
+  const wait =
+    opening?.state === "starting" || opening?.state === "open"
+      ? again[opening.state]
+      : undefined;
+  // Each answer counts `asked` up, which starts the next wait.
+  useEffect(() => {
+    if (!shown || wait === undefined) return;
+    const mine = run.current;
+    const timer = setTimeout(async () => {
+      try {
+        const next = await api.request<Opening>(path);
+        if (run.current === mine) take(next);
+      } catch (reason) {
+        if (run.current === mine) setSilent(plain(reason));
+      }
+      setAsked((n) => n + 1);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [shown, wait, asked, api, path]);
+
+  const close = () => {
+    end();
+    setShown(false);
+  };
+
+  const address = opening?.state === "open" ? opening.address : undefined;
+  const local = address && onThisComputer(address) ? address : undefined;
+  const lines = opening?.lines?.length ? opening.lines : undefined;
+  const printed = lines && (
+    <pre className={styles.lines}>{visible(lines.join("\n"))}</pre>
+  );
+  const retry = (
+    <Button onClick={() => void start()} disabled={!online}>
+      Try again
+    </Button>
+  );
+
+  const state = () => {
+    if (refused) {
+      return (
+        <>
+          <p role="alert" className={styles.bad}>
+            {visible(refused)}
+          </p>
+          {retry}
+        </>
+      );
+    }
+    if (!opening) return <Loading text="Starting" />;
+    switch (opening.state) {
+      case "starting":
+        return <Loading text={visible(opening.doing ?? "Starting")} />;
+      case "open":
+        return local ? (
+          <>
+            <p className={styles.address}>
+              {visible(local.replace(/^https?:\/\//, ""))} · with {number} in it
+            </p>
+            <Button
+              variant="main"
+              onClick={() => {
+                setWrong(undefined);
+                openAddress(local).catch((reason) => setWrong(plain(reason)));
+              }}
+            >
+              Open in the browser
+            </Button>
+            <p className={styles.quiet}>
+              Other people on the same network may reach the app while it runs.
+            </p>
+          </>
+        ) : (
+          <p role="alert" className={styles.bad}>
+            This address is not on this computer, so it is not opened.
+          </p>
+        );
+      case "ran":
+        return (
+          <>
+            <p>It is a command. This is what it printed.</p>
+            {printed ?? <p className={styles.quiet}>It printed nothing.</p>}
+          </>
+        );
+      case "tests_only":
+        return (
+          <>
+            <p>
+              There is nothing to open here. The tests are the proof that it
+              works.
+            </p>
+            {onProof && (
+              <Button
+                onClick={() => {
+                  close();
+                  onProof();
+                }}
+              >
+                Open the proof
+              </Button>
+            )}
+          </>
+        );
+      case "failed":
+        return (
+          <>
+            <p role="alert" className={styles.bad}>
+              It did not start. {visible(opening.reason ?? "")}
+            </p>
+            {lines && (
+              <details>
+                <summary>What it printed</summary>
+                {printed}
+              </details>
+            )}
+            {retry}
+          </>
+        );
+      default:
+        return (
+          <>
+            <p>It was closed.</p>
+            {retry}
+          </>
+        );
+    }
+  };
+
+  return (
+    <>
+      <Button
+        variant={main && !opened ? "main" : "normal"}
+        disabled={!online}
+        {...(!online && { title: "Opening needs the connection." })}
+        onClick={() => void start()}
+      >
+        {opened ? `${word} again` : word}
+      </Button>
+      <Dialog
+        open={shown}
+        onOpenChange={(next) => !next && close()}
+        title={word}
+        footer={<Button onClick={close}>{closeWord}</Button>}
+      >
+        <div className={styles.body}>
+          <div className={styles.body} aria-live="polite">
+            {state()}
+          </div>
+          {!online && <p role="status">No connection</p>}
+          {silent && <p role="status">{silent}</p>}
+          {wrong && (
+            <p role="alert" className={styles.bad}>
+              {wrong}
+            </p>
+          )}
+          {opening?.outOfDate && (
+            <div role="status">
+              <p>The code has changed since this was opened.</p>
+              <Button onClick={() => void start()} disabled={!online}>
+                Open it again
+              </Button>
+            </div>
+          )}
+          {!!opening?.missing.length && <p>{notReal(opening.missing)}</p>}
+        </div>
+      </Dialog>
+    </>
+  );
+}

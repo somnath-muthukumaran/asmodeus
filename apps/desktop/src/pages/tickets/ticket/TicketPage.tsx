@@ -19,6 +19,7 @@ import { useLoaded, useSession } from "../../../lib/session.ts";
 import { useApps } from "../../../parts/apps.ts";
 import { useParts } from "../../../parts/context.ts";
 import { WaitsForYes } from "../../../parts/first-work/FirstWork.tsx";
+import { OpenIt } from "../../../parts/openit/OpenIt.tsx";
 import { useTechnical } from "../../../parts/technical.tsx";
 import { ViewOptions } from "../../../parts/ViewOptions.tsx";
 import { useView } from "../../../parts/view.ts";
@@ -26,8 +27,9 @@ import { BackButton } from "../../home/BackButton.tsx";
 import { Actions, useCommands } from "./Actions.tsx";
 import { Asked, type Loaded } from "./Asked.tsx";
 import { Conversation } from "./Conversation.tsx";
-import { Changes, useChanges } from "./changes/Changes.tsx";
+import { Changes } from "./changes/Changes.tsx";
 import { filesOf } from "./changes/facts.ts";
+import { useChanges } from "./changes/load.ts";
 import { Checks } from "./checks/Checks.tsx";
 import { Documents } from "./Documents.tsx";
 import {
@@ -135,6 +137,25 @@ export function TicketPage() {
         </Asked>
       )}
     </Asked>
+  );
+}
+
+const inMain = ["ready_to_release", "released"];
+
+/** The running result, while it is tried and after it is in main. */
+function TryIt({ ticket, onProof }: { ticket: Ticket; onProof: () => void }) {
+  const merged = inMain.includes(ticket.state);
+  if (!merged && ticket.state !== "in_test") return null;
+  return (
+    <OpenIt
+      key={ticket.id}
+      ticketId={ticket.id}
+      number={ticket.number}
+      word={merged ? "Open your app" : "Open it"}
+      main={!merged}
+      closeWord={merged ? "Close the app" : "Close and decide"}
+      onProof={onProof}
+    />
   );
 }
 
@@ -311,6 +332,7 @@ function Full({
           value={tab}
           end={
             <>
+              <TryIt ticket={ticket} onProof={() => show("checks")} />
               <ViewOptions view={view} />
               <Actions
                 ticket={ticket}
@@ -397,6 +419,7 @@ function Full({
                   changes={changes}
                   tasks={tasks.data ?? []}
                   repositories={appOf(ticket.appId)?.repositories ?? []}
+                  cards={cards}
                 />
               ),
             },
