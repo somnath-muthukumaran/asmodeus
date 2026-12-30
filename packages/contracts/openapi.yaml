@@ -6129,11 +6129,19 @@ components:
       properties:
         provider: { type: string }
         models: { type: array, items: { type: string } }
+        reader:
+          allOf: [{ "$ref": "#/components/schemas/WorkOfSize" }]
+          description: >-
+            Another tool that also reads the hardest work when this one writes
+            it. Left out when there is none
       required: [provider, models]
     AgreeFirstWork:
       type: object
       properties:
         models: { "$ref": "#/components/schemas/ModelChoices" }
+        reader:
+          allOf: [{ "$ref": "#/components/schemas/ModelChoice" }]
+          description: The other tool that the person saw reading the hardest work
       required: [models]
       additionalProperties: false
     ToolCheck:

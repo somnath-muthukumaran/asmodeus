@@ -4359,9 +4359,13 @@ export interface components {
     ToolModels: {
       provider: string;
       models: string[];
+      /** @description Another tool that also reads the hardest work when this one writes it. Left out when there is none */
+      reader?: components["schemas"]["WorkOfSize"];
     };
     AgreeFirstWork: {
       models: components["schemas"]["ModelChoices"];
+      /** @description The other tool that the person saw reading the hardest work */
+      reader?: components["schemas"]["ModelChoice"];
     };
     /** @description What is known of one coding tool on the computer of a person */
     ToolCheck: {

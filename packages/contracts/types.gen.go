@@ -2997,6 +2997,9 @@ type AgentState string
 // AgreeFirstWork defines model for AgreeFirstWork.
 type AgreeFirstWork struct {
 	Models ModelChoices `json:"models"`
+
+	// Reader The other tool that the person saw reading the hardest work
+	Reader *ModelChoice `json:"reader,omitempty"`
 }
 
 // Agreement defines model for Agreement.
@@ -6508,6 +6511,9 @@ type ToolHere struct {
 type ToolModels struct {
 	Models   []string `json:"models"`
 	Provider string   `json:"provider"`
+
+	// Reader Another tool that also reads the hardest work when this one writes it. Left out when there is none
+	Reader *WorkOfSize `json:"reader,omitempty"`
 }
 
 // ToolRules What agents may reach. Never wins over ask, ask over run
