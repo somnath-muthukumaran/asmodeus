@@ -290,6 +290,15 @@ export async function startRun(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    saying() {
+      const from = steps.findLastIndex((step) => step.type === "end") + 1;
+      return [
+        ...steps
+          .slice(from)
+          .flatMap((step) => (step.type === "text" ? [step.text] : [])),
+        connection?.service.unfinished() ?? "",
+      ].join("\n");
+    },
     usage: () => {
       note();
       return meter.result();

@@ -84,6 +84,9 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		}
 		m.Idea = &idea
 	}
+	if job.Copy == nil && run.Draft != nil && run.Draft.Text != "" {
+		m.Draft = &run.Draft.Text
+	}
 	m.Recipe = app.RunRecipe
 	if m.Merge, err = s.mergeWork(it, run, job); err != nil {
 		return m, err

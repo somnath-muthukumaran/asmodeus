@@ -302,6 +302,7 @@ export type SkillState = Schemas["SkillState"];
 export type SplitDefaults = Schemas["SplitDefaults"];
 export type StageDepth = Schemas["StageDepth"];
 export type StageKey = Schemas["StageKey"];
+export type StageDraft = Schemas["StageDraft"];
 export type StageRun = Schemas["StageRun"];
 export type StageRunState = Schemas["StageRunState"];
 export type StartCommand = Schemas["StartCommand"];

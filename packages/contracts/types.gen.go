@@ -5723,8 +5723,11 @@ type JobMaterial struct {
 
 	// Documents What the job reads, with the text
 	Documents []Document `json:"documents"`
-	Effort    Effort     `json:"effort"`
-	Idea      *Idea      `json:"idea,omitempty"`
+
+	// Draft The sections that were finished when the work was stopped. Only what comes after them is written
+	Draft  *string `json:"draft,omitempty"`
+	Effort Effort  `json:"effort"`
+	Idea   *Idea   `json:"idea,omitempty"`
 
 	// Instructions For the coding tool only. It is never shown, logged or kept
 	Instructions string             `json:"instructions"`
@@ -6715,6 +6718,9 @@ type RenewJob struct {
 	// Doing What the agent does now. It is shown and not kept
 	Doing *string `json:"doing,omitempty"`
 
+	// Draft What is new of the document that the agent writes
+	Draft *StageDraft `json:"draft,omitempty"`
+
 	// Read How many of Job.messages the agent has read
 	Read *int `json:"read,omitempty"`
 
@@ -7351,18 +7357,30 @@ type SplitDefaultsWays string
 // StageDepth defines model for StageDepth.
 type StageDepth string
 
+// StageDraft A document while an agent writes it. It stays when the work is stopped, and goes when the document is handed in
+type StageDraft struct {
+	// Section The heading of the section that is being written
+	Section *string `json:"section,omitempty"`
+
+	// Text The sections that are finished
+	Text string `json:"text"`
+}
+
 // StageKey defines model for StageKey.
 type StageKey string
 
 // StageRun defines model for StageRun.
 type StageRun struct {
-	Attempt   int           `json:"attempt"`
-	CreatedAt time.Time     `json:"createdAt"`
-	Id        string        `json:"id"`
-	ItemId    string        `json:"itemId"`
-	ItemKind  ItemKind      `json:"itemKind"`
-	Reads     []DocumentRef `json:"reads"`
-	Reason    *string       `json:"reason,omitempty"`
+	Attempt   int       `json:"attempt"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Draft A document while an agent writes it. It stays when the work is stopped, and goes when the document is handed in
+	Draft    *StageDraft   `json:"draft,omitempty"`
+	Id       string        `json:"id"`
+	ItemId   string        `json:"itemId"`
+	ItemKind ItemKind      `json:"itemKind"`
+	Reads    []DocumentRef `json:"reads"`
+	Reason   *string       `json:"reason,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`

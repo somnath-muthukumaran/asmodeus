@@ -382,6 +382,9 @@ func (s *Service) Renew(ctx context.Context, person contracts.Person, jobID, tok
 			return err
 		}
 		now := st.Now().UTC()
+		if err := st.keepDraft(run, job, body.Draft); err != nil {
+			return err
+		}
 		read := effect == contracts.EffectDone && st.markRead(&job, body.Read)
 		// A request that arrives late does not bring back the lease of a delivery
 		// that broke off.
@@ -588,6 +591,12 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 	}
 	if err := s.spend(*job, cmd.Delivery, cmd.Usage, false); err != nil {
 		return nil, err
+	}
+	if job.Copy == nil && run.Draft != nil {
+		run.Draft = nil
+		if err := s.save(&run); err != nil {
+			return nil, err
+		}
 	}
 	// An out of date result stays in the report, so that it never replaces the
 	// text of a person.

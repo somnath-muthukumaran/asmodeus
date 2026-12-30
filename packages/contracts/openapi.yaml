@@ -4333,6 +4333,7 @@ components:
               type: boolean
               description: The run ended without a result that counts; a new run follows
             reason: { type: string }
+            draft: { "$ref": "#/components/schemas/StageDraft" }
           required:
             - itemKind
             - itemId
@@ -4344,6 +4345,22 @@ components:
             - reads
             - wrote
             - sentBack
+    StageDraft:
+      type: object
+      description: >-
+        A document while an agent writes it. It stays when the work is stopped, and
+        goes when the document is handed in
+      properties:
+        text:
+          type: string
+          maxLength: 200000
+          description: The sections that are finished
+        section:
+          type: string
+          maxLength: 300
+          description: The heading of the section that is being written
+      required: [text]
+      additionalProperties: false
     Fact:
       type: object
       properties:
@@ -5466,6 +5483,11 @@ components:
           description: >-
             Only for a split that is made again. These tickets stay as they are.
             Only what they do not cover is split
+        draft:
+          type: string
+          description: >-
+            The sections that were finished when the work was stopped. Only what
+            comes after them is written
         agreements:
           type: array
           items: { "$ref": "#/components/schemas/Agreement" }
@@ -6583,6 +6605,9 @@ components:
           description: >-
             What this delivery used so far. It is shown and not kept. The end of
             the delivery says what counts
+        draft:
+          allOf: [{ "$ref": "#/components/schemas/StageDraft" }]
+          description: What is new of the document that the agent writes
       required: [delivery, versions]
       additionalProperties: false
     NewJobMessage:

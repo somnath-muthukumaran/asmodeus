@@ -3408,6 +3408,14 @@ export interface components {
       /** @description The run ended without a result that counts; a new run follows */
       sentBack: boolean;
       reason?: string;
+      draft?: components["schemas"]["StageDraft"];
+    };
+    /** @description A document while an agent writes it. It stays when the work is stopped, and goes when the document is handed in */
+    StageDraft: {
+      /** @description The sections that are finished */
+      text: string;
+      /** @description The heading of the section that is being written */
+      section?: string;
     };
     Fact: {
       text: string;
@@ -4099,6 +4107,8 @@ export interface components {
       stagesOff: components["schemas"]["StageKey"][];
       /** @description Only for a split that is made again. These tickets stay as they are. Only what they do not cover is split */
       stays?: components["schemas"]["Ticket"][];
+      /** @description The sections that were finished when the work was stopped. Only what comes after them is written */
+      draft?: string;
       agreements: components["schemas"]["Agreement"][];
       /** @description All of the app. Job.repositoryId says which may be changed */
       repositories: components["schemas"]["Repository"][];
@@ -4824,6 +4834,8 @@ export interface components {
       doing?: string;
       /** @description What this delivery used so far. It is shown and not kept. The end of the delivery says what counts */
       usage?: components["schemas"]["Usage"][];
+      /** @description What is new of the document that the agent writes */
+      draft?: components["schemas"]["StageDraft"];
     };
     NewJobMessage: {
       text: string;

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { JobDelivery, NewTest } from "@asmodeus/contracts";
+import type { JobDelivery, NewTest, StageDraft } from "@asmodeus/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Ended, Run, Step, StepBody } from "../providers/types.ts";
 import { coverLines } from "../sandbox/secrets.ts";
@@ -476,7 +476,14 @@ async function worker(
     step: (step: StepBody) => void;
     done: () => void;
   }) => void | Promise<void>,
-  more: { checkpoint?: number; newTests?: NewTest[]; breaks?: string[] } = {},
+  more: {
+    checkpoint?: number;
+    newTests?: NewTest[];
+    breaks?: string[];
+    stage?: string;
+    draft?: string;
+    saying?: () => string;
+  } = {},
 ) {
   const r = await repository({ "a.txt": "one\n", ".env": "x\n" });
   const data = join(r.root, "data");
@@ -502,8 +509,9 @@ async function worker(
       repositoryId: "web",
       startCommits: [{ repositoryId: "web", commit: r.first }],
     },
-    stageRun: { stage: "build", itemId: "item" },
+    stageRun: { stage: more.stage ?? "build", itemId: "item" },
   } as unknown as JobDelivery;
+  const drafts: StageDraft[] = [];
   const answer = async () => {
     if (state.server === "away") throw new Away("Away.");
     if (state.server === "refuses") throw new Refused("wrong_step", "Ended.");
@@ -515,7 +523,8 @@ async function worker(
       state.given = true;
       return given;
     },
-    async renew() {
+    async renew(...sent: Parameters<ServerClient["renew"]>) {
+      if (sent[4]?.draft) drafts.push(sent[4].draft);
       return {
         paused: state.stop === "pause",
         job: {
@@ -558,6 +567,7 @@ async function worker(
       id: "made-up",
       finished,
       usage: () => undefined,
+      saying: () => more.saying?.() ?? "",
       stop: async () => resolve({ outcome: "stopped" }),
       close: async () => {},
       send: async () => {},
@@ -589,6 +599,7 @@ async function worker(
       text: "",
       internet: "none",
       toolchains: [],
+      ...(more.draft ? { draft: more.draft } : {}),
     }),
     merge: async () => new Promise(() => {}),
     prove: async () => [],
@@ -617,6 +628,7 @@ async function worker(
   closing.push(() => made.close());
   return {
     checkpoints,
+    drafts,
     steps,
     reports,
     state,
@@ -630,6 +642,40 @@ const change = (folder: string, path: string, text: string) =>
   writeFile(join(folder, path), text);
 
 describe("while an agent works", { timeout: 30_000 }, () => {
+  it("sends the finished sections of a document, each time something is new", async () => {
+    let said = "";
+    const w = await worker(async () => {}, {
+      stage: "prd",
+      draft: "## A\none",
+      saying: () => said,
+    });
+    await sleep(100);
+    expect(w.drafts).toEqual([]);
+    said = '```json\n{"content": "## B\\ntwo\\nmo';
+    await until(() => w.drafts.length === 1);
+    said += "re";
+    await sleep(200);
+    expect(w.drafts).toEqual([{ text: "## A\none", section: "B" }]);
+    said += "\\n## C\\nx";
+    await until(() => w.drafts.length === 2);
+    expect(w.drafts[1]).toEqual({
+      text: "## A\none\n\n## B\ntwo\nmore",
+      section: "C",
+    });
+    w.state.stop = "pause";
+    await until(w.over);
+  });
+
+  it("sends no draft of anything but a document", async () => {
+    const w = await worker(async () => {}, {
+      saying: () => '```json\n{"content": "## A\\nx\\n## B\\ny',
+    });
+    await sleep(200);
+    expect(w.drafts).toEqual([]);
+    w.state.stop = "pause";
+    await until(w.over);
+  });
+
   it("hands in what the change takes away from another repository", async () => {
     const said = "web still uses total. It stops working in between.";
     const w = await worker(

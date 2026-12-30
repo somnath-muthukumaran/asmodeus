@@ -21,6 +21,7 @@ import type {
 import type { Result } from "../jobs/state.ts";
 import type { Run, Step } from "../providers/types.ts";
 import { coverAll } from "../sandbox/secrets.ts";
+import { joined } from "./draft.ts";
 
 /** What decides which answer is wanted. */
 export interface Wanted {
@@ -29,6 +30,8 @@ export interface Wanted {
   second: boolean;
   /** A person wrote the document. The agent reads it and never writes it. */
   own?: boolean;
+  /** The sections that were finished before the work was stopped. */
+  draft?: string;
   /** What came back, in the order that the briefing numbers it. */
   failures: Failure[];
   /** What a review has to say yes or no to. */
@@ -59,8 +62,10 @@ export const wanted = (
   job: Job,
   stage: StageKey,
   confirms: Confirms = {},
+  draft?: string,
 ): Wanted => ({
   stage,
+  ...(draft ? { draft } : {}),
   own: !!confirms.own?.some((one) => one === documents[stage]),
   second: job.copy === "Second reader",
   failures: job.failures,
@@ -112,7 +117,9 @@ function fields(asked: Wanted): string[] {
   if (second) return [`"findings": [${finding}]`];
   const whole = own
     ? `"findings": [{"text": "what is missing or unclear, in one plain sentence", "blocks": false}]`
-    : `"content": "the whole document as text"`;
+    : asked.draft
+      ? `"content": "only what comes after the finished sections, as text"`
+      : `"content": "the whole document as text"`;
   const content = `${whole}, "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
   const oneOf = (all: readonly string[]) => all.join("|");
   const seen = `"risks": ["${oneOf(risks)}"]`;
@@ -451,7 +458,9 @@ function build(given: Record_, asked: Wanted): Result {
       type,
       content:
         !second && !own && writes.includes(stage)
-          ? text(given.content, "content")
+          ? asked.draft
+            ? joined(asked.draft, maybe(given, "content", text).content ?? "")
+            : text(given.content, "content")
           : (maybe(given, "content", text).content ?? summary()),
       facts: !second && writes.includes(stage) ? (facts ?? []) : [],
     };
@@ -581,9 +590,14 @@ export async function read(
   given: JobDelivery,
   run: Run,
   _place: unknown,
-  brief: { confirms?: Confirms },
+  brief: { confirms?: Confirms; draft?: string },
 ): Promise<Result> {
-  const asked = wanted(given.job, given.stageRun.stage, brief.confirms);
+  const asked = wanted(
+    given.job,
+    given.stageRun.stage,
+    brief.confirms,
+    brief.draft,
+  );
   let steps = await run.steps();
   let found = parse(lastTurn(steps), asked);
   if ("problem" in found) {

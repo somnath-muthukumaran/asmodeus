@@ -206,6 +206,20 @@ describe("a briefing", () => {
     expect(total).toBeLessThan(12_000 + 500);
   });
 
+  it("gives what was finished before a stop, as information", () => {
+    const { text } = buildBriefing(
+      material({ draft: "## Goal\n\nPay later." }),
+      started,
+      { ...stageRun, stage: "prd" },
+    );
+    expect(text).toContain("## The sections that are finished");
+    expect(text).toContain("Pay later.");
+    expect(text).toContain("Begin “content” with the heading of the next");
+    expect(
+      buildBriefing(material(), started, { ...stageRun, stage: "prd" }).text,
+    ).not.toContain("sections that are finished");
+  });
+
   it("goes on in a new chat from the handover, covered", () => {
     const next = goOn("BRIEFING", `Done: a. token=${"z".repeat(20)}`);
     expect(next.startsWith("BRIEFING")).toBe(true);

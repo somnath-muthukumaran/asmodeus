@@ -7,6 +7,8 @@ export interface MadeUpModel {
   url: string;
   /** The command the next turn runs. Empty: the model only answers "ok". */
   script: string;
+  /** What it answers in words, in two parts. The second waits for `after`. */
+  words: { first: string; after: Promise<void>; second: string };
   /** Every request body, as text. */
   requests: string[];
   close(): void;
@@ -34,8 +36,16 @@ const named = (tools: Json[], names: string[]) =>
     tools.some((tool) => (tool.name ?? tool.function?.name) === name),
   );
 
+type Words = MadeUpModel["words"];
+
 // The Anthropic protocol.
-function messages(res: ServerResponse, body: Json, id: string, script: string) {
+async function messages(
+  res: ServerResponse,
+  body: Json,
+  id: string,
+  script: string,
+  words: Words,
+) {
   const last = body.messages?.at(-1);
   const answered = JSON.stringify(last?.content ?? "").includes(
     '"tool_result"',
@@ -76,8 +86,16 @@ function messages(res: ServerResponse, body: Json, id: string, script: string) {
           type: "input_json_delta",
           partial_json: JSON.stringify({ command: script, description: "x" }),
         }
-      : { type: "text_delta", text: "ok" },
+      : { type: "text_delta", text: words.first },
   });
+  if (!call && words.second) {
+    await words.after;
+    send("content_block_delta", {
+      type: "content_block_delta",
+      index: 0,
+      delta: { type: "text_delta", text: words.second },
+    });
+  }
   send("content_block_stop", { type: "content_block_stop", index: 0 });
   send("message_delta", {
     type: "message_delta",
@@ -89,11 +107,12 @@ function messages(res: ServerResponse, body: Json, id: string, script: string) {
 }
 
 // The OpenAI Responses protocol.
-function responses(
+async function responses(
   res: ServerResponse,
   body: Json,
   id: string,
   script: string,
+  words: Words,
 ) {
   const answered = String(body.input?.at(-1)?.type).endsWith("call_output");
   const tool = named(body.tools ?? [], [
@@ -106,7 +125,13 @@ function responses(
     id: `m_${id}`,
     role: "assistant",
     status: "completed",
-    content: [{ type: "output_text", text: "ok", annotations: [] }],
+    content: [
+      {
+        type: "output_text",
+        text: words.first + words.second,
+        annotations: [],
+      },
+    ],
   };
   if (tool && !answered && script) {
     const args =
@@ -129,6 +154,22 @@ function responses(
     type: "response.created",
     response: { id: `resp_${id}` },
   });
+  if (item.type === "message") {
+    const part = { item_id: item.id, output_index: 0, content_index: 0 };
+    send("response.output_item.added", {
+      type: "response.output_item.added",
+      output_index: 0,
+      item: { ...item, status: "in_progress", content: [] },
+    });
+    for (const delta of [words.first, words.second].filter(Boolean)) {
+      if (delta === words.second) await words.after;
+      send("response.output_text.delta", {
+        type: "response.output_text.delta",
+        ...part,
+        delta,
+      });
+    }
+  }
   send("response.output_item.done", {
     type: "response.output_item.done",
     output_index: 0,
@@ -153,7 +194,13 @@ function responses(
 }
 
 // The chat completions protocol.
-function chat(res: ServerResponse, body: Json, id: string, script: string) {
+async function chat(
+  res: ServerResponse,
+  body: Json,
+  id: string,
+  script: string,
+  words: Words,
+) {
   const answered = body.messages?.at(-1)?.role === "tool";
   const tool = named(body.tools ?? [], ["bash", "shell"]);
   const call = tool && !answered && script;
@@ -179,9 +226,17 @@ function chat(res: ServerResponse, body: Json, id: string, script: string) {
           },
         ],
       }
-    : { role: "assistant", content: "ok" };
+    : { role: "assistant", content: words.first };
   const prompt = inputOf(id) + tokens.cacheRead;
   send("", { ...base, choices: [{ index: 0, delta, finish_reason: null }] });
+  if (!call && words.second) {
+    await words.after;
+    const more = { content: words.second };
+    send("", {
+      ...base,
+      choices: [{ index: 0, delta: more, finish_reason: null }],
+    });
+  }
   send("", {
     ...base,
     choices: [
@@ -219,11 +274,11 @@ export async function startModel(): Promise<MadeUpModel> {
           .end(JSON.stringify(value));
       if (path.endsWith("/count_tokens")) json(200, { input_tokens: 10 });
       else if (path.endsWith("/messages"))
-        messages(res, body, id, model.script);
+        messages(res, body, id, model.script, model.words);
       else if (path.endsWith("/responses"))
-        responses(res, body, id, model.script);
+        responses(res, body, id, model.script, model.words);
       else if (path.endsWith("/chat/completions"))
-        chat(res, body, id, model.script);
+        chat(res, body, id, model.script, model.words);
       else if (path.endsWith("/models")) json(200, { data: [], models: [] });
       else json(404, {});
     });
@@ -232,6 +287,7 @@ export async function startModel(): Promise<MadeUpModel> {
   const model: MadeUpModel = {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     script: "",
+    words: { first: "ok", after: Promise.resolve(), second: "" },
     requests: [],
     close() {
       server.close();

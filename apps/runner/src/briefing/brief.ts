@@ -171,6 +171,7 @@ export function createBrief(options: MakingBriefs) {
       ],
       protectedFiles: toolRules.protectedFiles,
       ...(material.writtenTests ? { writtenTests: material.writtenTests } : {}),
+      ...(material.draft ? { draft: material.draft } : {}),
       confirms: confirmsOf(material),
       writesNothing: material.mode === "plan_only",
       rules: {

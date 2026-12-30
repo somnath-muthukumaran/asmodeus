@@ -130,6 +130,37 @@ export async function theList(kind: Kind) {
       ).not.toEqual([]);
     });
 
+    // The pretend tool says all at once.
+    it.skipIf(kind === "pretend")(
+      "gives the text that is still being written, and not as a step",
+      async () => {
+        let go = () => {};
+        const after = new Promise<void>((done) => {
+          go = done;
+        });
+        const seen = (await run.steps()).length;
+        world.model.script = "";
+        world.model.words = {
+          first: "The first half is here,\n",
+          after,
+          second: "and this is the second.\n",
+        };
+        await run.send("write a text");
+        await until(() => !!run.saying?.().includes("first half"), 10_000);
+        expect(run.saying?.()).not.toContain("second");
+        expect(kinds(await run.steps(seen))).not.toContain("text");
+        go();
+        await run.finished;
+        world.model.words = { first: "ok", after, second: "" };
+        expect(run.saying?.().trim()).toBe("");
+        const text = (await run.steps(seen))
+          .flatMap((step) => (step.type === "text" ? [step.text] : []))
+          .join("");
+        expect(text).toContain("first half");
+        expect(text).toContain("second");
+      },
+    );
+
     it("loads missed steps after a new connection, none twice", async () => {
       const seen = (await run.steps()).length;
       world.model.script = "sleep 2; echo late";

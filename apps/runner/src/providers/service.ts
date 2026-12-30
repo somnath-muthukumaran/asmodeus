@@ -38,6 +38,8 @@ export interface Service {
   cancel(): Promise<void>;
   /** The steps the service has recorded since the last call. */
   news(turnEnded: boolean): Promise<StepBody[]>;
+  /** The text that a tool is in the middle of. Keys in it are not covered. */
+  unfinished(): string;
   reconnect(): Promise<void>;
   close(): Promise<void>;
 }
@@ -121,6 +123,7 @@ export async function connectService(
   let agentId: string | undefined;
   let after: { epoch: string; seq: number } | undefined;
   let client: DaemonClient;
+  let unfinished = "";
 
   const connect = async () => {
     client = new DaemonClient({
@@ -236,14 +239,17 @@ export async function connectService(
           : { direction: "tail" }),
       });
       if (page.error) throw new Error(page.error);
-      const rows = wholeRows(
-        page.entries.filter((row) => !after || row.seqEnd > after.seq),
-        turnEnded,
+      const all = page.entries.filter(
+        (row) => !after || row.seqEnd > after.seq,
       );
+      const rows = wholeRows(all, turnEnded);
+      const open = all.slice(rows.length)[0]?.item;
+      unfinished = open?.type === "assistant_message" ? open.text : "";
       const last = rows.at(-1);
       if (last) after = { epoch: page.epoch, seq: last.seqEnd };
       return rows.flatMap((row) => coverAll(toStep(row.item)) ?? []);
     },
+    unfinished: () => unfinished,
     async reconnect() {
       await client.close();
       await connect();

@@ -8,11 +8,13 @@ import type {
   AccessWish,
   JobDelivery,
   JobMessage,
+  StageDraft,
   Usage,
   WrittenTests,
 } from "@asmodeus/contracts";
 import type { Confirms } from "../briefing/answer.ts";
 import { askForHandover, goOn } from "../briefing/build.ts";
+import { draftOf } from "../briefing/draft.ts";
 import { chatLimit } from "../briefing/limits.ts";
 import { notFound } from "../briefing/notfound.ts";
 import {
@@ -84,6 +86,8 @@ export interface Brief {
   writtenTests?: WrittenTests[];
   /** What a review has to say yes or no to. */
   confirms?: Confirms;
+  /** The sections that were finished before the work was stopped. */
+  draft?: string;
   /** Nothing may be written, only a plan comes back. */
   writesNothing?: boolean;
   /** More addresses that a person has said yes to. */
@@ -225,6 +229,8 @@ interface Live {
   told: number;
   /** What the agent does now, for people to see. */
   doing?: string;
+  /** Finds what can be read of the document that the agent writes. */
+  draft?: () => StageDraft | undefined;
   /** Set when a person takes over: the working time until it has to end. */
   yields?: number;
   /** Set at a checkpoint when the agent should get new messages. */
@@ -706,15 +712,20 @@ export async function createWorker(options: WorkerOptions) {
   /** Asks the server again and again if the job still counts. */
   const watch = async (given: JobDelivery, one: Live) => {
     const { job, token } = given;
+    let known = "";
     while (!one.ending) {
       try {
+        const draft = one.draft?.();
+        const written = JSON.stringify(draft);
         const { sent } = one;
         const used = one.run?.usage();
         const usage = together([...one.used, ...(used ? [used] : [])]);
         const kept = await server.renew(job.id, job.delivery, token, sent, {
           ...(one.doing ? { doing: one.doing } : {}),
           ...(usage.length ? { usage } : {}),
+          ...(draft && written !== known ? { draft } : {}),
         });
+        if (written) known = written;
         void stories.reached(job.id, job.delivery, true);
         one.told = sent;
         one.messages = kept.job.messages ?? one.messages;
@@ -1156,6 +1167,8 @@ export async function createWorker(options: WorkerOptions) {
         if (one.yields !== undefined && isOver(step)) one.end(takenOver);
       });
       one.run = run;
+      if (["discovery", "prd"].includes(given.stageRun.stage) && !job.copy)
+        one.draft = () => draftOf(run.saying?.() ?? "", brief.draft);
       // On the disk at once: a tool that was started has cost something.
       await keepUsage(job.id, one);
       if (chat === 1) {

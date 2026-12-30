@@ -252,7 +252,12 @@ function parts(
             .map((p) => `Point ${p.number}: ${p.text}`),
         ),
   });
-  const asked = wanted(job, stageRun.stage, confirmsOf(material));
+  const asked = wanted(
+    job,
+    stageRun.stage,
+    confirmsOf(material),
+    material.draft,
+  );
   const contests = stageRun.stage === "build" && job.failures.some(mayContest);
   const changes = material.asked ?? [];
   const said = (kinds: AskedChange["kind"][]) =>
@@ -325,6 +330,21 @@ function parts(
             )}), leave it as it is, and name its number and your reason in “contested”. No other point can be contested.`
         : "",
     ]),
+  });
+  part({
+    key: "written-before",
+    title: "The sections that are finished",
+    source: "Written before the work was stopped",
+    marked: true,
+    text: material.draft ?? "",
+  });
+  part({
+    key: "about-written-before",
+    title: "Go on after the finished sections",
+    source: "Built in",
+    text: material.draft
+      ? "The work was stopped in the middle of the document. The finished sections above stay, and the app puts them in front of what you hand in. Begin “content” with the heading of the next section, and do not repeat them. All other fields are about the whole document, also about the finished sections. Only when a person asked for a change in a finished section, write that section again under the same heading: it takes the place of the old one."
+      : "",
   });
   part({
     key: "new-start",

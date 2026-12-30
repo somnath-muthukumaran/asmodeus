@@ -157,7 +157,7 @@ export function createServerClient(options: {
       delivery: number,
       token: string,
       read?: number,
-      now?: Pick<RenewJob, "doing" | "usage">,
+      now?: Pick<RenewJob, "doing" | "usage" | "draft">,
     ) =>
       post<JobKept>(
         `${job(jobId)}/renew`,

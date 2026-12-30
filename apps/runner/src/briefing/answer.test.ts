@@ -20,6 +20,26 @@ const resultOf = (wanted: Wanted, more: object) => {
   if (!("result" in found)) throw new Error(found.problem);
   return found.result;
 };
+it("puts the finished sections in front of what was written after a stop", () => {
+  const draft = "## Goal\n\nPay later.";
+  const contentOf = (more: object) => {
+    const found = resultOf(asked("prd", { draft }), {
+      points: [],
+      screensChange: true,
+      ...more,
+    });
+    return found.kind === "done" ? found.documents[0]?.content : undefined;
+  };
+  expect(contentOf({ content: "## Checks\n\nOne" })).toBe(
+    "## Goal\n\nPay later.\n\n## Checks\n\nOne",
+  );
+  // Nothing was missing any more.
+  expect(contentOf({})).toBe(draft);
+  expect(shape(asked("prd", { draft }))).toContain(
+    "only what comes after the finished sections",
+  );
+});
+
 const problemOf = (wanted: Wanted, more: object) => {
   const found = parse(block({ ...handover, ...more }), wanted);
   return "problem" in found ? found.problem : undefined;

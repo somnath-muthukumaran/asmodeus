@@ -146,6 +146,11 @@ export interface Run {
   send(text: string): Promise<void>;
   steps(after?: number): Promise<Step[]>;
   onStep(listener: (step: Step) => void): () => void;
+  /**
+   * What the agent has said in this turn, with the text that it is in the middle
+   * of. Keys in it are not covered yet.
+   */
+  saying?(): string;
   /** Undefined while the tool has not named any numbers. */
   usage(): Usage | undefined;
   /** Undefined while the tool has not said. */
