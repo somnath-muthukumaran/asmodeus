@@ -54,26 +54,29 @@ export async function startJobs(options: {
 }
 
 /**
- * Says which coding tools this computer has, at the start, after a check, and
+ * Says which coding tools this computer has and which code it cannot open, at the start, after a check, and
  * whenever it changes. No model is used for it.
  */
 export function createTell(options: {
   server: Pick<MessageClient, "toolsHere">;
   tools: () => Promise<ToolHere[]>;
+  /** The repositories that cannot be opened here. */
+  unreachable?: () => Promise<string[]>;
   log?: (text: string) => void;
   every?: number;
 }) {
-  const { server, tools, every = 30_000 } = options;
+  const { server, tools, unreachable, every = 30_000 } = options;
   let said = "";
   let telling: Promise<void> = Promise.resolve();
-  let closed = false;
+  let over = false;
   const once = async () => {
-    if (closed) return;
+    if (over) return;
     try {
       const all = await tools();
-      const text = JSON.stringify(all);
-      if (text === said || closed) return;
-      await server.toolsHere(all);
+      const closed = await unreachable?.().catch(() => undefined);
+      const text = JSON.stringify([all, closed]);
+      if (text === said || over) return;
+      await server.toolsHere(all, closed);
       said = text;
     } catch {
       // Tried again soon.
@@ -89,7 +92,7 @@ export function createTell(options: {
   return {
     tell,
     async close() {
-      closed = true;
+      over = true;
       clearInterval(timer);
       await telling;
     },

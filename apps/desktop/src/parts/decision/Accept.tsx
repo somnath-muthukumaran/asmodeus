@@ -31,7 +31,7 @@ import {
 import { useChanges } from "../../pages/tickets/ticket/changes/load.ts";
 import { stateWords } from "../../pages/tickets/ticket/checks/words.ts";
 import { useParts } from "../context.ts";
-import { notReal, OpenIt } from "../openit/OpenIt.tsx";
+import { OpenIt } from "../openit/OpenIt.tsx";
 import { useTechnical } from "../technical.tsx";
 import styles from "./Accept.module.css";
 import { Card } from "./Card.tsx";
@@ -89,7 +89,7 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
     !past && changesRead.data?.jobs ? changesRead.data : undefined;
   const checks =
     !past && checksRead.data?.checks ? checksRead.data.checks : undefined;
-  const [missing, setMissing] = useState<string[]>([]);
+  const [unreal, setUnreal] = useState<string[]>([]);
   const [why, setWhy] = useState<SentBackWhy>("missed");
   const costs = levelOf(me, "costs") !== "off";
   const [priced, setPriced] = useState(false);
@@ -185,7 +185,7 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
                     number={number}
                     main
                     onProof={toProof}
-                    onMissing={setMissing}
+                    onNotReal={setUnreal}
                     onSeen={() => setOpened(true)}
                     starter={starter}
                     answers={answers}
@@ -213,7 +213,7 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
               <Apart
                 ctx={ctx}
                 changes={changes}
-                missing={missing}
+                unreal={unreal}
                 reload={reload}
               />
             )}
@@ -371,12 +371,13 @@ function Evidence({
 function Apart({
   ctx: { card, decision },
   changes,
-  missing,
+  unreal,
   reload,
 }: {
   ctx: Ctx;
   changes: TicketChanges;
-  missing: string[];
+  /** What was not real when it was opened. */
+  unreal: string[];
   reload: () => void;
 }) {
   const { me } = useParts();
@@ -424,7 +425,11 @@ function Apart({
           rows={changes.notChecked.map((text) => ({ id: text, label: text }))}
         />
       )}
-      {missing.length > 0 && <p className={styles.line}>{notReal(missing)}</p>}
+      {unreal.map((one) => (
+        <p key={one} className={styles.line}>
+          {one}
+        </p>
+      ))}
     </>
   );
 }

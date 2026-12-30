@@ -205,6 +205,11 @@ func (s *step) begin(it item) (bool, error) {
 		return false, err
 	}
 	if who.May(contracts.FeatureStart, contracts.LevelOn, false) {
+		if it.ticket != nil {
+			if err := s.cannotOpen(*it.ticket, s.person); err != nil {
+				return false, err
+			}
+		}
 		return true, s.engine().move(it.kind, it.id(), true)
 	}
 	kind, words := contracts.DecisionKindBug, newWorkText

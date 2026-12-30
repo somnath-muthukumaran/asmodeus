@@ -16,8 +16,22 @@ export const onThisComputer = (address: string) =>
 /** Milliseconds until it is asked again. */
 const again = { starting: 1000, open: 10_000 };
 
-export const notReal = (missing: string[]) =>
-  `Not real here: ${visible(missing.join(", "))} ${missing.length === 1 ? "has" : "have"} no value on this computer.`;
+/** What was not real in a result that was opened, a sentence each. */
+export const notReal = ({
+  missing,
+  standIns = [],
+}: Pick<Opening, "missing" | "standIns">) => [
+  ...(missing.length
+    ? [
+        `Not real here: ${visible(missing.join(", "))} ${missing.length === 1 ? "has" : "have"} no value on this computer.`,
+      ]
+    : []),
+  ...(standIns.length
+    ? [
+        `Not real here: ${visible(standIns.join(", "))} could not run on this computer, so ${standIns.length === 1 ? "its description answers" : "their descriptions answer"}.`,
+      ]
+    : []),
+];
 
 export function OpenIt({
   ticketId,
@@ -26,7 +40,7 @@ export function OpenIt({
   main = false,
   closeWord = "Close and decide",
   onProof,
-  onMissing,
+  onNotReal,
   onSeen,
   starter,
   answers,
@@ -38,8 +52,8 @@ export function OpenIt({
   closeWord?: string;
   /** Leads to the proof, for what cannot be opened. */
   onProof?: (() => void) | undefined;
-  /** Hears which settings had no value. */
-  onMissing?: ((missing: string[]) => void) | undefined;
+  /** Hears what was not real. */
+  onNotReal?: ((sentences: string[]) => void) | undefined;
   /** Hears that there was something to see. */
   onSeen?: (() => void) | undefined;
   /** Lets another button start it. */
@@ -76,7 +90,8 @@ export function OpenIt({
   const take = (next: Opening) => {
     setOpening(next);
     setSilent(undefined);
-    if (next.missing.length) onMissing?.(next.missing);
+    const sentences = notReal(next);
+    if (sentences.length) onNotReal?.(sentences);
     if (["open", "ran", "tests_only"].includes(next.state)) onSeen?.();
   };
 
@@ -300,7 +315,7 @@ export function OpenIt({
               </Button>
             </div>
           )}
-          {!!opening?.missing.length && <p>{notReal(opening.missing)}</p>}
+          {opening && notReal(opening).map((one) => <p key={one}>{one}</p>)}
         </div>
       </Dialog>
     </>

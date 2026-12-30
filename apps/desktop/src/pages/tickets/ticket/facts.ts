@@ -282,6 +282,9 @@ export function repositoriesOf(
   ticket: Ticket,
   runs: RunRow[],
   known: AppShort["repositories"],
+  tasks: Task[] = [],
+  /** Those that this person cannot open. */
+  closed: string[] = [],
 ) {
   const all = ticket.repositories.map((repository, at) => {
     const own = liveRuns(runs).filter(
@@ -293,12 +296,31 @@ export function repositoriesOf(
         ? { tone: "bad", word: "Stuck" }
         : own.some((run) => run.state === "working")
           ? { tone: "info", word: "Being built" }
-          : { tone: "neutral", word: "Not merged" };
+          : repository.commit
+            ? { tone: "good", word: "Built" }
+            : { tone: "neutral", word: "Not built yet" };
+    const work = tasks.filter(
+      (task) =>
+        task.repositoryId === repository.repositoryId &&
+        task.state !== "stopped",
+    );
     const name = known.find((r) => r.id === repository.repositoryId)?.name;
-    return { ...repository, name: name ?? `Repository ${at + 1}`, state };
+    return {
+      ...repository,
+      name: name ?? `Repository ${at + 1}`,
+      state,
+      done: work.filter((task) => task.state === "done").length,
+      tasks: work.length,
+      closed: closed.includes(repository.repositoryId),
+    };
   });
   const done = all.filter((r) => r.merged).length;
-  return { all, merged: `${done} of ${all.length} merged` };
+  return {
+    all,
+    merged: done
+      ? `${done} of ${all.length} merged`
+      : `${all.length} repositories. They go into main one after the other`,
+  };
 }
 
 const standing: Record<TicketState, string> = {

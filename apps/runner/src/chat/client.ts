@@ -78,9 +78,11 @@ export function createMessageClient(options: {
       );
     },
     /** Which coding tools this computer can give work to. */
-    async toolsHere(tools: ToolHere[]) {
-      await send("/tools-here", { tools }, undefined, "PUT");
+    async toolsHere(tools: ToolHere[], unreachable?: string[]) {
+      const body = { tools, ...(unreachable ? { unreachable } : {}) };
+      await send("/tools-here", body, undefined, "PUT");
     },
+    repositories: async () => (await send<Repository[]>("/repositories")) ?? [],
     async repository(id: string) {
       const found = await send<Repository>(
         `/repositories/${encodeURIComponent(id)}`,

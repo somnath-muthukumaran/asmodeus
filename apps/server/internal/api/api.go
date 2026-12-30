@@ -537,6 +537,7 @@ func (a *API) routes() {
 	// It is what lets work start, so it asks for the same right.
 	handle("POST /apps/{id}/first-work", need(contracts.FeatureStart, contracts.LevelOn), change(anyBody[contracts.AgreeFirstWork], s.AgreeFirstWork))
 	// The place is a folder of somebody, so only those who see apps read it.
+	handle("GET /repositories", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Repository]))
 	handle("GET /repositories/{id}", need(contracts.FeatureTickets, view), one[contracts.Repository](a))
 	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
 		func(r *http.Request, body contracts.AccessChange) (contracts.AccessTable, error) {

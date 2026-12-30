@@ -273,6 +273,8 @@ function Correct({
           for (const [field] of fields) {
             if (!kept[field]?.trim()) delete kept[field];
           }
+          // A person knows how it starts, where nothing was found.
+          if (kept.kind === "tests_only" && kept.start) kept.kind = "opens";
           return [key, kept];
         }),
       ),

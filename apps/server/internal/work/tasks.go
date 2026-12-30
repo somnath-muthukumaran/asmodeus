@@ -58,7 +58,7 @@ func reaches(needs map[string][]string, from, to string) bool {
 	return slices.ContainsFunc(needs[from], func(next string) bool { return next == to || reaches(needs, next, to) })
 }
 
-func checkTasks(tasks []contracts.HandedTask, ticket contracts.Ticket) []string {
+func checkTasks(tasks []contracts.HandedTask, ticket contracts.Ticket, agreements []contracts.Agreement) []string {
 	needs := map[string][]string{}
 	var found []string
 	for _, t := range tasks {
@@ -91,6 +91,33 @@ func checkTasks(tasks []contracts.HandedTask, ticket contracts.Ticket) []string 
 			}
 		}
 	}
+	return append(found, agreementsFirst(tasks, needs, agreements)...)
+}
+
+// agreementsFirst says which tasks would be built before the agreement that they
+// rest on. The task that changes the file of an agreement settles it, and all
+// others on its two sides wait for that one.
+func agreementsFirst(tasks []contracts.HandedTask, needs map[string][]string, agreements []contracts.Agreement) []string {
+	var found []string
+	for _, a := range agreements {
+		settles := slices.IndexFunc(tasks, func(t contracts.HandedTask) bool {
+			return t.RepositoryId == a.ToRepositoryId && slices.Contains(t.Files, a.File)
+		})
+		if settles < 0 {
+			continue
+		}
+		first := tasks[settles]
+		for _, t := range tasks {
+			if t.Key == first.Key || t.RepositoryId != a.ToRepositoryId && t.RepositoryId != a.FromRepositoryId ||
+				reaches(needs, t.Key, first.Key) || reaches(needs, first.Key, t.Key) && t.RepositoryId == a.ToRepositoryId {
+				continue
+			}
+			line := "Task “" + t.Key + "” has to wait for “" + first.Key + "”, which settles the agreement in “" + a.File + "”."
+			if !slices.Contains(found, line) {
+				found = append(found, line)
+			}
+		}
+	}
 	return found
 }
 
@@ -101,7 +128,11 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 		return nil, nil
 	}
 	handed := *reports[i].Tasks
-	if found := checkTasks(handed, *it.ticket); len(found) > 0 {
+	_, agreements, err := s.readBy(it.ticket.AppId)
+	if err != nil {
+		return nil, err
+	}
+	if found := checkTasks(handed, *it.ticket, agreements); len(found) > 0 {
 		return found, nil
 	}
 	app, err := store.Get[contracts.App](s, it.ticket.AppId)
@@ -135,6 +166,11 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 			Number: taskNumber, TicketId: it.ticket.Id, Part: h.Part, RepositoryId: h.RepositoryId,
 			Files: append([]string{}, h.Files...), DependsOnIds: []string{}, AgreementIds: []string{},
 			Flags: []contracts.Flag{}, State: contracts.TaskStateNotStarted,
+		}
+		for _, a := range agreements {
+			if a.FromRepositoryId == h.RepositoryId || a.ToRepositoryId == h.RepositoryId {
+				made[i].AgreementIds = append(made[i].AgreementIds, a.Id)
+			}
 		}
 		if err := s.save(&made[i]); err != nil {
 			return nil, err

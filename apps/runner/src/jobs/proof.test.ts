@@ -88,6 +88,7 @@ async function setup(
     material: given,
     own,
     all: [{ repository: own, commit }],
+    changed: [own.id],
     base,
     signal: new AbortController().signal,
   });
@@ -117,6 +118,148 @@ describe("the reason a test names", () => {
     ["***", false],
   ])("%j is in the output: %s", (words, found) => {
     expect(says(output, words)).toBe(found);
+  });
+});
+
+describe("several repositories", () => {
+  const openapi = (field: string) =>
+    `paths:\n  /total:\n    get:\n      responses:\n        200:\n          content:\n            application/json:\n              schema:\n                properties:\n                  ${field}: { type: integer, minimum: 42 }\n`;
+  const calls = `require("node:test")("total", async () => {
+    const got = await (await fetch(process.env.BILLING + "/total")).json();
+    require("node:assert").equal(got.total, 42);
+  });
+`;
+  /** A web app that calls a service whose language is not here. */
+  async function two() {
+    const recipe = {
+      parts: [
+        {
+          repositoryId: "billing",
+          kind: "opens",
+          settings: [],
+          start: "a-language-that-is-not-here",
+          tests: "exit 9",
+        },
+        {
+          repositoryId: "web",
+          kind: "tests_only",
+          settings: [],
+          tests: "node --test",
+          needs: [{ repositoryId: "billing", setting: "BILLING" }],
+        },
+      ],
+    };
+    const agreements = [
+      {
+        fromRepositoryId: "web",
+        toRepositoryId: "billing",
+        kind: "openapi",
+        file: "openapi.yaml",
+      },
+    ];
+    const w = await setup({ "test/total.test.js": calls }, undefined, {
+      recipe,
+      agreements,
+    } as unknown as Partial<JobMaterial>);
+    const place = join(w.at, "billing");
+    await mkdir(place);
+    const run = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=T", "-c", "user.email=t@t.test", ...args],
+        { cwd: place, encoding: "utf8" },
+      ).trim();
+    run("init", "-q", "-b", "main");
+    const source = {
+      id: "billing",
+      name: "billing",
+      place,
+      mainBranch: "main",
+      protectedFiles: [],
+    };
+    const commit = async (field: string) => {
+      await writeFile(join(place, "openapi.yaml"), openapi(field));
+      run("add", "-A");
+      run("commit", "-qm", "Work");
+      return w.git.main(source);
+    };
+    const billing = { id: "billing", name: "billing", commands: {} };
+    return { ...w, source, commit, billing: billing as unknown as Repository };
+  }
+
+  runs(
+    "are tested with the description of a service that cannot run",
+    async () => {
+      const w = await two();
+      const asked = { ...w.asked(w.base), dir: join(w.data, "job") };
+      asked.all.push({
+        repository: w.billing,
+        commit: await w.commit("total"),
+      });
+      const passed = await w.proof.judge(asked);
+      expect(passed).toMatchObject({
+        outcome: "passed",
+        standIns: ["billing"],
+      });
+      // Also when the result was kept.
+      expect(await w.proof.judge(asked)).toEqual(passed);
+      // What the ticket changed is never made up.
+      const real = await w.proof.judge({
+        ...asked,
+        changed: ["web", "billing"],
+      });
+      expect(real.outcome).toBe("failed");
+      expect(real.standIns).toBeUndefined();
+      expect(real.failure?.happened).toContain("billing, at start");
+    },
+    60_000,
+  );
+
+  it("hear what a build takes away from them", async () => {
+    const w = await two();
+    const before = await w.commit("total");
+    const after = await w.commit("sum");
+    const proof = createProof({
+      data: w.data,
+      env: process.env,
+      git: w.git,
+      server: {
+        material: async () =>
+          material({
+            repositories: [w.own, w.billing],
+            agreements: [
+              {
+                fromRepositoryId: "web",
+                toRepositoryId: "billing",
+                kind: "openapi",
+                file: "openapi.yaml",
+              },
+            ] as unknown as JobMaterial["agreements"],
+          }),
+      } as never,
+      repository: async (id) =>
+        id === "billing"
+          ? w.source
+          : {
+              ...w.source,
+              id: "web",
+              name: "web",
+              place: join(w.at, "person"),
+            },
+    });
+    const said = await proof.breaks(
+      { jobId: "j", token: "t" },
+      {
+        repositoryId: "billing",
+        commit: after,
+        starts: [{ repositoryId: "billing", commit: before }],
+      },
+      join(w.at, "job"),
+      new AbortController().signal,
+    );
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/web/);
+    expect(said[0]).toMatch(/total/);
   });
 });
 

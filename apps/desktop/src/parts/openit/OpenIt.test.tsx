@@ -48,12 +48,12 @@ const press = async (name: string) => {
   await after();
 };
 const proof = vi.fn();
-const missing = vi.fn();
+const unreal = vi.fn();
 
 async function open() {
   const view = show(
     <SessionContext value={made.session}>
-      <OpenIt ticketId="t1" number="GA-1" onProof={proof} onMissing={missing} />
+      <OpenIt ticketId="t1" number="GA-1" onProof={proof} onNotReal={unreal} />
     </SessionContext>,
   );
   await after();
@@ -85,6 +85,7 @@ describe("Open it", () => {
     is("open", {
       address: "http://localhost:3101/start",
       missing: ["PAYMENT_KEY"],
+      standIns: ["Billing"],
     });
     await open();
     await press("Open it");
@@ -93,7 +94,13 @@ describe("Open it", () => {
       "Not real here: PAYMENT_KEY has no value on this computer.",
     );
     expect(text()).toContain("same network may reach the app");
-    expect(missing).toHaveBeenCalledWith(["PAYMENT_KEY"]);
+    const described =
+      "Not real here: Billing could not run on this computer, so its description answers.";
+    expect(text()).toContain(described);
+    expect(unreal).toHaveBeenCalledWith([
+      "Not real here: PAYMENT_KEY has no value on this computer.",
+      described,
+    ]);
     expect(openAddress).not.toHaveBeenCalled();
     await press("Open in the browser");
     expect(openAddress).toHaveBeenCalledWith("http://localhost:3101/start");

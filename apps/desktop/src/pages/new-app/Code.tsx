@@ -133,12 +133,16 @@ export function Code(props: CodeProps) {
 }
 
 /** Which repository calls which. What stays here is confirmed by going on. */
-function Calls({ form, change, code }: CodeProps) {
+function Calls({ form, change, code, apps }: CodeProps) {
   const found = code.connection;
   const calls = callsBetween(found, form.off);
   if (!calls.length) return null;
-  const nameOf = (key: string) =>
-    found?.repositories.find((one) => one.key === key)?.name ?? key;
+  const nameOf = (key: string) => {
+    const one = found?.repositories.find((one) => one.key === key);
+    if (!one?.belongsTo) return one?.name ?? key;
+    const app = apps.find((app) => app.id === one.belongsTo);
+    return `${one.name} (${app?.name ?? "another app"})`;
+  };
   return (
     <section className={styles.card} aria-label="Who calls whom">
       <h2 className={styles.heading}>Who calls whom</h2>
@@ -171,8 +175,8 @@ function Calls({ form, change, code }: CodeProps) {
         })}
       </ul>
       <p className={styles.hint}>
-        When one side changes, the other is checked too. Leave out what is
-        wrong.
+        When one side changes, the other is checked too. Agents only read what
+        belongs to another app. Leave out what is wrong.
       </p>
     </section>
   );

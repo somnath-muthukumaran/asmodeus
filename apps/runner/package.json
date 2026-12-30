@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@getpaseo/client": "0.22.4",
-    "@getpaseo/server": "0.22.4"
+    "@getpaseo/server": "0.22.4",
+    "yaml": "catalog:"
   }
 }

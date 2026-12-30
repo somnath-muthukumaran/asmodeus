@@ -205,6 +205,35 @@ it("counts the merged repositories", () => {
   ]);
 });
 
+it("says how far each repository is before the first is merged", () => {
+  const repo = (repositoryId: string, commit?: string) => ({
+    repositoryId,
+    merged: false,
+    branch: "b",
+    ...(commit ? { commit } : {}),
+  });
+  const found = repositoriesOf(
+    ticket(1, { repositories: [repo("a", "c1"), repo("b")] }),
+    [],
+    [],
+    [
+      task(1, { repositoryId: "a", state: "done" }),
+      task(2, { repositoryId: "a", state: "stopped" }),
+      task(3, { repositoryId: "b", state: "not_started" }),
+    ],
+    ["b"],
+  );
+  expect(found.merged).toBe(
+    "2 repositories. They go into main one after the other",
+  );
+  expect(
+    found.all.map((r) => [r.state.word, r.done, r.tasks, r.closed]),
+  ).toEqual([
+    ["Built", 1, 1, false],
+    ["Not built yet", 0, 1, true],
+  ]);
+});
+
 it("names the roles that accept, and nobody else when alone", () => {
   const next = (alone: boolean) =>
     nextOf(ticket(1, { state: "in_test" }), {

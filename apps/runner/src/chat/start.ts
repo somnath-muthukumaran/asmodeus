@@ -18,6 +18,7 @@ import { createAnswers } from "./answers.ts";
 import { createChecks } from "./checks.ts";
 import { createMessageClient } from "./client.ts";
 import { createTell, startJobs } from "./jobs.ts";
+import { createReach } from "./reach.ts";
 import { type Answering, versions } from "./runner.ts";
 import { createThink } from "./think.ts";
 
@@ -74,7 +75,12 @@ export async function startAnswers(
   const toolsHere =
     jobs?.toolsHere ??
     createToolsHere(providers, { usedUp: () => false, log, onlyAsked: true });
-  const told = createTell({ server, tools: toolsHere, log });
+  const told = createTell({
+    server,
+    tools: toolsHere,
+    unreachable: createReach({ env, repositories: server.repositories }),
+    log,
+  });
   const connector = await createConnector({
     data: join(data, "connect"),
     env,

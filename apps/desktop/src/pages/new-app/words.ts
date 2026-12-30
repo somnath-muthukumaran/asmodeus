@@ -93,14 +93,21 @@ export const chosen = (found: FoundRepository[], off: Form["off"]) =>
 export const callKey = ({ caller, called, kind, file }: FoundCall) =>
   [caller, called, kind, file].join("\n");
 
-/** The calls between those that belong to the app. */
+/** The calls of those that belong to the app, also to and from another app. */
 export function callsBetween(
   found: Pick<Connection, "repositories" | "calls"> | undefined,
   off: Form["off"],
 ) {
-  const keys = chosen(found?.repositories ?? [], off).map((one) => one.key);
+  const all = found?.repositories ?? [];
+  const own = chosen(all, off).map((one) => one.key);
+  const here = [
+    ...own,
+    ...all.filter((one) => one.belongsTo).map((one) => one.key),
+  ];
   return (found?.calls ?? []).filter(
-    (one) => keys.includes(one.caller) && keys.includes(one.called),
+    ({ caller, called }) =>
+      (own.includes(caller) && here.includes(called)) ||
+      (own.includes(called) && here.includes(caller)),
   );
 }
 

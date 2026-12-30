@@ -69,8 +69,8 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   map: "The screen map.",
   screens: "The screens with all their states.",
   slicing:
-    "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
-  plan: "The tasks of this ticket with the files of each, and the agreements.",
+    "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
+  plan: "The tasks of this ticket with the files of each. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
   tests: "One test for each check. Each fails now for the expected reason.",
   build:
     "The change in the files of this task, and what you did and did not test.",
@@ -97,6 +97,7 @@ function parts(
   more: More,
 ): Part[] {
   const { idea, ticket, task, documents, repositories } = material;
+  const appId = ticket?.appId ?? idea?.appId;
   const all: Part[] = [];
   const part = (one: Part) => {
     if (one.text.trim()) all.push(one);
@@ -319,7 +320,11 @@ function parts(
             ? "Read the document and hand in what is wrong with it. Change nothing."
             : (handIn[stageRun.stage] ?? ""),
       stageRun.stage === "slicing" || stageRun.stage === "plan"
-        ? `Ids of the repositories: ${repositories.map((r) => `${r.name} = ${r.id}`).join(", ")}`
+        ? `Ids of the repositories: ${repositories.map((r) => `${r.name} = ${r.id}${r.appId === appId ? "" : " (of another app)"}`).join(", ")}`
+        : "",
+      stageRun.stage === "slicing" &&
+      repositories.some((r) => r.appId !== appId)
+        ? "A change in a repository of another app is a ticket of its own. It names only that repository, and the tickets that call it need it."
         : "",
       stageRun.stage === "slicing"
         ? `Ids of the screens: ${documents
@@ -449,7 +454,7 @@ function parts(
     text: list(
       material.agreements.map(
         (a) =>
-          `${name(a.fromRepositoryId)} calls ${name(a.toRepositoryId)}: ${a.kind} in ${a.file}${a.names?.length ? ` (${a.names.join(", ")})` : ""}, version ${a.version}${a.tests.length ? `, tests ${a.tests.join(", ")}` : ""}. Do not change it.`,
+          `${name(a.fromRepositoryId)} calls ${name(a.toRepositoryId)}: ${a.kind} in ${a.file}${a.names?.length ? ` (${a.names.join(", ")})` : ""}, version ${a.version}${a.tests.length ? `, tests ${a.tests.join(", ")}` : ""}. ${task?.repositoryId === a.toRepositoryId && task.files.includes(a.file) ? "This task settles it: write its tests too." : "Do not change it."}`,
       ),
     ),
   });

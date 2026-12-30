@@ -85,6 +85,16 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 		if card.Options != nil && !slices.ContainsFunc(*card.Options, func(o contracts.DecisionOption) bool { return o.Key == cmd.Answer }) {
 			return none, invalid("Choose one of the answers on the card.")
 		}
+		starts := card.Kind == contracts.DecisionKindAccept || card.Kind == contracts.DecisionKindBug || card.Kind == contracts.DecisionKindPlanPrice
+		if starts && card.ItemKind == contracts.ObjectKindTicket {
+			ticket, err := store.Get[contracts.Ticket](st, card.ItemId)
+			if err == nil {
+				err = st.cannotOpen(ticket, person)
+			}
+			if err != nil {
+				return none, err
+			}
+		}
 		if card.NotReadyBecause != nil && strings.TrimSpace(note) == "" {
 			return none, invalid("This is not ready. A yes needs a note that says why it is right.")
 		}

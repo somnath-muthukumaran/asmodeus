@@ -133,8 +133,13 @@ async function merge(one: Repo, commit: string, asked: Asked = {}) {
   const job = asked.job ?? `j${++n}`;
   material = {
     merge: { commit, takeBack: !!asked.takeBack },
-    ticket: { title: "A fix", number: 7 } as never,
+    ticket: {
+      title: "A fix",
+      number: 7,
+      repositories: [{ repositoryId: one.id, branch: "", merged: false }],
+    } as never,
     repositories: [...repos.values()].map((r) => r.known),
+    agreements: [],
     ...(asked.recipe ? { recipe: asked.recipe } : {}),
   };
   const later: Promise<void>[] = [];

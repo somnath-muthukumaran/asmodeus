@@ -6,6 +6,7 @@ import {
   type Release,
   type RunRow,
   states,
+  type Task,
   type Ticket,
   type TicketEntry,
 } from "@asmodeus/contracts";
@@ -38,6 +39,7 @@ type Props = {
   app: AppShort | undefined;
   parts: Part[];
   runs: RunRow[];
+  tasks: Task[];
   checks: CheckCount | undefined;
   names: Names;
   /** The open cards that wait for this person. */
@@ -54,7 +56,13 @@ export function Overview(props: Props) {
     app?.decisionRules?.accept?.roles ??
     decisionDefaults.decisions.find((d) => d.key === "accept")?.roles ??
     [];
-  const repositories = repositoriesOf(ticket, runs, app?.repositories ?? []);
+  const repositories = repositoriesOf(
+    ticket,
+    runs,
+    app?.repositories ?? [],
+    props.tasks,
+    me.person.unreachable,
+  );
   const next = nextOf(ticket, { alone: me.alone, accept });
   const rest = runs.filter(
     (run) => !parts.some((part) => part.part === run.part),
@@ -78,7 +86,16 @@ export function Overview(props: Props) {
                 {technical && (
                   <span className={styles.mono}>{repository.branch}</span>
                 )}
-                <Flag {...repository.state} />
+                <span className={styles.far}>
+                  {repository.closed && <Flag tone="warn" word="No access" />}
+                  {repository.tasks > 0 && (
+                    <span className={styles.quiet}>
+                      {repository.done} of {repository.tasks}{" "}
+                      {repository.tasks === 1 ? "task" : "tasks"}
+                    </span>
+                  )}
+                  <Flag {...repository.state} />
+                </span>
               </li>
             ))}
           </ul>

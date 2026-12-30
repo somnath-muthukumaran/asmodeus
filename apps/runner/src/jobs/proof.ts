@@ -13,7 +13,9 @@ import type {
   TestPicture,
   TestRun,
 } from "@asmodeus/contracts";
+import { neededParts } from "../app/choose.ts";
 import { createLog } from "../app/log.ts";
+import { openNeeded } from "../app/open.ts";
 import { createApps, DidNotStart, type Limits, within } from "../app/run.ts";
 import { givePorts } from "../sandbox/ports.ts";
 import { createProgramSpace, endGroup } from "../sandbox/program.ts";
@@ -53,7 +55,11 @@ interface Failed {
 export type Ran = (
   | { outcome: "nothing" | "built" | "passed"; log?: string }
   | Failed
-) & { pictures?: Picture[] };
+) & {
+  pictures?: Picture[];
+  /** Repositories that were answered from their description. */
+  standIns?: string[];
+};
 
 /** The job that a result is for. */
 export interface Sender {
@@ -70,6 +76,8 @@ export interface Asked {
   own: Known;
   /** All repositories, the judged one at its commit. */
   all: Tested[];
+  /** The repositories that the ticket changed. */
+  changed: string[];
   /** Where the judged repository started. */
   base: string;
   /** What a person had tried when they asked for the change. */
@@ -93,6 +101,8 @@ interface Settled {
   log: string;
   /** The end of what the tests wrote. Results that were kept before lack it. */
   end?: string;
+  /** Repositories that were answered from their description. */
+  standIns?: string[];
 }
 
 // Built from a number, so that no control character stands in the source.
@@ -367,27 +377,53 @@ export function createProof(options: {
     }
   };
 
+  /** The parts of the app that are started for what was changed. */
+  const recipeOf = ({ material, changed }: Asked) =>
+    material.recipe &&
+    neededParts(material.recipe, changed, material.agreements);
+
   /** One run of the repository, with the others beside it. */
   const inSpace = async (asked: Asked): Promise<Ran> => {
+    let standIns: string[] = [];
+    const ran = await runOnce(asked, (ids) => {
+      standIns = ids;
+    });
+    return standIns.length ? { ...ran, standIns } : ran;
+  };
+  const runOnce = async (
+    asked: Asked,
+    replaced: (ids: string[]) => void,
+  ): Promise<Ran> => {
     const { dir, material, own, all, signal } = asked;
-    const { recipe } = material;
+    const recipe = recipeOf(asked);
     const toolchains = await toolchainsFor(material);
     const apps = appsWith(toolchains);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     // Fresh each time. Their names are those of the repositories.
     const at = await mkdtemp(join(dir, "test-"));
     const folders: Record<string, string> = {};
-    for (const { repository, commit } of all) {
-      let name = folderName(repository.name);
-      while (Object.values(folders).includes(join(at, name))) name += "-2";
-      folders[repository.id] = join(at, name);
-      await git.checkOut(
+    let checkouts = 0;
+    const checkOut = async ({ repository, commit }: Tested) =>
+      git.checkOut(
         repository.id,
         commit,
-        join(at, name),
-        join(at, `${repository.id}.index`),
+        folders[repository.id] as string,
+        join(at, `${checkouts++}.index`),
       );
+    for (const one of all) {
+      let name = folderName(one.repository.name);
+      while (Object.values(folders).includes(join(at, name))) name += "-2";
+      folders[one.repository.id] = join(at, name);
+      await checkOut(one);
     }
+    let starts = 0;
+    /** Those of a start. One that failed took its own away. */
+    const foldersFor = async (ids: string[]) => {
+      const again = starts++ > 0;
+      for (const one of all)
+        if (again && ids.includes(one.repository.id)) await checkOut(one);
+      return Object.fromEntries(ids.map((id) => [id, folders[id] as string]));
+    };
     const folder = folders[own.id] as string;
     const beside = Object.values(folders).filter((one) => one !== folder);
     const nameOf = (id: string) =>
@@ -401,7 +437,21 @@ export function createProof(options: {
     let running: Awaited<ReturnType<typeof apps.open>> | undefined;
     try {
       if (recipe) {
-        running = await apps.open({ recipe, folders, signal });
+        running = await openNeeded({
+          apps,
+          recipe,
+          changed: asked.changed,
+          agreements: material.agreements,
+          folders: foldersFor,
+          read: async (id, file) =>
+            git.read(
+              id,
+              all.find((one) => one.repository.id === id)?.commit ?? "",
+              file,
+            ),
+          signal,
+          replaced,
+        });
         for (const part of running.parts())
           if (part.code)
             return {
@@ -480,7 +530,8 @@ export function createProof(options: {
   const once = options.once ?? inSpace;
 
   /** Where the result of a commit is kept. */
-  const keptAt = ({ material, own, all }: Asked, commit: string) => {
+  const keptAt = (asked: Asked, commit: string) => {
+    const { own, all } = asked;
     const name = createHash("sha256")
       .update(
         JSON.stringify([
@@ -491,7 +542,9 @@ export function createProof(options: {
             .map((one) => `${one.repository.id} ${one.commit}`)
             .sort(),
           own.commands,
-          material.recipe ?? null,
+          recipeOf(asked) ?? null,
+          // These were real. Of the others some may have been made up.
+          [...asked.changed].sort(),
         ]),
       )
       .digest("hex");
@@ -524,11 +577,13 @@ export function createProof(options: {
     let passed: Ran["outcome"] | undefined;
     let written = "";
     let pictures: Picture[] | undefined;
+    let standIns: string[] = [];
     while (failed.length < 3 && !passed) {
       asked.signal.throwIfAborted();
       const ran = await once(at(asked, commit));
       asked.signal.throwIfAborted();
       pictures = ran.pictures ?? pictures;
+      standIns = both(standIns, ran.standIns ?? []);
       if (ran.outcome === "failed") failed.push(ran);
       else {
         passed = ran.outcome;
@@ -565,7 +620,11 @@ export function createProof(options: {
       };
     }
     const end = endOf(passed ? written : (first?.log ?? ""));
-    settled = coverAll({ ...settled, ...(end ? { end } : {}) });
+    settled = coverAll({
+      ...settled,
+      ...(end ? { end } : {}),
+      ...(standIns.length ? { standIns } : {}),
+    });
     const ended = failed.every((one) => !one.installs && !one.late);
     const worth = settled.outcome === "passed" || settled.outcome === "failed";
     if (ended && worth) {
@@ -628,18 +687,30 @@ export function createProof(options: {
 
   /** The tests of the repository on its commit, compared with where it began. */
   const judge = async (asked: Asked): Promise<TestRun> => {
-    const { run, pictures } = await compare(asked);
+    const { run, pictures, standIns } = await compare(asked);
     const sent = pictures ? await sendPictures(asked, pictures) : [];
-    return sent.length ? { ...run, pictures: sent } : run;
+    return {
+      ...run,
+      ...(sent.length ? { pictures: sent } : {}),
+      ...(standIns ? { standIns } : {}),
+    };
   };
   /** The same, with the names of the tests that count as failed. */
   const compare = async (
     asked: Asked,
-  ): Promise<{ run: TestRun; wrong: string[]; pictures?: Picture[] }> => {
+  ): Promise<{
+    run: TestRun;
+    wrong: string[];
+    pictures?: Picture[];
+    standIns?: string[];
+  }> => {
     const commit = testRun(asked, "passed").commit;
     const now = await settle(asked, commit);
     const { unreliable, pictures } = now;
-    const shown = pictures ? { pictures } : {};
+    const shown = {
+      ...(pictures ? { pictures } : {}),
+      ...(now.standIns ? { standIns: now.standIns } : {}),
+    };
     const log = now.end ? { log: now.end } : {};
     const good = (run: TestRun) => ({
       run: run.outcome === "passed" ? { ...run, ...log } : run,
@@ -798,10 +869,13 @@ export function createProof(options: {
       return start ? git.start(source, [start]) : git.main(source);
     };
     const all: Tested[] = [];
+    const changed = [own.id];
     let base = "";
     for (const one of material.repositories) {
       const start = await startOf(one.id);
       if (one.id === own.id) base = start;
+      else if (start !== (await git.main(await repository(one.id))))
+        changed.push(one.id);
       all.push({
         repository: one,
         commit: one.id === own.id ? work.commit : start,
@@ -813,7 +887,17 @@ export function createProof(options: {
       : {};
     const { jobId, token, delivery } = from;
     const sender = delivery ? { sender: { jobId, token, delivery } } : {};
-    return { dir, material, own, all, base, signal, ...tried, ...sender };
+    return {
+      dir,
+      material,
+      own,
+      all,
+      changed,
+      base,
+      signal,
+      ...tried,
+      ...sender,
+    };
   };
 
   /** What the runner saw of the work of a job, on the commit it hands in. */

@@ -481,6 +481,19 @@ func TestWhatIsShownApart(t *testing.T) {
 	}
 }
 
+// The tests of a build may have run without a real service. The card names it.
+func TestTheCardNamesWhatWasNotReal(t *testing.T) {
+	a, ticket := builtWithCode(t, func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+		if d.StageRun.Stage == contracts.StageKeyBuild {
+			(*cmd.TestRuns)[0].StandIns = &[]string{*d.Job.RepositoryId, "another"}
+		}
+	})
+	want := "The tests ran without the real " + a.repo.Name + ". It could not run there, so its description answered."
+	if got := a.changes(ticket).NotChecked; !slices.Contains(got, want) || strings.Contains(strings.Join(got, " "), "another") {
+		t.Fatal(got)
+	}
+}
+
 func TestOpenTheResult(t *testing.T) {
 	a, ticket := builtWithCode(t, nil)
 	place := "/tickets/" + ticket + "/open"
@@ -511,7 +524,20 @@ func TestOpenTheResult(t *testing.T) {
 	if r := report(first.Id, open); r.status != 204 {
 		t.Fatal(r.status, string(r.body))
 	}
-	if got := now(); got.State != "open" || *got.Address != address || !slices.Equal(got.Missing, []string{"PAY_KEY"}) || got.OutOfDate != nil {
+	if !slices.Equal(*first.Changed, []string{a.repo.Id}) || first.Agreements == nil {
+		t.Fatalf("%+v", first)
+	}
+	if got := now(); got.State != "open" || *got.Address != address || !slices.Equal(got.Missing, []string{"PAY_KEY"}) || got.OutOfDate != nil || got.StandIns != nil {
+		t.Fatalf("%+v", got)
+	}
+
+	// A service that could not run is named, and only one of this app.
+	described := open
+	described.StandIns = &[]string{a.repo.Id, "another"}
+	if r := report(first.Id, described); r.status != 204 {
+		t.Fatal(r.status)
+	}
+	if got := now(); got.StandIns == nil || !slices.Equal(*got.StandIns, []string{a.repo.Name}) {
 		t.Fatalf("%+v", got)
 	}
 

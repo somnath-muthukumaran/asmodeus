@@ -6,6 +6,8 @@ import { mkdir, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { OpeningReport, OpeningWork } from "@asmodeus/contracts";
+import { neededParts } from "../app/choose.ts";
+import { openNeeded } from "../app/open.ts";
 import {
   createApps,
   DidNotStart,
@@ -58,6 +60,7 @@ function missingOf(recipe: OpeningWork["recipe"]) {
 }
 
 type Send = (one: OpeningReport) => Promise<void>;
+class NotHere extends Error {}
 
 /** Runs one opening until it is over, and takes all of it away. */
 async function open(
@@ -76,15 +79,22 @@ async function open(
   const root = await realpath(own);
   const run = join(root, "checkouts", randomUUID());
   const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
-  const missing = missingOf(work.recipe);
+  const changed = work.changed ?? work.repositories.map((one) => one.id);
+  const agreements = work.agreements ?? [];
+  const recipe = work.recipe && neededParts(work.recipe, changed, agreements);
+  const missing = missingOf(recipe);
+  let standIns: string[] = [];
   const hidden = [run, root, await realpath(data)];
 
+  /** Each report says which services were not real. */
+  const named = (one: OpeningReport): OpeningReport =>
+    standIns.length ? { ...one, standIns } : one;
   // One after the other, so that none arrives after a later one.
   let sending: Promise<void> = Promise.resolve();
   const send = (one: OpeningReport) => {
     sending = sending.then(async () => {
       try {
-        await server.reportOpening(work.id, one);
+        await server.reportOpening(work.id, named(one));
       } catch (error) {
         // Nobody waits for it. A server that is away hears the next one.
         if (error instanceof Refused) stop();
@@ -105,29 +115,35 @@ async function open(
   try {
     let doing = "Getting the code";
     repeat(() => ({ reached: "starting", doing, missing }), beat);
-    const folders: Record<string, string> = {};
-    for (const [i, one] of work.repositories.entries()) {
-      signal.throwIfAborted();
-      const commit = work.commits.find(
-        (c) => c.repositoryId === one.id,
-      )?.commit;
-      const at = join(run, String(i));
-      const folder = join(at, folderName(one.name));
-      try {
-        if (!commit) throw new Error(notHere);
-        const { id, place, mainBranch } = one;
-        await git.start({ id, place, mainBranch, protectedFiles: [] }, [
-          commit,
-        ]);
-        await git.checkOut(id, commit, folder, join(at, "index"));
-      } catch {
+    const commitOf = (id: string) =>
+      work.commits.find((c) => c.repositoryId === id)?.commit;
+    let checkouts = 0;
+    /** The code of these, each in a folder of its own. */
+    const checkOut = async (ids: string[]) => {
+      const folders: Record<string, string> = {};
+      for (const one of work.repositories) {
+        if (!ids.includes(one.id)) continue;
         signal.throwIfAborted();
-        end = { reached: "failed", reason: notHere, missing };
-        return;
+        const commit = commitOf(one.id);
+        const at = join(run, String(checkouts++));
+        const folder = join(at, folderName(one.name));
+        try {
+          if (!commit) throw new Error(notHere);
+          const { id, place, mainBranch } = one;
+          await git.start({ id, place, mainBranch, protectedFiles: [] }, [
+            commit,
+          ]);
+          await git.checkOut(id, commit, folder, join(at, "index"));
+        } catch {
+          signal.throwIfAborted();
+          throw new NotHere(notHere);
+        }
+        folders[one.id] = folder;
       }
-      folders[one.id] = folder;
-    }
-    if (!work.recipe) {
+      return folders;
+    };
+    if (!recipe) {
+      await checkOut(changed);
       end = { reached: "tests_only", reason: "There is nothing to open." };
       return;
     }
@@ -139,10 +155,17 @@ async function open(
       ...(options.limits ? { limits: options.limits } : {}),
     });
     signal.throwIfAborted();
-    running = await apps.open({
-      recipe: work.recipe,
-      folders,
+    running = await openNeeded({
+      apps,
+      recipe,
+      changed,
+      agreements,
       signal,
+      folders: checkOut,
+      read: async (id, file) => git.read(id, commitOf(id) ?? "", file),
+      replaced: (ids) => {
+        standIns = ids;
+      },
       at(step, id) {
         const name = work.repositories.find((one) => one.id === id)?.name;
         doing = `${steps[step]} ${name}`;
@@ -213,11 +236,13 @@ async function open(
             lines: tail(error.lines, ...hidden),
             missing,
           }
-        : {
-            reached: "failed",
-            reason: tail(first, ...hidden)[0] ?? "It did not start.",
-            missing,
-          };
+        : error instanceof NotHere
+          ? { reached: "failed", reason: notHere, missing }
+          : {
+              reached: "failed",
+              reason: tail(first, ...hidden)[0] ?? "It did not start.",
+              missing,
+            };
   } finally {
     clearInterval(timer);
     // What could not be removed is found again by the next runner.
@@ -227,7 +252,7 @@ async function open(
     // Over because of us or somebody else: that is all there is to say.
     if (signal.aborted || end.reached === "closed")
       await send({ reached: "closed" });
-    else await last(end);
+    else await last(named(end));
   }
 }
 

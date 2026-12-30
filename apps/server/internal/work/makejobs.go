@@ -59,7 +59,7 @@ func withoutAgent(job contracts.Job) bool { return isTrue(job.TestsOnly) || isTr
 // startCommits are the last commits of the repositories that worked together. A
 // merge over several repositories is tested with what it has merged so far.
 func (s *step) startCommits(run contracts.StageRun, appID string) ([]contracts.RepositoryCommit, error) {
-	repositories, err := store.List[contracts.Repository](s, store.Of{})
+	repositories, _, err := s.readBy(appID)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (s *step) startCommits(run contracts.StageRun, appID string) ([]contracts.R
 		if to, ok := moved[r.Id]; ok {
 			commit = &to
 		}
-		if r.AppId == appID && commit != nil {
+		if commit != nil {
 			commits = append(commits, contracts.RepositoryCommit{RepositoryId: r.Id, Commit: *commit})
 		}
 	}

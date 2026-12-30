@@ -129,6 +129,8 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
         material,
         own,
         all: [...others, { repository: own, commit: made.commit }],
+        // One that went into main before belongs to the change as well.
+        changed: ticket.repositories.map((one) => one.repositoryId),
         base: main,
         signal,
         sender: { jobId: job.id, delivery: job.delivery, token },

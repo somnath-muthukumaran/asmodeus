@@ -97,7 +97,8 @@ func (s *step) ticketWork(id string) (ticketWork, error) {
 	switch {
 	case len(w.runs) > 0:
 		w.key, w.strategy = w.runs[0].StrategyKey, w.runs[0].Strategy
-	case splitDone && finishedRun(split):
+	// A ticket in another app than its idea follows the rules of that app.
+	case splitDone && finishedRun(split) && w.idea.AppId == w.ticket.AppId:
 		w.key, w.strategy = split.StrategyKey, split.Strategy
 	default:
 		if w.key, w.strategy, err = s.strategyOf(w.ticket.AppId); err != nil {

@@ -28,6 +28,10 @@ func (s *step) repositoriesOf(appID string) ([]contracts.Repository, error) {
 
 // checkSplit names what is wrong with the tickets of a split.
 func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repositories []contracts.Repository) []string {
+	apps := map[string]string{}
+	for _, r := range repositories {
+		apps[r.Id] = r.AppId
+	}
 	needs := map[string][]string{}
 	var drafts []contracts.Ticket
 	var found []string
@@ -38,8 +42,10 @@ func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repo
 		needs[t.Key] = t.Needs
 		drafts = append(drafts, contracts.Ticket{Number: t.Key, Covers: contracts.TicketCovers{Points: t.Points}})
 		for _, id := range t.RepositoryIds {
-			if !slices.ContainsFunc(repositories, func(r contracts.Repository) bool { return r.Id == id }) {
+			if apps[id] == "" {
 				found = append(found, "Ticket “"+t.Key+"” names a repository that the app does not have.")
+			} else if apps[id] != apps[t.RepositoryIds[0]] {
+				found = append(found, "Ticket “"+t.Key+"” changes repositories of two apps. Write one ticket for each app, the one that is called first.")
 			}
 		}
 		if len(t.RepositoryIds) == 0 {
@@ -70,7 +76,7 @@ func (s *step) takeSplit(it item, reports []report) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	repositories, err := s.repositoriesOf(it.idea.AppId)
+	repositories, _, err := s.readBy(it.idea.AppId)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +135,14 @@ func (s *step) takeSplit(it item, reports []report) ([]string, error) {
 // addTicket numbers and saves a ticket of an idea.
 func (s *step) addTicket(t *contracts.Ticket, idea contracts.Idea, repositoryIDs []string) error {
 	t.AppId, t.IdeaId, t.OwnerId = idea.AppId, &idea.Id, idea.OwnerId
+	if len(repositoryIDs) > 0 {
+		// A change in the repository of another app is a ticket of that app.
+		repository, err := store.Get[contracts.Repository](s, repositoryIDs[0])
+		if err != nil {
+			return err
+		}
+		t.AppId = repository.AppId
+	}
 	return s.newTicket(t, repositoryIDs)
 }
 
@@ -156,10 +170,38 @@ func (s *step) newTicket(t *contracts.Ticket, repositoryIDs []string) error {
 	if t.Covers.Points == nil {
 		t.Covers = contracts.TicketCovers{Points: []int{}, ScreenIds: []string{}}
 	}
-	for _, id := range repositoryIDs {
+	_, agreements, err := s.readBy(t.AppId)
+	if err != nil {
+		return err
+	}
+	for _, id := range calledFirst(repositoryIDs, agreements) {
 		t.Repositories = append(t.Repositories, contracts.TicketRepository{RepositoryId: id, Branch: t.Number})
 	}
 	return s.save(t)
+}
+
+// calledFirst puts a repository before those that call it. They go into main in
+// this order, so that nobody calls what is not there yet.
+func calledFirst(ids []string, agreements []contracts.Agreement) []string {
+	var sorted []string
+	seen := map[string]bool{}
+	var add func(id string)
+	add = func(id string) {
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		for _, a := range agreements {
+			if a.FromRepositoryId == id && slices.Contains(ids, a.ToRepositoryId) {
+				add(a.ToRepositoryId)
+			}
+		}
+		sorted = append(sorted, id)
+	}
+	for _, id := range ids {
+		add(id)
+	}
+	return sorted
 }
 
 // oneTicket is the split of an idea that needs no Planner for it.

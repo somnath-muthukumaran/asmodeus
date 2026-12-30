@@ -496,6 +496,21 @@ describe("how it starts", () => {
     });
   });
 
+  it("starts what a person typed where nothing was found", async () => {
+    const one = started();
+    one.repositories = [
+      repo("api", { run: { kind: "tests_only", settings: [] } }),
+    ];
+    await at(1, one);
+    await press("No, change it");
+    await userEvent.type(field("How to start"), "make run");
+    next = [{}];
+    await press("Save and start");
+    expect(sent.at(-1)?.body).toMatchObject({
+      run: [{ run: { kind: "opens", start: "make run" } }],
+    });
+  });
+
   it("shows the plain reason and folds the last lines", async () => {
     await at(
       1,
@@ -624,8 +639,9 @@ describe("strategy and review", () => {
       "web → api web address, described in openapi.yaml",
     );
     expect(map.textContent).toContain("messages: order.paid, order.sent");
-    // Nothing is shown of a repository that belongs to another app.
-    expect(within(map).getAllByRole("listitem")).toHaveLength(2);
+    // Another app can be called, and stays as it is.
+    expect(within(map).getAllByRole("listitem")).toHaveLength(3);
+    expect(map.textContent).toMatch(/web → old \(.+\) web address/);
     await press("Leave out: web calls api");
     button("Take back in: web calls api");
     cleanup();
@@ -635,7 +651,9 @@ describe("strategy and review", () => {
     );
     await open();
     await press("Create");
-    expect(sent.at(-1)?.body).toMatchObject({ calls: [events] });
+    expect(sent.at(-1)?.body).toMatchObject({
+      calls: [events, { ...address, called: "old" }],
+    });
   });
 
   it("goes back to the code when the connection is gone", async () => {

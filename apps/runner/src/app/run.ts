@@ -32,6 +32,7 @@ import {
 } from "./database.ts";
 import { coverWith, createLog } from "./log.ts";
 import { checkRecipe, looksLikeDatabase } from "./recipe.ts";
+import { startStandIn } from "./standin.ts";
 
 export type Step = "install" | "migrate" | "start" | "ready" | "tests";
 
@@ -101,6 +102,11 @@ export interface Asked {
    * the run from here on and go when it stops.
    */
   folders: Record<string, string>;
+  /**
+   * Descriptions of parts that are not run. They are answered from these, on
+   * the port that the part would have.
+   */
+  standIns?: Record<string, Record<string, unknown>>;
   /** Values the person gave. */
   settings?: Record<string, string>;
   /** Ends the programs at once, also while the app is still starting. */
@@ -136,7 +142,9 @@ export function createApps(options: {
 
   return {
     async open(asked: Asked): Promise<Running> {
-      const { recipe, settings: given = {} } = asked;
+      const { recipe, settings: given = {}, standIns = {} } = asked;
+      const isReal = (one: { repositoryId: string }) =>
+        !Object.hasOwn(standIns, one.repositoryId);
       checkRecipe(recipe, Object.keys(asked.folders));
       const { data, apps } = await places();
       const folders = await ownFolders(asked, data, apps);
@@ -319,7 +327,7 @@ export function createApps(options: {
 
         // Installing gets no settings, because it can reach the registries.
         for (const one of parts)
-          if (one.part.install) {
+          if (one.part.install && isReal(one.part)) {
             asked.at?.("install", one.part.repositoryId);
             await must(
               "install",
@@ -334,7 +342,7 @@ export function createApps(options: {
           }
 
         const postgres = parts.filter(
-          (p) => p.part.database?.kind === "postgres",
+          (p) => p.part.database?.kind === "postgres" && isReal(p.part),
         );
         const without = new Set<Part>();
         if (postgres.length > 0 && !(await hasDocker(env))) {
@@ -378,7 +386,7 @@ export function createApps(options: {
 
         for (const one of parts) {
           const migrate = one.part.database?.migrate;
-          if (migrate && !without.has(one)) {
+          if (migrate && !without.has(one) && isReal(one.part)) {
             asked.at?.("migrate", one.part.repositoryId);
             await must(
               "migrate",
@@ -394,6 +402,13 @@ export function createApps(options: {
         for (const one of testsOnly ? [] : parts) {
           const { part, state } = one;
           if (part.kind === "tests_only") continue;
+          if (!isReal(part)) {
+            const description = standIns[part.repositoryId] ?? {};
+            const answering = await startStandIn(description, one.port);
+            closers.push(answering.close);
+            state.state = "running";
+            continue;
+          }
           asked.at?.("start", part.repositoryId);
           if (part.kind === "command") {
             const result = await finish(
@@ -459,7 +474,7 @@ export function createApps(options: {
           async tests() {
             const results: TestResult[] = [];
             for (const one of parts) {
-              if (!one.part.tests) continue;
+              if (!one.part.tests || !isReal(one.part)) continue;
               if (stopped) throw new Error("The app was stopped.");
               const running = one.state.state === "running";
               const result = await finish(

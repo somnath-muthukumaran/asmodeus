@@ -890,6 +890,20 @@ paths:
           content:
             application/json:
               schema: { "$ref": "#/components/schemas/Error" }
+  "/repositories":
+    get:
+      operationId: listRepositories
+      summary: Lists the repositories of all apps
+      responses:
+        "200":
+          description: The repositories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/Repository" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
   "/repositories/{id}":
     parameters:
       - name: id
@@ -3148,6 +3162,12 @@ components:
               description: >-
                 The ready coding tools of their computer, as of their last job.
                 Estimates use the prices of the models that would be chosen
+            unreachable:
+              type: array
+              items: { type: string }
+              description: >-
+                The repositories that they cannot open on their computer. They
+                start and accept no work in them
             status: { type: string, enum: [active, invited, deactivated] }
             appIds: { type: array, items: { type: string } }
             standInUntil:
@@ -5385,6 +5405,12 @@ components:
           type: array
           items: { type: string }
           description: Settings that have no value, so what needs them is not real
+        standIns:
+          type: array
+          items: { type: string }
+          description: >-
+            Names of the services that could not run here. They were answered from
+            their description
         outOfDate:
           type: boolean
           description: The ticket has other code by now
@@ -5402,6 +5428,13 @@ components:
           items: { "$ref": "#/components/schemas/RepositoryCommit" }
           description: One for each repository of the app
         recipe: { "$ref": "#/components/schemas/RunRecipe" }
+        changed:
+          type: array
+          items: { type: string }
+          description: The repositories that the ticket changed
+        agreements:
+          type: array
+          items: { "$ref": "#/components/schemas/Agreement" }
       required: [id, do, repositories, commits]
     OpeningReport:
       type: object
@@ -5418,6 +5451,11 @@ components:
           type: array
           maxItems: 100
           items: { type: string, maxLength: 200 }
+        standIns:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: The repositories that were answered from their description
       required: [reached]
       additionalProperties: false
     TicketChanges:
@@ -6058,6 +6096,13 @@ components:
           maxItems: 20
           items: { "$ref": "#/components/schemas/TestPicture" }
           description: Those that the tests made. They were kept before
+        standIns:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: >-
+            The repositories that could not run and were answered from their
+            description
       required: [repositoryId, commit, outcome, known, unreliable]
       additionalProperties: false
     NewTest:
@@ -7280,6 +7325,13 @@ components:
       properties:
         tools:
           { type: array, items: { "$ref": "#/components/schemas/ToolHere" } }
+        unreachable:
+          type: array
+          maxItems: 1000
+          items: { type: string }
+          description: >-
+            The repositories that this person cannot open with their own Git
+            access. Left out when nobody looked
       required: [tools]
       additionalProperties: false
     FirstWork:

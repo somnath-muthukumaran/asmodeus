@@ -434,6 +434,7 @@ function proofOf(use: Use, code: Code, has: JobMaterial) {
         material: has,
         own,
         all: [{ repository: own, commit }],
+        changed: [own.id],
         base,
         signal: use.timeout(),
       });

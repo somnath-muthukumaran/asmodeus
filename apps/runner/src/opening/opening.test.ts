@@ -226,6 +226,65 @@ describe.skipIf(!ready.ready)("opening a result", () => {
     await gone();
   }, 90_000);
 
+  test("starts what the ticket needs, and answers for what cannot run", async () => {
+    const others = ["billing", "unused"].map((name) => join(root, name));
+    for (const at of others)
+      await repository(at, {
+        "openapi.yaml":
+          "paths:\n  /total:\n    get:\n      responses:\n        200:\n          content:\n            application/json:\n              example: { total: 42 }\n",
+      });
+    await write(place, {
+      "server.js": `require("node:http").createServer(async (q, s) => s.end(await (await fetch(process.env.BILLING + "/total")).text())).listen(process.env.PORT);`,
+    });
+    run(place, "commit", "-qam", "calls billing");
+    const calls = run(place, "rev-parse", "HEAD");
+    const one = work("a", {
+      needs: [{ repositoryId: "billing", setting: "BILLING" }],
+      settings: [],
+    });
+    const stopped = (id: string) => ({
+      repositoryId: id,
+      kind: "opens" as const,
+      settings: [],
+      start: "a-language-that-is-not-here serve",
+    });
+    one.recipe?.parts.unshift(stopped("unused"), stopped("billing"));
+    one.commits = [{ repositoryId: "web", commit: calls }];
+    for (const at of others) {
+      const id = at.endsWith("billing") ? "billing" : "unused";
+      one.repositories.push({
+        ...(one.repositories[0] as (typeof one.repositories)[0]),
+        id,
+        name: id,
+        place: at,
+      });
+      one.commits.push({
+        repositoryId: id,
+        commit: run(at, "rev-parse", "HEAD"),
+      });
+    }
+    one.changed = ["web"];
+    one.agreements = [
+      {
+        fromRepositoryId: "web",
+        toRepositoryId: "billing",
+        kind: "openapi",
+        file: "openapi.yaml",
+      },
+    ] as unknown as NonNullable<OpeningWork["agreements"]>;
+    await begin();
+    takes.push(one);
+    const opened = await until("a", "open");
+    expect(opened.standIns).toEqual(["billing"]);
+    expect(JSON.parse(await page(opened))).toEqual({ total: 42 });
+    expect(reports.some((r) => r.doing?.includes("unused"))).toBe(false);
+
+    // What was changed has to run for real.
+    takes.push({ ...one, id: "b", changed: ["web", "billing"] });
+    expect(await until("b", "failed")).not.toHaveProperty("standIns");
+    await gone();
+  }, 90_000);
+
   test("ends when nobody waits, also in the middle of installing", async () => {
     await begin();
     takes.push(

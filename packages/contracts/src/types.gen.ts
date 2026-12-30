@@ -732,6 +732,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/repositories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the repositories of all apps */
+    get: operations["listRepositories"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/repositories/{id}": {
     parameters: {
       query?: never;
@@ -2525,6 +2542,8 @@ export interface components {
       models?: components["schemas"]["ModelChoices"];
       /** @description The ready coding tools of their computer, as of their last job. Estimates use the prices of the models that would be chosen */
       tools?: components["schemas"]["ToolHere"][];
+      /** @description The repositories that they cannot open on their computer. They start and accept no work in them */
+      unreachable?: string[];
       /** @enum {string} */
       status: "active" | "invited" | "deactivated";
       appIds: string[];
@@ -3927,6 +3946,8 @@ export interface components {
       lines?: string[];
       /** @description Settings that have no value, so what needs them is not real */
       missing: string[];
+      /** @description Names of the services that could not run here. They were answered from their description */
+      standIns?: string[];
       /** @description The ticket has other code by now */
       outOfDate?: boolean;
     };
@@ -3938,6 +3959,9 @@ export interface components {
       /** @description One for each repository of the app */
       commits: components["schemas"]["RepositoryCommit"][];
       recipe?: components["schemas"]["RunRecipe"];
+      /** @description The repositories that the ticket changed */
+      changed?: string[];
+      agreements?: components["schemas"]["Agreement"][];
     };
     OpeningReport: {
       reached: components["schemas"]["OpeningState"];
@@ -3946,6 +3970,8 @@ export interface components {
       reason?: string;
       lines?: string[];
       missing?: string[];
+      /** @description The repositories that were answered from their description */
+      standIns?: string[];
     };
     TicketChanges: {
       /** @enum {string} */
@@ -4370,6 +4396,8 @@ export interface components {
       log?: string;
       /** @description Those that the tests made. They were kept before */
       pictures?: components["schemas"]["TestPicture"][];
+      /** @description The repositories that could not run and were answered from their description */
+      standIns?: string[];
     };
     /** @description A test that failed before the change, for the reason it names */
     NewTest: {
@@ -5200,6 +5228,8 @@ export interface components {
     };
     ToolsReport: {
       tools: components["schemas"]["ToolHere"][];
+      /** @description The repositories that this person cannot open with their own Git access. Left out when nobody looked */
+      unreachable?: string[];
     };
     FirstWork: {
       /** @description Nobody has said yes yet, so no agent begins */
@@ -7093,6 +7123,28 @@ export interface operations {
           "application/json": components["schemas"]["Error"];
         };
       };
+    };
+  };
+  listRepositories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The repositories */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Repository"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
     };
   };
   getRepository: {

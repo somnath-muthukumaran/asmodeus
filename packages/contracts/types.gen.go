@@ -5783,6 +5783,9 @@ type Opening struct {
 	OutOfDate *bool   `json:"outOfDate,omitempty"`
 	Reason    *string `json:"reason,omitempty"`
 
+	// StandIns Names of the services that could not run here. They were answered from their description
+	StandIns *[]string `json:"standIns,omitempty"`
+
 	// State open: it runs, and the address leads to it.
 	// ran: it is a command, and the lines show what it printed.
 	// tests_only: there is nothing to open.
@@ -5801,6 +5804,9 @@ type OpeningReport struct {
 	// tests_only: there is nothing to open.
 	Reached OpeningState `json:"reached"`
 	Reason  *string      `json:"reason,omitempty"`
+
+	// StandIns The repositories that were answered from their description
+	StandIns *[]string `json:"standIns,omitempty"`
 }
 
 // OpeningState open: it runs, and the address leads to it.
@@ -5810,6 +5816,11 @@ type OpeningState string
 
 // OpeningWork defines model for OpeningWork.
 type OpeningWork struct {
+	Agreements *[]Agreement `json:"agreements,omitempty"`
+
+	// Changed The repositories that the ticket changed
+	Changed *[]string `json:"changed,omitempty"`
+
 	// Commits One for each repository of the app
 	Commits      []RepositoryCommit `json:"commits"`
 	Do           OpeningWorkDo      `json:"do"`
@@ -6004,8 +6015,11 @@ type Person struct {
 	Status       PersonStatus `json:"status"`
 
 	// Tools The ready coding tools of their computer, as of their last job. Estimates use the prices of the models that would be chosen
-	Tools     *[]ToolHere `json:"tools,omitempty"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	Tools *[]ToolHere `json:"tools,omitempty"`
+
+	// Unreachable The repositories that they cannot open on their computer. They start and accept no work in them
+	Unreachable *[]string `json:"unreachable,omitempty"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 // PersonStatus defines model for Person.Status.
@@ -7091,6 +7105,9 @@ type TestRun struct {
 	Reason       *string `json:"reason,omitempty"`
 	RepositoryId string  `json:"repositoryId"`
 
+	// StandIns The repositories that could not run and were answered from their description
+	StandIns *[]string `json:"standIns,omitempty"`
+
 	// Unreliable Tests that failed and passed on the same commit. They do not count
 	Unreliable []string `json:"unreliable"`
 }
@@ -7503,6 +7520,9 @@ type ToolsHere struct {
 // ToolsReport defines model for ToolsReport.
 type ToolsReport struct {
 	Tools []ToolHere `json:"tools"`
+
+	// Unreachable The repositories that this person cannot open with their own Git access. Left out when nobody looked
+	Unreachable *[]string `json:"unreachable,omitempty"`
 }
 
 // ToolsToCheck defines model for ToolsToCheck.

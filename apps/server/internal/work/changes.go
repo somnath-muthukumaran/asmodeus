@@ -368,8 +368,39 @@ func (s *step) said(changes *contracts.TicketChanges, who access.Asker, it item,
 		if w.rules.Tests == contracts.TestScopeNone {
 			changes.NotChecked = append(changes.NotChecked, "No new tests were asked for.")
 		}
+		names, err := s.notReal(it)
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			changes.NotChecked = append(changes.NotChecked, "The tests ran without the real "+name+". It could not run there, so its description answered.")
+		}
 	}
 	return nil
+}
+
+// notReal names the services that were not real when the build was tested.
+func (s *step) notReal(it item) ([]string, error) {
+	reports, err := s.buildReports(it.id())
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, r := range reports {
+		if r.TestRuns == nil {
+			continue
+		}
+		for _, run := range *r.TestRuns {
+			if run.StandIns != nil {
+				ids = append(ids, *run.StandIns...)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	repositories, err := s.repositoriesOf(it.ticket.AppId)
+	return namesOf(repositories, ids), err
 }
 
 // packagesOf names the packages that the ticket adds.

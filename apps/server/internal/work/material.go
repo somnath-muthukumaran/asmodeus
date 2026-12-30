@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -117,23 +118,8 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 	if m.StagesOff, err = s.stagesOff(it, m.Idea, run); err != nil {
 		return m, err
 	}
-	repositories, err := store.List[contracts.Repository](s, store.Of{})
-	if err != nil {
+	if m.Repositories, m.Agreements, err = s.readBy(appID); err != nil {
 		return m, err
-	}
-	for _, r := range repositories {
-		if r.AppId == appID {
-			m.Repositories = append(m.Repositories, r)
-		}
-	}
-	agreements, err := store.List[contracts.Agreement](s, store.Of{})
-	if err != nil {
-		return m, err
-	}
-	for _, a := range agreements {
-		if slices.ContainsFunc(m.Repositories, func(r contracts.Repository) bool { return r.Id == a.FromRepositoryId }) {
-			m.Agreements = append(m.Agreements, a)
-		}
 	}
 	attached, err := s.forAgent(it)
 	if err != nil {
@@ -195,6 +181,30 @@ func readyTools(here []contracts.ToolHere) []contracts.ToolHere {
 	return ready
 }
 
+// cannotOpen says which repositories of a ticket somebody cannot open on their
+// computer. Then they neither start nor accept it.
+func (s *step) cannotOpen(ticket contracts.Ticket, person contracts.Person) error {
+	now, err := store.Get[contracts.Person](s, person.Id)
+	if err != nil || now.Unreachable == nil {
+		return err
+	}
+	repositories, err := s.repositoriesOf(ticket.AppId)
+	if err != nil {
+		return err
+	}
+	ids := []string{}
+	for _, r := range ticket.Repositories {
+		if slices.Contains(*now.Unreachable, r.RepositoryId) {
+			ids = append(ids, r.RepositoryId)
+		}
+	}
+	if names := namesOf(repositories, ids); len(names) > 0 {
+		return refuse(contracts.ErrorCodeNotAllowed, "This ticket changes "+strings.Join(names, " and ")+
+			", and you have no access to it on this computer. Ask for access, or let somebody who has it do this.")
+	}
+	return nil
+}
+
 func (s *step) saveTools(person contracts.Person, ready []contracts.ToolHere) error {
 	var before []contracts.ToolHere
 	if person.Tools != nil {
@@ -222,6 +232,15 @@ func (s *Service) ReportTools(ctx context.Context, person contracts.Person, body
 		now, err := store.Get[contracts.Person](st, person.Id)
 		if err != nil {
 			return err
+		}
+		if body.Unreachable != nil && !slices.Equal(orNone(now.Unreachable), *body.Unreachable) {
+			if len(*body.Unreachable) > 1000 {
+				return invalid("These are too many repositories.")
+			}
+			now.Unreachable = body.Unreachable
+			if err := st.save(&now); err != nil {
+				return err
+			}
 		}
 		return st.saveTools(now, readyTools(body.Tools))
 	})
@@ -390,4 +409,38 @@ func (s *Service) Briefings(jobID string) ([]contracts.Briefing, error) {
 		all = append(all, one)
 	}
 	return slices.Clip(all), nil
+}
+
+// readBy are the repositories of an app, and then those of other apps that they
+// call or are called by. Agents only read the others.
+func (s *step) readBy(appID string) ([]contracts.Repository, []contracts.Agreement, error) {
+	all, err := store.List[contracts.Repository](s, store.Of{})
+	if err != nil {
+		return nil, nil, err
+	}
+	own := slices.DeleteFunc(slices.Clone(all), func(r contracts.Repository) bool { return r.AppId != appID })
+	agreements, err := s.agreementsOf(own)
+	for _, r := range all {
+		if r.AppId != appID && slices.ContainsFunc(agreements, func(a contracts.Agreement) bool {
+			return a.FromRepositoryId == r.Id || a.ToRepositoryId == r.Id
+		}) {
+			own = append(own, r)
+		}
+	}
+	return append([]contracts.Repository{}, own...), agreements, err
+}
+
+// agreementsOf is what these repositories call, and by what they are called.
+func (s *step) agreementsOf(repositories []contracts.Repository) ([]contracts.Agreement, error) {
+	all, err := store.List[contracts.Agreement](s, store.Of{})
+	return append([]contracts.Agreement{}, slices.DeleteFunc(all, func(a contracts.Agreement) bool {
+		return !slices.ContainsFunc(repositories, func(r contracts.Repository) bool { return r.Id == a.FromRepositoryId || r.Id == a.ToRepositoryId })
+	})...), err
+}
+
+func orNone(list *[]string) []string {
+	if list == nil {
+		return nil
+	}
+	return *list
 }

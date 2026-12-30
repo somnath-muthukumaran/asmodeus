@@ -99,7 +99,13 @@ func (s *step) openingWork(ticket contracts.Ticket) (contracts.OpeningWork, erro
 		}
 		work.Commits = append(work.Commits, one)
 	}
-	return work, nil
+	changed := []string{}
+	for _, c := range own {
+		changed = append(changed, c.RepositoryId)
+	}
+	agreements, err := s.agreementsOf(work.Repositories)
+	work.Changed, work.Agreements = &changed, &agreements
+	return work, err
 }
 
 func (s *Service) reads(person contracts.Person) *step {
@@ -212,6 +218,22 @@ func (s *Service) ReportOpening(person contracts.Person, id string, body contrac
 		lines := cutAll((*body.Lines)[max(0, len(*body.Lines)-20):], 20, 500)
 		o.Lines = &lines
 	}
+	if body.StandIns != nil {
+		if names := namesOf(o.work.Repositories, *body.StandIns); len(names) > 0 {
+			o.StandIns = &names
+		}
+	}
 	o.since = s.Now()
 	return nil
+}
+
+// namesOf are the names of those repositories that are named by an id.
+func namesOf(repositories []contracts.Repository, ids []string) []string {
+	names := []string{}
+	for _, r := range repositories {
+		if slices.Contains(ids, r.Id) {
+			names = append(names, r.Name)
+		}
+	}
+	return names
 }

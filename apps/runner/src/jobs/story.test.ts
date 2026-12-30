@@ -476,7 +476,7 @@ async function worker(
     step: (step: StepBody) => void;
     done: () => void;
   }) => void | Promise<void>,
-  more: { checkpoint?: number; newTests?: NewTest[] } = {},
+  more: { checkpoint?: number; newTests?: NewTest[]; breaks?: string[] } = {},
 ) {
   const r = await repository({ "a.txt": "one\n", ".env": "x\n" });
   const data = join(r.root, "data");
@@ -592,7 +592,7 @@ async function worker(
     }),
     merge: async () => new Promise(() => {}),
     prove: async () => [],
-    breaks: async () => [],
+    breaks: async () => more.breaks ?? [],
     again: async () => new Promise(() => {}),
     read: async () => ({
       kind: "done",
@@ -630,6 +630,22 @@ const change = (folder: string, path: string, text: string) =>
   writeFile(join(folder, path), text);
 
 describe("while an agent works", { timeout: 30_000 }, () => {
+  it("hands in what the change takes away from another repository", async () => {
+    const said = "web still uses total. It stops working in between.";
+    const w = await worker(
+      async ({ folder, done }) => {
+        await change(folder, "a.txt", "one\n");
+        done();
+      },
+      { breaks: [said] },
+    );
+    await until(w.over);
+    expect(w.reports.find((one) => one.send !== "ask")?.body).toMatchObject({
+      risks: ["breaks_agreement"],
+      handover: { open: [said] },
+    });
+  });
+
   it("sends a checkpoint for each new commit, with what is new since the last", async () => {
     let second = () => {};
     const w = await worker(

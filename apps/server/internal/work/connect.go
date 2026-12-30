@@ -616,7 +616,7 @@ func (s *Service) CreateApp(ctx context.Context, person contracts.Person, body c
 		if err != nil {
 			return err
 		}
-		if err := st.addAgreements(body.Calls, found.Calls, picked, ids); err != nil {
+		if err := st.addAgreements(body.Calls, found, picked, ids); err != nil {
 			return err
 		}
 		made = true
@@ -726,25 +726,42 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 
 // addAgreements saves the calls that the person confirmed. What was found
 // counts, never what the request says about it.
-func (s *step) addAgreements(kept, found *[]contracts.FoundCall, picked []contracts.FoundRepository, ids []string) error {
+func (s *step) addAgreements(kept *[]contracts.FoundCall, found contracts.Connection, picked []contracts.FoundRepository, ids []string) error {
 	if kept == nil {
 		return nil
 	}
 	known := []contracts.FoundCall{}
-	if found != nil {
-		known = *found
+	if found.Calls != nil {
+		known = *found.Calls
+	}
+	isPicked := func(key string) bool {
+		return slices.ContainsFunc(picked, func(r contracts.FoundRepository) bool { return r.Key == key })
+	}
+	all, err := store.List[contracts.Repository](s, store.Of{})
+	if err != nil {
+		return err
 	}
 	idOf := func(key string) (string, error) {
-		i := slices.IndexFunc(picked, func(r contracts.FoundRepository) bool { return r.Key == key })
-		if i < 0 {
-			return "", invalid("A call is between two repositories of the app.")
+		if i := slices.IndexFunc(picked, func(r contracts.FoundRepository) bool { return r.Key == key }); i >= 0 {
+			return ids[i], nil
 		}
-		return ids[i], nil
+		// One side may belong to another app, which stays as it is.
+		for _, one := range found.Repositories {
+			for _, r := range all {
+				if one.Key == key && one.BelongsTo != nil && r.AppId == *one.BelongsTo && samePlace(r.Place) == samePlace(one.Place) {
+					return r.Id, nil
+				}
+			}
+		}
+		return "", invalid("A call is between two repositories of the app, or of apps that are here.")
 	}
 	for i, one := range *kept {
 		at := slices.IndexFunc(known, func(k contracts.FoundCall) bool { return sameCall(k, one) })
 		if at < 0 || slices.ContainsFunc((*kept)[:i], func(k contracts.FoundCall) bool { return sameCall(k, one) }) {
 			return invalid("Confirm calls that were found, each once.")
+		}
+		if !isPicked(one.Caller) && !isPicked(one.Called) {
+			return invalid("A call has one side in the new app.")
 		}
 		from, err := idOf(one.Caller)
 		if err != nil {

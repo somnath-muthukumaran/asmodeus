@@ -28,6 +28,11 @@ func (s *Service) Start(ctx context.Context, person contracts.Person, cmd contra
 			return none, err
 		}
 		if effect == contracts.EffectDone {
+			if it.ticket != nil {
+				if err := st.cannotOpen(*it.ticket, person); err != nil {
+					return none, err
+				}
+			}
 			// Somebody who may start it did not wait for the card.
 			cards, err := decisionsOf(st, it.kind, it.id())
 			if err != nil {

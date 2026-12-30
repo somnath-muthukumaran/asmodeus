@@ -282,6 +282,12 @@ function Full({
     !may(me, "tickets", "edit", ticket.ownerId) &&
     !may(me, "cancel", "on");
 
+  const closed = (appOf(ticket.appId)?.repositories ?? []).flatMap((one) =>
+    me.person.unreachable?.includes(one.id) &&
+    ticket.repositories.some((r) => r.repositoryId === one.id)
+      ? [one.name]
+      : [],
+  );
   const old = [tickets, talk, progress, inbox].some((one) => one.old);
   const failed = talk.error ?? progress.error ?? inbox.error;
   const open = openCards(cards).length;
@@ -314,6 +320,12 @@ function Full({
         <PageState
           kind="view_only"
           text="You can read this ticket and ask about it."
+        />
+      )}
+      {closed.length > 0 && !isOver(ticket) && (
+        <PageState
+          kind="view_only"
+          text={`This ticket changes ${closed.join(" and ")}, and you have no access to that code on this computer. Ask for access, or let somebody who has it start and accept this ticket.`}
         />
       )}
       {waits && <WaitsForYes appId={ticket.appId} onYes={reload} />}
@@ -403,6 +415,7 @@ function Full({
                   app={appOf(ticket.appId)}
                   parts={parts}
                   runs={liveRuns(all)}
+                  tasks={tasks.data ?? []}
                   checks={checks}
                   names={names}
                   cards={mine}

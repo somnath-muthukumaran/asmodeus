@@ -350,6 +350,19 @@ describe("the overview", () => {
     screen.getByText("1 of 2 merged");
   });
 
+  it("says why a ticket cannot be started without access to its code", async () => {
+    first().repositories = [
+      { repositoryId: "other", branch: "ticket/ga-1", merged: false },
+      { repositoryId: "repo1", branch: "ticket/ga-1", merged: false },
+    ];
+    const closed = { ...me, person: { ...me.person, unreachable: ["repo1"] } };
+    await open(closed, "/tickets/GA-1?tab=overview");
+    expect(text()).toContain(
+      "This ticket changes orchard, and you have no access to that code",
+    );
+    screen.getByText("No access");
+  });
+
   it("shows every run as paused after a pause", async () => {
     world.server.runs = [run("j1"), run("j2", { taskNumber: "GA-1-BE.T4" })];
     world.server.after = () => {
