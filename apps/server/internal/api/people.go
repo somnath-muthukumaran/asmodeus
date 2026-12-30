@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -40,6 +41,16 @@ func (a *API) usage(w http.ResponseWriter, r *http.Request) {
 func (a *API) counts(w http.ResponseWriter, r *http.Request) {
 	counts, err := a.work.Counts(person(r))
 	answer(w, http.StatusOK, counts, err)
+}
+
+func (a *API) lastVisit(w http.ResponseWriter, r *http.Request) {
+	from, err := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+	if err != nil {
+		fail(w, invalid("from is a time, such as 2026-03-09T00:00:00Z."))
+		return
+	}
+	since, err := a.work.SinceLastVisit(asker(r), from)
+	answer(w, http.StatusOK, since, err)
 }
 
 func (a *API) people(w http.ResponseWriter, _ *http.Request) {

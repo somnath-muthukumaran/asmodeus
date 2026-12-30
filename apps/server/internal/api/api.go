@@ -431,6 +431,8 @@ func (a *API) routes() {
 	handle("GET /me", everybody, a.me)
 	handle("GET /counts", everybody, a.counts)
 	handle("GET /inbox", filtered, a.inbox)
+	// Only about what the person owns, and money only for those who see costs.
+	handle("GET /last-visit", everybody, a.lastVisit)
 	// What the person used themselves. Amounts go only to those who see costs.
 	handle("GET /usage", everybody, a.usage)
 	handle("GET /people", everybody, a.people)
