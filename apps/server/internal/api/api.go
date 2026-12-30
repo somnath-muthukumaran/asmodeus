@@ -902,7 +902,10 @@ func (a *API) routes() {
 		}))
 
 	handle("GET /documents", filtered, ofItem(a, func(d *contracts.Document) { d.Content, d.Parts = nil, nil }))
-	handle("GET /documents/{id}", see(document), byID(s.Document))
+	handle("GET /documents/{id}", see(document), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Document(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("GET /documents/{id}/versions", see(document), byID(s.Versions))
 	handle("GET /documents/{id}/versions/{version}", see(document), func(w http.ResponseWriter, r *http.Request) {
 		version, err := strconv.Atoi(r.PathValue("version"))

@@ -208,6 +208,14 @@ test("requirements are read, changed, commented on and signed", async ({
   ).toBeVisible();
   await text.getByRole("button", { name: "Resolve" }).press("Enter");
 
+  // What was suggested is answered before the whole is signed.
+  await text.getByRole("button", { name: "Reject" }).press("Enter");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Reject" })
+    .press("Enter");
+  await expect(text.getByRole("button", { name: "Reject" })).toHaveCount(0);
+
   // One yes closes the card here and in Inbox.
   const inbox = page.getByRole("link", { name: /^Inbox/ });
   // The number stands there twice: to be seen, and to be heard.
@@ -216,6 +224,10 @@ test("requirements are read, changed, commented on and signed", async ({
   const before = await waiting();
   await page.getByRole("button", { name: "Decide" }).press("Enter");
   const panel = page.getByRole("dialog", { name: "Is this what you want?" });
+  await expect(panel.getByText("PAY-131 Partial refunds")).toBeVisible();
+  await expect(
+    panel.getByText(/Point 6 is now: Tax is worked out/),
+  ).toBeVisible();
   for (const one of await panel.getByRole("button", { name: /^Right/ }).all()) {
     await one.press("Enter");
   }
@@ -224,6 +236,7 @@ test("requirements are read, changed, commented on and signed", async ({
     page.getByText(/^v\d+ is signed\. An edit starts a new version\.$/),
     // The answer can be taken back until then.
   ).toBeVisible({ timeout: 15_000 });
+  // The question about the ticket goes to those who build it.
   await expect.poll(waiting).toBe(before - 1);
 
   // An edit after the yes makes a new version, and the number of each point stays.
@@ -236,6 +249,73 @@ test("requirements are read, changed, commented on and signed", async ({
   await expect(text.getByText("Support sees who refunded")).toBeVisible();
   await expect(page.getByText("v3", { exact: true })).toBeVisible();
   await expect(panel).toHaveCount(0);
+});
+
+test("versions are compared, a suggestion is accepted, and a yes names what it changes", async ({
+  as,
+}) => {
+  const { page } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page
+    .getByRole("button", { name: "Refunds overhaul" })
+    .first()
+    .press("Enter");
+  const views = page.getByRole("tablist", { name: "Views of the idea" });
+  await views.getByRole("tab", { name: /^Overview/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  const text = page.getByRole("article", { name: "Requirements" });
+  await expect(page.getByText(/v1 is in use until this one/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Compare with v1" }).press("Enter");
+  const both = page.getByRole("article", { name: "Requirements, v1 and v2" });
+  await expect(both.getByText("Shipping can be refunded")).toBeVisible();
+  await expect(both.getByText("Every refund has a reason")).toHaveCount(0);
+  await page
+    .getByRole("checkbox", { name: "Only what changed" })
+    .press("Space");
+  await expect(both.getByText("Every refund has a reason")).toBeVisible();
+  await page.getByRole("button", { name: "Stop comparing" }).press("Enter");
+
+  await page
+    .getByRole("button", { name: "Go to the suggestion" })
+    .press("Enter");
+  const one = text.getByRole("region", { name: "The agent suggests this" });
+  await one.getByRole("button", { name: "Accept" }).press("Enter");
+  await expect(one).toHaveCount(0);
+  await expect(text.getByText(/the tax of the shipping is/)).toBeVisible();
+  await expect(
+    page.getByText("A yes marks 1 ticket as out of date"),
+  ).toBeVisible();
+});
+
+test("requirements are read while an agent writes them, stopped and gone on with", async ({
+  as,
+}) => {
+  const { page } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page
+    .getByRole("button", { name: "Refund reasons report" })
+    .first()
+    .press("Enter");
+  const views = page.getByRole("tablist", { name: "Views of the idea" });
+  await views.getByRole("tab", { name: /^Overview/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  const text = page.getByRole("article", { name: "Requirements" });
+  await expect(
+    text.getByText("It can be narrowed to one product"),
+  ).toBeVisible();
+  await expect(
+    text.getByText(/The agent writes “Business checks” now/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Stop writing" }).press("Enter");
+  await expect(text.getByText(/The finished ones stay/)).toBeVisible();
+  await expect(
+    text.getByText("It can be narrowed to one product"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Go on writing" }).press("Enter");
+  await expect(
+    text.getByText(/The agent writes “Business checks” now/),
+  ).toBeVisible();
 });
 
 test("requirements of one's own with 40 points stay quick", async ({ as }) => {

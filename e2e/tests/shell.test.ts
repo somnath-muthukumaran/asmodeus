@@ -16,9 +16,11 @@ test("another app keeps the page, and usage shows only what tools said", async (
   const usage = page.getByRole("dialog", { name: "Usage" });
   const claude = usage.getByRole("region", { name: "Claude Code" });
   await expect(claude.getByText("Weekly")).toBeVisible();
-  // It is not signed in, so there is nothing to show of it.
+  // It said nothing about its plan, so no bar is made up.
   const other = usage.getByRole("region", { name: "OpenCode" });
-  await expect(other.getByText(/Not signed in/)).toBeVisible();
+  await expect(
+    other.getByText(/has not said how much of its plan/),
+  ).toBeVisible();
   await expect(other.getByRole("meter")).toHaveCount(0);
   await expect(usage.getByText(/This month in Payments/)).toBeVisible();
 });

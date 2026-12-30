@@ -7,6 +7,7 @@ import type {
   Idea,
   InboxCard,
   PersonShort,
+  Suggestion,
 } from "@asmodeus/contracts";
 import {
   Button,
@@ -21,7 +22,15 @@ import {
   Status,
   Written,
 } from "@asmodeus/ui";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useDraft } from "../../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../../lib/session.ts";
@@ -37,7 +46,9 @@ import { Ask } from "./Ask.tsx";
 import { Editor } from "./Editor.tsx";
 import { Chosen, isOpen, Remarks, type Say } from "./Remarks.tsx";
 import styles from "./Requirements.module.css";
+import { Suggested } from "./Suggested.tsx";
 import { numberOf, type Section, sectionsOf } from "./text.ts";
+import { Choosing, type Look, Older, placeOf } from "./Versions.tsx";
 import "../../../parts/print.css";
 
 const states = {
@@ -58,6 +69,8 @@ export type RequirementsProps = {
   at: string | undefined;
   /** Who changes and signs it, for those who may not. */
   who: string;
+  /** Another way to look at it, such as at what is being written. */
+  end?: ReactNode;
   reload: () => void;
 };
 
@@ -73,7 +86,15 @@ export function Requirements(props: RequirementsProps) {
     `/documents/${document.id}/comments`,
     ["document_comment", "document"],
   );
-  const failed = read.error ?? comments.error;
+  const suggestions = useLoaded<Suggestion[]>(
+    `/documents/${document.id}/suggestions`,
+    ["suggestion", "document"],
+  );
+  const versions = useLoaded<Document[]>(`/documents/${document.id}/versions`, [
+    "document",
+  ]);
+  const all = [read, comments, suggestions, versions];
+  const failed = all.map((one) => one.error).find(Boolean);
   if (failed) {
     return (
       <PageState
@@ -82,8 +103,7 @@ export function Requirements(props: RequirementsProps) {
         action={
           <Button
             onClick={() => {
-              read.reload();
-              comments.reload();
+              for (const one of all) one.reload();
             }}
           >
             Try again
@@ -92,15 +112,17 @@ export function Requirements(props: RequirementsProps) {
       />
     );
   }
-  if (!read.data || !comments.data) return <PageState kind="loading" />;
+  if (!read.data || !comments.data || !suggestions.data || !versions.data)
+    return <PageState kind="loading" />;
   return (
     <Text
       {...props}
       document={read.data}
       comments={comments.data}
+      suggestions={suggestions.data}
+      versions={versions.data}
       again={() => {
-        read.reload();
-        comments.reload();
+        for (const one of all) one.reload();
         props.reload();
       }}
     />
@@ -111,14 +133,22 @@ function Text({
   idea,
   document,
   comments,
+  suggestions,
+  versions,
   card,
   people,
   mayChange,
   maySteer,
   at,
   who,
+  end,
   again,
-}: RequirementsProps & { comments: DocumentComment[]; again: () => void }) {
+}: RequirementsProps & {
+  comments: DocumentComment[];
+  suggestions: Suggestion[];
+  versions: Document[];
+  again: () => void;
+}) {
   const { me, address, done } = useParts();
   const { outbox, connection } = useSession();
   const box = useRef<HTMLElement>(null);
@@ -134,6 +164,7 @@ function Text({
   const [opened, setOpened] = useState<string>();
   const deciding = !!card && opened === card.decision.id;
   const [printing, setPrinting] = useState(false);
+  const [look, setLook] = useState<Look>({ kind: "now" });
   const [now, setNow] = useState(
     () => sectionsOf(document.parts ?? none).find((one) => one.name)?.id ?? "",
   );
@@ -148,6 +179,11 @@ function Text({
   const marked = there.filter((one) => one.notRight);
   const said = open.filter((one) => !one.notRight);
   const shown = settled ? comments : open;
+  const offered = suggestions.filter((one) => one.state === "open");
+  /** Without a part of its own it stands in front of everything, or at the end. */
+  const apart = offered.filter(
+    (one) => !parts.some((part) => part.id === one.partId),
+  );
   /** Comments whose part is gone stand at the end. */
   const lost = shown.filter(
     (one) => !parts.some((part) => part.id === one.partId),
@@ -213,6 +249,16 @@ function Text({
     (words: ChosenWords, writing = false) => setChosen({ words, writing }),
     [],
   );
+  const show = (next: Look) => {
+    setChosen(undefined);
+    setEditing(undefined);
+    setLook(next);
+    box.current?.scrollTo?.({ top: 0 });
+  };
+  const suggest = useCallback(
+    (id: string) => goTo(`[data-suggestion="${CSS.escape(id)}"]`),
+    [goTo],
+  );
   const mark = useCallback(
     (id: string) => {
       setShowing(true);
@@ -272,6 +318,12 @@ function Text({
           onClose={() => setChosen(undefined)}
         />
       )}
+      <Suggested
+        suggestions={offered.filter((one) => one.partId === partId)}
+        people={people}
+        mayChange={mayChange}
+        say={say}
+      />
       {showing && (
         <Remarks
           comments={shown.filter((one) => one.partId === partId)}
@@ -299,13 +351,23 @@ function Text({
   return (
     <div className={styles.page}>
       <div className={styles.bar}>
-        <strong>v{document.version}</strong>
+        <Choosing
+          now={document}
+          all={versions}
+          look={look}
+          onLook={(next) => {
+            // What somebody is in the middle of writing is not thrown away.
+            if (editing) done("Save the section first, or cancel it.");
+            else show(next);
+          }}
+        />
         <Status tone={state.tone} word={state.word} />
         {at && <span className={styles.quiet}>{at}</span>}
         {(document.outdatedBy?.length ?? 0) > 0 && (
           <Flag tone="warn" word="Older than what it was made from" />
         )}
         <span className={styles.end}>
+          {end}
           <Button onClick={() => setAsking({})}>Ask the agent</Button>
           <Button
             aria-pressed={showing}
@@ -344,15 +406,29 @@ function Text({
           />
         </span>
       </div>
-      <div className={styles.body}>
+      {look.kind !== "now" && (
+        <Older
+          key={look.version}
+          now={document}
+          look={look}
+          place={placeOf(
+            versions.find((one) => one.version === look.version) ?? document,
+            document,
+            versions,
+          )}
+          onNow={() => show({ kind: "now" })}
+        />
+      )}
+      <div className={styles.body} hidden={look.kind !== "now"}>
         <nav className={styles.outline} aria-label="Sections">
           <ul>
             {sections
               .filter((one) => one.name)
               .map((one) => {
-                const about = open.filter((comment) =>
-                  one.body.some((part) => part.id === comment.partId),
-                ).length;
+                const has = (partId: string | undefined) =>
+                  one.body.some((part) => part.id === partId);
+                const about = open.filter((it) => has(it.partId)).length;
+                const news = offered.filter((it) => has(it.partId)).length;
                 return (
                   <li key={one.id}>
                     <button
@@ -365,10 +441,15 @@ function Text({
                       }}
                     >
                       {one.name}
-                      {about > 0 && (
+                      {about + news > 0 && (
                         <Count
-                          count={about}
-                          label={count(about, "open comment")}
+                          count={about + news}
+                          label={[
+                            about > 0 && count(about, "open comment"),
+                            news > 0 && count(news, "suggestion"),
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
                         />
                       )}
                     </button>
@@ -384,6 +465,19 @@ function Text({
           onScroll={follow}
         >
           {!sections.length && <Written text={document.content ?? ""} />}
+          {apart.length > 0 && (
+            <section
+              className={styles.section}
+              aria-label="Suggested for the start, or for words that are gone"
+            >
+              <Suggested
+                suggestions={apart}
+                people={people}
+                mayChange={mayChange}
+                say={say}
+              />
+            </section>
+          )}
           {sections.map((one, place) => (
             <section
               key={one.id}
@@ -439,7 +533,7 @@ function Text({
                 <Body
                   section={one}
                   // Only a section with something to show below is drawn again.
-                  comments={key(shown, one, showing)}
+                  comments={`${key(shown, one, showing)} ${offers(offered, one)}`}
                   marks={open}
                   chosen={
                     one.body.some((p) => p.id === chosen?.words.partId)
@@ -469,7 +563,7 @@ function Text({
           )}
         </article>
       </div>
-      {!editing && (
+      {!editing && look.kind === "now" && (
         <Foot
           // What was marked on the card counts when it closes.
           key={String(deciding)}
@@ -478,6 +572,9 @@ function Text({
           points={points}
           marked={marked}
           said={said}
+          offered={offered}
+          onSuggestion={suggest}
+          signed={versions.find((one) => one.state === "signed")?.version}
           own={!!may?.own && !may.may}
           may={!!may && (may.may || !!may.standAs)}
           mayChange={mayChange}
@@ -500,6 +597,7 @@ function Text({
       {asking && (
         <Ask
           idea={idea}
+          documentId={document.id}
           about="the requirements"
           words={asking.words}
           maySteer={maySteer}
@@ -535,6 +633,13 @@ function startOf(
     .slice(0, 300);
   return words ? { partId: part.id, words, before: "" } : undefined;
 }
+
+/** Changes when the suggestions of a section do. */
+const offers = (offered: Suggestion[], section: Section) =>
+  offered
+    .filter((one) => section.body.some((part) => part.id === one.partId))
+    .map((one) => `${one.id} ${one.revision} ${one.outdated}`)
+    .join();
 
 /** Changes when the comments of a section do. */
 const key = (
@@ -581,12 +686,18 @@ const Body = memo(
     a.onMark === b.onMark,
 );
 
+const affectedWords = (affected: NonNullable<Document["affects"]>) =>
+  affected.map((one) => `${one.number} ${one.title}`).join(", ");
+
 function Foot({
   document,
   card,
   points,
   marked,
   said,
+  offered,
+  onSuggestion,
+  signed,
   own,
   may,
   mayChange,
@@ -599,6 +710,11 @@ function Foot({
   points: number;
   marked: DocumentComment[];
   said: DocumentComment[];
+  /** Suggestions that nobody has answered. */
+  offered: Suggestion[];
+  onSuggestion: (id: string) => void;
+  /** The last version that was signed. */
+  signed: number | undefined;
   /** The reader changed the text, and somebody else has to sign it. */
   own: boolean;
   may: boolean;
@@ -623,10 +739,16 @@ function Foot({
     left > 0 && `${count(left, "assumption")} open`,
     marked.length > 0 &&
       `${count(marked.length, "point is", "points are")} marked “Not like this”`,
+    offered.length > 0 && `${count(offered.length, "suggestion")} open`,
+    signed !== undefined &&
+      signed < document.version &&
+      `v${signed} is in use until this one is signed`,
   ].filter(Boolean);
   const answered = !!card && counts(card.decision);
   const [mark] = marked;
   const [comment] = said;
+  const [suggestion] = offered;
+  const affected = document.affects ?? [];
   return (
     <div className={styles.foot}>
       <span>
@@ -638,7 +760,7 @@ function Foot({
               ? `${version} is signed. An edit starts a new version.`
               : "It is still being written."}
       </span>
-      {card && !answered && (left > 0 || mark || comment) && (
+      {card && !answered && (left > 0 || mark || comment || suggestion) && (
         <Menu
           trigger={<Button variant="quiet">What is left</Button>}
           items={[
@@ -655,6 +777,14 @@ function Foot({
                   {
                     label: `${count(marked.length, "point is", "points are")} marked “Not like this”`,
                     onSelect: () => onMark(mark.id),
+                  },
+                ]
+              : []),
+            ...(suggestion
+              ? [
+                  {
+                    label: `${count(offered.length, "suggestion")} to accept or reject`,
+                    onSelect: () => onSuggestion(suggestion.id),
                   },
                 ]
               : []),
@@ -679,9 +809,26 @@ function Foot({
             You changed this text, so somebody else signs it.
           </span>
         )}
+        {affected.length > 0 && !answered && (
+          <span className={styles.quiet} title={affectedWords(affected)}>
+            A yes marks {count(affected.length, "ticket")} as out of date
+          </span>
+        )}
         {card && may && !answered && (
-          <Button variant="main" onClick={onDecide}>
-            {mark ? "Ask for changes" : "Decide"}
+          // What was suggested is settled first, and then the whole is signed.
+          <Button
+            variant="main"
+            onClick={() =>
+              suggestion && mayChange && !mark
+                ? onSuggestion(suggestion.id)
+                : onDecide()
+            }
+          >
+            {mark
+              ? "Ask for changes"
+              : suggestion && mayChange
+                ? "Go to the suggestion"
+                : "Decide"}
           </Button>
         )}
       </span>

@@ -85,6 +85,26 @@ describe("comparing", () => {
     expect(container.textContent).not.toContain("Rest");
   });
 
+  it("keeps the headings above a change, and no others", () => {
+    const same = [
+      { id: "1", text: "# Bread" },
+      { id: "2", text: "## Dough" },
+      { id: "3", text: "Knead it" },
+      { id: "4", text: "## Oven" },
+    ];
+    const { container } = render(
+      <ComparedText
+        before={[...same, { id: "5", text: "Bake it" }]}
+        after={[...same, { id: "5", text: "Bake it long" }]}
+        onlyChanges
+      />,
+    );
+    expect(container.textContent).toContain("Bread");
+    expect(container.textContent).toContain("Oven");
+    expect(container.textContent).not.toContain("Dough");
+    expect(container.textContent).not.toContain("Knead");
+  });
+
   it("shows words that are gone from the end", () => {
     render(<Written text="Bake it" since="Bake it well" />);
     expect(words("del")).toEqual(["well"]);

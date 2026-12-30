@@ -396,7 +396,7 @@ func (s *step) sign(it item, gate contracts.GateKey, why string) error {
 			}
 		}
 		if !signed {
-			if err := s.askRedo(it, d); err != nil {
+			if err := s.askRedo(d); err != nil {
 				return err
 			}
 		}

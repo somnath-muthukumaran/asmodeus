@@ -4371,6 +4371,17 @@ components:
             - reads
             - wrote
             - sentBack
+    AffectedTicket:
+      type: object
+      properties:
+        id: { type: string }
+        number: { type: string }
+        title: { type: string }
+        changes:
+          type: array
+          items: { type: string }
+          description: What is different for it, in words
+      required: [id, number, title, changes]
     StageDraft:
       type: object
       description: >-
@@ -4426,6 +4437,13 @@ components:
               description: >-
                 The documents that changed since this one was written from them.
                 Worked out when it is read. Left out when there is none
+            affects:
+              type: array
+              items: { "$ref": "#/components/schemas/AffectedTicket" }
+              description: >-
+                Tickets that agents work on with an older version, and that a yes to
+                this one marks as out of date. Worked out when it is read. Left out
+                when there is none
             points:
               type: array
               items: { "$ref": "#/components/schemas/Point" }

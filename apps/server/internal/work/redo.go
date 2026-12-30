@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -43,55 +44,103 @@ func changedPoints(before, now *[]contracts.Point) []int {
 	return changed
 }
 
-// askRedo marks the tickets that were begun with an older version of signed
-// requirements, and asks for each whether it is done again.
-func (s *step) askRedo(it item, signed contracts.Document) error {
-	if signed.Type != contracts.DocumentTypeRequirements || signed.Version == 1 || it.idea == nil {
-		return nil
+// begunTicket is a ticket that was begun, with what a new version changes for it.
+type begunTicket struct {
+	ticket  item
+	version int
+	changes []string
+}
+
+// begunWith lists the tickets that were begun with an older version of these
+// requirements and are not in main yet.
+func (s *step) begunWith(now contracts.Document) ([]begunTicket, error) {
+	if now.Type != contracts.DocumentTypeRequirements || now.Version == 1 || now.ItemKind != contracts.ItemKindIdea {
+		return nil, nil
 	}
-	versions, err := versionsOf(s, signed.Id)
+	versions, err := versionsOf(s, now.Id)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, begun, _, err := s.splitTickets(it.idea.Id)
+	_, begun, _, err := s.splitTickets(now.ItemId)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var all []begunTicket
 	for _, t := range begun {
 		if t.State == contracts.TicketStateReleased || merged(t) {
 			continue
 		}
 		ticket := item{kind: contracts.ItemKindTicket, ticket: &t}
-		known, err := s.versionOf(ticket, signed)
+		version, err := s.versionOf(ticket, now)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		i := slices.IndexFunc(versions, func(d contracts.Document) bool { return d.Version == known })
-		if i < 0 {
-			continue
+		i := slices.IndexFunc(versions, func(d contracts.Document) bool { return d.Version == version })
+		if i >= 0 {
+			all = append(all, begunTicket{ticket, version, s.whatChanged(t, versions[i], now)})
 		}
-		facts := s.whatChanged(t, versions[i], signed)
-		if len(facts) == 0 {
-			if err := s.markOutOfDate(ticket, "", nil); err != nil {
+	}
+	return all, nil
+}
+
+// askRedo marks the tickets that were begun with an older version of signed
+// requirements, and asks for each whether it is done again.
+func (s *step) askRedo(signed contracts.Document) error {
+	tickets, err := s.begunWith(signed)
+	if err != nil {
+		return err
+	}
+	for _, one := range tickets {
+		if len(one.changes) == 0 {
+			if err := s.markOutOfDate(one.ticket, "", nil); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := s.stopMerge(ticket); err != nil {
+		if err := s.stopMerge(one.ticket); err != nil {
 			return err
 		}
-		card, err := s.openCard(ticket, contracts.Decision{
-			Kind: contracts.DecisionKindStale, Facts: facts, Versions: []contracts.DocumentRef{refOf(signed)},
-			Reason: fmt.Sprintf("It was planned with version %d of the requirements. Version %d is signed now.", known, signed.Version),
+		card, err := s.openCard(one.ticket, contracts.Decision{
+			Kind: contracts.DecisionKindStale, Facts: one.changes, Versions: []contracts.DocumentRef{refOf(signed)},
+			Reason: fmt.Sprintf("It was planned with version %d of the requirements. Version %d is signed now.", one.version, signed.Version),
 		}, redoText)
 		if err != nil {
 			return err
 		}
-		if err := s.markOutOfDate(ticket, "The requirements changed after it was planned", &card.Id); err != nil {
+		if err := s.markOutOfDate(one.ticket, "The requirements changed after it was planned", &card.Id); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// affected are the tickets that a yes to this version would mark. Those that the
+// reader may not see are left out.
+func (s *Service) affected(who access.Asker, document contracts.Document) (*[]contracts.AffectedTicket, error) {
+	if isSigned(document) {
+		return nil, nil
+	}
+	tickets, err := (&step{Tx: onlyReads{s.Store}, Service: s, person: who.Person}).begunWith(document)
+	if err != nil {
+		return nil, err
+	}
+	all := []contracts.AffectedTicket{}
+	for _, one := range tickets {
+		t := one.ticket.ticket
+		if len(one.changes) == 0 {
+			continue
+		}
+		if err := who.See(contracts.ObjectKindTicket, t.Id); access.Refused(err) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		all = append(all, contracts.AffectedTicket{Id: t.Id, Number: string(t.Number), Title: t.Title, Changes: one.changes})
+	}
+	if len(all) == 0 {
+		return nil, nil
+	}
+	return &all, nil
 }
 
 // versionOf is the last version of a document that a ticket was planned with, or

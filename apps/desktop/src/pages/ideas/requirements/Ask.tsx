@@ -11,12 +11,14 @@ import styles from "../../tickets/ticket/Ticket.module.css";
 
 export function Ask({
   idea,
+  documentId,
   about,
   words,
   maySteer,
   onClose,
 }: {
   idea: Idea;
+  documentId: string;
   /** What the text is called, such as "the requirements". */
   about: string;
   words: string | undefined;
@@ -37,13 +39,18 @@ export function Ask({
         `/ideas/${idea.id}/messages`,
         {
           kind,
+          ...(kind === "instruction" && { documentId }),
           text: words
             ? `About “${words}” in ${about}: ${text.trim()}`
             : `About ${about}: ${text.trim()}`,
         },
         `The message about ${idea.number}`,
       );
-      done("Sent. The answer comes in the conversation.");
+      done(
+        kind === "instruction"
+          ? "Sent. The changes come as suggestions in the text."
+          : "Sent. The answer comes in the conversation.",
+      );
       onClose();
     });
   return (
@@ -78,7 +85,7 @@ export function Ask({
               label="What the agent does"
               options={[
                 { value: "question", label: "Only answer" },
-                { value: "instruction", label: "Change it" },
+                { value: "instruction", label: "Suggest changes" },
               ]}
               value={kind}
               onValueChange={setKind}

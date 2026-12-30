@@ -211,7 +211,7 @@ func TestCounts(t *testing.T) {
 	for _, one := range []struct {
 		alone             bool
 		decisions, agents int
-	}{{false, 1, 1}, {true, 17, 6}} {
+	}{{false, 1, 1}, {true, 16, 6}} {
 		database, people := filled(t, one.alone)
 		service, err := work.New(database)
 		if err != nil {
@@ -362,5 +362,17 @@ func TestTheEngineGoesOn(t *testing.T) {
 	}
 	if answered < 8 {
 		t.Errorf("only %d cards were answered", answered)
+	}
+	// The new version of the refunds is signed now. The ticket that was planned
+	// with the old one is asked about, once.
+	asked := []string{}
+	for _, card := range testkit.List[contracts.Decision](t, database) {
+		if card.Kind == contracts.DecisionKindStale && card.State == contracts.DecisionStateWaiting &&
+			card.ItemKind == contracts.ObjectKindTicket && testkit.Get[contracts.Ticket](t, database, card.ItemId).Number == "PAY-131" {
+			asked = append(asked, card.Facts...)
+		}
+	}
+	if len(asked) != 1 || asked[0] != "Point 6 is now: Tax is worked out for each item" {
+		t.Errorf("asked about PAY-131: %q", asked)
 	}
 }

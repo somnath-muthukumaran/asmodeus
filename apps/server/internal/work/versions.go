@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/documents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -59,14 +60,17 @@ func partText(document contracts.Document, id *string) (string, bool) {
 }
 
 // Document reads a document with its parts, and what it is behind.
-func (s *Service) Document(id string) (contracts.Document, error) {
+func (s *Service) Document(who access.Asker, id string) (contracts.Document, error) {
 	document, err := store.Get[contracts.Document](s.Store, id)
 	if err != nil {
 		return document, err
 	}
 	parts := textParts(document)
 	document.Parts = &parts
-	document.OutdatedBy, err = outdatedBy(s.Store, document)
+	if document.OutdatedBy, err = outdatedBy(s.Store, document); err != nil {
+		return document, err
+	}
+	document.Affects, err = s.affected(who, document)
 	return document, err
 }
 

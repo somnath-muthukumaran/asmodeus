@@ -163,6 +163,8 @@ var releases = []releaseData{
 
 // sampled is what the rest of the data points at.
 type sampled struct {
+	// requirementsBefore is the signed version of the refunds.
+	requirementsBefore contracts.Document
 	*filler
 	apps      map[string]*contracts.App
 	repos     map[string][]*contracts.Repository
@@ -362,6 +364,11 @@ func (s *sampled) addIdea(d ideaData) {
 			if s.jobs[d.number] = job; w.held {
 				s.cost(job, run, app.Id, &idea.Id, "", d.owner, 0.24, when)
 			}
+			if d.number == "IDEA-15" {
+				section := "Business checks"
+				run.Draft = &contracts.StageDraft{Text: reasonsSoFar, Section: &section}
+				s.change(store.Change{Object: run}, when)
+			}
 			continue
 		}
 		job := s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
@@ -369,6 +376,9 @@ func (s *sampled) addIdea(d ideaData) {
 		content := fmt.Sprintf("# %s\n\n%s\n", d.title, d.problem)
 		if x.document == contracts.DocumentTypeRequirements {
 			content = requirementsOf(d.title, d.problem)
+			if d.number == "IDEA-7" {
+				content = refundsBefore
+			}
 		}
 		s.documents[d.number+"/"+string(x.document)] =
 			s.document(contracts.ItemKindIdea, idea.Id, d.number, x.document, 1, nil, state, content, when)
@@ -389,9 +399,20 @@ func (s *sampled) addIdea(d ideaData) {
 	run := s.stage(contracts.ItemKindIdea, idea.Id, "prd", app.Strategy, "deciding", 2, when)
 	s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
 	key := d.number + "/requirements"
+	s.requirementsBefore = *s.documents[key]
 	s.documents[key] = s.document(contracts.ItemKindIdea, idea.Id, d.number, "requirements", 2, s.documents[key],
 		contracts.DocumentStateInReview, refunds, when)
 	s.points(s.documents[key], when)
+	for _, part := range *s.documents[key].Parts {
+		if strings.HasPrefix(part.Text, "- A refund of shipping alone") {
+			words := part.Text + ", and the tax of the shipping is refunded with it"
+			s.create(&contracts.Suggestion{
+				DocumentId: s.documents[key].Id, Kind: contracts.SuggestionKindChange, PartId: &part.Id, Was: &part.Text, Text: &words,
+				Why:         "The point about tax says that each item has its own, and shipping has one too.",
+				SuggestedBy: contracts.SuggestedByAgent, State: contracts.SuggestionStateOpen,
+			}, when)
+		}
+	}
 }
 
 // points are read from the text, as after a change by a person.
@@ -411,6 +432,30 @@ func requirementsOf(title, problem string) string {
 		" This is no longer so.\n\n## Business checks\n\n- A person tries it and sees the difference.\n\n## Out of scope\n\n" +
 		"Everything else.\n\n## Data and privacy\n\nNo new data about people.\n\n## Open questions\n\nNone.\n"
 }
+
+// refundsBefore is the version that was signed first.
+var refundsBefore = strings.NewReplacer(
+	"Shipping is refunded only when support chooses it. It is never added by itself.\n\nTax is rounded for each item, not for the whole order.",
+	"Nothing.",
+	"5. Shipping can be refunded on its own\n6. Tax is worked out for each item\n", "6. Tax is worked out for the whole order\n",
+	"- A refund of shipping alone leaves every item paid\n", "",
+	"- Refunds to another card\n", "- Refunds of shipping\n- Refunds to another card\n",
+).Replace(refunds)
+
+// reasonsSoFar is what an agent has written of the requirements until now.
+const reasonsSoFar = `## Problem
+
+Nobody knows why customers want their money back. The reasons are kept, but only one order at a time.
+
+## Who it is for
+
+Product and support, who look for what goes wrong again and again.
+
+## What it must do
+
+1. The report shows how often each reason was chosen in a month
+2. It can be narrowed to one product
+3. The numbers match the list of refunds`
 
 const refunds = `# Refunds overhaul
 
@@ -527,6 +572,8 @@ func (s *sampled) addTicket(d ticketData) {
 	switch d.number {
 	case "PAY-137":
 		ticket.Covers.ScreenIds = []string{"S04"}
+	case "PAY-131":
+		ticket.Covers.Points = []int{1, 2, 6}
 	case "PAY-150":
 		ticket.Range = &contracts.PriceRange{Low: 14, High: 19}
 	case "PAY-135":
@@ -654,6 +701,12 @@ func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *cont
 		return
 	}
 	plan := stage("plan", "done")
+	if d.number == "PAY-131" {
+		// It was planned with the version that was signed first.
+		read := s.requirementsBefore
+		plan.Reads = []contracts.DocumentRef{{DocumentId: read.Id, Version: read.Version, Fingerprint: read.Fingerprint}}
+		s.change(store.Change{Object: plan}, when)
+	}
 	spent(ended(plan), plan)
 	ended(stage("tests", "done"))
 	built := d.state != "in_dev"
@@ -823,9 +876,6 @@ var cards = []cardData{
 	{item: "PAY-34", app: "PAY", kind: "accept", age: 9, question: "Does the refund email show the right amount?",
 		reason: "One line changed. The Reviewer found no problem.", afterYes: "It goes into main.",
 		afterNo: "It goes back with your note."},
-	{item: "PAY-131", app: "PAY", kind: "stale", age: 0, question: "Redo 3 tasks with the new requirements?",
-		reason: "Shipping can now be refunded, and tax is worked out for each item.", afterYes: "They run again.",
-		afterNo: "Recorded as still valid, with your name."},
 	// Decided some days ago, so that the ideas show what was signed.
 	{item: "IDEA-9", app: "PAY", kind: "what", age: 14000, question: "Is this what you want for store credit?",
 		reason: "A refund can be paid out as credit at once.", signed: []string{"priya"},

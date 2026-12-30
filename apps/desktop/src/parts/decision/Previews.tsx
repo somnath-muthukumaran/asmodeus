@@ -1,4 +1,4 @@
-import type { DocumentComment } from "@asmodeus/contracts";
+import type { Document, DocumentComment } from "@asmodeus/contracts";
 import { PreviewRows } from "@asmodeus/ui";
 import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded } from "../../lib/session.ts";
@@ -29,9 +29,12 @@ function WithComments({ ctx, id }: { ctx: Ctx; id: string }) {
     "document_comment",
     "document",
   ]);
+  // The list has no room for what is worked out only when one text is read.
+  const text = useLoaded<Document>(`/documents/${id}`, ["document", "ticket"]);
   return (
     <Assumed
       ctx={ctx}
+      affects={text.data?.affects}
       comments={(comments.data ?? []).filter(
         (one) => !one.resolvedAt && !one.outdated,
       )}
@@ -42,10 +45,13 @@ function WithComments({ ctx, id }: { ctx: Ctx; id: string }) {
 
 function Assumed({
   ctx,
+  affects,
   comments,
   loaded = true,
 }: {
   ctx: Ctx;
+  /** Tickets that a yes marks as out of date. */
+  affects?: Document["affects"] | undefined;
   /** The open ones about the text. */
   comments: DocumentComment[];
   loaded?: boolean;
@@ -101,6 +107,16 @@ function Assumed({
                   id: one.id,
                   label: one.words,
                   line: one.text,
+                }))}
+              />
+            )}
+            {!!affects?.length && (
+              <PreviewRows
+                label="A yes marks these tickets as out of date"
+                rows={affects.map((one) => ({
+                  id: one.id,
+                  label: `${one.number} ${one.title}`,
+                  line: `${one.changes.join(". ")}. Then people decide: redo it, or keep it.`,
                 }))}
               />
             )}

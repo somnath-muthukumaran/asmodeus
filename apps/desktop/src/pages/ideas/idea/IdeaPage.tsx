@@ -39,6 +39,7 @@ import styles from "../../tickets/ticket/Ticket.module.css";
 import { Actions as Beginning } from "../Actions.tsx";
 import { useCommands as useBeginning } from "../commands.tsx";
 import { Bring } from "../requirements/Bring.tsx";
+import { Drafting } from "../requirements/Drafting.tsx";
 import { Requirements } from "../requirements/Requirements.tsx";
 import { itemsOf } from "../rows.ts";
 import { Actions, useCommands } from "./Actions.tsx";
@@ -192,6 +193,8 @@ function Full({
   const view = useView({});
   const [panel, setPanel] = useState(true);
   const [bringing, setBringing] = useState(false);
+  /** The last whole version instead of the one that is being written. */
+  const [whole, setWhole] = useState(false);
   /** The decision to bring into view. A new object each time. */
   const [aim, setAim] = useState<{ card: string }>();
 
@@ -258,6 +261,13 @@ function Full({
   const byType = (type: Document["type"]) => read.find((d) => d.type === type);
 
   const prd = stages.find((one) => one.key === "prd");
+  const stuck = open.some((card) => card.decision.kind === "stuck");
+  const writing = (stageRuns.data ?? none).find(
+    (run) =>
+      run.stage === "prd" &&
+      !run.sentBack &&
+      ["waiting", "running"].includes(run.state),
+  );
   const mayBring = may(me, "ideas", "edit", idea.ownerId) && !isOver(idea);
   const document = (
     type: "requirements" | "screen_map",
@@ -267,6 +277,28 @@ function Full({
     // A small change has its note instead of requirements.
     const one =
       byType(type) ?? (type === "requirements" ? byType("note") : undefined);
+    if (type === "requirements" && writing?.draft && !(one && whole))
+      return (
+        <Drafting
+          draft={writing.draft}
+          version={(one?.version ?? 0) + (one?.state === "writing" ? 0 : 1)}
+          state={stuck ? "failed" : paused ? "stopped" : "writing"}
+          reason={
+            stuck
+              ? "The agent is stuck. Decide in the conversation."
+              : undefined
+          }
+          end={
+            one && (
+              <Button onClick={() => setWhole(true)}>
+                Show v{one.version}
+              </Button>
+            )
+          }
+          onStop={maySteer ? commands.pause : undefined}
+          onResume={maySteer ? commands.resume : undefined}
+        />
+      );
     return one?.type === "requirements" ? (
       <Requirements
         key={one.id}
@@ -281,8 +313,15 @@ function Full({
         people={[...people]}
         mayChange={may(me, "ideas", "edit", idea.ownerId)}
         maySteer={maySteer}
+        end={
+          writing?.draft && (
+            <Button onClick={() => setWhole(false)}>
+              Show what is being written
+            </Button>
+          )
+        }
         at={
-          open.some((card) => card.decision.kind === "stuck")
+          stuck
             ? "The agent is stuck. Decide in the conversation."
             : prd?.state === "now" && !prd.waits
               ? prd.line

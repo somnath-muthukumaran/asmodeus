@@ -3425,6 +3425,13 @@ export interface components {
       reason?: string;
       draft?: components["schemas"]["StageDraft"];
     };
+    AffectedTicket: {
+      id: string;
+      number: string;
+      title: string;
+      /** @description What is different for it, in words */
+      changes: string[];
+    };
     /** @description A document while an agent writes it. It stays when the work is stopped, and goes when the document is handed in */
     StageDraft: {
       /** @description The sections that are finished */
@@ -3454,6 +3461,8 @@ export interface components {
       parts?: components["schemas"]["DocumentPart"][];
       /** @description The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none */
       outdatedBy?: components["schemas"]["DocumentRef"][];
+      /** @description Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none */
+      affects?: components["schemas"]["AffectedTicket"][];
       /** @description The numbered points of requirements or a note */
       points?: components["schemas"]["Point"][];
       /** @description Highest point number ever given */

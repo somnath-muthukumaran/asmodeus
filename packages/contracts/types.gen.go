@@ -3424,6 +3424,15 @@ type Actor struct {
 // ActorKind defines model for ActorKind.
 type ActorKind string
 
+// AffectedTicket defines model for AffectedTicket.
+type AffectedTicket struct {
+	// Changes What is different for it, in words
+	Changes []string `json:"changes"`
+	Id      string   `json:"id"`
+	Number  string   `json:"number"`
+	Title   string   `json:"title"`
+}
+
 // AfterHandBack go_on: the agent goes on from what the person changed.
 // finished: the checks of the task run, and it goes to review.
 type AfterHandBack string
@@ -3780,6 +3789,9 @@ type BreakReason string
 
 // Brief defines model for Brief.
 type Brief struct {
+	// Affects Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none
+	Affects *[]AffectedTicket `json:"affects,omitempty"`
+
 	// AuthorId Who last changed it by hand. Left out when no person did
 	AuthorId *string `json:"authorId,omitempty"`
 
@@ -4765,6 +4777,9 @@ type DeclineCommand struct {
 
 // Document defines model for Document.
 type Document struct {
+	// Affects Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none
+	Affects *[]AffectedTicket `json:"affects,omitempty"`
+
 	// AuthorId Who last changed it by hand. Left out when no person did
 	AuthorId *string `json:"authorId,omitempty"`
 
@@ -6204,6 +6219,9 @@ type NewTest struct {
 
 // Note defines model for Note.
 type Note struct {
+	// Affects Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none
+	Affects *[]AffectedTicket `json:"affects,omitempty"`
+
 	// AuthorId Who last changed it by hand. Left out when no person did
 	AuthorId *string `json:"authorId,omitempty"`
 
@@ -6801,6 +6819,9 @@ type RepositoryCommit struct {
 
 // Requirements defines model for Requirements.
 type Requirements struct {
+	// Affects Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none
+	Affects *[]AffectedTicket `json:"affects,omitempty"`
+
 	// AuthorId Who last changed it by hand. Left out when no person did
 	AuthorId *string          `json:"authorId,omitempty"`
 	Comments []map[string]any `json:"comments"`

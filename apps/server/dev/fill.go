@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/documents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -318,6 +319,17 @@ func (f *filler) document(kind contracts.ItemKind, itemID, number string, what c
 		d.Facts = facts
 	}
 	sum := sha256.Sum256([]byte(content))
+	n, old := 0, []documents.Part{}
+	if d.Parts != nil {
+		for _, one := range *d.Parts {
+			old = append(old, documents.Part{ID: one.Id, Text: one.Text})
+		}
+	}
+	parts := []contracts.DocumentPart{}
+	for _, one := range documents.Parts(old, content, func() string { n++; return fmt.Sprintf("v%d-%d", version, n) }) {
+		parts = append(parts, contracts.DocumentPart{Id: one.ID, Text: one.Text})
+	}
+	d.Parts = &parts
 	d.Version, d.Content, d.Fingerprint, d.State = version, &content, hex.EncodeToString(sum[:]), contracts.DocumentStateWriting
 	f.create(&d, at)
 	for _, next := range []contracts.DocumentState{contracts.DocumentStateInReview, contracts.DocumentStateSigned} {

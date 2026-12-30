@@ -5,6 +5,7 @@ import type {
   DocumentPart,
   Idea,
   InboxCard,
+  Suggestion,
 } from "@asmodeus/contracts";
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -15,6 +16,7 @@ import { show, wait } from "../../../parts/harness.tsx";
 import { card, idea, made } from "../../tickets/testing.ts";
 import { document } from "../../tickets/ticket/testing.ts";
 import { Bring } from "./Bring.tsx";
+import { Drafting } from "./Drafting.tsx";
 import { Requirements } from "./Requirements.tsx";
 
 const owner = person(["owner"]);
@@ -64,10 +66,14 @@ const said = (id: string, more: Partial<DocumentComment> = {}) =>
     ...more,
   }) as DocumentComment;
 
+const pageText = () => window.document.body.textContent ?? "";
+
 let world: ReturnType<typeof made>;
 let sent: { path: string; body: Record<string, unknown> }[];
 let comments: DocumentComment[];
 let now: Document;
+let suggestions: Suggestion[];
+let old: Document[];
 
 afterEach(cleanup);
 
@@ -77,6 +83,8 @@ beforeEach(() => {
   sent = [];
   comments = [];
   now = text;
+  suggestions = [];
+  old = [];
   const { api } = world.session;
   const read = api.request;
   const request = async (
@@ -88,6 +96,10 @@ beforeEach(() => {
       return { effect: "done" };
     }
     if (path.endsWith("/comments")) return comments;
+    if (path.endsWith("/suggestions")) return suggestions;
+    if (path.endsWith("/versions")) return [now, ...old];
+    const version = Number(/versions\/(\d+)$/.exec(path)?.[1]);
+    if (version) return old.find((one) => one.version === version);
     if (path.startsWith("/documents/")) return now;
     return read(path);
   };
@@ -284,5 +296,197 @@ describe("requirements of one's own", () => {
     await wait();
     expect(page()).toContain("This file is not plain text.");
     expect(sent).toEqual([]);
+  });
+});
+
+const signedBefore = () => {
+  const before = [parts[0], parts[1], parts[2], part("d", "1. All at once")];
+  old = [
+    {
+      ...text,
+      version: 1,
+      state: "signed",
+      parts: before,
+      content: before.map((one) => one?.text).join("\n\n"),
+    } as Document,
+  ];
+};
+const suggested = (more: Partial<Suggestion> = {}) =>
+  ({
+    id: "s1",
+    revision: 1,
+    documentId: "r1",
+    kind: "change",
+    partId: "e",
+    was: "2. Every refund has a reason",
+    text: "2. Every refund has a reason from a list",
+    why: "Free words cannot be counted.",
+    suggestedBy: "agent",
+    state: "open",
+    outdated: false,
+    ...more,
+  }) as Suggestion;
+
+describe("versions", () => {
+  it("there is nothing to choose with only one", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: /Compare/ })).toBeNull();
+  });
+
+  it("an older one is read only, and says that it is in use", async () => {
+    signedBefore();
+    await open();
+    expect(pageText()).toContain("v1 is in use until this one is signed");
+    await userEvent.click(screen.getByRole("button", { name: /^Version 2/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "v1 · in use until v2 is signed" }),
+    );
+    await wait();
+    const old = screen.getByRole("article", { name: "Requirements, v1" });
+    expect(old.textContent).toContain("All at once");
+    expect(pageText()).toContain("It is in use until v2 is signed.");
+    expect(screen.queryByRole("button", { name: "Decide" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Go to v2" }));
+    expect(screen.getByRole("button", { name: "Decide" })).toBeTruthy();
+  });
+
+  it("two are compared, only what changed at first", async () => {
+    signedBefore();
+    await open();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Compare with v1" }),
+    );
+    await wait();
+    const both = screen.getByRole("article", {
+      name: "Requirements, v1 and v2",
+    });
+    expect(both.textContent).not.toContain("Shipping is refunded only");
+    expect(pageText()).toContain("2 places are different in v2.");
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Only what changed" }),
+    );
+    expect(both.textContent).toContain("Shipping is refunded only");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Stop comparing" }),
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
+describe("suggestions", () => {
+  it("stand below their part, and each one is accepted or rejected", async () => {
+    suggestions = [suggested()];
+    await open();
+    const one = screen.getByRole("region", { name: /The agent suggests/ });
+    expect(one.textContent).toContain("Free words cannot be counted.");
+    expect(pageText()).toContain("1 suggestion open");
+    expect(
+      screen.getByRole("button", { name: "Go to the suggestion" }),
+    ).toBeTruthy();
+    await userEvent.click(within(one).getByRole("button", { name: "Accept" }));
+    expect(sent.at(-1)).toMatchObject({
+      path: "/commands/answer-suggestion",
+      body: { suggestionId: "s1", accept: true },
+    });
+    await userEvent.click(within(one).getByRole("button", { name: "Reject" }));
+    await userEvent.type(screen.getByRole("textbox"), "Free words are fine");
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(sent.at(-1)?.body).toMatchObject({
+      accept: false,
+      why: "Free words are fine",
+    });
+  });
+
+  it("whoever may not change the text only reads them", async () => {
+    suggestions = [suggested()];
+    await open(qa);
+    expect(screen.getByText(/suggests this/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("one that was answered is gone, and one that lost its part stays in reach", async () => {
+    suggestions = [
+      suggested({ state: "rejected" }),
+      suggested({ id: "s2", partId: "gone", outdated: true }),
+    ];
+    await open();
+    const all = screen.getAllByRole("region", { name: /The agent suggests/ });
+    expect(all).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy();
+  });
+
+  it("an instruction goes to the agent with the text that it is about", async () => {
+    await open();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ask the agent" }),
+    );
+    await userEvent.type(screen.getByRole("textbox"), "Shorter");
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Suggest changes" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(sent.at(-1)).toMatchObject({
+      path: "/ideas/i7/messages",
+      body: { kind: "instruction", documentId: "r1" },
+    });
+  });
+});
+
+it("says before the yes which tickets it marks as out of date", async () => {
+  now = {
+    ...text,
+    affects: [
+      { id: "t1", number: "PAY-1", title: "Refunds", changes: ["Point 1"] },
+    ],
+  };
+  await open();
+  expect(pageText()).toContain("A yes marks 1 ticket as out of date");
+});
+
+describe("while it is written", () => {
+  const draft = { text: "## Goal\n\nPay later", section: "Checks" };
+  it("shows what is finished, names the section and can be stopped", async () => {
+    let stopped = 0;
+    show(
+      <Drafting
+        draft={draft}
+        version={1}
+        state="writing"
+        onStop={() => {
+          stopped++;
+        }}
+      />,
+      owner,
+    );
+    expect(pageText()).toContain("Pay later");
+    expect(screen.getByRole("status").textContent).toBe(
+      "The agent writes “Checks” now.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Stop writing" }));
+    expect(stopped).toBe(1);
+  });
+
+  it("goes on after a stop, and offers nothing to those who may not", () => {
+    show(
+      <Drafting
+        draft={draft}
+        version={1}
+        state="stopped"
+        onResume={() => {}}
+      />,
+      owner,
+    );
+    expect(pageText()).toContain("The finished ones stay");
+    expect(screen.getByRole("button", { name: "Go on writing" })).toBeTruthy();
+    cleanup();
+    show(<Drafting draft={draft} version={1} state="writing" />, qa);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says that nothing finished is lost when it failed", () => {
+    show(<Drafting draft={draft} version={1} state="failed" />, owner);
+    expect(pageText()).toContain("Everything it finished is kept.");
   });
 });

@@ -52,6 +52,11 @@ func TestANewVersionAsksOnlyTheTicketsItChanges(t *testing.T) {
 	if outOfDate(a.ticketNow(tickets[0].Id).Flags) || len(a.cards(contracts.DecisionKindStale)) != 0 {
 		t.Fatal("asked before the new version is signed")
 	}
+	document := a.documents(idea.Id)[contracts.DocumentTypeRequirements]
+	document = want[contracts.Document](t, a.send("GET", "/documents/"+document.Id, nil), 200)
+	if document.Affects == nil || len(*document.Affects) != 1 || (*document.Affects)[0].Id != tickets[0].Id {
+		t.Fatalf("%+v", document.Affects)
+	}
 	a.yes(contracts.DecisionKindWhat)
 	cards := a.cards(contracts.DecisionKindStale)
 	if len(cards) != 1 || cards[0].ItemId != tickets[0].Id || !slices.Equal(cards[0].Facts, []string{"Point 1 is now: Pay in three parts"}) {

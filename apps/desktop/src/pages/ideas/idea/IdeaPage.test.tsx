@@ -8,7 +8,7 @@ import type {
   StageKey,
   StageRun,
 } from "@asmodeus/contracts";
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "../../../app/api.ts";
@@ -149,7 +149,9 @@ beforeEach(() => {
     }
     if (path.startsWith("/stage-runs")) return stages;
     if (path.startsWith("/documents?")) return documents;
-    if (path.endsWith("/comments")) return [];
+    if (path.endsWith("/comments") || path.endsWith("/suggestions")) return [];
+    if (path.endsWith("/versions"))
+      return documents.filter((one) => one.id === path.split("/")[2]);
     if (path.startsWith("/documents/")) {
       const id = path.split("/")[2];
       return {
@@ -463,6 +465,53 @@ describe("an idea on which nothing goes on", () => {
     expect(text()).toContain("This idea is paused");
     await press("Continue");
     expect(paths()).toEqual(["/commands/continue"]);
+  });
+});
+
+describe("requirements that an agent writes", () => {
+  const draft = { text: "## Goal\n\nPay later", section: "Checks" };
+  const writing = (part: Partial<StageRun> = {}) => {
+    stages = [
+      stage("discovery"),
+      stage("prd", { state: "running", draft, ...part }),
+    ];
+  };
+  beforeEach(() => {
+    world.server.cards = [];
+    writing();
+  });
+
+  it("can be read as far as they are, stopped and gone on with", async () => {
+    documents = [written("d1", { type: "brief" })];
+    await open(owner, "?tab=requirements");
+    expect(text()).toContain("Pay later");
+    expect(text()).toContain("The agent writes “Checks” now.");
+    await press("Stop writing");
+    expect(paths()).toEqual(["/commands/pause"]);
+    cleanup();
+    world.server.ideas = [
+      idea({ flags: [{ kind: "paused", reason: "Paused", clearedBy: {} }] }),
+    ];
+    await open(owner, "?tab=requirements");
+    expect(text()).toContain("Pay later");
+    await press("Go on writing");
+    expect(paths().at(-1)).toBe("/commands/continue");
+  });
+
+  it("the last whole version stays in reach", async () => {
+    documents = [written("d2", { type: "requirements", version: 2 })];
+    await open(owner, "?tab=requirements");
+    await press("Show v2");
+    expect(text()).not.toContain("The agent writes");
+    await press("Show what is being written");
+    expect(text()).toContain("The agent writes “Checks” now.");
+  });
+
+  it("nothing of a run that was sent back is shown", async () => {
+    writing({ sentBack: true });
+    documents = [];
+    await open(owner, "?tab=requirements");
+    expect(text()).not.toContain("Pay later");
   });
 });
 

@@ -303,6 +303,7 @@ export type SplitDefaults = Schemas["SplitDefaults"];
 export type StageDepth = Schemas["StageDepth"];
 export type StageKey = Schemas["StageKey"];
 export type ProposedChange = Schemas["ProposedChange"];
+export type AffectedTicket = Schemas["AffectedTicket"];
 export type StageDraft = Schemas["StageDraft"];
 export type StageRun = Schemas["StageRun"];
 export type StageRunState = Schemas["StageRunState"];
