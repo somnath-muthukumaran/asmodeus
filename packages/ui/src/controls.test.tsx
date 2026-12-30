@@ -344,6 +344,26 @@ describe("Tabs and Table", () => {
     expect(screen.getByRole("tabpanel", { name: "One" })).toHaveFocus();
   });
 
+  it("counts in the name of a tab, and keeps what stands beside", async () => {
+    const user = userEvent.setup();
+    render(
+      <Tabs
+        label="Parts"
+        end={<Button>Add</Button>}
+        beside={<p>Always here</p>}
+        tabs={[
+          { value: "a", label: "One", count: 3, waits: true, content: "First" },
+          { value: "b", label: "Two", count: 0, content: "Second" },
+        ]}
+      />,
+    );
+    screen.getByRole("tab", { name: "One 3" });
+    await user.click(screen.getByRole("tab", { name: "Two" }));
+    screen.getByText("Second");
+    screen.getByText("Always here");
+    screen.getByRole("button", { name: "Add" });
+  });
+
   it("is a real table with a caption and headers", () => {
     render(
       <Table

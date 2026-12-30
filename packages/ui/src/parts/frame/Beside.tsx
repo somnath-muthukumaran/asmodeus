@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { cx } from "../../cx.ts";
 import styles from "./Beside.module.css";
 
 export type BesideProps = { label: string; children?: ReactNode };
@@ -50,12 +51,21 @@ export type BesideRowProps = {
   title: ReactNode;
   note?: ReactNode;
   end?: ReactNode;
+  /** Stands in a box of its own, and has no dot. */
+  card?: boolean;
 };
 
-export function BesideRow({ start, title, note, end }: BesideRowProps) {
+export function BesideRow({
+  start,
+  title,
+  note,
+  end,
+  card = false,
+}: BesideRowProps) {
   return (
-    <li className={styles.row}>
-      {start ?? <span className={styles.dot} aria-hidden="true" />}
+    <li className={cx(styles.row, card && styles.card)}>
+      {start ??
+        (card ? null : <span className={styles.dot} aria-hidden="true" />)}
       <span className={styles.words}>
         <span className={styles.title}>{title}</span>
         {note && <span className={styles.note}>{note}</span>}

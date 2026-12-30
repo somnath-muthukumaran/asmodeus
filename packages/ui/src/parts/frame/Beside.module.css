@@ -45,6 +45,13 @@
   min-width: 0;
 }
 
+.card {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
 .dot {
   flex: none;
   width: 0.5rem;

@@ -1,7 +1,79 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
 .list {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
-  border-bottom: 1px solid var(--line);
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* The row stays, and only what is under it scrolls. */
+.filled {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.filled > .row {
+  padding: 0 1.25rem;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel {
+  padding-top: 0.75rem;
+}
+
+.main > .panel {
+  height: 100%;
+  padding-top: 0;
+  overflow-y: auto;
+}
+
+.main > .panel[hidden] {
+  display: none;
+}
+
+.count {
+  display: inline-block;
+  min-width: 1.125rem;
+  margin-left: 0.25rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-full);
+  background: var(--chip);
+  color: var(--ink2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+.waits {
+  background: var(--emD);
+  color: var(--emFg);
 }
 
 .tab {
@@ -29,8 +101,4 @@
 
 .tab:focus-visible {
   outline-offset: -3px;
-}
-
-.panel {
-  padding-top: 0.75rem;
 }

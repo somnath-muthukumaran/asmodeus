@@ -134,6 +134,7 @@ export function Shared() {
               foot={<Button variant="quiet">Show more</Button>}
             >
               <BesideRow title={names.at(-1)} note="Ben Okoro · 2 h ago" />
+              <BesideRow card title="In a box" note="It has no dot" />
             </BesideBlock>
           </Beside>
           <Beside label="Empty">

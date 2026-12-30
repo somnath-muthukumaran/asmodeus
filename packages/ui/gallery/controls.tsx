@@ -275,10 +275,13 @@ export function Controls() {
         <Section title="Tabs and table">
           <Tabs
             label="Parts of the garden"
+            end={<Button>Add</Button>}
             tabs={[
               {
                 value: "beds",
                 label: "Beds",
+                count: 2,
+                waits: true,
                 content: (
                   <Table
                     caption="Beds"
