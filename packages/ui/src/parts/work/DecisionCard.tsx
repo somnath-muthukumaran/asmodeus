@@ -63,6 +63,8 @@ export type DecisionCardProps = {
   };
   /** Keeps the answers in reach while this card is in view. For one card. */
   pinned?: boolean;
+  /** To look at before the answer, beside the answers. */
+  first?: { label: string; onPress: () => void };
   yes?: Answer;
   no?: Answer;
   more?: MenuItem[];
@@ -85,6 +87,7 @@ export function DecisionCard({
   offers,
   note,
   pinned = false,
+  first,
   yes,
   no,
   more,
@@ -202,6 +205,7 @@ export function DecisionCard({
               </div>
             </>
           )}
+          first={first}
           yes={answer("yes", yes)}
           no={answer("no", no)}
           more={offline ? undefined : more}

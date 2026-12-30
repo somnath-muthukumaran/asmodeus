@@ -62,6 +62,7 @@ export type CancelCommand = Schemas["CancelCommand"];
 export type CardReminder = Schemas["CardReminder"];
 export type ChangeDocumentCommand = Schemas["ChangeDocumentCommand"];
 export type ChangeRulesCommand = Schemas["ChangeRulesCommand"];
+export type ChangeRequest = Schemas["ChangeRequest"];
 export type ChangedFile = Schemas["ChangedFile"];
 export type ChangesOfJob = Schemas["ChangesOfJob"];
 export type Chat = Schemas["Chat"];

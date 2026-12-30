@@ -1,6 +1,8 @@
-// Try and accept: open it first, then what speaks for it, one line each, and
-// apart from that what a person should not miss.
+// Try and accept: what was wanted, then what speaks for it, one line each, and
+// apart from that what a person should not miss. The button to look at the result
+// stands beside the answers.
 import type {
+  ChangeRequest,
   CostEstimate,
   SentBackWhy,
   TicketChanges,
@@ -15,6 +17,7 @@ import {
   Loading,
   PreviewBox,
   PreviewRows,
+  Status,
   visible,
 } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
@@ -124,7 +127,7 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
             ? undefined
             : {
                 text: "You have not opened it yet. Accept it anyway?",
-                word: "Open it first",
+                word: "Review it first",
                 look: () => starter.current?.(),
               },
         back: {
@@ -151,8 +154,16 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
             </>
           ),
         },
-        show: (
+        first:
+          nothingToSee || !open
+            ? undefined
+            : {
+                label: "Review and accept",
+                onPress: () => starter.current?.(),
+              },
+        show: (answers) => (
           <>
+            {changes?.asked && <Asked ctx={ctx} asked={changes.asked} />}
             {nothingToSee ? (
               <PreviewRows
                 label="Nothing to look at"
@@ -163,21 +174,19 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
               />
             ) : (
               open && (
-                <section className={styles.first} aria-label="Open it first">
-                  <div>
-                    <h3>Open it first</h3>
-                    <p>You wanted: {shown}</p>
-                  </div>
+                <div className={answers ? styles.wanted : styles.first}>
+                  {!changes?.asked && <p>You wanted: {shown}</p>}
                   <OpenIt
                     ticketId={id}
                     number={number}
                     main
                     onProof={toProof}
                     onMissing={setMissing}
-                    onStart={() => setOpened(true)}
+                    onSeen={() => setOpened(true)}
                     starter={starter}
+                    answers={answers}
                   />
-                </section>
+                </div>
               )
             )}
             {failed && (
@@ -219,6 +228,36 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
         ),
       }}
     />
+  );
+}
+
+/** What a person sent it back with, and what was done about it. */
+function Asked({ ctx: { people }, asked }: { ctx: Ctx; asked: ChangeRequest }) {
+  const { me } = useParts();
+  const { personId, text, along, state, done } = asked;
+  const who = nameOf(personId, people, me.person.id);
+  const more = count(along.length, "remark");
+  const proven = state === "passed" || state === "passed_by_hand";
+  return (
+    <section className={styles.asked} aria-label="What was asked for">
+      <p>
+        {who} asked for: <strong>{visible(text)}</strong>
+        {along.length > 0 && ` and ${more}`}
+      </p>
+      {state && (
+        <Status
+          tone={proven ? "good" : "neutral"}
+          word={proven ? "Done" : "Not proven yet"}
+        />
+      )}
+      {done.length > 0 && (
+        <ul>
+          {done.map((line, at) => (
+            <li key={at}>{visible(line)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

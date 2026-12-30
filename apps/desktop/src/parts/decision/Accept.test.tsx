@@ -148,10 +148,9 @@ const type = (label: string, value: string) =>
   userEvent.type(screen.getByRole("textbox", { name: label }), value);
 
 describe("the card to accept a ticket", () => {
-  it("has Open it first, then proof, review, code and what stands apart", async () => {
+  it("has what was wanted first, then proof, review, code and what stands apart", async () => {
     await open();
     const order = [
-      "Open it first",
       "You wanted: Refunds work · Old ones stay",
       "1 of 2 checks has proof",
       "The Reviewer · 1 finding has no answer",
@@ -161,6 +160,7 @@ describe("the card to accept a ticket", () => {
       "New packages",
       "What nobody checked",
       "1 of 2 checks passed · 1 finding has no answer",
+      "Review and accept",
     ];
     const places = order.map((part) => text().indexOf(part));
     expect(places).not.toContain(-1);
@@ -205,21 +205,69 @@ describe("the card to accept a ticket", () => {
 
   it("asks once more when nobody opened it, and leads to it", async () => {
     made.world.answers[`/tickets/${ticket.id}/open`] = {
-      state: "starting",
+      state: "ran",
       missing: [],
     };
     await open();
     await press("Accept");
     screen.getByText("You have not opened it yet. Accept it anyway?");
     expect(sent()).toEqual([]);
-    await press("Open it first");
-    screen.getByRole("dialog", { name: "Open it" });
-    await press("Close and decide");
+    await press("Review it first");
+    screen.getByRole("dialog", { name: "Review it" });
+    await press("Not now");
     // Opened, so nothing is asked any more.
     await press("Accept");
     expect(sent()).toMatchObject([
       { path: "/commands/decide", body: { answer: "yes" } },
     ]);
+  });
+
+  it("has looking, yes and no side by side, and answers from the dialog", async () => {
+    const path = `/tickets/${ticket.id}/open`;
+    made.world.answers[path] = { state: "starting", missing: [] };
+    await open();
+    const row = screen.getByRole("button", { name: "Accept" }).parentElement;
+    expect(
+      [...(row?.querySelectorAll("button") ?? [])].map((b) => b.textContent),
+    ).toEqual(["Review and accept", "Accept", "Ask for changes", "More"]);
+    expect(screen.queryByRole("button", { name: /^Open it/ })).toBeNull();
+    await press("Review and accept");
+    const dialog = () => within(screen.getByRole("dialog"));
+    // Nothing to judge while it starts.
+    expect(dialog().queryByRole("button", { name: "Accept" })).toBeNull();
+    await press("Not now");
+    made.world.answers[path] = { state: "ran", missing: [] };
+    await press("Review and accept");
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Ask for changes" }),
+    );
+    await wait();
+    await type("What is wrong?", "It has to be blue");
+    await press("Send back");
+    expect(sent()[0]?.body).toMatchObject({ note: "It has to be blue" });
+  });
+
+  it("begins with what the person had asked for, and what was done", async () => {
+    made.world.answers[`/tickets/${ticket.id}/changes`] = {
+      ...changes(),
+      asked: {
+        personId: "p1",
+        at: now.toISOString(),
+        text: "Make the button blue",
+        along: [],
+        state: "passed",
+        done: ["The button is blue now."],
+      },
+    } satisfies TicketChanges;
+    await open();
+    const box = within(
+      screen.getByRole("region", { name: "What was asked for" }),
+    );
+    box.getByText("Make the button blue");
+    box.getByText("Done");
+    box.getByText("The button is blue now.");
+    expect(text()).toMatch(/You asked for: Make/);
+    expect(text()).not.toContain("You wanted:");
   });
 
   it("asks nothing more when there is nothing to see", async () => {

@@ -274,6 +274,10 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
   const rules = <WhoDecides app={ctx.app} people={people} />;
   const answers = answering && open && !d.options;
   const mine = d.signatures.at(-1)?.personId === id;
+  const yesLabel = wrong.length
+    ? "Change it first"
+    : `${body.yes ?? words.yes}${needsReason ? " with a reason" : ""}`;
+  const offered = answers && (body.loaded ?? true);
 
   return (
     <div className={styles.decision}>
@@ -291,7 +295,8 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
         question={d.question}
         reason={d.reason}
         state={state}
-        pinned={ctx.chosen}
+        // The form has buttons of its own, and nothing may cover them.
+        pinned={ctx.chosen && asking?.for !== "no"}
         {...(open && { ready })}
         {...(!me.alone &&
           signers.length > 0 && {
@@ -310,16 +315,10 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
               onChoose: () => ask({ for: "offer", key: o.key }),
             })),
           })}
-        {...(answers &&
-          (body.loaded ?? true) && {
-            yes: {
-              label: wrong.length
-                ? "Change it first"
-                : `${body.yes ?? words.yes}${needsReason ? " with a reason" : ""}`,
-              after: d.afterYes,
-              onPress: yes,
-            },
-          })}
+        {...(offered && {
+          ...(body.first && { first: body.first }),
+          yes: { label: yesLabel, after: d.afterYes, onPress: yes },
+        })}
         {...(answers &&
           words.no && {
             no: {
@@ -355,7 +354,18 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
               : `You are reminded on ${at(reminder.at)}.`}
           </p>
         )}
-        {body.show}
+        {typeof body.show === "function"
+          ? body.show(
+              offered
+                ? {
+                    yes: { label: yesLabel, onPress: yes },
+                    no: words.no
+                      ? { label: words.no, onPress: () => ask({ for: "no" }) }
+                      : undefined,
+                  }
+                : undefined,
+            )
+          : body.show}
         {form()}
         {body.unseen && unseen && answers && (
           <div role="alert" className={styles.unseen}>

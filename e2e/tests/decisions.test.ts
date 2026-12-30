@@ -92,7 +92,9 @@ test("a result is accepted, and before that asked about when nobody opened it", 
 }) => {
   const app = await as("sana");
   const { card, now } = await open(app, /refund email show the right amount/);
-  await expect(card.getByText("Open it first").first()).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Review and accept" }),
+  ).toBeVisible();
   await card
     .getByRole("button", { name: "Accept", exact: true })
     .press("Enter");

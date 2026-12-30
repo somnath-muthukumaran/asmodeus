@@ -9,21 +9,42 @@
   background: var(--bg);
 }
 
-.first > div {
+.first p {
   flex: 1;
   min-width: 14rem;
-}
-
-.first h3 {
-  margin: 0;
-  font-size: 0.84375rem;
-}
-
-.first p {
   margin: 0;
   color: var(--ink2);
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
+}
+
+.wanted p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wanted:empty {
+  display: none;
+}
+
+.asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.asked p,
+.asked ul {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.asked ul {
+  flex-basis: 100%;
+  padding-left: 1.125rem;
+  color: var(--ink2);
 }
 
 .line {

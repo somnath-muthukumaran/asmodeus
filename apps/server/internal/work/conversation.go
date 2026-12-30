@@ -117,6 +117,18 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			add(contracts.TicketEntry{At: card.CreatedAt, Decision: &card})
 		}
 	}
+	st := &step{Tx: onlyReads{s.Store}, Service: s}
+	it, err := load(st, contracts.ItemKindTicket, ticketID)
+	if err != nil {
+		return all, err
+	}
+	requests, err := st.changeRequests(it)
+	if err != nil {
+		return all, err
+	}
+	for _, one := range requests {
+		add(contracts.TicketEntry{At: one.At, Asked: &one})
+	}
 	chats, err := store.List[contracts.Chat](r, store.Of{})
 	if err != nil {
 		return all, err

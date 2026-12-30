@@ -49,6 +49,9 @@ func (s *Service) Changes(who access.Asker, ticketID string) (contracts.TicketCh
 	if err := st.said(&changes, who, it, runs); err != nil {
 		return changes, err
 	}
+	if changes.Asked, err = st.askedLast(it); err != nil {
+		return changes, err
+	}
 	return changes, st.stateOfChanges(&changes, it, runs)
 }
 

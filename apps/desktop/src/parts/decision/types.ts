@@ -39,9 +39,18 @@ export type Ctx = {
   reload: () => void;
 };
 
+/** The answers of the card, for a place that is away from its buttons. */
+export type Answers = {
+  yes: { label: string; onPress: () => void };
+  no: { label: string; onPress: () => void } | undefined;
+};
+
 /** What a kind of decision adds to the card. */
 export type Body = {
-  show?: ReactNode;
+  /** Hears how it can be answered, when this person may do that now. */
+  show?: ReactNode | ((answers: Answers | undefined) => ReactNode);
+  /** A button before the answers, to look at what is decided. */
+  first?: { label: string; onPress: () => void } | undefined;
   /** A yes is not offered to what is not there to be read. */
   loaded?: boolean;
   /** Instead of the usual words on the yes button. */

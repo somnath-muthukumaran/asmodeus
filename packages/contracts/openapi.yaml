@@ -4991,6 +4991,28 @@ components:
         - wishes
         - knowledge
         - outside
+    ChangeRequest:
+      type: object
+      description: The words that a person sent the result of a ticket back with
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        text: { type: string }
+        stage:
+          allOf: [{ "$ref": "#/components/schemas/StageKey" }]
+          description: Where the work went on
+        along:
+          type: array
+          items: { "$ref": "#/components/schemas/AskedChange" }
+          description: Comments and findings that went with it
+        state:
+          allOf: [{ "$ref": "#/components/schemas/CheckState" }]
+          description: Of the check that it became
+        done:
+          type: array
+          items: { type: string }
+          description: What the agents say they did about it
+      required: [personId, at, text, along, done]
     AskedChange:
       type: object
       description: Something that a person wants changed in the result of a ticket
@@ -5421,6 +5443,11 @@ components:
         decisionId:
           type: string
           description: The open card about this code
+        asked:
+          allOf: [{ "$ref": "#/components/schemas/ChangeRequest" }]
+          description: >-
+            The last thing that a person sent the result back with, and what
+            became of it
       required:
         [
           state,
@@ -5828,7 +5855,7 @@ components:
     TicketEntry:
       type: object
       description: >-
-        One of message, instruction, report, event and decision
+        One of message, instruction, report, event, decision and asked
       properties:
         at: { type: string, format: date-time }
         message:
@@ -5855,6 +5882,9 @@ components:
             part: { "$ref": "#/components/schemas/PartName" }
           required: [event]
         decision: { "$ref": "#/components/schemas/Decision" }
+        asked:
+          allOf: [{ "$ref": "#/components/schemas/ChangeRequest" }]
+          description: What a person sent the result back with
       required: [at]
     NewTicketMessage:
       type: object

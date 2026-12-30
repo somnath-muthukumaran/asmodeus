@@ -11,6 +11,8 @@ export type Answer = {
 };
 
 export type AnswersProps = {
+  /** To look at before the answer. It is then the main action. */
+  first?: { label: string; onPress: () => void } | undefined;
   /** The main action. */
   yes?: Answer | undefined;
   no?: Answer | undefined;
@@ -25,6 +27,7 @@ export type AnswersProps = {
 };
 
 export function Answers({
+  first,
   yes,
   no,
   more,
@@ -39,7 +42,7 @@ export function Answers({
   const held = disabled || busy !== undefined;
   const button = (which: "yes" | "no", answer: Answer) => (
     <Button
-      variant={which === "yes" ? "main" : "normal"}
+      variant={which === "yes" && !first ? "main" : "normal"}
       className={styles.button}
       busy={busy === which}
       disabled={disabled || (busy !== undefined && busy !== which)}
@@ -71,6 +74,16 @@ export function Answers({
   );
   const buttons = (
     <div className={styles.buttons}>
+      {first && (
+        <Button
+          variant="main"
+          className={styles.button}
+          disabled={held}
+          onClick={first.onPress}
+        >
+          {first.label}
+        </Button>
+      )}
       {yes && button("yes", yes)}
       {no && button("no", no)}
       {more &&

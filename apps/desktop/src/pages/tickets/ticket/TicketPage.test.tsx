@@ -188,6 +188,35 @@ describe("the conversation", () => {
     screen.getByText("The errors");
   });
 
+  it("shows what a person sent back, with what went along", async () => {
+    world.server.entries = [
+      {
+        at: "2026-03-09T11:00:00Z",
+        asked: {
+          personId: "p1",
+          at: "2026-03-09T11:00:00Z",
+          text: "Make the button blue",
+          stage: "build",
+          along: [
+            {
+              kind: "comment",
+              personId: "p1",
+              at: "2026-03-09T10:59:00Z",
+              text: "This one",
+              place: "src/a.ts:2",
+            },
+          ],
+          done: [],
+        },
+      },
+    ];
+    await open();
+    screen.getByText("Make the button blue");
+    screen.getByText("Sent back to the Builder");
+    screen.getByText("This one");
+    expect(screen.queryByText("src/a.ts:2")).toBeNull();
+  });
+
   it("sends a question, or an instruction for who may steer", async () => {
     await open();
     await userEvent.type(box(), "Why?");

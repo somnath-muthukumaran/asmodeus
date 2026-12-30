@@ -3,6 +3,7 @@ package work
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -52,9 +53,9 @@ func (s *step) asked(it item, repository *string) ([]contracts.AskedChange, erro
 	var all []contracts.AskedChange
 	for _, card := range cards {
 		by := card.Signatures[len(card.Signatures)-1]
-		one := contracts.AskedChange{Kind: contracts.AskedChangeKindChange, PersonId: by.PersonId, At: by.At, Text: lastNote(card)}
-		if i := slices.IndexFunc(checks, func(c contracts.Check) bool { return isTrue(c.Wish) && c.Text == one.Text }); i >= 0 {
-			one.Check = &checks[i].Number
+		one := contracts.AskedChange{Kind: contracts.AskedChangeKindChange, PersonId: by.PersonId, At: by.At, Text: cover(lastNote(card))}
+		if c, ok := checkOf(checks, card); ok {
+			one.Check = &c.Number
 		}
 		all = append(all, one)
 	}
@@ -66,17 +67,104 @@ func (s *step) asked(it item, repository *string) ([]contracts.AskedChange, erro
 		if r.SentAt == nil || r.Kind == contracts.RemarkKindDismissed || repository != nil && r.RepositoryId != nil && *r.RepositoryId != *repository {
 			continue
 		}
-		one := contracts.AskedChange{Kind: contracts.AskedChangeKindComment, PersonId: r.PersonId, At: r.At, Text: r.Text}
-		if r.Kind == contracts.RemarkKindGiven {
-			one.Kind = contracts.AskedChangeKindFinding
-		}
-		if place := placeOf(r.Remark); place != "" {
-			one.Place = &place
-		}
-		all = append(all, one)
+		all = append(all, askedRemark(r))
 	}
 	slices.SortStableFunc(all, func(a, b contracts.AskedChange) int { return a.At.Compare(b.At) })
 	return all, nil
+}
+
+// checkOf is the check that the words of a card became.
+func checkOf(checks []contracts.Check, card contracts.Decision) (contracts.Check, bool) {
+	i := slices.IndexFunc(checks, func(c contracts.Check) bool { return isTrue(c.Wish) && c.Text == lastNote(card) })
+	if i < 0 {
+		return contracts.Check{}, false
+	}
+	return checks[i], true
+}
+
+func askedRemark(r remark) contracts.AskedChange {
+	one := contracts.AskedChange{Kind: contracts.AskedChangeKindComment, PersonId: r.PersonId, At: r.At, Text: r.Text}
+	if r.Kind == contracts.RemarkKindGiven {
+		one.Kind = contracts.AskedChangeKindFinding
+	}
+	if place := placeOf(r.Remark); place != "" {
+		one.Place = &place
+	}
+	return one
+}
+
+// changeRequests are what people sent the result of a ticket back with, each with
+// the comments and findings that went along, the oldest first. One that can still
+// be taken back is among them.
+func (s *step) changeRequests(it item) ([]contracts.ChangeRequest, error) {
+	cards, err := decisionsOf(s, contracts.ItemKindTicket, it.id())
+	if err != nil {
+		return nil, err
+	}
+	cards = slices.DeleteFunc(cards, func(c contracts.Decision) bool {
+		return c.Kind != contracts.DecisionKindAccept || c.State != contracts.DecisionStateSentBack || lastNote(c) == ""
+	})
+	if len(cards) == 0 {
+		return nil, nil
+	}
+	checks, _, err := s.checksOf(*it.ticket)
+	if err != nil {
+		return nil, err
+	}
+	remarks, _, err := remarksOf(s, it.id())
+	if err != nil {
+		return nil, err
+	}
+	all := []contracts.ChangeRequest{}
+	for i, card := range cards {
+		by := card.Signatures[len(card.Signatures)-1]
+		one := contracts.ChangeRequest{PersonId: by.PersonId, At: by.At, Text: cover(lastNote(card)), Along: []contracts.AskedChange{}, Done: []string{}}
+		if card.Answer != nil {
+			stage := contracts.StageKey(*card.Answer)
+			one.Stage = &stage
+		}
+		if c, ok := checkOf(checks, card); ok {
+			one.State = &c.State
+		}
+		for _, r := range remarks {
+			if r.Kind == contracts.RemarkKindDismissed || r.At.After(by.At) {
+				continue
+			}
+			// Sent before this one was written: it went with an earlier one. Not
+			// sent yet, it waits for the next build, which is that of the last one.
+			if r.SentAt == nil && i == len(cards)-1 ||
+				r.SentAt != nil && !r.SentAt.Before(by.At) && (i == len(cards)-1 || r.SentAt.Before(lastSigned(cards[i+1]))) {
+				one.Along = append(one.Along, askedRemark(r))
+			}
+		}
+		all = append(all, one)
+	}
+	return all, nil
+}
+
+func lastSigned(card contracts.Decision) time.Time { return card.Signatures[len(card.Signatures)-1].At }
+
+// askedLast is the last thing that a person asked for, and what became of it.
+func (s *step) askedLast(it item) (*contracts.ChangeRequest, error) {
+	all, err := s.changeRequests(it)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	last := all[len(all)-1]
+	reports, err := s.buildReports(it.id())
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range reports {
+		// What was built before it says nothing about it.
+		if r.job.CreatedAt.Before(last.At) {
+			continue
+		}
+		for _, done := range r.Handover.Done {
+			last.Done = append(last.Done, cover(done))
+		}
+	}
+	return &last, nil
 }
 
 // isRequest says whether these are the words of a person that agents get apart.

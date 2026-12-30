@@ -20,6 +20,7 @@ import {
   sayYesFirst,
   useFirstWork,
 } from "../../../parts/first-work/FirstWork.tsx";
+import { useTechnical } from "../../../parts/technical.tsx";
 import { when } from "../../../parts/time.tsx";
 import { later } from "../../home/useRun.ts";
 import { partName } from "../words.ts";
@@ -104,9 +105,36 @@ function Entry({
   names,
 }: Props & { entry: TicketEntry }) {
   const { at, message, instruction, report, event, decision } = entry;
+  const [technical] = useTechnical();
   const now = new Date();
   const time = when(new Date(at), now);
 
+  if (entry.asked) {
+    const { asked } = entry;
+    return (
+      <Message
+        from="person"
+        name={nameOf(names, asked.personId)}
+        time={time}
+        note={`Sent back to the ${agentName(asked.stage ?? "build")}`}
+      >
+        {asked.text}
+        {asked.along.length > 0 && (
+          <ul aria-label="What went along">
+            {asked.along.map((one, index) => (
+              <li key={index}>
+                {one.kind === "finding" ? "Repair: " : ""}
+                {one.text}
+                {one.place && technical && (
+                  <span className={styles.quiet}> {one.place}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Message>
+    );
+  }
   if (event) {
     return <TalkEvent time={time}>{eventText(event, names)}</TalkEvent>;
   }

@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useSession } from "../../lib/session.ts";
 import { openAddress } from "../../shell/index.ts";
 import { plain } from "../asking.tsx";
+import type { Answers } from "../decision/types.ts";
 import styles from "./OpenIt.module.css";
 
 /** Only an app on this computer is handed to the browser. */
@@ -26,8 +27,9 @@ export function OpenIt({
   closeWord = "Close and decide",
   onProof,
   onMissing,
-  onStart,
+  onSeen,
   starter,
+  answers,
 }: {
   ticketId: string;
   number: string | undefined;
@@ -38,10 +40,12 @@ export function OpenIt({
   onProof?: (() => void) | undefined;
   /** Hears which settings had no value. */
   onMissing?: ((missing: string[]) => void) | undefined;
-  /** Hears that the person wanted to see it. */
-  onStart?: (() => void) | undefined;
-  /** Lets another button start it too. */
+  /** Hears that there was something to see. */
+  onSeen?: (() => void) | undefined;
+  /** Lets another button start it. */
   starter?: RefObject<(() => void) | undefined>;
+  /** The dialog can answer the card. Then the button of the card starts it. */
+  answers?: Answers | undefined;
 }) {
   const { api, connection } = useSession();
   const [shown, setShown] = useState(false);
@@ -73,6 +77,7 @@ export function OpenIt({
     setOpening(next);
     setSilent(undefined);
     if (next.missing.length) onMissing?.(next.missing);
+    if (["open", "ran", "tests_only"].includes(next.state)) onSeen?.();
   };
 
   const start = async () => {
@@ -80,7 +85,6 @@ export function OpenIt({
     run.current = mine;
     setShown(true);
     setOpened(true);
-    onStart?.();
     setOpening(undefined);
     setRefused(undefined);
     setSilent(undefined);
@@ -127,6 +131,13 @@ export function OpenIt({
     end();
     setShown(false);
   };
+
+  /** The dialog is gone before the card asks for a reason. */
+  const answer = (press: () => void) => {
+    close();
+    setTimeout(press);
+  };
+  const ready = !!opening && opening.state !== "starting";
 
   const address = opening?.state === "open" ? opening.address : undefined;
   const local = address && onThisComputer(address) ? address : undefined;
@@ -232,19 +243,43 @@ export function OpenIt({
 
   return (
     <>
-      <Button
-        variant={main && !opened ? "main" : "normal"}
-        disabled={!online}
-        {...(!online && { title: "Opening needs the connection." })}
-        onClick={() => void start()}
-      >
-        {opened ? `${word} again` : word}
-      </Button>
+      {!answers && (
+        <Button
+          variant={main && !opened ? "main" : "normal"}
+          disabled={!online}
+          {...(!online && { title: "Opening needs the connection." })}
+          onClick={() => void start()}
+        >
+          {opened ? `${word} again` : word}
+        </Button>
+      )}
       <Dialog
         open={shown}
         onOpenChange={(next) => !next && close()}
-        title={word}
-        footer={<Button onClick={close}>{closeWord}</Button>}
+        title={answers ? "Review it" : word}
+        footer={
+          answers ? (
+            <>
+              {ready && (
+                <Button onClick={() => answer(answers.yes.onPress)}>
+                  {answers.yes.label}
+                </Button>
+              )}
+              {ready && answers.no && (
+                <Button
+                  onClick={() => answer(answers.no?.onPress ?? (() => {}))}
+                >
+                  {answers.no.label}
+                </Button>
+              )}
+              <Button variant="quiet" onClick={close}>
+                Not now
+              </Button>
+            </>
+          ) : (
+            <Button onClick={close}>{closeWord}</Button>
+          )
+        }
       >
         <div className={styles.body}>
           <div className={styles.body} aria-live="polite">

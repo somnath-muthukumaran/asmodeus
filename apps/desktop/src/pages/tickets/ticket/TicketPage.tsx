@@ -143,18 +143,16 @@ export function TicketPage() {
 
 const inMain = ["ready_to_release", "released"];
 
-/** The running result, while it is tried and after it is in main. */
+/** The app with the ticket in it, once it is in main. Before that its card has it. */
 function TryIt({ ticket, onProof }: { ticket: Ticket; onProof: () => void }) {
-  const merged = inMain.includes(ticket.state);
-  if (!merged && ticket.state !== "in_test") return null;
+  if (!inMain.includes(ticket.state)) return null;
   return (
     <OpenIt
       key={ticket.id}
       ticketId={ticket.id}
       number={ticket.number}
-      word={merged ? "Open your app" : "Open it"}
-      main={!merged}
-      closeWord={merged ? "Close the app" : "Close and decide"}
+      word="Open your app"
+      closeWord="Close the app"
       onProof={onProof}
     />
   );

@@ -200,19 +200,18 @@ describe("the card on the tab", () => {
 });
 
 describe("the running result on the ticket page", () => {
-  for (const [state, name] of [
-    ["in_test", "Open it"],
-    ["ready_to_release", "Open your app"],
-  ] as const) {
-    it(`is offered as "${name}" when ${state}`, async () => {
-      Object.assign(world.server.tickets[0] as object, { state });
-      await open();
-      screen.getByRole("button", { name });
-      expect(world.server.asked.join()).not.toContain("/open");
+  it("is offered once it is in main", async () => {
+    Object.assign(world.server.tickets[0] as object, {
+      state: "ready_to_release",
     });
-  }
+    await open();
+    screen.getByRole("button", { name: "Open your app" });
+    expect(world.server.asked.join()).not.toContain("/open");
+  });
 
-  it("is not offered before there is something to try", async () => {
+  // While it waits for a yes, the card has the button, beside the answers.
+  it.each(["in_dev", "in_test"])("is not offered when %s", async (state) => {
+    Object.assign(world.server.tickets[0] as object, { state });
     await open();
     expect(
       screen.queryByRole("button", { name: /^Open (it|your)/ }),

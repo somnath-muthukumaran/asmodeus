@@ -3777,6 +3777,24 @@ type ChangeDocumentCommand struct {
 	Revision int `json:"revision"`
 }
 
+// ChangeRequest The words that a person sent the result of a ticket back with
+type ChangeRequest struct {
+	// Along Comments and findings that went with it
+	Along []AskedChange `json:"along"`
+	At    time.Time     `json:"at"`
+
+	// Done What the agents say they did about it
+	Done     []string `json:"done"`
+	PersonId string   `json:"personId"`
+
+	// Stage Where the work went on
+	Stage *StageKey `json:"stage,omitempty"`
+
+	// State Of the check that it became
+	State *CheckState `json:"state,omitempty"`
+	Text  string      `json:"text"`
+}
+
 // ChangeRulesCommand defines model for ChangeRulesCommand.
 type ChangeRulesCommand struct {
 	// ChangeIds Each stands for a file and its exact text
@@ -7119,7 +7137,9 @@ type TicketChange struct {
 
 // TicketChanges defines model for TicketChanges.
 type TicketChanges struct {
-	Comments []Remark `json:"comments"`
+	// Asked The last thing that a person sent the result back with, and what became of it
+	Asked    *ChangeRequest `json:"asked,omitempty"`
+	Comments []Remark       `json:"comments"`
 
 	// DecisionId The open card about this code
 	DecisionId *string         `json:"decisionId,omitempty"`
@@ -7185,10 +7205,12 @@ type TicketCovers struct {
 	ScreenIds []string `json:"screenIds"`
 }
 
-// TicketEntry One of message, instruction, report, event and decision
+// TicketEntry One of message, instruction, report, event, decision and asked
 type TicketEntry struct {
-	At       time.Time `json:"at"`
-	Decision *Decision `json:"decision,omitempty"`
+	// Asked What a person sent the result back with
+	Asked    *ChangeRequest `json:"asked,omitempty"`
+	At       time.Time      `json:"at"`
+	Decision *Decision      `json:"decision,omitempty"`
 	Event    *struct {
 		// Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
 		Event Event `json:"event"`

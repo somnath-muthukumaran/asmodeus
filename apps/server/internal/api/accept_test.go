@@ -135,6 +135,9 @@ func TestACommentOnALine(t *testing.T) {
 	d := a.until(contracts.StageKeyBuild)
 	asked := *a.material(d).Asked
 	i := slices.IndexFunc(asked, func(one contracts.AskedChange) bool { return one.Kind == contracts.AskedChangeKindComment })
+	if one := a.changes(ticket).Asked; one == nil || one.Text != "See my comment" || len(one.Along) != 1 || !strings.HasPrefix(one.Along[0].Text, "Call it three") {
+		t.Fatalf("%+v", one)
+	}
 	if len(asked) != 2 || i < 0 || !strings.HasPrefix(asked[i].Text, "Call it three") || *asked[i].Place != "src/pay.ts:2" {
 		t.Fatalf("%+v", asked)
 	}
@@ -194,6 +197,9 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 		if d.StageRun.Stage == contracts.StageKeyReview {
 			cmd.Checks = a.asked(ticket, said)
 		}
+		if d.StageRun.Stage == contracts.StageKeyBuild {
+			cmd.Handover.Done = []string{"The button is blue"}
+		}
 	}
 	check := func(d contracts.JobDelivery) {
 		t.Helper()
@@ -229,6 +235,17 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 	a.card(contracts.DecisionKindAccept)
 	if states := a.checkStates(ticket); !strings.HasSuffix(states, "AC2 passed") {
 		t.Fatal(states)
+	}
+	// The card says what became of it, and the talk has it as it was written.
+	got := a.changes(ticket).Asked
+	if got == nil || got.Text != "Make the button blue" || got.State == nil || *got.State != contracts.CheckStatePassed || len(got.Done) == 0 {
+		t.Fatalf("%+v", got)
+	}
+	talk := want[contracts.TicketConversation](t, a.send("GET", "/tickets/"+ticket+"/conversation", nil), 200)
+	i := slices.IndexFunc(talk.Entries, func(e contracts.TicketEntry) bool { return e.Asked != nil })
+	if i < 0 || talk.Entries[i].Asked.Text != "Make the button blue" || talk.Entries[i].Asked.PersonId != a.me.Id ||
+		*talk.Entries[i].Asked.Stage != contracts.StageKeyBuild {
+		t.Fatalf("%+v", talk.Entries)
 	}
 	// The same words again are the same check.
 	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")

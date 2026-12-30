@@ -3643,6 +3643,21 @@ export interface components {
       /** @description How the app runs. Left out when nobody has set it */
       recipe?: components["schemas"]["RunRecipe"];
     };
+    /** @description The words that a person sent the result of a ticket back with */
+    ChangeRequest: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      text: string;
+      /** @description Where the work went on */
+      stage?: components["schemas"]["StageKey"];
+      /** @description Comments and findings that went with it */
+      along: components["schemas"]["AskedChange"][];
+      /** @description Of the check that it became */
+      state?: components["schemas"]["CheckState"];
+      /** @description What the agents say they did about it */
+      done: string[];
+    };
     /** @description Something that a person wants changed in the result of a ticket */
     AskedChange: {
       /**
@@ -3956,6 +3971,8 @@ export interface components {
       mayChangeRules: boolean;
       /** @description The open card about this code */
       decisionId?: string;
+      /** @description The last thing that a person sent the result back with, and what became of it */
+      asked?: components["schemas"]["ChangeRequest"];
     };
     FileChange: {
       file: components["schemas"]["ChangedFile"];
@@ -4220,7 +4237,7 @@ export interface components {
     TicketConversation: {
       entries: components["schemas"]["TicketEntry"][];
     };
-    /** @description One of message, instruction, report, event and decision */
+    /** @description One of message, instruction, report, event, decision and asked */
     TicketEntry: {
       /** Format: date-time */
       at: string;
@@ -4242,6 +4259,8 @@ export interface components {
         part?: components["schemas"]["PartName"];
       };
       decision?: components["schemas"]["Decision"];
+      /** @description What a person sent the result back with */
+      asked?: components["schemas"]["ChangeRequest"];
     };
     NewTicketMessage: {
       commandId: components["schemas"]["CommandId"];
