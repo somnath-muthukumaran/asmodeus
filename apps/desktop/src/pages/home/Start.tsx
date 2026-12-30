@@ -1,5 +1,5 @@
 // The start page: one box to ask, start or report anything.
-import type { Counts } from "@asmodeus/contracts";
+import { type Counts, may } from "@asmodeus/contracts";
 import { Button, Icon, NoticeLink } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/drafts.ts";
@@ -14,6 +14,7 @@ import { Chats } from "./Chats.tsx";
 import { focusBox } from "./focus.ts";
 import styles from "./Home.module.css";
 import { TechnicalQuestion } from "./TechnicalQuestion.tsx";
+import { WithYou } from "./WithYou.tsx";
 import { greeting, question, shortcuts, waiting } from "./words.ts";
 
 const place = "home";
@@ -100,6 +101,7 @@ export function Start({ fresh }: { fresh: boolean }) {
             Ask anything, or describe what you want built or changed. Asmodeus
             works out where it goes.
           </p>
+          {may(me, "running", "view") && <WithYou />}
           {decisions > 0 && (
             <NoticeLink onPress={() => go("/inbox")}>
               {waiting(decisions)}

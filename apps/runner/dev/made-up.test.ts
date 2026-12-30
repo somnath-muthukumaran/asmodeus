@@ -88,6 +88,7 @@ test("the sample cannot start a coding tool", () => {
     .sort();
   // A new file here has to be one that starts no program.
   expect(files).toEqual([
+    "dev/at-work.ts",
     "dev/made-up.ts",
     "dev/main.ts",
     "src/by-app.ts",

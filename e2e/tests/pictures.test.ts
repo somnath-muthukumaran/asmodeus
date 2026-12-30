@@ -22,6 +22,11 @@ const card = (question: RegExp) => async (page: Page) => {
   await inbox(page);
   await page.getByRole("button", { name: question }).first().press("Enter");
 };
+const ticket = (title: string, tab?: string) => async (page: Page) => {
+  await tickets(page);
+  await page.getByRole("button", { name: title }).first().press("Enter");
+  if (tab) await page.getByRole("tab", { name: tab }).press("Enter");
+};
 /** The card that was chosen is the first one of the pane. */
 const first = (page: Page) => page.getByRole("article").first();
 
@@ -90,6 +95,31 @@ const pictures: Record<string, Picture> = {
       page
         .getByRole("group", { name: "Tickets", exact: true })
         .getByText("Partial refunds"),
+  },
+  "ticket-conversation": {
+    as: "kavya",
+    open: ticket("Partial refunds"),
+    shows: (page) => page.getByRole("tabpanel").getByText("Allow for this run"),
+  },
+  "alone-ticket": {
+    open: ticket("Partial refunds"),
+    shows: (page) => page.getByRole("tabpanel").getByText("Allow for this run"),
+  },
+  "ticket-overview": {
+    as: "kavya",
+    open: ticket("Partial refunds", "Overview"),
+    shows: (page) => page.getByRole("tabpanel").getByText("payments-api"),
+  },
+  "ticket-documents": {
+    as: "kavya",
+    open: ticket("Partial refunds", "Documents"),
+    shows: (page) =>
+      page.getByRole("article", { name: "Brief" }).getByText(/faulty/),
+  },
+  "ticket-two-repositories": {
+    as: "sana",
+    open: ticket("Refund API v2", "Overview"),
+    shows: (page) => page.getByRole("tabpanel").getByText("web-shop"),
   },
 };
 

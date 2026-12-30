@@ -11,14 +11,15 @@ import (
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
 // now is the moment that the sample shows. All its times are before it.
 var now = time.Now().UTC().Truncate(time.Minute)
 
-// leased keeps the jobs of the sample at work, whatever the real date is. No
-// runner takes them: each names a computer that is not the one it runs on.
+// leased keeps the jobs of the sample at work, whatever the real date is.
+// No real runner has their token.
 var leased = now.AddDate(10, 0, 0)
 
 func minutesAgo(minutes int) time.Time { return now.Add(-time.Duration(minutes) * time.Minute) }
@@ -245,6 +246,8 @@ func (f *filler) job(w holding, at time.Time) *contracts.Job {
 	}
 	f.change(store.Change{Object: job, Actor: f.by(w.by), Command: contracts.EventCommandTakeJob}, at)
 	if !w.ended {
+		// The made-up runner of the sample speaks for all computers.
+		check(f.tx.SetJobToken(job.Id, work.Hash("sample")))
 		return job
 	}
 	end := contracts.JobEndHandedIn

@@ -386,9 +386,11 @@ func (s *sampled) fillReleases() {
 }
 
 // repository is where the tasks of a part of a ticket go.
-func (s *sampled) repository(app, part string) *contracts.Repository {
+func (s *sampled) repository(ticket, part string) *contracts.Repository {
+	app, _, _ := strings.Cut(ticket, "-")
 	all := s.repos[app]
-	if part == "FE" && len(all) > 1 {
+	// The new refund API is tried where it is used.
+	if (part == "FE" || ticket == "PAY-132") && part != "BE" && len(all) > 1 {
 		return all[1]
 	}
 	return all[0]
@@ -435,7 +437,7 @@ func (s *sampled) addTicket(d ticketData) {
 	}
 	for _, t := range d.tracks {
 		ticket.Parts = append(ticket.Parts, t.part)
-		repository := s.repository(key, t.part)
+		repository := s.repository(d.number, t.part)
 		in := func(r contracts.TicketRepository) bool { return r.RepositoryId == repository.Id }
 		if !started || slices.ContainsFunc(ticket.Repositories, in) {
 			continue
@@ -555,7 +557,7 @@ func (s *sampled) tasks(d ticketData, ticket *contracts.Ticket, run *contracts.S
 	_, err := fmt.Sscan(number, &ticketNumber)
 	check(err)
 	for _, t := range d.tracks {
-		repository := s.repository(key, t.part)
+		repository := s.repository(d.number, t.part)
 		for i := range t.total {
 			state, by := idle, d.owner
 			switch {

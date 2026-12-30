@@ -17,7 +17,7 @@ test("the tickets are the same as a list and as a board", async ({ as }) => {
   // The layout is in the address, so that Back brings it back.
   await board.getByRole("button", { name: "Partial refunds" }).press("Enter");
   await expect(
-    page.getByRole("heading", { level: 1, name: "PAY-131" }),
+    page.getByRole("heading", { level: 1, name: "Partial refunds" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: /Tickets$/ })

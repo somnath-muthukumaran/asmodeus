@@ -11,6 +11,8 @@ test("the line at the top comes and goes with the network", async ({ as }) => {
   await page.getByRole("link", { name: "Tickets" }).dispatchEvent("click");
   await expect(page.getByRole("heading", { name: "Tickets" })).toBeVisible();
   await page.context().setOffline(false);
-  await expect(page.getByText("Connected again.")).toBeVisible();
+  await expect(
+    page.getByText("Connected again.", { exact: true }),
+  ).toBeVisible();
   await expect(line).toBeHidden();
 });

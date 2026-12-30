@@ -1,0 +1,64 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.form p {
+  margin: 0;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.block h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.files {
+  max-height: 12rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  list-style: none;
+}
+
+.files li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0.75rem;
+}
+
+.files li + li {
+  border-top: 1px solid var(--line);
+}
+
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+
+.quiet {
+  color: var(--ink3);
+}
+
+.good {
+  color: var(--grT);
+}
+
+.bad {
+  color: var(--reT);
+}
+
+.warn {
+  color: var(--amT);
+}

@@ -3,17 +3,33 @@
 import { createAnswers } from "../src/chat/answers.ts";
 import { createMessageClient } from "../src/chat/client.ts";
 import { runRunner, versions } from "../src/chat/runner.ts";
+import { createServerClient } from "../src/jobs/server.ts";
+import { createAtWork, readRuns } from "./at-work.ts";
 import { createMadeUp, madeUpTool } from "./made-up.ts";
 
-await runRunner(async (app) =>
-  createAnswers({
-    server: createMessageClient({
-      url: app.server,
-      session: async () => app.secret,
-      versions,
-    }),
+await runRunner(async (app) => {
+  const log = (text: string) => console.error(text);
+  const asked = {
+    url: app.server,
+    session: async () => app.secret,
+    versions,
+  };
+  const answers = createAnswers({
+    server: createMessageClient(asked),
     tools: async () => [madeUpTool],
     think: createMadeUp(),
-    log: (text) => console.error(text),
-  }),
-);
+    log,
+  });
+  const atWork = createAtWork({
+    server: {
+      ...createServerClient(asked),
+      runs: () => readRuns(app.server, app.secret),
+    },
+    log,
+  });
+  return {
+    close: async () => {
+      await Promise.all([answers.close(), atWork.close()]);
+    },
+  };
+});

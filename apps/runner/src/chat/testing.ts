@@ -61,6 +61,10 @@ export async function madeUpServer(takes: MessageWork[] = []) {
         response.end(JSON.stringify({ waiting }));
         return;
       }
+      if (path === "/runs") {
+        response.end(JSON.stringify({ runs: [] }));
+        return;
+      }
       const kind = path === "/messages/take" ? "take" : "answer";
       const at = state.fail.findIndex((f) => f.path === kind);
       const [wrong] = at < 0 ? [] : state.fail.splice(at, 1);
