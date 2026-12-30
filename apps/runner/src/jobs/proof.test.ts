@@ -15,6 +15,7 @@ import {
   noTestCommand,
   nothing,
   type Ran,
+  says,
 } from "./proof.ts";
 
 // Commands only run in a closed space, which is not possible everywhere.
@@ -102,6 +103,22 @@ const sums = test(
 );
 const breaks = (name: string) => test(name, "throw new Error('broken');");
 const newTest = [{ file: "test/add.test.js", failsWith: "add gives the sum" }];
+
+describe("the reason a test names", () => {
+  const output =
+    '→ Unable to find an element with the role "button" and name `/^double$/i`\n  expected 25';
+  it.each([
+    ['role "button" and name /^double$/i', true],
+    ["role 'button'\n  and name `/^double$/i`", true],
+    ["expected 25", true],
+    ["name double expected 2", false],
+    ['role "link" and name /^double$/i', false],
+    ["`", true],
+    ["***", false],
+  ])("%j is in the output: %s", (words, found) => {
+    expect(says(output, words)).toBe(found);
+  });
+});
 
 describe("tests on a commit", () => {
   runs(

@@ -190,6 +190,14 @@ export function failingTests(output: string): string[] {
   return names.filter((name) => !short.has(name));
 }
 
+/** Only its letters and numbers: a quotation mark or a line break is no other reason. */
+const bare = (text: string) =>
+  ` ${text.replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+/** Whether an output has these words, in this order. */
+export const says = (output: string, words: string) =>
+  output.includes(words) ||
+  (!!bare(words).trim() && bare(output).includes(bare(words)));
+
 const logRoom = 4000;
 /** The end of what was written. */
 const endOf = (log: string) => cover(plain(log)).slice(-logRoom).toWellFormed();
@@ -745,7 +753,7 @@ export function createProof(options: {
       }
       const words = asked.newTests
         .map((one) => one.failsWith)
-        .filter((one) => !output.includes(one));
+        .filter((one) => !says(output, one));
       if (words.length)
         return before(
           `They failed for another reason than ${words.map((one) => `“${one}”`).join(", ")}.`,

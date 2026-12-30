@@ -150,8 +150,8 @@ export function NewTicket({
           note: {
             text: text.trim() || name,
             where: "Not named. See the text.",
-            howToCheck:
-              "Do what the text describes. It should then do what it says.",
+            // This is the one check of the ticket, in the words of the person.
+            howToCheck: `“${name}” works as described.`,
           },
           ...(bug && { howBad }),
           ...(release && { releaseId: release }),

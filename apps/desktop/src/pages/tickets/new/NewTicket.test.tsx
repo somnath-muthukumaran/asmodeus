@@ -167,8 +167,7 @@ describe("creating", () => {
       note: {
         text: "Shows USD, should show EUR",
         where: "Not named. See the text.",
-        howToCheck:
-          "Do what the text describes. It should then do what it says.",
+        howToCheck: "“Wrong currency” works as described.",
       },
       howBad: "stops_people",
       begin: true,

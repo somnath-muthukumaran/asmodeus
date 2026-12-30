@@ -132,10 +132,7 @@ func (s *step) yeses(it item) (int, error) {
 	return count, nil
 }
 
-const (
-	wishWhere = "Not named. See the text."
-	wishCheck = "Do what the text describes. It should then do what it says."
-)
+const wishWhere = "Not named. See the text."
 
 // makeWish writes the ticket or the idea of a wish, with its note. Nothing is
 // started.
@@ -144,8 +141,8 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 	if from.Text != "" && from.Text != said {
 		said += "\n\nWhat was written: " + from.Text
 	}
-	note := contracts.NoteText{Text: said, Where: wishWhere, HowToCheck: wishCheck, Points: &[]string{wish.Understood}}
 	title := strings.TrimRight(short(wish.Understood, titleSigns*2), ".")
+	note := contracts.NoteText{Text: said, Where: wishWhere, HowToCheck: "“" + title + "” works as described.", Points: &[]string{wish.Understood}}
 	urgent := wish.Urgent
 	switch wish.Kind {
 	case contracts.WishKindQuickFix, contracts.WishKindExact:

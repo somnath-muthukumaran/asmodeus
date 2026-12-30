@@ -320,7 +320,11 @@ func (s *step) notReady(it item) (string, error) {
 		}
 	}
 	if len(open) > 0 {
-		lines = append(lines, strconv.Itoa(len(open))+" of "+strconv.Itoa(len(checks))+" checks have no proof: "+strings.Join(open, ", "))
+		have := " checks have no proof: "
+		if len(open) == 1 {
+			have = " checks has no proof: "
+		}
+		lines = append(lines, strconv.Itoa(len(open))+" of "+strconv.Itoa(len(checks))+have+strings.Join(open, ", "))
 	}
 	runs, err := runsOf(s, it.kind, it.id())
 	if err != nil {

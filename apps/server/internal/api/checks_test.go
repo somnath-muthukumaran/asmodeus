@@ -91,7 +91,7 @@ func TestNewCodeTakesTheProofBack(t *testing.T) {
 		t.Fatal(states)
 	}
 	a.work()
-	if card := a.card(contracts.DecisionKindAccept); card.NotReadyBecause == nil || !strings.Contains(*card.NotReadyBecause, "1 of 1 checks have no proof: AC1") {
+	if card := a.card(contracts.DecisionKindAccept); card.NotReadyBecause == nil || !strings.Contains(*card.NotReadyBecause, "1 of 1 checks has no proof: AC1") {
 		t.Fatalf("%+v", card.NotReadyBecause)
 	}
 	// Nobody checks code by hand that they have not seen.
