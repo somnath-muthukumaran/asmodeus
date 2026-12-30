@@ -20,15 +20,24 @@ export type Handle = (work: ConnectionWork, doing: Doing) => Promise<void>;
  */
 const replaces = new Set<ConnectionWork["do"]>(["look", "start", "stop"]);
 
-export function createConnect(options: {
-  server: Pick<MessageClient, "takeConnection" | "reportConnection">;
-  handle: Handle;
+/** Takes work one by one, runs it beside what runs already, and ends it all. */
+export function createLoop<W, R>(options: {
+  take: () => Promise<W | undefined>;
+  send: (work: W, one: R) => Promise<void>;
+  handle: (
+    work: W,
+    doing: { signal: AbortSignal; report: (one: R) => Promise<void> },
+  ) => Promise<void>;
+  /** Work with the same key takes the place of what is still going on. */
+  key?: (work: W) => string | undefined;
+  /** What is reported when the handler breaks, and what is written down. */
+  wrong: { report: R; did: string; take: string };
   log?: (text: string) => void;
   /** How long to wait when nobody asks. */
   idle?: number;
   longest?: number;
 }) {
-  const { server, handle, idle = 1500, longest = 30_000 } = options;
+  const { handle, wrong, idle = 1500, longest = 30_000 } = options;
   const log = options.log ?? (() => {});
   const closing = new AbortController();
   const wait = (ms: number, signal: AbortSignal) =>
@@ -38,21 +47,21 @@ export function createConnect(options: {
   /** Those that take each other's place wait until the one before is gone. */
   const lines = new Map<string, Promise<void>>();
 
-  const run = (work: ConnectionWork) => {
+  const run = (work: W) => {
     const stop = new AbortController();
     const signal = AbortSignal.any([closing.signal, stop.signal]);
-    const takes = replaces.has(work.do);
-    const before = takes ? lines.get(work.id) : undefined;
-    if (takes) {
-      running.get(work.id)?.abort();
-      running.set(work.id, stop);
+    const key = options.key?.(work);
+    const before = key === undefined ? undefined : lines.get(key);
+    if (key !== undefined) {
+      running.get(key)?.abort();
+      running.set(key, stop);
     }
-    const report = async (one: ConnectionReport) => {
+    const report = async (one: R) => {
       let pause = idle;
       for (;;) {
         signal.throwIfAborted();
         try {
-          return await server.reportConnection(work.id, one);
+          return await options.send(work, one);
         } catch (error) {
           if (error instanceof Refused) {
             stop.abort();
@@ -69,11 +78,11 @@ export function createConnect(options: {
         await handle(work, { signal, report });
       } catch {
         if (signal.aborted) return;
-        log("Something went wrong with the code.");
-        await report({ problem: "Something went wrong on this computer." });
+        log(wrong.did);
+        await report(wrong.report);
       }
     })().catch(() => {});
-    if (takes) lines.set(work.id, done);
+    if (key !== undefined) lines.set(key, done);
     all.add(done);
     void done.finally(() => all.delete(done));
   };
@@ -82,14 +91,14 @@ export function createConnect(options: {
     let pause = idle;
     while (!closing.signal.aborted) {
       try {
-        const work = await server.takeConnection();
+        const work = await options.take();
         pause = idle;
         if (work) {
           run(work);
           continue;
         }
       } catch (error) {
-        if (!(error instanceof Away)) log("The code was not looked at.");
+        if (!(error instanceof Away)) log(wrong.take);
         pause = Math.min(pause * 2, longest);
       }
       await wait(pause, closing.signal);
@@ -104,4 +113,26 @@ export function createConnect(options: {
       await Promise.all(all);
     },
   };
+}
+
+export function createConnect(options: {
+  server: Pick<MessageClient, "takeConnection" | "reportConnection">;
+  handle: Handle;
+  log?: (text: string) => void;
+  /** How long to wait when nobody asks. */
+  idle?: number;
+  longest?: number;
+}) {
+  const { server, ...rest } = options;
+  return createLoop<ConnectionWork, ConnectionReport>({
+    ...rest,
+    take: () => server.takeConnection(),
+    send: (work, one) => server.reportConnection(work.id, one),
+    key: (work) => (replaces.has(work.do) ? work.id : undefined),
+    wrong: {
+      report: { problem: "Something went wrong on this computer." },
+      did: "Something went wrong with the code.",
+      take: "The code was not looked at.",
+    },
+  });
 }

@@ -6,6 +6,7 @@ import type { ToolCheckResult } from "@asmodeus/contracts";
 import type { ByApp } from "../by-app.ts";
 import { createConnector } from "../connect/index.ts";
 import { createTools, createToolsHere } from "../jobs/index.ts";
+import { createOpener } from "../opening/index.ts";
 import {
   installSteps,
   signInCommands,
@@ -80,6 +81,7 @@ export async function startAnswers(
     server,
     log,
   });
+  const opener = await createOpener({ data, env, server, log });
   const checks = createChecks({
     server: {
       toolsToCheck: server.toolsToCheck,
@@ -113,6 +115,7 @@ export async function startAnswers(
         answers.close(),
         checks.close(),
         connector.close(),
+        opener.close(),
         told.close(),
         jobs?.close(),
       ]);

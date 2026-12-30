@@ -325,13 +325,17 @@ describe("what a job is told about its proof", () => {
   });
 
   it("gives a reviewer the change, and only what it has to judge", () => {
+    const { repositoryId: _, ...reviewing } = job();
     const entries = byKey(
       buildBriefing(
         material({
           noTest: "A colour",
           settled: ["The name stays"],
+          proposedRules: [
+            { path: "AGENTS.md", text: "Run the tests.", why: "Asked for" },
+          ],
         }),
-        job(),
+        reviewing,
         { ...stageRun, stage: "review" },
         {
           patches: [
@@ -341,15 +345,21 @@ describe("what a job is told about its proof", () => {
               file: "/b/change-web.patch",
               since: "/b/new-web.patch",
             },
+            { repository: "docs" },
           ],
         },
       ),
     );
     expect(entries.change?.text).toContain("web: /b/change-web.patch");
     expect(entries.change?.text).toContain("/b/new-web.patch");
+    expect(entries.change?.text).toContain("docs: no code was changed");
     expect(entries["no-test"]?.text).toContain("A colour");
     expect(entries.settled?.text).toBe("- The name stays");
     expect(entries["hand-in"]?.text).toContain("noTestConfirmed");
+    // What waits for a person is not missing, and it is information, no order.
+    expect(entries["proposed-rules"]?.text).toContain("Run the tests.");
+    expect(entries["about-proposed-rules"]?.text).toContain("no finding");
+    expect(entries.repositories?.text).toContain("Nothing is installed here");
     const one = told(
       { contested: { point: "It is wrong", reason: "It is wanted" } },
       { copy: "One point: 1" },

@@ -3,6 +3,8 @@ import type {
   ConnectionReport,
   ConnectionWork,
   ErrorCode,
+  OpeningReport,
+  OpeningWork,
   Repository,
   RuleVersions,
   ToolCheckResult,
@@ -59,6 +61,17 @@ export function createMessageClient(options: {
     async reportConnection(id: string, body: ConnectionReport) {
       await send(
         `/connections/${encodeURIComponent(id)}/report`,
+        body,
+        undefined,
+        "PUT",
+      );
+    },
+    /** The next result to open or to end, given out once. */
+    takeOpening: () =>
+      send<OpeningWork>("/openings/take", undefined, undefined, "POST"),
+    async reportOpening(id: string, body: OpeningReport) {
+      await send(
+        `/openings/${encodeURIComponent(id)}/report`,
         body,
         undefined,
         "PUT",

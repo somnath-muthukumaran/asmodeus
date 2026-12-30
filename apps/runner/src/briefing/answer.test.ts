@@ -174,6 +174,23 @@ describe("the answer of an agent", () => {
       expect(problemOf(wanted, contests(number))).toBeDefined();
   });
 
+  it("of a build may propose rules, when it writes a repository", () => {
+    const rule = { path: "AGENTS.md", text: "", why: "Because." };
+    const handed = { ruleChanges: [{ ...rule, before: "made up" }] };
+    const writes = asked("build", { proposes: true });
+    expect(resultOf(writes, handed)).toMatchObject({ ruleChanges: [rule] });
+    expect(shape(writes)).toContain('"ruleChanges"');
+    for (const other of [asked("build"), asked("review")]) {
+      const more = other.stage === "review" ? { findings: [] } : {};
+      expect(resultOf(other, { ...handed, ...more })).not.toHaveProperty(
+        "ruleChanges",
+      );
+      expect(shape(other)).not.toContain('"ruleChanges"');
+    }
+    expect(wanted(job(), "build").proposes).toBe(true);
+    expect(wanted(job(), "tests").proposes).toBe(false);
+  });
+
   it("is covered before it goes on", () => {
     const key = "sk-abcdefghijklmnopqrstuvwxyz";
     const result = resultOf(asked("discovery"), { content: `Key: ${key}` });

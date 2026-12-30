@@ -547,6 +547,74 @@ export function createGit(options: { data: string; path?: string }) {
       return readable((await run(id, ["cat-file", "blob", name])).output);
     },
 
+    /**
+     * Whether a file can be put at this path of a commit, and the mode of the
+     * one that is there. Undefined when a link, a submodule, a folder, a file
+     * in the place of a parent or a name in other capitals is in the way.
+     */
+    async slot(id: string, commit: string, path: string) {
+      const entries = list(
+        await git(id, ["ls-tree", "-r", "-t", "-z", commit]),
+      );
+      const parts = path.split("/");
+      const wanted = new Map(
+        parts.map((_, i) => {
+          const name = parts.slice(0, i + 1).join("/");
+          return [name.toLowerCase(), { name, last: i === parts.length - 1 }];
+        }),
+      );
+      let mode: string | undefined;
+      for (const entry of entries) {
+        const tab = entry.indexOf("\t");
+        const name = readable(entry.slice(tab + 1));
+        const found = wanted.get(name.toLowerCase());
+        if (!found) continue;
+        const [is, type] = entry.slice(0, tab).split(" ") as [string, string];
+        if (name !== found.name) return undefined;
+        if (!found.last) {
+          if (type !== "tree") return undefined;
+        } else if (is === "100644" || is === "100755") mode = is;
+        else return undefined;
+      }
+      return { mode };
+    },
+
+    /**
+     * The base commit with these texts, made in the index alone, so that no link
+     * of the code can lead outside. No branch moves, and the same input gives the
+     * same commit.
+     */
+    async putTexts(
+      id: string,
+      base: string,
+      texts: { path: string; text: string }[],
+      index: string,
+      message: string,
+    ) {
+      await git(id, ["read-tree", base], { index });
+      for (const { path, text } of texts) {
+        const found = await this.slot(id, base, path);
+        if (!found) throw new Error("A file cannot be put there.");
+        const blob = await git(id, ["hash-object", "-w", "--stdin"], {
+          input: Buffer.from(text).toString("latin1"),
+        });
+        const mode = found.mode ?? "100644";
+        await git(
+          id,
+          ["update-index", "--add", "--cacheinfo", `${mode},${blob},${path}`],
+          { index },
+        );
+      }
+      const tree = await git(id, ["write-tree"], { index });
+      if (tree === (await git(id, ["rev-parse", `${base}^{tree}`])))
+        return base;
+      const date = await git(id, ["show", "-s", "--format=%cI", base]);
+      return git(id, ["commit-tree", tree, "-p", base], {
+        input: message,
+        env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
+    },
+
     /** Writes the files of a commit into a new folder. */
     async checkOut(id: string, commit: string, folder: string, index: string) {
       await mkdir(folder, { recursive: true, mode: 0o700 });

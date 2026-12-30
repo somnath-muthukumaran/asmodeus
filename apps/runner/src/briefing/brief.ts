@@ -91,10 +91,13 @@ async function changeOf(
       await writeFile(file, cover(patch), { mode: 0o600 });
       return file;
     };
-    const file = await write(
-      "change",
-      await git.patch(repositoryId, start, tip, "branch point"),
-    );
+    const change = await git.patch(repositoryId, start, tip, "branch point");
+    // Nothing to read, such as when only new rules are proposed.
+    if (!change.trim()) {
+      patches.push({ repository: name });
+      continue;
+    }
+    const file = await write("change", change);
     const read = material.reviewed?.find(
       (r) => r.repositoryId === repositoryId,
     )?.commit;

@@ -36,6 +36,8 @@ export interface Working {
   dir: string;
   /** Tests the agent may not change. On the disk before it starts. */
   written?: WrittenTests[];
+  /** Files that stay closed, also for a proposed text of rules. */
+  closed?: string[];
   /** Set as soon as the agent is ready, so that nothing is paid for twice. */
   result?: Result;
   usage: Usage[];

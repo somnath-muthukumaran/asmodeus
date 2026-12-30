@@ -13,6 +13,7 @@ import type {
   Job,
   JobDelivery,
   NewTest,
+  RuleChange,
   StageKey,
 } from "@asmodeus/contracts";
 import type { Result } from "../jobs/state.ts";
@@ -28,6 +29,8 @@ export interface Wanted {
   failures: Failure[];
   /** What a review has to say yes or no to. */
   confirms: Confirms;
+  /** A build that writes a repository, so it may propose new rules. */
+  proposes?: boolean;
 }
 
 /** What the builder says, and a reviewer confirms or not. */
@@ -52,6 +55,7 @@ export const wanted = (
   stage,
   second: job.copy === "Second reader",
   failures: job.failures,
+  proposes: stage === "build" && !!job.repositoryId,
   // The reviewer of one point looks at nothing else.
   confirms: job.copy?.startsWith("One point:") ? {} : confirms,
 });
@@ -92,7 +96,8 @@ const outcomes = ["passed", "failed", "not_run"] as const;
 const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "blocks": true}`;
 
 /** The fields of a stage, as the agent is shown them. */
-function fields({ stage, second, confirms, failures }: Wanted): string[] {
+function fields(asked: Wanted): string[] {
+  const { stage, second, confirms, failures, proposes } = asked;
   const check = confirms.checks?.[0];
   if (second) return [`"findings": [${finding}]`];
   const content = `"content": "the whole document as text", "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
@@ -122,6 +127,11 @@ function fields({ stage, second, confirms, failures }: Wanted): string[] {
       `"newTests": [{"file": "path in the repository", "failsWith": "words of the output"${check ? `, "check": "${check}"` : ""}}] or "noTest": "why no new test makes sense"`,
       `"looksTheSame": "whenever nobody can see a difference on a screen, such as a clean-up or more speed: what changed, with the numbers before and after. Leave it out when anything looks or behaves differently for a person"`,
       seen,
+      ...(proposes
+        ? [
+            `"ruleChanges": [{"path": "AGENTS.md", "text": "the complete new text of the file", "why": "one plain sentence"}] (optional, only for files with rules)`,
+          ]
+        : []),
       ...(failures.some(mayContest)
         ? [
             `"contested": [{"number": 1, "reason": "why that point is wrong"}] (optional)`,
@@ -296,6 +306,19 @@ const aTest = (value: unknown, at: string): NewTest => {
   };
 };
 
+/** What was there before is filled in by the app, never by the agent. */
+const aRule = (value: unknown, at: string): RuleChange => {
+  const one = object(value, at);
+  // A file may be emptied.
+  if (typeof one.text !== "string")
+    throw new Wrong(`“${at}.text” has to be a text.`);
+  return {
+    path: text(one.path, `${at}.path`),
+    text: one.text,
+    why: text(one.why, `${at}.why`),
+  };
+};
+
 /** Only a number of the list counts. With one check, it is that one. */
 const proving = ({ check, ...test }: NewTest, checks?: string[]): NewTest => {
   if (!checks) return { ...test, ...(check ? { check } : {}) };
@@ -415,6 +438,11 @@ function build(given: Record_, asked: Wanted): Result {
     );
     if (result.noTest && result.newTests?.length)
       throw new Wrong("Hand in “newTests” or “noTest”, not both.");
+    if (asked.proposes)
+      Object.assign(
+        result,
+        maybe(given, "ruleChanges", (value, at) => list(value, at, aRule)),
+      );
     if (given.contested !== undefined)
       result.contested = contested(given.contested, asked.failures);
   }

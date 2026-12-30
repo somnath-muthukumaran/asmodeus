@@ -40,6 +40,7 @@ import {
 } from "./git.ts";
 import { type Places, tooMany } from "./places.ts";
 import type { Again, Prove } from "./proof.ts";
+import { notRules, proposals } from "./rules.ts";
 import { Away, Refused, type ServerClient } from "./server.ts";
 import {
   type BreakReason,
@@ -531,16 +532,18 @@ export async function createWorker(options: WorkerOptions) {
 
   /** The reports that follow from the end of a delivery. */
   const reportsOf = async (
-    { given, dir, usage }: Working,
+    { given, dir, usage, closed: closedFiles = [] }: Working,
     ending: Ending,
     filled: boolean,
   ): Promise<Report[]> => {
     const from = sender(given);
     // After a crash the last commit counts, not what lies in the folder.
     const crashed = "why" in ending && ending.why === "crashed";
-    // A merge, and tests that run again, have no folder of an agent.
+    // A merge, tests that run again and accepted rules have no folder of an agent.
     const noFolder =
-      given.stageRun.stage === "release" || !!given.job.testsOnly;
+      given.stageRun.stage === "release" ||
+      !!given.job.testsOnly ||
+      !!given.job.rulesOnly;
     const saved =
       crashed || !filled || noFolder
         ? undefined
@@ -571,7 +574,7 @@ export async function createWorker(options: WorkerOptions) {
         },
         brokeOff(from, "asked", result.question, usage),
       ];
-    const { kind: _, ...made } = result;
+    const { kind: _, ruleChanges, ...made } = result;
     const { stage, itemId } = given.stageRun;
     const rules = saved?.rules ?? [];
     if (rules.length)
@@ -591,13 +594,36 @@ export async function createWorker(options: WorkerOptions) {
           `The agent changed tests that were written before the code: ${putBack.join(", ")}. This was put back.`,
         ],
       };
+    let proposed: typeof ruleChanges;
+    if (ruleChanges?.length && saved && given.job.repositoryId) {
+      const source = await repository(given.job.repositoryId);
+      const { kept, left } = await proposals(
+        git,
+        {
+          repositoryId: source.id,
+          commit: saved.commit,
+          closed: [...source.protectedFiles, ...closedFiles],
+        },
+        ruleChanges,
+      );
+      if (kept.length) proposed = kept;
+      made.handover = {
+        ...made.handover,
+        open: [...made.handover.open, ...left],
+      };
+    }
     const proved = saved && (stage === "tests" || stage === "build");
     const { newTests } = made;
     return [
       {
         ...from,
         send: "hand-in",
-        body: { ...made, ...command(given), usage },
+        body: {
+          ...made,
+          ...command(given),
+          ...(proposed ? { ruleChanges: proposed } : {}),
+          usage,
+        },
         ...(saved && given.job.repositoryId
           ? {
               code: {
@@ -616,6 +642,16 @@ export async function createWorker(options: WorkerOptions) {
                       },
                     }
                   : {}),
+              },
+            }
+          : {}),
+        // Tested already. The branch of the ticket still has to move to it.
+        ...(given.job.rulesOnly && given.job.repositoryId && made.commit
+          ? {
+              code: {
+                repositoryId: given.job.repositoryId,
+                itemId,
+                commit: made.commit,
               },
             }
           : {}),
@@ -905,14 +941,62 @@ export async function createWorker(options: WorkerOptions) {
   const halt = (run: Run) =>
     Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
 
-  /** Runs the tests of a ticket again. No agent, no tool and no model. */
+  /**
+   * Puts the texts that a person accepted on top of the commit of the ticket,
+   * outside the closed space. No agent writes them.
+   */
+  const putRules = async (
+    { job, token }: JobDelivery,
+    repositoryId: string,
+    start: string,
+    dir: string,
+  ) => {
+    const material = await server.material(job.id, token, { tools: [] });
+    const texts = material.ruleChanges ?? [];
+    if (!texts.length) throw new Error("There is no text to put in.");
+    const source = await repository(repositoryId);
+    await git.start(source, [start]);
+    const closed = [
+      ...source.protectedFiles,
+      ...material.toolRules.protectedFiles,
+    ];
+    for (const { path } of texts)
+      if (
+        notRules(path, closed) ||
+        !(await git.slot(repositoryId, start, path))
+      )
+        throw new NeedsPerson(
+          `The accepted text of “${path}” cannot be put in there.`,
+        );
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const commit = await git.putTexts(
+      repositoryId,
+      start,
+      texts,
+      join(dir, "rules.index"),
+      `Put accepted rules in\n\nJob: ${job.id}\n`,
+    );
+    await git.move(repositoryId, jobBranch(job.id), commit);
+    return {
+      commit,
+      done: `Put the accepted text of ${texts.map((one) => one.path).join(", ")} in.`,
+    };
+  };
+
+  /**
+   * Runs the tests of a ticket again, after accepted rules when the job is for
+   * those. No agent, no tool and no model.
+   */
   const testAgain = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
     const { repositoryId } = job;
-    const commit = job.startCommits.find(
+    const start = job.startCommits.find(
       (s) => s.repositoryId === repositoryId,
     )?.commit;
-    if (!repositoryId || !commit) throw new Error("There is nothing to test.");
+    if (!repositoryId || !start) throw new Error("There is nothing to test.");
+    const { commit, done } = job.rulesOnly
+      ? await putRules(given, repositoryId, start, dir)
+      : { commit: start, done: "The tests were run again on the same code." };
     const run = await options.again(
       sender(given),
       { repositoryId, commit, starts: job.startCommits },
@@ -928,7 +1012,7 @@ export async function createWorker(options: WorkerOptions) {
       checks: [],
       documents: [],
       handover: {
-        done: ["The tests were run again on the same code."],
+        done: [done],
         open: [],
         needs: [],
       },
@@ -942,7 +1026,7 @@ export async function createWorker(options: WorkerOptions) {
   const work = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
     // Decided by the job alone, so that nothing can start an agent for it.
-    if (job.testsOnly) return testAgain(given, dir, one);
+    if (job.testsOnly || job.rulesOnly) return testAgain(given, dir, one);
     if (given.stageRun.stage === "release") return merge(given, dir, one);
     const place = await prepare(given, dir);
     one.filled = true;
@@ -962,9 +1046,15 @@ export async function createWorker(options: WorkerOptions) {
     place.protectedFiles.push(...(brief.protectedFiles ?? []));
     // On the disk before the agent starts, so that a kill changes nothing.
     const written = brief.writtenTests;
-    if (given.stageRun.stage === "build" && written?.length)
+    const closedFiles = brief.protectedFiles;
+    if (
+      given.stageRun.stage === "build" &&
+      (written?.length || closedFiles?.length)
+    )
       await change((s) => {
-        (s.working[job.id] as Working).written = written;
+        const working = s.working[job.id] as Working;
+        if (written?.length) working.written = written;
+        if (closedFiles?.length) working.closed = closedFiles;
       });
     waiting++;
     try {

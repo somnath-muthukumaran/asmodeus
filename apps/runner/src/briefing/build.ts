@@ -22,8 +22,11 @@ export interface More {
   places?: Record<string, string>;
   /** Where the agent can read the whole of what is cut. */
   folder?: string;
-  /** The change of the ticket as files, and what is new since the last review. */
-  patches?: { repository: string; file: string; since?: string }[];
+  /**
+   * The change of the ticket as files, and what is new since the last review.
+   * Without a file no code was changed.
+   */
+  patches?: { repository: string; file?: string; since?: string }[];
   /** The files of the tests that were written before the code. */
   writtenFiles?: string[];
 }
@@ -223,6 +226,23 @@ function parts(
       : "",
   });
   part({
+    key: "proposed-rules",
+    title: "New rules that wait for a person",
+    source: "The builder",
+    marked: true,
+    text: (material.proposedRules ?? [])
+      .map((one) => `File: ${one.path}\nWhy: ${one.why}\nText:\n${one.text}`)
+      .join("\n\n"),
+  });
+  part({
+    key: "about-proposed-rules",
+    title: "About the new rules",
+    source: "Built in",
+    text: material.proposedRules?.length
+      ? "The app never lets an agent change a file with rules. So these texts are not in the code yet: a person reads them after you and decides, and then they are put in. That they are missing in the change is right, and no finding. What the ticket asks for there counts as done when the text does it. Report a text that is wrong or dangerous."
+      : "",
+  });
+  part({
     key: "settled",
     title: "Left as they are by a person",
     source: "Do not raise them again",
@@ -237,7 +257,9 @@ function parts(
       ...(more.patches ?? []).map((one) =>
         one.since
           ? `${one.repository}, new since the last review: ${one.since}`
-          : `${one.repository}: ${one.file}`,
+          : one.file
+            ? `${one.repository}: ${one.file}`
+            : `${one.repository}: no code was changed. Do not look for a file.`,
       ),
       more.patches?.some((one) => one.since)
         ? "Read only what is new since then, and the old findings."
@@ -294,6 +316,9 @@ function parts(
       job.repositoryId
         ? "The folder you start in is the right one and holds all its files. It has no Git history on purpose: the app makes the commit from what you leave there."
         : "You start in an empty folder and change no code. Read the files with their full paths, as they are named here: that works. The folders have no Git history, so Git commands fail there, and the folders above them cannot be listed. Neither is a reason to stop.",
+      stageRun.stage === "review"
+        ? "Nothing is installed here, so tests and builds may not start. That is no finding: the app runs the tests itself."
+        : "",
     ]),
   });
   const { commands } = material.toolRules;
@@ -314,8 +339,9 @@ function parts(
     key: "rule-files",
     title: "Files with rules",
     source: "Built in",
-    text:
-      stageRun.stage === "build" || stageRun.stage === "tests"
+    text: asked.proposes
+      ? "You may read AGENTS.md, CLAUDE.md, the settings of tests, hooks and pipelines, but do not change such a file yourself: a change of it is left out. Only when the ticket needs one, hand in the whole new text in “ruleChanges”, and why in one plain sentence. A person reads it and decides, and only then the app puts it in. So write no test that needs the new text: it would fail until then. When nothing else has to change, leave the code as it is and say in “noTest” that a person decides on the text. Never for protected files. If you cannot go on without it, ask."
+      : stageRun.stage === "build" || stageRun.stage === "tests"
         ? "You may read AGENTS.md, CLAUDE.md, the settings of tests, hooks and pipelines, but a change of them is left out. When one has to change, name the file and the whole new text under “open”. If you cannot go on without it, ask."
         : "",
   });

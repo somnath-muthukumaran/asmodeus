@@ -2,11 +2,19 @@
 // that is made up.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { link, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  link,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { material } from "../briefing/testing.ts";
@@ -81,8 +89,17 @@ describe("the pictures of a run", () => {
 
 const child = fileURLToPath(new URL("./testing/child.ts", import.meta.url));
 
-/** A server that gives out one job that only runs the tests. */
-async function world() {
+interface Setup {
+  /** More files of the commit of the ticket. A link is written as `-> to`. */
+  files?: Record<string, string>;
+  job?: Record<string, unknown>;
+  stage?: string;
+  ruleChanges?: { path: string; text: string; why: string }[];
+  agent?: string;
+}
+
+/** A server that gives out one job that only runs the tests, if not said else. */
+async function world(setup: Setup = {}) {
   const root = await folder();
   const at = (path: string) => join(root, path);
   await mkdir(at("person"));
@@ -106,6 +123,14 @@ async function world() {
   git("commit", "-q", "-m", "Start");
   git("checkout", "-q", "-b", "ticket");
   await writeFile(at("person/a.txt"), "two\n");
+  for (const [path, text] of Object.entries(setup.files ?? {})) {
+    const file = at(`person/${path}`);
+    await mkdir(dirname(file), { recursive: true });
+    if (text.startsWith("-> ")) await symlink(text.slice(3), file);
+    else await writeFile(file, text);
+    if (text.startsWith("#!")) await chmod(file, 0o755);
+  }
+  git("add", "-A");
   git("commit", "-q", "-am", "Work");
   const commit = git("rev-parse", "HEAD");
   git("checkout", "-q", "main");
@@ -128,6 +153,8 @@ async function world() {
     testsOnly: true,
     startCommits: [{ repositoryId: "web", commit }],
     messages: [],
+    failures: [],
+    ...setup.job,
   });
   const read = async (request: IncomingMessage) => {
     const parts: Buffer[] = [];
@@ -148,7 +175,7 @@ async function world() {
       return answer({
         token: "t",
         job: job(),
-        stageRun: { stage: "testing", itemId: "item" },
+        stageRun: { stage: setup.stage ?? "testing", itemId: "item" },
       });
     }
     if (path === "/jobs/by-hand") return answer({ jobs: [] });
@@ -161,6 +188,7 @@ async function world() {
       return answer(
         material({
           repositories: [{ id: "web", name: "web", commands: {} } as never],
+          ...(setup.ruleChanges ? { ruleChanges: setup.ruleChanges } : {}),
         }),
       );
     if (path.endsWith("/pictures")) {
@@ -181,7 +209,15 @@ async function world() {
   closing.push(() => server.close());
   const { port } = server.address() as AddressInfo;
 
+  /** Git in the repository of the runner. */
+  const saved = (...args: string[]) =>
+    execFileSync(
+      "git",
+      [`--git-dir=${at("runner/repositories/web.git")}`, ...args],
+      { encoding: "utf8" },
+    );
   return {
+    saved,
     commit,
     state,
     reports,
@@ -197,7 +233,7 @@ async function world() {
             session: at("session"),
             record: at("record"),
             place: at("person"),
-            agent: "works",
+            agent: setup.agent ?? "works",
             commands: { test },
           }),
         ],
@@ -310,4 +346,134 @@ describe.skipIf(!ready.ready)("tests that run again", () => {
       expect(w.reports).toHaveLength(how === "kill" ? 2 : 1);
       expect(w.record()).not.toMatch(/^start/m);
     }, 120_000);
+});
+
+describe.skipIf(!ready.ready)("rules that a person accepted", () => {
+  const files = {
+    "AGENTS.md": "Old rules.\n",
+    ".husky/pre-commit": "#!/bin/sh\nold\n",
+  };
+  const changes = [
+    { path: "AGENTS.md", text: "New rules.\r\nÄ, no line end", why: "w" },
+    { path: ".husky/pre-commit", text: "#!/bin/sh\nnew\n", why: "w" },
+    { path: ".claude/new.md", text: "", why: "w" },
+  ];
+  const only = { testsOnly: false, rulesOnly: true };
+
+  it("go in as they are, without an agent, and are tested", async () => {
+    const w = await world({
+      files,
+      job: only,
+      stage: "build",
+      ruleChanges: changes,
+    });
+    const runner = w.start("grep -q New AGENTS.md && echo all good");
+    await until(() => w.reports.length === 1 && w.left().length === 0);
+    const body = w.reports[0]?.body as { commit: string };
+    expect(w.reports[0]).toMatchObject({
+      send: "hand-in",
+      body: {
+        usage: [],
+        handover: {
+          done: [
+            "Put the accepted text of AGENTS.md, .husky/pre-commit, .claude/new.md in.",
+          ],
+          open: [],
+        },
+        testRuns: [{ commit: body.commit, outcome: "passed" }],
+      },
+    });
+    expect(w.saved("rev-parse", `${body.commit}^`).trim()).toBe(w.commit);
+    expect(
+      w.saved("diff-tree", "-r", "--name-only", w.commit, body.commit).trim(),
+    ).toBe(".claude/new.md\n.husky/pre-commit\nAGENTS.md");
+    for (const { path, text } of changes)
+      expect(w.saved("cat-file", "blob", `${body.commit}:${path}`)).toBe(text);
+    const modes = w.saved("ls-tree", "-r", body.commit);
+    expect(modes).toMatch(/^100755 .*\t\.husky\/pre-commit$/m);
+    expect(modes).toMatch(/^100644 .*\t\.claude\/new\.md$/m);
+    await until(() => w.saved("for-each-ref").includes("refs/heads/work/item"));
+    expect(w.saved("rev-parse", "refs/heads/work/item").trim()).toBe(
+      body.commit,
+    );
+
+    Object.assign(w.state, { delivery: 2, waiting: true });
+    await until(() => w.reports.length === 2 && w.left().length === 0);
+    await runner.kill();
+    expect(w.reports[1]).toMatchObject({ body: { commit: body.commit } });
+    expect(w.record()).not.toMatch(/^start/m);
+  }, 90_000);
+
+  it("say when the tests fail then", async () => {
+    const w = await world({
+      files,
+      job: only,
+      stage: "build",
+      ruleChanges: changes,
+    });
+    const runner = w.start("grep -q Old AGENTS.md");
+    await until(() => w.reports.length === 1 && w.left().length === 0);
+    await runner.kill();
+    expect(w.reports[0]).toMatchObject({
+      send: "hand-in",
+      body: { testRuns: [{ outcome: "failed" }] },
+    });
+  }, 90_000);
+
+  for (const [what, more, path] of [
+    ["a link", { "CLAUDE.md": "-> a.txt" }, "CLAUDE.md"],
+    ["a linked folder", { ".claude": "-> /tmp" }, ".claude/x.md"],
+    ["a protected file", {}, ".claude/.env"],
+    ["another file", {}, "a.txt"],
+  ] as const)
+    it(`are not put into ${what}`, async () => {
+      const w = await world({
+        files: more,
+        job: only,
+        stage: "build",
+        ruleChanges: [{ path, text: "x", why: "w" }],
+      });
+      const runner = w.start("echo ran");
+      await until(() => w.reports.length === 2 && w.left().length === 0);
+      await runner.kill();
+      expect(w.reports[0]).toMatchObject({
+        send: "blocked",
+        body: {
+          reason: `The accepted text of “${path}” cannot be put in there.`,
+        },
+      });
+      expect(w.record()).not.toMatch(/^start/m);
+    }, 90_000);
+});
+
+describe.skipIf(!ready.ready)("rules that an agent proposes", () => {
+  it("are handed in with the text of before, and change no file", async () => {
+    const w = await world({
+      files: { "AGENTS.md": "Old rules.\n" },
+      job: { testsOnly: false },
+      stage: "build",
+      agent: "proposes",
+    });
+    const runner = w.start("echo all good");
+    await until(() => w.reports.length === 1 && w.left().length === 0);
+    await runner.kill();
+    const body = w.reports[0]?.body as {
+      commit: string;
+      ruleChanges: unknown[];
+      handover: { open: string[] };
+    };
+    expect(body.ruleChanges).toEqual([
+      {
+        path: "AGENTS.md",
+        before: "Old rules.\n",
+        text: "New rules.\n",
+        why: "Because.",
+      },
+    ]);
+    expect(body.handover.open).toEqual([
+      "The agent wanted to change files with rules: AGENTS.md. This was left out. A person makes such a change.",
+      "A new text for “.claude/private/a.md” was left out: it is a protected file.",
+    ]);
+    expect(w.saved("show", `${body.commit}:AGENTS.md`)).toBe("Old rules.\n");
+  }, 90_000);
 });

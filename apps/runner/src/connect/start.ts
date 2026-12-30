@@ -78,11 +78,17 @@ export function passedCount(output: string): number | undefined {
   return undefined;
 }
 
-/** The end of a log, without keys and without where the folder was. */
-const tail = (text: string | string[], folder: string) =>
+/** The end of a log, without keys and without where the folders were. */
+export const tail = (text: string | string[], ...folders: string[]) =>
   (typeof text === "string" ? text.split("\n") : text)
     .map((line) =>
-      cover(plain(line)).replaceAll(`${folder}/`, "").slice(0, 500),
+      folders
+        .reduce(
+          (all, folder) =>
+            all.replaceAll(`${folder}/`, "").replaceAll(folder, "."),
+          cover(plain(line)),
+        )
+        .slice(0, 500),
     )
     .filter((line) => line.trim())
     .slice(-20);

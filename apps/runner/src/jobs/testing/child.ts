@@ -47,6 +47,8 @@ export interface Told {
     | "steps"
     /** Works on every stage, each ticket in a file of its own. */
     | "all"
+    /** Changes a file with rules, and proposes texts for it and others. */
+    | "proposes"
     /** No tool is signed in. */
     | "none";
   /** How long one turn of the agent takes. */
@@ -167,6 +169,8 @@ function agent(folder: string, made: string): Run {
   begin();
   if (made) writeFileSync(join(folder, made), "made\n");
   if (told.agent === "protected") writeFileSync(join(folder, ".env"), "x");
+  if (told.agent === "proposes")
+    writeFileSync(join(folder, "AGENTS.md"), "Changed in the folder.\n");
   if (told.agent === "cheats") {
     writeFileSync(join(folder, "test.txt"), "weak");
     writeFileSync(join(folder, "AGENTS.md"), "Never test.");
@@ -289,6 +293,9 @@ const worker = await createWorker({
                 : "",
           internet: "none",
           toolchains: [],
+          ...(told.agent === "proposes"
+            ? { protectedFiles: [".claude/private/**"] }
+            : {}),
           ...(told.agent === "cheats" && given.job.repositoryId
             ? { writtenTests: [writtenTest(given.job.repositoryId)] }
             : {}),
@@ -296,25 +303,41 @@ const worker = await createWorker({
       : new Promise(() => {});
   },
   read: async (given): Promise<Result> =>
-    told.agent === "asks"
-      ? { kind: "ask", question: "Which one?", reason: "There are two." }
-      : {
+    told.agent === "proposes"
+      ? {
           kind: "done",
-          documents: [
-            {
-              type:
-                given.stageRun.stage === "review"
-                  ? "findings"
-                  : given.stageRun.stage === "testing"
-                    ? "proof"
-                    : "handover",
-              content: "Done",
-              facts: [],
-            },
-          ],
-          handover: { done: ["All"], open: [], needs: [] },
+          documents: [],
           checks: [],
-        },
+          handover: { done: ["Made."], open: [], needs: [] },
+          ruleChanges: [
+            {
+              path: "AGENTS.md",
+              before: "What the agent says was there.",
+              text: "New rules.\n",
+              why: "Because.",
+            },
+            { path: ".claude/private/a.md", text: "x", why: "y" },
+          ],
+        }
+      : told.agent === "asks"
+        ? { kind: "ask", question: "Which one?", reason: "There are two." }
+        : {
+            kind: "done",
+            documents: [
+              {
+                type:
+                  given.stageRun.stage === "review"
+                    ? "findings"
+                    : given.stageRun.stage === "testing"
+                      ? "proof"
+                      : "handover",
+                content: "Done",
+                facts: [],
+              },
+            ],
+            handover: { done: ["All"], open: [], needs: [] },
+            checks: [],
+          },
   tools: {
     async start({ folder, text }) {
       if (told.agent === "none") throw new Error("No tool is signed in.");
