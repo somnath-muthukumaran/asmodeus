@@ -1,6 +1,9 @@
 // The two requests of the runner for messages.
 import type {
+  ConnectionReport,
+  ConnectionWork,
   ErrorCode,
+  Repository,
   RuleVersions,
   ToolCheckResult,
   ToolHere,
@@ -50,6 +53,28 @@ export function createMessageClient(options: {
     throw new Refused(answer.code, answer.message ?? "Refused.");
   };
   return {
+    /** The next thing to do with code, given out once. */
+    takeConnection: () =>
+      send<ConnectionWork>("/connections/take", undefined, undefined, "POST"),
+    async reportConnection(id: string, body: ConnectionReport) {
+      await send(
+        `/connections/${encodeURIComponent(id)}/report`,
+        body,
+        undefined,
+        "PUT",
+      );
+    },
+    /** Which coding tools this computer can give work to. */
+    async toolsHere(tools: ToolHere[]) {
+      await send("/tools-here", { tools }, undefined, "PUT");
+    },
+    async repository(id: string) {
+      const found = await send<Repository>(
+        `/repositories/${encodeURIComponent(id)}`,
+      );
+      if (!found) throw new Away("The repository was not given.");
+      return found;
+    },
     waits: async () =>
       (await send<{ waiting: boolean }>("/messages/waiting"))?.waiting === true,
     take: (tools: ToolHere[]) =>

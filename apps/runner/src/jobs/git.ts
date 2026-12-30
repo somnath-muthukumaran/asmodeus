@@ -5,7 +5,7 @@
 // inside the folder.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, stat } from "node:fs/promises";
+import { lstat, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { protects, ruleFiles } from "../sandbox/protected.ts";
 import { moveInFolder, NeedsPerson } from "./main.ts";
@@ -24,7 +24,7 @@ interface Extra {
   index?: string;
   folder?: string;
   input?: string;
-  env?: Record<string, string>;
+  env?: NodeJS.ProcessEnv;
 }
 
 const settings = [
@@ -40,6 +40,27 @@ const person = {
   GIT_COMMITTER_NAME: "Asmodeus",
   GIT_COMMITTER_EMAIL: "asmodeus@localhost",
 };
+
+/** A place that is not a folder of this computer, but an address. */
+export const isAddress = (place: string) =>
+  /^(https:\/\/|ssh:\/\/|[\w.-]+@[\w.-]+:)/.test(place);
+
+/**
+ * An address is read and written with the person's own sign-in, and never asks.
+ * The repository of the runner is out of reach of every agent, so their Git
+ * settings can be used for it.
+ */
+export const signIn = (): NodeJS.ProcessEnv => ({
+  HOME: process.env.HOME,
+  XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+  SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK,
+  GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
+  GIT_CONFIG_NOSYSTEM: undefined,
+  GIT_SSH_COMMAND: "ssh -o BatchMode=yes",
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_ASKPASS: "",
+  SSH_ASKPASS: "",
+});
 
 // Names of files can hold any bytes. This way they stay as they are.
 const readable = (name: string) => Buffer.from(name, "latin1").toString("utf8");
@@ -118,16 +139,24 @@ export function createGit(options: { data: string; path?: string }) {
     await git(id, ["init", "--quiet", "--bare", "--template="]);
   };
   const fetch = (source: Source, spec: string) =>
-    git(source.id, [
-      "fetch",
-      "--quiet",
-      "--no-tags",
-      "--no-write-fetch-head",
-      "--no-recurse-submodules",
-      "--",
-      source.place,
-      spec,
-    ]);
+    git(
+      source.id,
+      [
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--no-recurse-submodules",
+        // Else a folder that was cloned without its history gives no branch.
+        "--update-shallow",
+        "--",
+        source.place,
+        spec,
+      ],
+      reaching(source),
+    );
+  const reaching = ({ place }: Source) =>
+    isAddress(place) ? { env: signIn() } : {};
   /** The main branch as it is now where it comes from. */
   const main = async (source: Source) => {
     await open(source.id);
@@ -567,6 +596,43 @@ export function createGit(options: { data: string; path?: string }) {
     isIn,
 
     /**
+     * Makes the commit that main shall get: one new file on top of it. Both are
+     * saved as for a merge, and nothing has moved yet.
+     */
+    async addFile(
+      source: Source,
+      jobId: string,
+      path: string,
+      text: string,
+      message: string,
+    ) {
+      const { id } = source;
+      const old = await main(source);
+      const index = join(dirname(at(id)), `${id}.${jobId}.index`);
+      try {
+        await git(id, ["read-tree", old], { index });
+        const blob = await git(id, ["hash-object", "-w", "--stdin"], {
+          input: Buffer.from(text).toString("latin1"),
+        });
+        await git(
+          id,
+          ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`],
+          { index },
+        );
+        const tree = await git(id, ["write-tree"], { index });
+        const planned = await git(id, ["commit-tree", tree, "-p", old], {
+          input: message,
+        });
+        await git(id, ["update-ref", "--stdin"], {
+          input: `update ${mergeRef(jobId, "old")} ${old}\nupdate ${mergeRef(jobId, "planned")} ${planned}\n`,
+        });
+        return { old, planned };
+      } finally {
+        await rm(index, { force: true });
+      }
+    },
+
+    /**
      * Makes the commit that main shall get: the work of a ticket on top of main,
      * or its opposite. Both are saved before it is returned. The same input gives
      * the same commit.
@@ -644,15 +710,19 @@ export function createGit(options: { data: string; path?: string }) {
       };
       if (await there()) return "moved";
       try {
-        await git(id, [
-          "push",
-          "--quiet",
-          "--no-recurse-submodules",
-          `--force-with-lease=refs/heads/${mainBranch}:${old}`,
-          "--",
-          place,
-          `${planned}:refs/heads/${mainBranch}`,
-        ]);
+        await git(
+          id,
+          [
+            "push",
+            "--quiet",
+            "--no-recurse-submodules",
+            `--force-with-lease=refs/heads/${mainBranch}:${old}`,
+            "--",
+            place,
+            `${planned}:refs/heads/${mainBranch}`,
+          ],
+          reaching(source),
+        );
       } catch (error) {
         if (await there()) return "moved";
         if ((await main(source)) !== old) return "changed";

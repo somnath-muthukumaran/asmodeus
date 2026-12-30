@@ -4,10 +4,11 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync } from "node:fs";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { delimiter, dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { RunRecipe } from "@asmodeus/contracts";
+import { nodeFolder } from "../computer.ts";
 import { createRunner, type Worker } from "../jobs/index.ts";
 import type { ToolKey } from "../providers/types.ts";
 
@@ -42,14 +43,6 @@ export const connected = (data: string) => {
     throw new Error("Nothing is connected in this folder yet.");
   return readJson<Connected>(file);
 };
-
-/** The folder of a Node that has npm, which the one of this program may not. */
-export async function toolchains(): Promise<string[]> {
-  for (const folder of (process.env.PATH ?? "").split(delimiter))
-    if (existsSync(join(folder, "npm")) && existsSync(join(folder, "node")))
-      return [dirname(await realpath(folder))];
-  return [dirname(dirname(process.execPath))];
-}
 
 /** Builds the server and the helper that connects a repository. */
 async function build(data: string) {
@@ -146,7 +139,7 @@ export async function startEngine(
   let worker: Worker | undefined;
   if (options.work)
     try {
-      const chain = await toolchains();
+      const chain = [await nodeFolder()];
       worker = await createRunner({
         data: join(data, "runner"),
         env: process.env,

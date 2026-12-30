@@ -83,16 +83,29 @@ export function createToolsHere(
     /** The order in which the person likes the tools. */
     order?: () => ToolKey[];
     log?: (text: string) => void;
+    /**
+     * No tool is tried by itself. It gets work after a check that the person
+     * asked for, and is only checked again after an update of it.
+     */
+    onlyAsked?: boolean;
   },
 ) {
-  const { order, log } = options;
-  const mayWork = checkedBeforeWork(providers, {
+  const { order, log, onlyAsked } = options;
+  const checked = checkedBeforeWork(providers, {
     // Another version can have other models.
     checked: (tool) => named.delete(tool),
     ...(log ? { log } : {}),
   });
+  const mayWork = async (tool: ToolKey) =>
+    !onlyAsked
+      ? checked(tool)
+      : (await providers.mayWork(tool)) ||
+        ((await providers.passedBefore(tool)) && checked(tool));
   // Asked once: it takes a start of the tool.
-  const named = new Map<ToolKey, Pick<ToolHere, "models" | "prices">>();
+  const named = new Map<
+    ToolKey,
+    Pick<ToolHere, "models" | "prices" | "listed">
+  >();
   const modelsOf = async (tool: ToolKey) => {
     const before = named.get(tool);
     if (before) return before;
@@ -112,11 +125,16 @@ export function createToolsHere(
       const known = levels.filter((level) => one.efforts.includes(level));
       if (known.length) efforts[one.key] = known;
     }
-    const known = { models, efforts, ...(prices.length ? { prices } : {}) };
+    const known = {
+      models,
+      efforts,
+      listed: listed.map((one) => one.key),
+      ...(prices.length ? { prices } : {}),
+    };
     if (Object.keys(models).length) named.set(tool, known);
     return known;
   };
-  return async (): Promise<ToolHere[]> => {
+  const here = async (): Promise<ToolHere[]> => {
     const all = await Promise.all(
       (order?.() ?? toolKeys).map(async (tool) => {
         // Ready: installed, signed in, its closed space passed here, and it
@@ -140,7 +158,16 @@ export function createToolsHere(
       };
     });
   };
+  /** After a check, its models are asked for again. */
+  return Object.assign(here, {
+    forget: (tool: ToolKey) => void named.delete(tool),
+  });
 }
+
+export type Made = {
+  providers: ReturnType<typeof createTools>["providers"];
+  tools: Tools;
+};
 
 export async function createRunner(
   options: Omit<
@@ -154,17 +181,22 @@ export async function createRunner(
       most: number;
       /** The order in which the person likes the tools. */
       order?: () => ToolKey[];
+      /** As for `createToolsHere`. */
+      onlyAsked?: boolean;
+      /** What is used for more than the jobs, when it was made already. */
+      made?: Made;
     },
 ) {
   const { data, env, most, url, session, versions, ...rest } = options;
-  const { toolchains, fetch, order, ...worker } = rest;
+  const { toolchains, fetch, order, onlyAsked, made, ...worker } = rest;
   const places = createPlaces({ most });
-  const { providers, tools } = createTools({ data, env });
+  const { providers, tools } = made ?? createTools({ data, env });
   const server = createServerClient({ url, session, versions });
   const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
   const toolsHere = createToolsHere(providers, {
     usedUp: places.usedUp,
     ...(order ? { order } : {}),
+    ...(onlyAsked ? { onlyAsked } : {}),
     ...(worker.log ? { log: worker.log } : {}),
   });
   const testing = {
@@ -212,6 +244,7 @@ export async function createRunner(
   });
   return {
     ...running,
+    toolsHere,
     async close() {
       await Promise.all([running.close(), takeover.close()]);
     },

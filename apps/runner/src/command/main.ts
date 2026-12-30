@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { CostEstimate, Decision, Idea, Ticket } from "@asmodeus/contracts";
 import { createApps } from "../app/run.ts";
+import { nodeFolder } from "../computer.ts";
 import { createGit } from "../jobs/git.ts";
 import { createTools } from "../jobs/index.ts";
 import { asker, textsNow } from "../samples/ask.ts";
@@ -19,7 +20,6 @@ import {
   type Engine,
   readJson,
   startEngine,
-  toolchains,
   writeJson,
 } from "./engine.ts";
 import {
@@ -159,6 +159,8 @@ async function priceOf(engine: Engine, item: Item) {
 
 function showCard(card: Decision) {
   console.log(`\n${card.question}\n${card.reason}`);
+  for (const { what, result } of card.tried ?? [])
+    console.log(`- Tried: ${what}${result ? `. ${result}` : ""}`);
   for (const fact of card.facts) console.log(`- ${fact}`);
   if (card.notReadyBecause) console.log(`Not ready: ${card.notReadyBecause}`);
   if (card.options)
@@ -302,7 +304,7 @@ async function tryIt() {
   const running = await createApps({
     data: place,
     env: process.env,
-    toolchains: await toolchains(),
+    toolchains: [await nodeFolder()],
   }).open({
     recipe: known.recipe,
     folders: { [known.repository]: join(at, known.name) },

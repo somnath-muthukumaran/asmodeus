@@ -103,6 +103,8 @@ export interface Asked {
   settings?: Record<string, string>;
   /** Ends the programs at once, also while the app is still starting. */
   signal?: AbortSignal;
+  /** Hears which step of a part begins. */
+  at?: (step: "install" | "migrate" | "start", repositoryId: string) => void;
 }
 
 interface Part {
@@ -316,6 +318,7 @@ export function createApps(options: {
         // Installing gets no settings, because it can reach the registries.
         for (const one of parts)
           if (one.part.install) {
+            asked.at?.("install", one.part.repositoryId);
             await must(
               "install",
               one,
@@ -373,7 +376,8 @@ export function createApps(options: {
 
         for (const one of parts) {
           const migrate = one.part.database?.migrate;
-          if (migrate && !without.has(one))
+          if (migrate && !without.has(one)) {
+            asked.at?.("migrate", one.part.repositoryId);
             await must(
               "migrate",
               one,
@@ -382,11 +386,13 @@ export function createApps(options: {
               environment(one),
               { reaches: reaches(one) },
             );
+          }
         }
 
         for (const one of testsOnly ? [] : parts) {
           const { part, state } = one;
           if (part.kind === "tests_only") continue;
+          asked.at?.("start", part.repositoryId);
           if (part.kind === "command") {
             const result = await finish(
               one,

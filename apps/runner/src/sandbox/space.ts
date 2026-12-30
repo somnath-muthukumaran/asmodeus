@@ -80,10 +80,16 @@ export function commandEnvironment(options: {
 }): Record<string, string> {
   const { toolchains, tmp, developer } = options;
   const mac = process.platform === "darwin";
+  // With all of Xcode the compiler of /usr/bin only looks for the real one,
+  // which fails in a closed space. So the real one comes first.
+  const compiler =
+    developer && join(developer, "Toolchains/XcodeDefault.xctoolchain/usr/bin");
+  const xcode = compiler && existsSync(compiler) ? compiler : "";
   return {
     PATH: [
       ...bins(toolchains),
       ...(mac ? ["/opt/homebrew/bin"] : []),
+      ...(xcode ? [xcode] : []),
       ...(developer ? [join(developer, "usr/bin")] : []),
       "/usr/local/bin",
       "/usr/bin",
@@ -102,6 +108,14 @@ export function commandEnvironment(options: {
     GIT_TERMINAL_PROMPT: "0",
     GOTOOLCHAIN: "local",
     ...(developer ? { DEVELOPER_DIR: developer } : {}),
+    ...(xcode
+      ? {
+          SDKROOT: join(
+            developer,
+            "Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+          ),
+        }
+      : {}),
   };
 }
 

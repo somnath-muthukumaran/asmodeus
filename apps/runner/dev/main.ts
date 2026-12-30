@@ -4,9 +4,11 @@ import { createAnswers } from "../src/chat/answers.ts";
 import { createChecks } from "../src/chat/checks.ts";
 import { createMessageClient } from "../src/chat/client.ts";
 import { runRunner, versions } from "../src/chat/runner.ts";
+import { createConnect } from "../src/connect/loop.ts";
 import { createServerClient } from "../src/jobs/server.ts";
 import { createAtWork, readRuns } from "./at-work.ts";
 import { createMadeUpChecks } from "./checks.ts";
+import { createMadeUpHandle, madeUpToolsHere } from "./connect.ts";
 import { createMadeUp, madeUpTool } from "./made-up.ts";
 
 await runRunner(async (app) => {
@@ -18,6 +20,14 @@ await runRunner(async (app) => {
   };
   const server = createMessageClient(asked);
   const checks = createChecks({ server, check: createMadeUpChecks(), log });
+  const connect = createConnect({
+    server,
+    handle: createMadeUpHandle(),
+    log,
+  });
+  server
+    .toolsHere(madeUpToolsHere)
+    .catch(() => log("The made-up tools were not reported."));
   const answers = createAnswers({
     server,
     tools: async () => [madeUpTool],
@@ -33,7 +43,12 @@ await runRunner(async (app) => {
   });
   return {
     close: async () => {
-      await Promise.all([answers.close(), atWork.close(), checks.close()]);
+      await Promise.all([
+        answers.close(),
+        atWork.close(),
+        checks.close(),
+        connect.close(),
+      ]);
     },
   };
 });

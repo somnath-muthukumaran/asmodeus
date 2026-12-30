@@ -144,6 +144,10 @@ export function createChecker(
       await record(tool, result.state === "works" ? result.version : undefined);
       return result;
     },
+    /** An earlier version passed, and no check has failed since. */
+    async passedBefore(tool: ToolKey): Promise<boolean> {
+      return (await passed())[tool] !== undefined;
+    },
     /** False until the installed version has passed the check. */
     async mayWork(tool: ToolKey): Promise<boolean> {
       const known = (await passed())[tool];

@@ -81,7 +81,8 @@ const colours = new RegExp(
 );
 export const plain = (text: string) => text.replace(colours, "");
 
-// How Go, Vitest and Jest, pytest, TAP and Node, and Cargo name a failed test.
+// How Go, Vitest and Jest, pytest, TAP and Node, Cargo, RSpec, Minitest,
+// Gradle and PHPUnit name a failed test.
 const patterns = [
   /^\s*--- FAIL: (\S+)/,
   /^\s*FAIL\s+(\S.*? > .+)$/,
@@ -95,6 +96,10 @@ const patterns = [
   /^FAIL\s+(\S+ \[(?:build|setup) failed\])/,
   /^ERROR\s+(\S+)/,
   /(Unhandled (?:Errors?|Rejection))/,
+  /^rspec \S+ # (.+)$/,
+  /^([\w:]+#test_\w+)/,
+  /^(\S.* > .+) FAILED$/,
+  /^\d+\) ([\w\\]+::\w+)/,
 ];
 const file = /^\s*FAIL\s+(\S+)/;
 const goPackage = /^(FAIL|ok)\s+(\S+)\s+[\d.]+s$/;
@@ -118,6 +123,17 @@ const nameIn = (line: string) => {
   }
   return undefined;
 };
+
+/** Mocha lists what failed at the end, each name over several lines. */
+function ofMocha(output: string): string[] {
+  const at = output.search(/^\s*\d+ failing\s*$/m);
+  if (at < 0) return [];
+  return [
+    ...output
+      .slice(at)
+      .matchAll(/^ *\d+\) (.*(?<!:)\n(?: +\S.*(?<!:)\n)*? *.*):$/gm),
+  ].map(([, name]) => (name as string).trim().replace(/\s*\n\s*/g, " "));
+}
 
 /**
  * The failing tests that the output names, each once. A file or a package that
@@ -144,6 +160,7 @@ export function failingTests(output: string): string[] {
     add(found);
     named = true;
   }
+  for (const name of ofMocha(plain(output))) add(name);
   if (all.size > mostNames) return [];
   const names = [...all];
   // Some tools name a test once alone and once with where it lies.

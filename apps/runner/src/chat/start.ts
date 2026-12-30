@@ -1,8 +1,10 @@
-// Answers messages with the coding tools of this computer.
+// Connects code, takes jobs and answers messages with the coding tools of this
+// computer.
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ToolCheckResult } from "@asmodeus/contracts";
 import type { ByApp } from "../by-app.ts";
+import { createConnector } from "../connect/index.ts";
 import { createTools, createToolsHere } from "../jobs/index.ts";
 import {
   installSteps,
@@ -14,6 +16,7 @@ import {
 import { createAnswers } from "./answers.ts";
 import { createChecks } from "./checks.ts";
 import { createMessageClient } from "./client.ts";
+import { createTell, startJobs } from "./jobs.ts";
 import { type Answering, versions } from "./runner.ts";
 import { createThink } from "./think.ts";
 
@@ -43,7 +46,6 @@ export function resultOf(tool: ToolKey, state: ToolState): ToolCheckResult {
   }
 }
 
-// It takes no jobs: work begins when a repository can be connected.
 export async function startAnswers(
   app: ByApp,
   data: string,
@@ -51,7 +53,9 @@ export async function startAnswers(
   const env = process.env;
   const log = (text: string) => console.error(text);
   await mkdir(data, { recursive: true, mode: 0o700 });
-  const { providers, tools } = createTools({ data, env });
+  // One of each for jobs, checks and answers.
+  const made = createTools({ data, env });
+  const { providers, tools } = made;
   // What a killed runner left behind.
   await tools.endLeft();
   await rm(join(data, "chats"), { recursive: true, force: true });
@@ -60,25 +64,58 @@ export async function startAnswers(
     session: async () => app.secret,
     versions,
   });
-  const checks = createChecks({
+  const jobs = await startJobs({ app, data, env, server, made, log }).catch(
+    () => {
+      log("No jobs can be worked on.");
+      return undefined;
+    },
+  );
+  const toolsHere =
+    jobs?.toolsHere ??
+    createToolsHere(providers, { usedUp: () => false, log, onlyAsked: true });
+  const told = createTell({ server, tools: toolsHere, log });
+  const connector = await createConnector({
+    data: join(data, "connect"),
+    env,
     server,
+    log,
+  });
+  const checks = createChecks({
+    server: {
+      toolsToCheck: server.toolsToCheck,
+      async toolChecked(tool, result) {
+        await server.toolChecked(tool, result);
+        void told.tell();
+      },
+    },
     check: async (tool) => {
       const key = toolKeys.find((one) => one === tool);
-      return key
-        ? resultOf(key, await providers.check(key))
-        : { found: "failed", reason: "This runner does not know the tool." };
+      if (!key)
+        return {
+          found: "failed",
+          reason: "This runner does not know the tool.",
+        };
+      const state = await providers.check(key);
+      toolsHere.forget(key);
+      return resultOf(key, state);
     },
     log,
   });
   const answers = createAnswers({
     server,
-    tools: createToolsHere(providers, { usedUp: () => false, log }),
+    tools: toolsHere,
     think: createThink({ tools, data, env }),
     log,
   });
   return {
     async close() {
-      await Promise.all([answers.close(), checks.close()]);
+      await Promise.all([
+        answers.close(),
+        checks.close(),
+        connector.close(),
+        told.close(),
+        jobs?.close(),
+      ]);
       await tools.endLeft();
     },
   };

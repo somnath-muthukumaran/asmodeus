@@ -90,6 +90,7 @@ test("the sample cannot start a coding tool", () => {
   expect(files).toEqual([
     "dev/at-work.ts",
     "dev/checks.ts",
+    "dev/connect.ts",
     "dev/made-up.ts",
     "dev/main.ts",
     "src/by-app.ts",
@@ -97,6 +98,7 @@ test("the sample cannot start a coding tool", () => {
     "src/chat/checks.ts",
     "src/chat/client.ts",
     "src/chat/runner.ts",
+    "src/connect/loop.ts",
     "src/jobs/server.ts",
     "src/server.ts",
   ]);
