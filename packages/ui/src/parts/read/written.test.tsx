@@ -191,4 +191,13 @@ describe("written text", () => {
       "1986. A good year",
     );
   });
+
+  it("keeps the numbers of a list that skips one", () => {
+    const values = (text: string) =>
+      [...show(text).querySelectorAll("li")].map((one) => one.value);
+    expect(values("1. Peel\n2. Boil\n4. Slice\n5. Fill")).toEqual([0, 0, 4, 0]);
+    expect(values("<b>x</b>\n\n1. Peel\n3. Boil")).toEqual([0, 3]);
+    // Markdown lets every item begin with 1.
+    expect(values("1. Peel\n1. Boil\n1. Slice")).toEqual([0, 0, 0]);
+  });
 });

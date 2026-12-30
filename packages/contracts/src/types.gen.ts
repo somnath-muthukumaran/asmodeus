@@ -1732,6 +1732,8 @@ export interface paths {
      *     Voids: every yes that covers the old text. Running jobs finish, and their
      *     result is held as out of date. Waiting merges stop.
      *     Sent twice: the first answer again.
+     *     The points of requirements are read from the text. A number is never used
+     *     again.
      *     When somebody else saved first, nothing is saved and both versions come back.
      */
     post: operations["changeDocument"];
@@ -1753,7 +1755,8 @@ export interface paths {
     /**
      * Writes a comment on words of a document
      * @description Allowed when: the words are in the document. For everybody who may read it.
-     *     The comment stays on its words while the text around them changes.
+     *     The comment stays on its words while the text around them changes. It can
+     *     say that these words are not right.
      *     Voids: nothing.
      *     Sent twice: nothing happens.
      */
@@ -5142,6 +5145,10 @@ export interface components {
       version: number;
       personId: string;
       text: string;
+      /** @description Not like this. It has to change before a yes. Left out when it is only a comment */
+      notRight?: boolean;
+      /** @description A client says so. Left out when the person does */
+      forClient?: boolean;
       replies: components["schemas"]["DocumentReply"][];
       resolvedById?: string;
       /** Format: date-time */
@@ -5207,6 +5214,10 @@ export interface components {
       words: string;
       before?: string;
       text: string;
+      /** @description Not like this. It has to change before a yes */
+      notRight?: boolean;
+      /** @description A client says so */
+      forClient?: boolean;
     };
     AnswerCommentCommand: {
       commandId: components["schemas"]["CommandId"];

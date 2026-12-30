@@ -257,3 +257,42 @@ func TestDocumentsInTheRepository(t *testing.T) {
 		t.Fatalf("%+v", all)
 	}
 }
+
+func TestPointsOfAPersonKeepTheirNumbers(t *testing.T) {
+	e := newEnv(t)
+	idea := e.idea("x")
+	document := testkit.Document(t, e.store, contracts.ItemKindIdea, idea.Id, "# Pay later\n")
+	document.Type = contracts.DocumentTypeRequirements
+	testkit.Save(t, e.store, &document)
+	text := "# Pay later\n\n## What it must do\n\n1. Pay after 30 days\n2. Send a reminder\n"
+	now := e.rewrite(document.Id, text)
+	if now.Points == nil || len(*now.Points) != 2 || *now.LastPoint != 2 {
+		t.Fatalf("points %+v", now.Points)
+	}
+	now = e.rewrite(document.Id, strings.Replace(text, "2. Send a reminder", "3. Add a fee", 1))
+	if points := *now.Points; len(points) != 2 || points[1] != (contracts.Point{Number: 3, Text: "Add a fee"}) || *now.LastPoint != 3 {
+		t.Fatalf("points %+v", points)
+	}
+	// Number 2 is gone for good.
+	refused(t, e.send("POST", "/commands/change-document", contracts.ChangeDocumentCommand{
+		CommandId: id(), DocumentId: document.Id, Revision: now.Revision, Content: text,
+	}), 400, contracts.ErrorCodeInvalid)
+}
+
+func TestACommentCanSayNotLikeThis(t *testing.T) {
+	e := newEnv(t)
+	document := testkit.Document(t, e.store, contracts.ItemKindIdea, e.idea("x").Id, threeParts)
+	part := (*e.document(document.Id).Parts)[1]
+	yes := true
+	for _, one := range []contracts.CommentOnDocumentCommand{
+		{NotRight: &yes, ForClient: &yes},
+		{ForClient: &yes},
+	} {
+		one.CommandId, one.DocumentId, one.PartId, one.Words, one.Text = id(), document.Id, part.Id, "30 days", "14 is enough"
+		want[contracts.CommandAnswer](t, e.send("POST", "/commands/comment-on-document", one), 200)
+	}
+	all := want[[]contracts.DocumentComment](t, e.send("GET", "/documents/"+document.Id+"/comments", nil), 200)
+	if len(all) != 2 || all[0].NotRight == nil || all[0].ForClient == nil || all[1].NotRight != nil || all[1].ForClient != nil {
+		t.Fatalf("comments %+v", all)
+	}
+}

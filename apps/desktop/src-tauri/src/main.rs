@@ -75,6 +75,22 @@ fn choose_folder(app: AppHandle) -> Option<String> {
     chosen.into_path().ok()?.into_os_string().into_string().ok()
 }
 
+/// Saves a text where the person says. False when they closed the dialog.
+#[tauri::command(async)]
+fn save_text(app: AppHandle, name: String, text: String) -> Result<bool, String> {
+    let Some(place) = app
+        .dialog()
+        .file()
+        .set_file_name(&name)
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let place = place.into_path().map_err(|error| error.to_string())?;
+    std::fs::write(place, text).map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
 /// Opens an app that runs on this computer in the browser of the system.
 #[tauri::command]
 fn open_address(address: String) -> Result<(), String> {
@@ -166,6 +182,7 @@ fn main() {
             opened_link,
             notify,
             choose_folder,
+            save_text,
             open_address
         ])
         .setup(|app| {

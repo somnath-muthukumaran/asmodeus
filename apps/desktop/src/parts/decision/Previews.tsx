@@ -1,10 +1,13 @@
+import type { DocumentComment } from "@asmodeus/contracts";
 import { PreviewRows } from "@asmodeus/ui";
 import { useDraft } from "../../lib/drafts.ts";
+import { useLoaded } from "../../lib/session.ts";
 import { useParts } from "../context.ts";
 import { Card } from "./Card.tsx";
 import { coveredBy, Documents, documentsThere } from "./Documents.tsx";
 import { Facts } from "./Facts.tsx";
 import type { Ctx } from "./types.ts";
+import { markOf } from "./words.ts";
 
 const said = [
   { value: "right", label: "Right" },
@@ -13,7 +16,42 @@ const said = [
 
 /** What was assumed first, then the documents. */
 export function What({ ctx }: { ctx: Ctx }) {
+  const text = coveredBy(ctx).find((d) => d.type === "requirements");
+  return text ? (
+    <WithComments key={text.id} ctx={ctx} id={text.id} />
+  ) : (
+    <Assumed ctx={ctx} comments={[]} />
+  );
+}
+
+function WithComments({ ctx, id }: { ctx: Ctx; id: string }) {
+  const comments = useLoaded<DocumentComment[]>(`/documents/${id}/comments`, [
+    "document_comment",
+    "document",
+  ]);
+  return (
+    <Assumed
+      ctx={ctx}
+      comments={(comments.data ?? []).filter(
+        (one) => !one.resolvedAt && !one.outdated,
+      )}
+      loaded={comments.data !== undefined}
+    />
+  );
+}
+
+function Assumed({
+  ctx,
+  comments,
+  loaded = true,
+}: {
+  ctx: Ctx;
+  /** The open ones about the text. */
+  comments: DocumentComment[];
+  loaded?: boolean;
+}) {
   const { me } = useParts();
+  const marked = comments.filter((one) => one.notRight);
   const marks = useDraft<Record<string, string>>(
     me.person.id,
     `decision/${ctx.decision.id}/assumed`,
@@ -31,8 +69,12 @@ export function What({ ctx }: { ctx: Ctx }) {
     <Card
       ctx={ctx}
       body={{
-        loaded: documentsThere(ctx),
-        wrong: assumed.filter((text) => marks.value[text] === "wrong"),
+        loaded: loaded && documentsThere(ctx),
+        wrong: [
+          ...assumed.filter((text) => marks.value[text] === "wrong"),
+          ...marked.map(markOf),
+        ],
+        said: comments.filter((one) => !one.notRight).map(markOf),
         clear: marks.clear,
         show: (
           <>
@@ -49,6 +91,16 @@ export function What({ ctx }: { ctx: Ctx }) {
                     onChange: (value) =>
                       marks.change({ ...marks.value, [text]: value }),
                   },
+                }))}
+              />
+            )}
+            {marked.length > 0 && (
+              <PreviewRows
+                label="Not like this"
+                rows={marked.map((one) => ({
+                  id: one.id,
+                  label: one.words,
+                  line: one.text,
                 }))}
               />
             )}

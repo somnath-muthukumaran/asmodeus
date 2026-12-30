@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/documents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -366,8 +367,14 @@ func (s *sampled) addIdea(d ideaData) {
 		job := s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
 		s.cost(job, run, app.Id, &idea.Id, "", d.owner, 0.4, when)
 		content := fmt.Sprintf("# %s\n\n%s\n", d.title, d.problem)
+		if x.document == contracts.DocumentTypeRequirements {
+			content = requirementsOf(d.title, d.problem)
+		}
 		s.documents[d.number+"/"+string(x.document)] =
 			s.document(contracts.ItemKindIdea, idea.Id, d.number, x.document, 1, nil, state, content, when)
+		if x.document == contracts.DocumentTypeRequirements {
+			s.points(s.documents[d.number+"/requirements"], when)
+		}
 		if rows, ok := screenMaps[d.number]; ok && x.document == contracts.DocumentTypeScreenMap {
 			screenMap := s.documents[d.number+"/screen_map"]
 			screenMap.Screens = &rows
@@ -383,9 +390,76 @@ func (s *sampled) addIdea(d ideaData) {
 	s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
 	key := d.number + "/requirements"
 	s.documents[key] = s.document(contracts.ItemKindIdea, idea.Id, d.number, "requirements", 2, s.documents[key],
-		contracts.DocumentStateInReview,
-		"# Refunds overhaul\n\nShipping can be refunded on its own. Tax is worked out for each item.\n", when)
+		contracts.DocumentStateInReview, refunds, when)
+	s.points(s.documents[key], when)
 }
+
+// points are read from the text, as after a change by a person.
+func (s *sampled) points(document *contracts.Document, at time.Time) {
+	found, _ := documents.Points(*document.Content)
+	points, last := make([]contracts.Point, len(found)), 0
+	for i, p := range found {
+		points[i], last = contracts.Point{Number: p.Number, Text: p.Text}, max(last, p.Number)
+	}
+	document.Points, document.LastPoint = &points, &last
+	s.change(store.Change{Object: document}, at)
+}
+
+func requirementsOf(title, problem string) string {
+	return "# " + title + "\n\n## What was assumed\n\nNothing.\n\n## Problem\n\n" + problem +
+		"\n\n## Who it is for\n\nThe people who meet this problem in their daily work.\n\n## What it must do\n\n1. " + problem +
+		" This is no longer so.\n\n## Business checks\n\n- A person tries it and sees the difference.\n\n## Out of scope\n\n" +
+		"Everything else.\n\n## Data and privacy\n\nNo new data about people.\n\n## Open questions\n\nNone.\n"
+}
+
+const refunds = `# Refunds overhaul
+
+## What was assumed
+
+Shipping is refunded only when support chooses it. It is never added by itself.
+
+Tax is rounded for each item, not for the whole order.
+
+## Problem
+
+Support can only refund a whole payment. When one item in an order is faulty, agents refund everything and ask the customer to pay again, or they send store credit by hand.
+
+Both take about 9 minutes per case, and customers complain about paying twice.
+
+## Who it is for
+
+Support agents who handle refunds every day, and the merchants who see those refunds in their payouts.
+
+## What it must do
+
+1. Support can refund part of a payment
+2. A refund can never be more than what remains
+3. Every refund has a reason from a fixed list
+4. The customer sees each refund with its date
+5. Shipping can be refunded on its own
+6. Tax is worked out for each item
+7. A refund can be taken back within 10 minutes
+8. The page shows where a refund is
+
+## Business checks
+
+- An order of $80 with one item of $20: after a refund of that item, $60 remains
+- A second refund of $70 on the same order is refused, and the page says why
+- A refund of shipping alone leaves every item paid
+
+## Out of scope
+
+- Refunds to another card
+- Store credit
+
+## Data and privacy
+
+The reason of a refund is kept with the order. The customer sees the reason, not the name of the agent.
+
+## Open questions
+
+None.
+`
 
 func (s *sampled) addReleases() {
 	for _, d := range releases {

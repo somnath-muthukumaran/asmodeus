@@ -8,6 +8,8 @@ import styles from "./CommentBeside.module.css";
 
 export type CommentBesideProps = {
   who: string;
+  /** The name for the picture, when `who` says something like "You". */
+  person?: string;
   when: string;
   text: string;
   state?: "open" | "resolved" | "outdated";
@@ -28,6 +30,7 @@ export type CommentBesideProps = {
 
 export function CommentBeside({
   who,
+  person = who,
   when,
   text,
   state = "open",
@@ -52,7 +55,7 @@ export function CommentBeside({
   return (
     <article className={styles.comment} aria-label={`${who}, ${when}`}>
       <div className={styles.head}>
-        <Avatar name={who} />
+        <Avatar name={person} />
         <span className={styles.who} title={who}>
           {who}
         </span>

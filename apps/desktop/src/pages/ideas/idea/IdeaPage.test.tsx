@@ -149,6 +149,7 @@ beforeEach(() => {
     }
     if (path.startsWith("/stage-runs")) return stages;
     if (path.startsWith("/documents?")) return documents;
+    if (path.endsWith("/comments")) return [];
     if (path.startsWith("/documents/")) {
       const id = path.split("/")[2];
       return {
@@ -312,6 +313,9 @@ describe("the tabs", () => {
       expect(text()).toContain(words);
       unmount();
     }
+    await open(owner, "?tab=requirements");
+    await press("Bring your own");
+    screen.getByRole("dialog", { name: "Bring your own requirements" });
   });
 
   it("say that no screens change", async () => {

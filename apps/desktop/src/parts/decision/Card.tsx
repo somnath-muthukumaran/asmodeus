@@ -98,10 +98,13 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
     opener.current = document.activeElement;
     setMissing(false);
     setAsking(next);
-    if (next.for === "no" && wrong.length) {
-      const marked = `Not right: ${wrong.join(". ")}.`;
-      if (!note.value.includes(marked)) {
-        note.change([note.value, marked].filter(Boolean).join("\n"));
+    if (next.for === "no") {
+      const lines = [
+        wrong.length > 0 && `Not right: ${wrong.join(". ")}.`,
+        !!body.said?.length && `Comments: ${body.said.join(". ")}.`,
+      ].filter((one): one is string => !!one && !note.value.includes(one));
+      if (lines.length) {
+        note.change([note.value, ...lines].filter(Boolean).join("\n"));
       }
     }
   };

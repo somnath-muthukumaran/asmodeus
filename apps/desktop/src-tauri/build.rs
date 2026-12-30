@@ -7,6 +7,7 @@ fn main() {
         "opened_link",
         "notify",
         "choose_folder",
+        "save_text",
         "open_address",
     ];
     let attributes = tauri_build::Attributes::new()

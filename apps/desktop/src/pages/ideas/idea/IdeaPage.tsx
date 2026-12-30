@@ -22,9 +22,11 @@ import {
 } from "@asmodeus/ui";
 import { useState } from "react";
 import { pages, sees } from "../../../app/pages.ts";
+import { whoCan } from "../../../app/words.ts";
 import { useLoaded, useSession } from "../../../lib/session.ts";
 import { useApps } from "../../../parts/apps.ts";
 import { useParts } from "../../../parts/context.ts";
+import { counts } from "../../../parts/decision/Counting.tsx";
 import { WaitsForYes } from "../../../parts/first-work/FirstWork.tsx";
 import { ViewOptions } from "../../../parts/ViewOptions.tsx";
 import { useView } from "../../../parts/view.ts";
@@ -36,9 +38,12 @@ import { mineOf, openCards } from "../../tickets/ticket/facts.ts";
 import styles from "../../tickets/ticket/Ticket.module.css";
 import { Actions as Beginning } from "../Actions.tsx";
 import { useCommands as useBeginning } from "../commands.tsx";
+import { Bring } from "../requirements/Bring.tsx";
+import { Requirements } from "../requirements/Requirements.tsx";
 import { itemsOf } from "../rows.ts";
 import { Actions, useCommands } from "./Actions.tsx";
 import {
+  isOver,
   peopleOf,
   rowsOf,
   stagesOf,
@@ -186,6 +191,7 @@ function Full({
   ]);
   const view = useView({});
   const [panel, setPanel] = useState(true);
+  const [bringing, setBringing] = useState(false);
   /** The decision to bring into view. A new object each time. */
   const [aim, setAim] = useState<{ card: string }>();
 
@@ -251,6 +257,8 @@ function Full({
   const designs = pages.find((p) => p.path === "/designs/workspace");
   const byType = (type: Document["type"]) => read.find((d) => d.type === type);
 
+  const prd = stages.find((one) => one.key === "prd");
+  const mayBring = may(me, "ideas", "edit", idea.ownerId) && !isOver(idea);
   const document = (
     type: "requirements" | "screen_map",
     title: string,
@@ -259,10 +267,49 @@ function Full({
     // A small change has its note instead of requirements.
     const one =
       byType(type) ?? (type === "requirements" ? byType("note") : undefined);
-    return one ? (
+    return one?.type === "requirements" ? (
+      <Requirements
+        key={one.id}
+        idea={idea}
+        document={one}
+        card={cards.find(
+          (card) =>
+            (open.includes(card) || counts(card.decision)) &&
+            card.decision.kind === "what" &&
+            card.decision.versions.some((v) => v.documentId === one.id),
+        )}
+        people={[...people]}
+        mayChange={may(me, "ideas", "edit", idea.ownerId)}
+        maySteer={maySteer}
+        at={
+          open.some((card) => card.decision.kind === "stuck")
+            ? "The agent is stuck. Decide in the conversation."
+            : prd?.state === "now" && !prd.waits
+              ? prd.line
+              : undefined
+        }
+        who={`${whoCan(me.access, "ideas", "edit")} can edit it.`}
+        reload={reload}
+      />
+    ) : one ? (
       <Reader key={one.id} document={one} />
+    ) : type === "requirements" && prd?.state === "next" && mayBring ? (
+      <EmptyState
+        title={title}
+        text={text}
+        action={
+          <Button onClick={() => setBringing(true)}>Bring your own</Button>
+        }
+      />
     ) : (
-      <Nothing title={title} text={text} />
+      <Nothing
+        title={title}
+        text={
+          type === "requirements" && prd?.state === "now"
+            ? `${prd.line}. You can follow it in the conversation.`
+            : text
+        }
+      />
     );
   };
 
@@ -518,6 +565,9 @@ function Full({
             },
           ]}
         />
+      )}
+      {bringing && (
+        <Bring idea={idea} onClose={() => setBringing(false)} onDone={reload} />
       )}
       {commands.dialog}
       {beginning.dialog}

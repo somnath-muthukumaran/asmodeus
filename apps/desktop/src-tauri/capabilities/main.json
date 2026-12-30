@@ -10,6 +10,8 @@
     "allow-opened-link",
     "allow-notify",
     "allow-choose-folder",
+    "allow-save-text",
+    "core:webview:allow-print",
     "allow-open-address"
   ]
 }

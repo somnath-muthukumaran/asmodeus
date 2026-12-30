@@ -77,7 +77,9 @@ test("an idea is written, kept, saved as a draft and deleted", async ({
     .fill("Shops sell paper cards.");
   await page.keyboard.press("Escape");
   await expect(
-    page.getByText("Your draft is kept. New idea opens it again."),
+    page.getByText("Your draft is kept. New idea opens it again.", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   await page.reload();
@@ -175,4 +177,103 @@ test("who may only look at an idea asks its owner", async ({ as }) => {
   await expect(page.getByText("Sent to Priya.", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /^Conversation/ }).focus();
   await expect(page.getByText("Can shipping be refunded too?")).toBeVisible();
+});
+
+test("requirements are read, changed, commented on and signed", async ({
+  as,
+}) => {
+  const { page } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page
+    .getByRole("button", { name: "Refunds overhaul" })
+    .first()
+    .press("Enter");
+  const views = page.getByRole("tablist", { name: "Views of the idea" });
+  await views.getByRole("tab", { name: /^Overview/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  const text = page.getByRole("article", { name: "Requirements" });
+
+  // A point that is marked holds the yes back, until it is settled.
+  const point = text.getByText("Every refund has a reason from a fixed list");
+  await point.selectText();
+  await point.dispatchEvent("mouseup");
+  await text.getByRole("button", { name: "Not like this" }).press("Enter");
+  await text
+    .getByRole("textbox", { name: "What should be different?" })
+    .fill("The list has to be free to change");
+  await text.getByRole("button", { name: "Mark it" }).press("Enter");
+  await expect(page.getByText(/1 point is marked/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Ask for changes" }),
+  ).toBeVisible();
+  await text.getByRole("button", { name: "Resolve" }).press("Enter");
+
+  // One yes closes the card here and in Inbox.
+  const inbox = page.getByRole("link", { name: /^Inbox/ });
+  // The number stands there twice: to be seen, and to be heard.
+  const waiting = async () =>
+    Number((await inbox.textContent())?.match(/(\d) waiting/)?.[1]);
+  const before = await waiting();
+  await page.getByRole("button", { name: "Decide" }).press("Enter");
+  const panel = page.getByRole("dialog", { name: "Is this what you want?" });
+  for (const one of await panel.getByRole("button", { name: /^Right/ }).all()) {
+    await one.press("Enter");
+  }
+  await panel.getByRole("button", { name: /^Yes/ }).press("Enter");
+  await expect(
+    page.getByText(/^v\d+ is signed\. An edit starts a new version\.$/),
+    // The answer can be taken back until then.
+  ).toBeVisible({ timeout: 15_000 });
+  await expect.poll(waiting).toBe(before - 1);
+
+  // An edit after the yes makes a new version, and the number of each point stays.
+  await text
+    .getByRole("button", { name: "Edit What it must do" })
+    .press("Enter");
+  await text.getByRole("button", { name: "Add a point" }).press("Enter");
+  await text.getByRole("textbox").last().fill("Support sees who refunded");
+  await text.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await expect(text.getByText("Support sees who refunded")).toBeVisible();
+  await expect(page.getByText("v3", { exact: true })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});
+
+test("requirements of one's own with 40 points stay quick", async ({ as }) => {
+  const { page } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page.getByRole("button", { name: "New idea" }).first().press("Enter");
+  const form = page.getByRole("dialog");
+  await form.getByRole("textbox").first().fill("Exports that people can plan");
+  await form.getByRole("textbox").nth(1).fill("An export starts only by hand.");
+  await form.getByRole("button", { name: /^Send to/ }).press("Enter");
+  await page
+    .getByRole("button", { name: "Exports that people can plan" })
+    .first()
+    .press("Enter");
+  await page.getByRole("tab", { name: "Requirements" }).first().focus();
+  await page.getByRole("button", { name: "Bring your own" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Bring your own" });
+  const points = Array.from(
+    { length: 40 },
+    (_, i) => `${i + 1}. An export can be planned for hour ${i + 1} of a week`,
+  );
+  await dialog
+    .getByRole("textbox", { name: "Text" })
+    .fill(`# Exports\n\n## What it must do\n\n${points.join("\n")}\n`);
+  await dialog.getByRole("button", { name: "Hand it in" }).press("Enter");
+  const text = page.getByRole("article", { name: "Requirements" });
+  await expect(text.getByText("hour 40 of a week")).toBeAttached();
+  const late = await text.evaluate(async (box) => {
+    const times: number[] = [];
+    let last = performance.now();
+    for (let at = 0; at < 60; at++) {
+      box.scrollTop = (at / 60) * box.scrollHeight;
+      await new Promise((done) => requestAnimationFrame(done));
+      times.push(performance.now() - last);
+      last = performance.now();
+    }
+    return times.sort((a, b) => a - b)[Math.floor(times.length / 2)] ?? 0;
+  });
+  // Half of the screens a person sees come at least 30 times a second.
+  expect(late).toBeLessThan(34);
 });

@@ -324,26 +324,6 @@
     ]
   },
   {
-    "sample": "designer",
-    "group": "designer",
-    "stage": "screens",
-    "text": "ac96e5cae64dfca564b1297eb87e8ca19940d907c2d307cf3e0baa18b7b31711",
-    "case": "040caba194eb50b387876449499b58487a253b9b5f775e2eb99a95fe19979d1c",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 19395,
-        "seconds": 63.288000000000004
-      }
-    ]
-  },
-  {
     "sample": "planner",
     "group": "planner",
     "stage": "slicing",
@@ -444,6 +424,26 @@
         "failed": [],
         "tokens": 7116,
         "seconds": 37.288
+      }
+    ]
+  },
+  {
+    "sample": "designer",
+    "group": "designer",
+    "stage": "screens",
+    "text": "c1a71010783d8b6973149266756bc4347023ec6075b65734f70d1d6b880535a5",
+    "case": "040caba194eb50b387876449499b58487a253b9b5f775e2eb99a95fe19979d1c",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 16988,
+        "seconds": 115.81
       }
     ]
   }

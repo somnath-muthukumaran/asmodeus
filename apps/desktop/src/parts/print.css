@@ -1,0 +1,32 @@
+/* Only what is meant for paper is printed, over as many pages as it needs. */
+body > [data-printed] {
+  display: none;
+}
+
+@media print {
+  :root:has(> body > [data-printed]),
+  body:has(> [data-printed]) {
+    height: auto;
+    overflow: visible;
+    background: white;
+    color: black;
+  }
+
+  body:has(> [data-printed]) > :not([data-printed]) {
+    display: none;
+  }
+
+  body > [data-printed] {
+    display: block;
+  }
+
+  /* Paper is white, also when the app is dark. */
+  body > [data-printed][data-printed] * {
+    background: none;
+    color: black;
+  }
+
+  @page {
+    margin: 18mm;
+  }
+}

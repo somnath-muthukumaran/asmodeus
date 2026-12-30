@@ -4363,9 +4363,15 @@ type CommentOnDocumentCommand struct {
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId  CommandId `json:"commandId"`
 	DocumentId string    `json:"documentId"`
-	PartId     string    `json:"partId"`
-	Text       string    `json:"text"`
-	Words      string    `json:"words"`
+
+	// ForClient A client says so
+	ForClient *bool `json:"forClient,omitempty"`
+
+	// NotRight Not like this. It has to change before a yes
+	NotRight *bool  `json:"notRight,omitempty"`
+	PartId   string `json:"partId"`
+	Text     string `json:"text"`
+	Words    string `json:"words"`
 }
 
 // Conflict defines model for Conflict.
@@ -4801,7 +4807,13 @@ type DocumentComment struct {
 	Before     *string   `json:"before,omitempty"`
 	CreatedAt  time.Time `json:"createdAt"`
 	DocumentId string    `json:"documentId"`
-	Id         string    `json:"id"`
+
+	// ForClient A client says so. Left out when the person does
+	ForClient *bool  `json:"forClient,omitempty"`
+	Id        string `json:"id"`
+
+	// NotRight Not like this. It has to change before a yes. Left out when it is only a comment
+	NotRight *bool `json:"notRight,omitempty"`
 
 	// Outdated The words are no longer in the text. Worked out when it is read
 	Outdated     bool            `json:"outdated"`

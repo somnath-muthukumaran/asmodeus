@@ -106,14 +106,14 @@ const reading: Partial<Record<StageRun["stage"], string[]>> = {
   ],
   map: [
     "Does each point that a person can see have a screen?",
-    "Is a screen in it that no point asks for?",
+    "Is a screen in it that no point asks for? What a screen says when it is empty, slow or broken is no screen of its own: it is settled with the screens, and never blocks here.",
     "Do the names agree with those that the app uses?",
     "Is the reason of each row true?",
   ],
   screens: [
     "Is each key screen of the map there, and does it do what its points ask for?",
     "Are the words the real ones, plain, and the same for the same thing?",
-    "Does each say what stands there when it is empty, loads, fails, or may only be looked at?",
+    "Does each say what stands there when it is empty, loads, fails, or may only be looked at? When no point says it, a simple message with a next step that is marked as assumed is right. It never blocks because no point asks for it, or because the map says something else.",
     "Is there a way back, and is it clear what to do next?",
   ],
   slicing: [
@@ -443,7 +443,11 @@ function parts(
       repositories.some((r) => r.appId !== appId)
         ? "A change in a repository of another app is a ticket of its own. It names only that repository, and the tickets that call it need it."
         : "",
-      stageRun.stage === "slicing" ? rowsOf(documents) : "",
+      stageRun.stage === "slicing"
+        ? asked.second
+          ? "Which points and screens each ticket has is also handed to the app as fields. A field that you do not see in the text is not missing."
+          : rowsOf(documents)
+        : "",
       stageRun.stage === "slicing" ? staysOf(material) : "",
       shape(asked),
     ]),

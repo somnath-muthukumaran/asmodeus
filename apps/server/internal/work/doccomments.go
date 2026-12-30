@@ -45,6 +45,9 @@ func (s *Service) CommentOnDocument(ctx context.Context, person contracts.Person
 			DocumentId: document.Id, PartId: cmd.PartId, Words: cmd.Words, Before: cmd.Before, Version: document.Version,
 			PersonId: person.Id, Text: words, Replies: []contracts.DocumentReply{},
 		}
+		if isTrue(cmd.NotRight) {
+			one.NotRight, one.ForClient = cmd.NotRight, cmd.ForClient
+		}
 		if err := st.save(&one); err != nil {
 			return none, err
 		}

@@ -24,7 +24,7 @@ The screens show the most important ones in their main state, with the real word
 - Use the parts that the app has. A new part needs a reason.
 - One thing on a screen is the most important, and it is the easiest to find.
 - Everything works with the keyboard, in light and dark, and with large text.
-- Never draw something that no point asks for.`,
+- Never draw something that no point asks for. Being empty, slow or broken is no addition: when no point says what happens then, take the simplest message and next step that fit, and mark them as assumed. When it cannot happen, say why in one line.`,
 	contracts.AgentKeyPlanner: `You cut work so that it can be built, tried and taken back in parts.
 
 A split makes tickets that are each useful alone. A ticket names the points and the screens that it does. It waits for another one only when it cannot work without it. Say what each costs as a range that you believe, not the lowest number that is possible. Name every risk: money, sign-in, personal data, a change of stored data, a changed agreement between repositories.

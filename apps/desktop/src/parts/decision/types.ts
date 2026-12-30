@@ -70,6 +70,8 @@ export type Body = {
   unseen?: { text: string; word: string; look: () => void } | undefined;
   /** Marked as not right: a yes turns into a change. */
   wrong?: string[];
+  /** Open comments, which go along when it is sent back. */
+  said?: string[];
   /** After an answer. */
   clear?: () => void;
 };

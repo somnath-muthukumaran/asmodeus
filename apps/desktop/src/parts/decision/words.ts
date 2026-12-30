@@ -2,6 +2,7 @@
 import {
   type Decision,
   type DecisionKind,
+  type DocumentComment,
   type DocumentType,
   decisionDefaults,
   type GateKey,
@@ -132,3 +133,7 @@ export function stepsOf(
   });
   return steps.length > 1 ? steps : undefined;
 }
+
+/** How a comment on a text is named when the text goes back. */
+export const markOf = (one: DocumentComment) =>
+  `“${one.words}”${one.forClient ? " (the client says so)" : ""}: ${one.text.replace(/[.\s]+$/, "")}`;

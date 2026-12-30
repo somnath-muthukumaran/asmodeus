@@ -86,6 +86,17 @@ export async function chooseFolder(): Promise<string | undefined> {
   return (await invoke<string | null>("choose_folder")) ?? undefined;
 }
 
+/** Saves a text as a file. False when the person closed the dialog. */
+export async function saveText(name: string, text: string): Promise<boolean> {
+  if (isTauri()) return invoke<boolean>("save_text", { name, text });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  return true;
+}
+
 const local = /^https?:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/|$)/;
 
 /** Opens an app that runs on this computer in the browser of the system. */

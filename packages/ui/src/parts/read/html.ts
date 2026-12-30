@@ -50,6 +50,8 @@ export function withoutHtml(source: string, code: [number, number][]) {
 
 type Node = {
   type: string;
+  ordered?: boolean | null;
+  data?: { hProperties?: { value?: number } };
   children?: Node[];
   position?: { start: { offset?: number }; end: { offset?: number } };
 };
@@ -58,6 +60,22 @@ const codeIn = (node: Node): [number, number][] =>
   node.type === "code" || node.type === "inlineCode"
     ? [[node.position?.start.offset ?? 0, node.position?.end.offset ?? 0]]
     : (node.children ?? []).flatMap(codeIn);
+
+/** A list that skips a number keeps it: people name points by their numbers. */
+function keepNumbers(node: Node, source: string) {
+  let next: number | undefined;
+  for (const child of node.children ?? []) {
+    if (node.type === "list" && node.ordered) {
+      const from = child.position?.start.offset ?? 0;
+      const number = Number(/^\d+/.exec(source.slice(from, from + 10))?.[0]);
+      if (next !== undefined && number > next) {
+        child.data = { hProperties: { value: number } };
+      }
+      next = (number > (next ?? -1) ? number : (next ?? 0)) + 1;
+    }
+    keepNumbers(child, source);
+  }
+}
 
 type Parser = {
   data: () => object;
@@ -75,7 +93,9 @@ export function noHtml(this: unknown) {
   return (tree: unknown, file: { value: unknown }) => {
     const source = String(file.value);
     const left = withoutHtml(source, codeIn(tree as Node));
+    const read = left === source ? tree : parser.parse(left);
+    keepNumbers(read as Node, left);
     // biome-ignore lint/suspicious/noExplicitAny: the tree of the parser
-    return left === source ? undefined : (parser.parse(left) as any);
+    return read as any;
   };
 }

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/documents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -205,6 +206,15 @@ func (s *Service) ChangeDocument(ctx context.Context, person contracts.Person, c
 func (s *step) byPerson(document contracts.Document, version int, content string) (contracts.CommandAnswer, error) {
 	var none contracts.CommandAnswer
 	write(&document, version, content)
+	if found, there := documents.Points(content); there && document.Type == contracts.DocumentTypeRequirements {
+		points := make([]contracts.Point, len(found))
+		for i, p := range found {
+			points[i] = contracts.Point{Number: p.Number, Text: p.Text}
+		}
+		if err := setPoints(&document, points); err != nil {
+			return none, err
+		}
+	}
 	known(&document)
 	document.AuthorId = &s.person.Id
 	if err := s.save(&document); err != nil {

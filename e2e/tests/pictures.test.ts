@@ -95,6 +95,17 @@ const pictures: Record<string, Picture> = {
     open: idea("Refunds overhaul"),
     shows: (page) => page.getByRole("tablist", { name: "Stages" }),
   },
+  "idea-requirements": {
+    as: "priya",
+    open: async (page) => {
+      await idea("Refunds overhaul")(page);
+      await page.getByRole("tab", { name: "Requirements" }).first().focus();
+    },
+    shows: (page) =>
+      page
+        .getByRole("article", { name: "Requirements" })
+        .getByRole("heading", { name: "4. What it must do" }),
+  },
   "alone-idea": {
     open: idea("Merchant payouts dashboard"),
     shows: (page) => page.getByRole("tablist", { name: "Stages" }),

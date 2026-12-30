@@ -294,6 +294,16 @@ describe("the stages of an idea", () => {
     expect(new Set(lists).size).toBe(lists.length);
   });
 
+  it("let two readers not ask for the opposite of each other", () => {
+    const second = (stage: "map" | "screens" | "slicing") =>
+      told(stage, { documents }, "Second reader");
+    // One refused an error state that no point named, the other one demanded it.
+    expect(second("map")).toContain("never blocks here");
+    expect(second("screens")).toContain("because no point asks for it");
+    expect(second("slicing")).toContain("is not missing");
+    expect(second("slicing")).not.toContain("Name each of these screens");
+  });
+
   it("have the document of a person read, not written", () => {
     const own = { idea: { ownDocuments: ["requirements"] } };
     expect(told("prd", own)).toContain("A person wrote this document.");

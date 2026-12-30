@@ -2096,6 +2096,8 @@ paths:
         Voids: every yes that covers the old text. Running jobs finish, and their
         result is held as out of date. Waiting merges stop.
         Sent twice: the first answer again.
+        The points of requirements are read from the text. A number is never used
+        again.
         When somebody else saved first, nothing is saved and both versions come back.
       requestBody:
         required: true
@@ -2126,7 +2128,8 @@ paths:
       summary: Writes a comment on words of a document
       description: |
         Allowed when: the words are in the document. For everybody who may read it.
-        The comment stays on its words while the text around them changes.
+        The comment stays on its words while the text around them changes. It can
+        say that these words are not right.
         Voids: nothing.
         Sent twice: nothing happens.
       requestBody:
@@ -7071,6 +7074,14 @@ components:
               { type: integer, description: The version it was written on }
             personId: { type: string }
             text: { type: string }
+            notRight:
+              type: boolean
+              description: >-
+                Not like this. It has to change before a yes. Left out when it is
+                only a comment
+            forClient:
+              type: boolean
+              description: A client says so. Left out when the person does
             replies:
               type: array
               items: { "$ref": "#/components/schemas/DocumentReply" }
@@ -7168,6 +7179,10 @@ components:
         words: { type: string, minLength: 1, maxLength: 2000 }
         before: { type: string, maxLength: 200 }
         text: { type: string, minLength: 1, maxLength: 5000 }
+        notRight:
+          type: boolean
+          description: Not like this. It has to change before a yes
+        forClient: { type: boolean, description: A client says so }
       required: [commandId, documentId, partId, words, text]
       additionalProperties: false
     AnswerCommentCommand:
