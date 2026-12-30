@@ -1,5 +1,7 @@
 // Made-up tickets and a session, for the tests of the Tickets page.
 import type {
+  Attachment,
+  components,
   Event,
   Idea,
   InboxCard,
@@ -10,8 +12,8 @@ import type {
   TicketProgress,
 } from "@asmodeus/contracts";
 import { type Api, ApiError } from "../../app/api.ts";
-import type { Connection } from "../../lib/connection.ts";
-import type { Outbox } from "../../lib/outbox.ts";
+import { type Connection, connectionOf } from "../../lib/connection.ts";
+import { Outbox } from "../../lib/outbox.ts";
 import type { Session } from "../../lib/session.ts";
 
 export const today = new Date(2026, 2, 10, 14, 0);
@@ -101,6 +103,12 @@ export const card = (
   },
 });
 
+export type Sent = {
+  method: string;
+  path: string;
+  body: Record<string, unknown>;
+};
+
 export function made(connection: Connection["state"] = "online") {
   const hearing = new Set<(event?: Event) => void>();
   const server = {
@@ -117,6 +125,18 @@ export function made(connection: Connection["state"] = "online") {
     closed: [] as string[],
     down: false,
     asked: [] as string[],
+    /** What was written to the server. */
+    sent: [] as Sent[],
+    /** The next new ticket is refused with this. */
+    no: undefined as ApiError | undefined,
+    /** A new ticket gets no answer until this resolves. */
+    hold: undefined as Promise<void> | undefined,
+    /** What the question for the origin of a bug answers. */
+    origin: { names: [] } as components["schemas"]["TicketOrigin"],
+    originFails: false,
+    files: [] as Attachment[],
+    /** An upload stays on its way. */
+    uploadHangs: false,
   };
   const answer: Record<string, () => unknown> = {
     "/tickets": () => [...server.tickets],
@@ -127,21 +147,69 @@ export function made(connection: Connection["state"] = "online") {
     "/people": () => people,
     "/apps": () => server.apps,
   };
+  const write = async (
+    method: string,
+    path: string,
+    body: Record<string, unknown>,
+  ) => {
+    server.sent.push({ method, path, body });
+    if (path === "/tickets/origin") {
+      if (server.originFails) throw new ApiError("internal", "No.");
+      return server.origin;
+    }
+    if (method === "DELETE") {
+      server.files = server.files.filter((f) => !path.endsWith(`/${f.id}`));
+      return {};
+    }
+    await server.hold;
+    const no = server.no;
+    server.no = undefined;
+    if (no) throw no;
+    const made = ticket(7, { title: String(body.title) });
+    server.tickets.push(made);
+    return made;
+  };
+  const api = {
+    request: async (
+      path: string,
+      { method = "GET", body }: Partial<Sent> = {},
+    ) => {
+      if (method !== "GET") return write(method, path, body ?? {});
+      server.asked.push(path);
+      if (server.down) {
+        throw new ApiError("internal", "The server does not answer.");
+      }
+      if (server.closed.includes(path)) {
+        throw new ApiError("not_allowed", "Your role does not see this.");
+      }
+      if (path.startsWith("/attachments?")) return [...server.files];
+      return answer[path]?.();
+    },
+    upload: async (_: string, file: File, progress: (n: number) => void) => {
+      if (server.uploadHangs) {
+        progress(40);
+        await new Promise(() => {});
+      }
+      const one = {
+        id: `f-${file.name}`,
+        kind: "file",
+        name: file.name,
+        size: file.size,
+        forAgent: true,
+      } as Attachment;
+      server.files.push(one);
+      return one;
+    },
+  } as unknown as Api;
+  const outbox = new Outbox(api, "p1", () => {});
+  outbox.start();
   const session: Session = {
-    api: {
-      request: async (path: string) => {
-        server.asked.push(path);
-        if (server.down) {
-          throw new ApiError("internal", "The server does not answer.");
-        }
-        if (server.closed.includes(path)) {
-          throw new ApiError("not_allowed", "Your role does not see this.");
-        }
-        return answer[path]?.();
-      },
-    } as unknown as Api,
-    connection: { state: connection },
-    outbox: {} as Outbox,
+    api,
+    connection:
+      connection === "online"
+        ? { state: connection }
+        : connectionOf({ online: false, server: false, alone: false }),
+    outbox,
     listen: (hear) => {
       hearing.add(hear);
       return () => hearing.delete(hear);

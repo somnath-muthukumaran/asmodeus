@@ -258,7 +258,6 @@ describe("sending on the start page", () => {
     expect(world.server.sent).toHaveLength(1);
     expect(world.server.sent[0]?.path).toBe("/chats");
     expect(location.search).toBe("?chat=c9");
-    screen.getByText("Your message is saved. Nobody answers here yet.");
     expect(screen.queryByText("Asmodeus")).toBeNull();
   });
 });

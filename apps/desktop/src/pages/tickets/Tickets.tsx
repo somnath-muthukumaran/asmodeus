@@ -8,8 +8,8 @@ import {
   type Ticket,
   type TicketProgress,
 } from "@asmodeus/contracts";
-import { ViewSwitch } from "@asmodeus/ui";
-import { type ReactNode, useMemo } from "react";
+import { Button, Icon, ViewSwitch } from "@asmodeus/ui";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { pages, sees } from "../../app/pages.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
@@ -22,6 +22,7 @@ import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { type Filter, useView } from "../../parts/view.ts";
 import { Cards } from "./Cards.tsx";
 import { List } from "./List.tsx";
+import { NewTicket } from "./new/NewTicket.tsx";
 import { type Grouping, groupsOf, type Item, itemsOf, sorted } from "./rows.ts";
 import styles from "./Tickets.module.css";
 import {
@@ -295,6 +296,24 @@ function Page({
     const text = to.toString();
     go(text ? `${path}?${text}` : path, true);
   };
+  // `?new` in the address is the open dialog, so that a link can open it.
+  const creating = params.has("new");
+  const create = () =>
+    go(`${path}?${[query, "new"].filter(Boolean).join("&")}`, true);
+  const closeNew = () => {
+    const to = new URLSearchParams(location.search);
+    to.delete("new");
+    const text = to.toString();
+    go(text ? `${path}?${text}` : path, true);
+  };
+  const button = useRef<HTMLButtonElement>(null);
+  const wasCreating = useRef(false);
+  useEffect(() => {
+    const closed = wasCreating.current && !creating;
+    wasCreating.current = creating;
+    // After the dialog has let go of the focus.
+    if (closed) setTimeout(() => button.current?.focus());
+  }, [creating]);
   const reload = () => {
     for (const one of [tickets, progress, inbox, people, releases, ideas]) {
       one?.reload();
@@ -324,15 +343,21 @@ function Page({
         view={<ViewOptions view={view} items={searched} />}
         scope={{ value: scope, onChange: setScope }}
         actions={
-          <ViewSwitch
-            label="Layout"
-            options={[
-              { value: "board", label: "Board", icon: "board" },
-              { value: "list", label: "List", icon: "tickets" },
-            ]}
-            value={layout}
-            onValueChange={choose}
-          />
+          <>
+            <Button ref={button} variant="main" onClick={create}>
+              <Icon name="plus" />
+              New ticket
+            </Button>
+            <ViewSwitch
+              label="Layout"
+              options={[
+                { value: "board", label: "Board", icon: "board" },
+                { value: "list", label: "List", icon: "tickets" },
+              ]}
+              value={layout}
+              onValueChange={choose}
+            />
+          </>
         }
       />
       <div className={styles.body}>
@@ -367,6 +392,7 @@ function Page({
           )}
         </ListState>
       </div>
+      {creating && <NewTicket releases={releases?.data} onClose={closeNew} />}
     </div>
   );
 }

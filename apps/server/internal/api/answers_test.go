@@ -448,3 +448,41 @@ func TestAReportedBugKeepsWhatCameWithIt(t *testing.T) {
 		t.Errorf("%+v", bug)
 	}
 }
+
+// Somebody who reports a bug cannot know which repository it is in.
+func TestABugNeedsNoRepository(t *testing.T) {
+	e := newEnv(t)
+	shop := contracts.Repository{AppId: e.app.Id, Name: "web-shop", Place: "/elsewhere", MainBranch: "main", ProtectedFiles: []string{}}
+	testkit.Save(t, e.store, &shop)
+	where := func(text string, from *string) (string, string) {
+		t.Helper()
+		ticket := want[contracts.Ticket](t, e.send("POST", "/tickets", contracts.TicketNew{
+			AppId: e.app.Id, Title: "Broken", Kind: "bug", Path: ptr(contracts.TicketPathQuickFix), CameFromId: from,
+			Note: &contracts.NoteText{Text: text, Where: "Not named.", HowToCheck: "Look."},
+		}), 201)
+		for _, d := range testkit.List[contracts.Document](t, e.store) {
+			if d.ItemId == ticket.Id {
+				full := want[contracts.Document](t, e.send("GET", "/documents/"+d.Id, nil), 200)
+				return ticket.Repositories[0].RepositoryId, *full.Content
+			}
+		}
+		t.Fatal("no note")
+		return "", ""
+	}
+	if id, note := where("The Web-Shop shows dollars", nil); id != shop.Id || strings.Contains(note, "guess") {
+		t.Errorf("named: %s\n%s", id, note)
+	}
+	if id, note := where("It shows dollars", nil); id == shop.Id || !strings.Contains(note, "is a guess") {
+		t.Errorf("not named: %s\n%s", id, note)
+	}
+	from := e.ticket("")
+	stored := testkit.Get[contracts.Ticket](t, e.store, from.Id)
+	stored.Repositories = []contracts.TicketRepository{{RepositoryId: shop.Id}}
+	for _, state := range []contracts.TicketState{"dev_plan", "in_dev", "in_review", "in_test", "ready_to_release"} {
+		stored.State = state
+		testkit.Save(t, e.store, &stored)
+	}
+	if id, note := where("It shows dollars", &from.Id); id != shop.Id || !strings.Contains(note, "web-shop is a guess") {
+		t.Errorf("where it came from: %s\n%s", id, note)
+	}
+}

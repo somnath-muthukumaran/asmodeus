@@ -17,7 +17,9 @@ test("Home counts like the menu and the inbox, and a chat begins there", async (
   await expect(box).toBeFocused();
   await page.keyboard.type(" the refund mail is late.");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/Nobody answers here yet/)).toBeVisible();
+  await expect(
+    page.getByText("Asmodeus is reading your message"),
+  ).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "Reply to Asmodeus" }),
   ).toBeFocused();

@@ -40,9 +40,6 @@ const reply = () =>
   });
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
-const saved = () =>
-  screen.queryByText("Your message is saved. Nobody answers here yet.");
-
 describe("a chat", () => {
   it("shows its path, its messages and the box to reply", async () => {
     await open();
@@ -52,16 +49,9 @@ describe("a chat", () => {
     screen.getByText("Message 1");
     screen.getByText("in Green Apples");
     expect(document.activeElement).toBe(reply());
-    expect(saved()).not.toBeNull();
     await press("New chat");
     await wait();
     expect(location.pathname + location.search).toBe("/");
-  });
-
-  it("says nothing about saving under an answer", async () => {
-    world.server.messages.push(message(3, { personId: undefined as never }));
-    await open();
-    expect(saved()).toBeNull();
   });
 
   it("sends a reply once", async () => {

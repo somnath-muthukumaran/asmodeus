@@ -52,6 +52,13 @@ export function made() {
       { id: "a2", name: "Blue Boats", key: "BB", strategy: "mvp" },
     ],
     down: false,
+    people: [] as { id: string; name: string }[],
+    /** What other paths answer. */
+    answers: {} as Record<string, unknown>,
+    /** The next writing is refused with this. */
+    no: undefined as ApiError | undefined,
+    /** Writing gets no answer until this resolves. */
+    hold: undefined as Promise<void> | undefined,
     /** Everything that was written. */
     sent: [] as Sent[],
   };
@@ -64,13 +71,51 @@ export function made() {
     if (path === "/chats") return server.chats.filter((one) => !one.hidden);
     if (path === "/counts") return { decisions: server.decisions };
     if (path === "/apps") return server.apps;
+    if (path === "/people") return server.people;
+    if (path in server.answers) return server.answers[path];
     const [, , id = "", rest] = path.split("/");
     if (!path.startsWith("/chats/")) return [];
     find(id);
     return rest ? server.messages.filter((one) => one.chatId === id) : find(id);
   };
+  const change = (id: string) => {
+    const found = server.messages.find((one) => one.id === id);
+    if (!found) throw new ApiError("not_found", "This does not exist.");
+    found.revision++;
+    return found;
+  };
+  /** As the server does it, as far as the page can tell. */
+  const press = (id: string, what: string, body: Record<string, unknown>) => {
+    const one = change(id);
+    if (what === "stop") one.step = "stopped";
+    else if (what === "again") one.step = "waiting";
+    else {
+      const wish = one.wishes?.[Number(body.wish)];
+      if (!wish) return one;
+      if (body.answer === "no") wish.state = "thrown";
+      else if (body.answer === "yes") {
+        Object.assign(wish, {
+          state: "started",
+          itemKind: "ticket",
+          itemId: "t1",
+          itemNumber: "GA-171",
+        });
+      } else {
+        wish.kind = body.kind as typeof wish.kind;
+        wish.state = wish.kind === "question" ? "answered" : "open";
+      }
+    }
+    return structuredClone(one);
+  };
   const write = ({ method, path, body = {} }: Sent) => {
-    const [, kind, id = ""] = path.split("/");
+    const [, kind, id = "", what = ""] = path.split("/");
+    if (path === "/commands/pause") return { effect: "done" };
+    if (kind === "messages" && method === "POST") return press(id, what, body);
+    if (what === "move") {
+      const one = find(id);
+      Object.assign(one, { appId: body.appId, private: false, shared: true });
+      return { ...one };
+    }
     if (method === "DELETE") {
       server.chats = server.chats.filter((one) => one.id !== id);
       return undefined;
@@ -106,6 +151,10 @@ export function made() {
       }
       if (method === "GET") return structuredClone(read(path));
       server.sent.push({ method, path, body });
+      await server.hold;
+      const no = server.no;
+      server.no = undefined;
+      if (no) throw no;
       return write({ method, path, body });
     },
   } as unknown as Api;

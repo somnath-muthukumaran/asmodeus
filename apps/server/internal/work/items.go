@@ -69,6 +69,9 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 				return invalid("The idea belongs to another app.")
 			}
 		}
+		if err := st.guessPlace(&body); err != nil {
+			return err
+		}
 		repositories, err := st.repositoriesFor(app.Id, body)
 		if err != nil {
 			return err
@@ -129,6 +132,48 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 		return err
 	}, func() string { return ticket.Id })
 	return ticket, err
+}
+
+// guessPlace names the repository of a quick fix for somebody who cannot know it:
+// one that the text names, or else where the ticket was that the bug came from,
+// or else the first. The note says that it is a guess, so that an agent who finds
+// the place somewhere else says so and changes nothing.
+func (s *step) guessPlace(body *contracts.TicketNew) error {
+	if body.Path == nil || *body.Path != contracts.TicketPathQuickFix || body.Note == nil ||
+		body.RepositoryIds != nil && len(*body.RepositoryIds) > 0 {
+		return nil
+	}
+	all, err := s.repositoriesOf(body.AppId)
+	if err != nil || len(all) < 2 {
+		return err
+	}
+	place := all[0]
+	if body.CameFromId != nil {
+		from, err := store.Get[contracts.Ticket](s, *body.CameFromId)
+		if err != nil && !notFound(err) {
+			return err
+		}
+		if len(from.Repositories) > 0 {
+			for _, r := range all {
+				if r.Id == from.Repositories[0].RepositoryId {
+					place = r
+				}
+			}
+		}
+	}
+	words, named := strings.ToLower(body.Title+" "+body.Note.Text), false
+	for _, r := range all {
+		if !named && strings.Contains(words, strings.ToLower(r.Name)) {
+			place, named = r, true
+		}
+	}
+	body.RepositoryIds = &[]string{place.Id}
+	if !named {
+		note := *body.Note
+		note.Where = strings.TrimSpace(note.Where + " " + place.Name + " is a guess. If the change belongs into another repository, say so and change nothing.")
+		body.Note = &note
+	}
+	return nil
 }
 
 // repositoriesFor are those that a new ticket changes: the ones named, or the

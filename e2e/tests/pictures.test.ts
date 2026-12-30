@@ -2,13 +2,14 @@
 // app and at the same thing as that picture.
 import type { Locator, Page } from "playwright/test";
 import { compare } from "../compare.ts";
-import { expect, type Name, test } from "../fixtures.ts";
+import { type App, expect, type Name, test } from "../fixtures.ts";
+import { answerMessage, type Wish } from "../runner.ts";
 
 type Picture = {
   /** Without a name the person works alone. */
   as?: Name;
   /** From Home to what the picture shows. */
-  open?: (page: Page) => Promise<unknown>;
+  open?: (page: Page, app: App) => Promise<unknown>;
   /** What is there when the page is. */
   shows: (page: Page) => Locator;
 };
@@ -28,6 +29,27 @@ const pictures: Record<string, Picture> = {
   home: {
     as: "niklaus",
     shows: (page) => page.getByRole("list", { name: "Your chats" }),
+  },
+  "home-two-wishes": {
+    as: "niklaus",
+    open: async (page, app) => {
+      const box = page.getByRole("textbox", { name: /What do you want/ });
+      await box.fill(
+        "Let customers pay an order in parts. And fix the typo on the receipt.",
+      );
+      await box.press("Enter");
+      const wish = (kind: Wish["kind"], understood: string): Wish => ({
+        kind,
+        understood,
+        risks: [],
+        sure: true,
+      });
+      await answerMessage(app, [
+        wish("idea", "Let customers pay an order in parts"),
+        wish("quick_fix", "Fix the typo on the receipt"),
+      ]);
+    },
+    shows: (page) => page.getByText("It is a missing feature"),
   },
   inbox: {
     as: "niklaus",
@@ -73,7 +95,8 @@ const pictures: Record<string, Picture> = {
 
 for (const [name, picture] of Object.entries(pictures))
   test(`looks like the picture ${name}`, async ({ as, alone }) => {
-    const { page } = picture.as ? await as(picture.as) : await alone();
+    const app = picture.as ? await as(picture.as) : await alone();
+    const { page } = app;
     await page.getByRole("button", { name: /Switch app/ }).press("Enter");
     await page
       .getByRole("menuitemradio", { name: /Payments Platform/ })
@@ -82,6 +105,6 @@ for (const [name, picture] of Object.entries(pictures))
     await expect(page.getByText(/^Switched to/)).toHaveCount(0, {
       timeout: 15_000,
     });
-    await picture.open?.(page);
+    await picture.open?.(page, app);
     await compare(page, name, picture.shows(page));
   });

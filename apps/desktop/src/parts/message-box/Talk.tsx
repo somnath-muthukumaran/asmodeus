@@ -2,7 +2,13 @@
 // last one can be changed.
 import type { PersonShort, Message as Said } from "@asmodeus/contracts";
 import { Button, Message, TextArea } from "@asmodeus/ui";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ApiError } from "../../app/api.ts";
 import { useSession } from "../../lib/session.ts";
 import { plain } from "../asking.tsx";
@@ -19,9 +25,11 @@ export type TalkProps = {
   people?: PersonShort[];
   /** Left out where nothing can be changed. */
   onEdit?: (message: Said, text: string) => Promise<unknown>;
+  /** What stands under one message, for example its cards. */
+  below?: (message: Said) => ReactNode;
 };
 
-export function Talk({ messages, people = [], onEdit }: TalkProps) {
+export function Talk({ messages, people = [], onEdit, below }: TalkProps) {
   const { me } = useParts();
   const { connection } = useSession();
   const list = useRef<HTMLDivElement>(null);
@@ -76,6 +84,7 @@ export function Talk({ messages, people = [], onEdit }: TalkProps) {
               ? onEdit
               : undefined
           }
+          below={below?.(message)}
         />
       ))}
     </div>
@@ -86,10 +95,12 @@ function One({
   message,
   name,
   onEdit,
+  below,
 }: {
   message: Said;
   name: string;
   onEdit: TalkProps["onEdit"] | undefined;
+  below: ReactNode;
 }) {
   const { done } = useParts();
   /** The message as the person saw it when they began to change it. */
@@ -206,6 +217,7 @@ function One({
           message.text
         )}
       </Message>
+      {below}
     </div>
   );
 }

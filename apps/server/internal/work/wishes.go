@@ -157,6 +157,10 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 		if place != "" {
 			body.RepositoryIds = &[]string{place}
 		}
+		if err := s.guessPlace(&body); err != nil {
+			return item{}, err
+		}
+		note = *body.Note
 		repositories, err := s.repositoriesFor(appID, body)
 		if err != nil {
 			return item{}, err
