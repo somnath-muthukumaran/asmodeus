@@ -460,6 +460,20 @@ paths:
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/messages/waiting":
+    get:
+      operationId: messageWaits
+      summary: Says whether a message waits for an answer
+      description: |
+        Only messages of the person who is signed in. The runner asks this first,
+        so that no coding tool is touched while nobody wrote anything.
+      responses:
+        "200":
+          description: Whether one waits
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/MessageWaits" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
   "/messages/{id}/answer":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     post:
@@ -2365,6 +2379,9 @@ components:
                 How far the answer is. Left out when an agent wrote the message,
                 and for a message from before there were answers
             noAnswerBecause: { type: string }
+            asks:
+              type: boolean
+              description: It was understood as a question. An agent answers it next
             answersId:
               type: string
               description: The message that this one answers
@@ -2466,6 +2483,11 @@ components:
         placeId: { type: string }
       required: [commandId, wish, answer]
       additionalProperties: false
+    MessageWaits:
+      type: object
+      required: [waiting]
+      properties:
+        waiting: { type: boolean }
     TakeMessage:
       type: object
       properties:

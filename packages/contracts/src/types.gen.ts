@@ -364,6 +364,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/messages/waiting": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Says whether a message waits for an answer
+     * @description Only messages of the person who is signed in. The runner asks this first,
+     *     so that no coding tool is touched while nobody wrote anything.
+     */
+    get: operations["messageWaits"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/messages/{id}/answer": {
     parameters: {
       query?: never;
@@ -1797,6 +1818,8 @@ export interface components {
       /** @description How far the answer is. Left out when an agent wrote the message, and for a message from before there were answers */
       step?: components["schemas"]["MessageStep"];
       noAnswerBecause?: string;
+      /** @description It was understood as a question. An agent answers it next */
+      asks?: boolean;
       /** @description The message that this one answers */
       answersId?: string;
       /** @description It answers a question. Say that nothing was changed */
@@ -1879,6 +1902,9 @@ export interface components {
       kind?: components["schemas"]["WishKind"];
       until?: components["schemas"]["IdeaUntil"];
       placeId?: string;
+    };
+    MessageWaits: {
+      waiting: boolean;
     };
     TakeMessage: {
       versions: components["schemas"]["RuleVersions"];
@@ -4560,6 +4586,27 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
       409: components["responses"]["Refused"];
+    };
+  };
+  messageWaits: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Whether one waits */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageWaits"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
     };
   };
   answerMessage: {

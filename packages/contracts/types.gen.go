@@ -4035,7 +4035,10 @@ type MergeWork struct {
 // Message defines model for Message.
 type Message struct {
 	// AnswersId The message that this one answers
-	AnswersId *string    `json:"answersId,omitempty"`
+	AnswersId *string `json:"answersId,omitempty"`
+
+	// Asks It was understood as a question. An agent answers it next
+	Asks      *bool      `json:"asks,omitempty"`
 	ChatId    string     `json:"chatId"`
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt,omitempty"`
@@ -4092,6 +4095,11 @@ type MessageStep string
 
 // MessageText defines model for MessageText.
 type MessageText = string
+
+// MessageWaits defines model for MessageWaits.
+type MessageWaits struct {
+	Waiting bool `json:"waiting"`
+}
 
 // MessageWay How the agent works on a message. What is left out is set by the app
 type MessageWay struct {
