@@ -89,6 +89,17 @@ test("a library has only tests, a tool runs a command", async () => {
   });
 });
 
+test("Node: a server without a framework", async () => {
+  const text = "createServer(answer).listen(process.env.PORT);";
+  const one = await found({
+    "package.json": json({ scripts: { start: "node ./serve.mjs" } }),
+    "serve.mjs": text,
+  });
+  expect(one.run).toMatchObject({ kind: "opens", start: "npm run start" });
+  const bare = await found({ "package.json": "{}", "index.js": text });
+  expect(bare.run).toMatchObject({ kind: "opens", start: "node index.js" });
+});
+
 test("Go: a server under cmd, and a library", async () => {
   const server = await found({
     "go.mod": "module x\n\ngo 1.22\n",
@@ -132,6 +143,14 @@ test.each([
       "tests/test_app.py": "",
     },
     /flask --app app:app run --port \{port\}/,
+  ],
+  [
+    "Python without a framework",
+    {
+      "requirements.txt": "",
+      "app.py": 'HTTPServer(("localhost", port), Handler).serve_forever()',
+    },
+    /python -m app$/,
   ],
   [
     "FastAPI",

@@ -69,9 +69,10 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   map: "The screen map.",
   screens: "The screens with all their states.",
   slicing:
-    "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
-  plan: "The tasks of this ticket with the files of each. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
-  tests: "One test for each check. Each fails now for the expected reason.",
+    "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
+  plan: "The tasks of this ticket with the files of each. One task changes one repository, and its files are named as seen from the folder of that repository. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
+  tests:
+    "One test for each check that belongs to this repository. Each fails now for the expected reason. Write only tests: the change itself is built after you, by somebody else.",
   build:
     "The change in the files of this task, and what you did and did not test.",
   review: "Findings, each with its place and how to see it.",
@@ -358,6 +359,12 @@ function parts(
             }`,
         ),
       ),
+      !job.repositoryId && (material.ticket?.repositories.length ?? 0) > 1
+        ? `This ticket changes ${material.ticket?.repositories.map((one) => name(one.repositoryId)).join(" and ")}. Each task changes one of them.`
+        : "",
+      stageRun.stage === "plan" || stageRun.stage === "slicing"
+        ? "You only write the plan. Agents after you change the code, each in a folder of its own that it may write to. That you cannot write here is no reason to ask."
+        : "",
       job.repositoryId
         ? "The folder you start in is the right one and holds all its files. It has no Git history on purpose: the app makes the commit from what you leave there."
         : "You start in an empty folder and change no code. Read the files with their full paths, as they are named here: that works. The folders have no Git history, so Git commands fail there, and the folders above them cannot be listed. Neither is a reason to stop.",
@@ -454,7 +461,7 @@ function parts(
     text: list(
       material.agreements.map(
         (a) =>
-          `${name(a.fromRepositoryId)} calls ${name(a.toRepositoryId)}: ${a.kind} in ${a.file}${a.names?.length ? ` (${a.names.join(", ")})` : ""}, version ${a.version}${a.tests.length ? `, tests ${a.tests.join(", ")}` : ""}. ${task?.repositoryId === a.toRepositoryId && task.files.includes(a.file) ? "This task settles it: write its tests too." : "Do not change it."}`,
+          `${name(a.fromRepositoryId)} calls ${name(a.toRepositoryId)}: ${a.kind} in ${a.file}${a.names?.length ? ` (${a.names.join(", ")})` : ""}, version ${a.version}${a.tests.length ? `, tests ${a.tests.join(", ")}` : ""}. ${task?.repositoryId === a.toRepositoryId && task.files.includes(a.file) ? "This task settles it: write its tests too." : task ? "Do not change it." : "It may change, as long as those that call it today go on working."}`,
       ),
     ),
   });

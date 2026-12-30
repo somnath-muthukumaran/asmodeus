@@ -39,6 +39,11 @@ const partNames: Record<string, string> = {
   FE: "Frontend",
   QA: "Testing",
   UX: "Design",
+  WEB: "Web",
+  APP: "App",
+  DATA: "Data",
+  DOCS: "Docs",
+  TEST: "Testing",
 };
 
 /** With technical details on, a part goes by its short name. */

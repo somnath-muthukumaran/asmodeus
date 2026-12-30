@@ -236,7 +236,7 @@ function Source({
         placeholder={
           folder
             ? "For example: ~/work/billing"
-            : "For example: https://github.com/acme/shop.git"
+            : "For example: https://git.example.com/acme/shop.git"
         }
         value={form.from}
         onChange={(event) => change({ from: event.target.value })}

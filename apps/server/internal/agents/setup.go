@@ -11,9 +11,11 @@ import (
 
 // Job is the work that needs a setup.
 type Job struct {
-	Stage  contracts.StageKey
-	Reader bool // checks the document of the stage
-	Ticket *contracts.Ticket
+	// Languages are those of the repository it works in, or that it reviews.
+	Languages []string
+	Stage     contracts.StageKey
+	Reader    bool // checks the document of the stage
+	Ticket    *contracts.Ticket
 	// Tries are the extra tries already used on this stage.
 	Tries     int
 	Group     bool // one group of a batch
@@ -237,6 +239,9 @@ func (c Catalog) skills(in Input, base contracts.AgentDefault, own OwnAgent) []S
 	}
 	for _, key := range c.baseline(in.Job) {
 		add(key, names[key], true, SourceBuiltIn)
+	}
+	for _, one := range ofLanguages(in.Job) {
+		add(one.key, one.name, true, SourceBuiltIn)
 	}
 
 	for _, s := range in.Skills {

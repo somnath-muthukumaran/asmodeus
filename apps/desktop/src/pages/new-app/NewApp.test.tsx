@@ -478,6 +478,22 @@ describe("how it starts", () => {
     expect(text()).toContain("You said that this is how it starts.");
   });
 
+  it("says that tests pass, also where nobody counted them", async () => {
+    await at(
+      1,
+      started({
+        parts: [
+          {
+            key: "api",
+            went: "started",
+            tests: { outcome: "passed", failed: [] },
+          },
+        ],
+      }),
+    );
+    expect(text()).toContain("Its tests pass.");
+  });
+
   it("takes corrections and starts again", async () => {
     await at(1, started());
     await press("No, change it");

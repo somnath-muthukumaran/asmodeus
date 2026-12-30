@@ -138,7 +138,7 @@ describe("a briefing", () => {
     );
     expect(entries["stages-off"]?.text).toContain("“screens” is off");
     expect(entries.agreements?.text).toContain(
-      "web calls api: openapi in openapi.yaml (invoice.paid), version 2.",
+      "web calls api: openapi in openapi.yaml (invoice.paid), version 2. Do not change it.",
     );
     expect(entries.decisions?.text).toContain("Assumed: Prices have tax.");
     expect(entries.decisions?.text).toContain("Answer: Euro.");
@@ -232,6 +232,40 @@ it("tells the planner which risks and sizes there are", () => {
   });
   expect(text).toContain('"risks": ["money|sign_in|personal_data');
   expect(text).toContain("strong for hard or risky work");
+});
+
+it("tells the planner which repositories the ticket changes", () => {
+  const { repositoryId: _, ...rest } = job();
+  const both = material();
+  if (both.ticket)
+    both.ticket.repositories = [
+      { repositoryId: "r1" },
+      { repositoryId: "r2" },
+    ] as never;
+  const { text } = buildBriefing(both, rest as never, {
+    ...stageRun,
+    stage: "plan",
+  });
+  expect(text).toContain("This ticket changes web and api.");
+  expect(text).toContain("You only write the plan.");
+});
+
+it("lets the planner change an agreement, not a task beside it", () => {
+  const agreements = [
+    {
+      fromRepositoryId: "r1",
+      toRepositoryId: "r2",
+      kind: "openapi",
+      file: "openapi.yaml",
+      version: 1,
+      tests: [],
+    } as never,
+  ];
+  const { text } = buildBriefing(material({ agreements }), started, {
+    ...stageRun,
+    stage: "slicing",
+  });
+  expect(text).toContain("It may change, as long as those that call it today");
 });
 
 it("does not promise a protected file after a yes", () => {

@@ -96,6 +96,9 @@ func (c Catalog) layers(in Input, own OwnAgent, skills []Skill) []Layer {
 			add(3, "Skill: "+skill.Name, SourceBuiltIn, baselineTexts[skill.Key])
 		}
 	}
+	for _, one := range ofLanguages(in.Job) {
+		add(3, "Skill: "+one.name, SourceBuiltIn, one.body)
+	}
 	add(4, "Rules of the app", SourceApp, in.App.Rules)
 	for _, r := range in.Repositories {
 		add(4, "AGENTS.md of "+r.Title, SourceApp, r.Body)

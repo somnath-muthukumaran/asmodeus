@@ -129,6 +129,28 @@ function framework(scripts: Record<string, string>) {
   return undefined;
 }
 
+const entries = [
+  "server.js",
+  "index.js",
+  "app.js",
+  "src/server.js",
+  "src/index.js",
+];
+
+/** Whether the file that starts opens a server without a framework. */
+async function listens(files: Files, scripts: Record<string, string>) {
+  const named = Object.values(scripts).flatMap(
+    (script) => /^node\s+(?:--\S+\s+)*([\w./-]+)$/.exec(script)?.[1] ?? [],
+  );
+  for (const path of [...named, ...entries]) {
+    const file = path.replace(/^\.\//, "");
+    if (!files.paths.includes(file)) continue;
+    const text = (await files.read(file)) ?? "";
+    if (/\bcreateServer\(/.test(text) && /\.listen\(/.test(text)) return true;
+  }
+  return false;
+}
+
 export async function nodeRecipe(files: Files): Promise<Recipe | undefined> {
   const root = await manifest(files);
   if (!root) return undefined;
@@ -185,7 +207,9 @@ export async function nodeRecipe(files: Files): Promise<Recipe | undefined> {
   let start: string | undefined;
   let shown: string | undefined;
   const found = framework(scripts);
-  const server = servers.find((name) => root.dependencies?.[name]);
+  const server =
+    servers.some((name) => root.dependencies?.[name]) ||
+    (await listens(files, scripts));
   if (found) {
     kind = "opens";
     start = pm.run(found.name, found.args);
@@ -210,13 +234,7 @@ export async function nodeRecipe(files: Files): Promise<Recipe | undefined> {
   }
   if (!start && server) {
     const name = ["dev", "start:dev", "start", "serve"].find((n) => scripts[n]);
-    const file = [
-      "server.js",
-      "index.js",
-      "app.js",
-      "src/server.js",
-      "src/index.js",
-    ].find((p) => files.paths.includes(p));
+    const file = entries.find((p) => files.paths.includes(p));
     if (name) {
       kind = "opens";
       start = pm.run(name);

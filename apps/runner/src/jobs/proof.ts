@@ -815,8 +815,14 @@ export function createProof(options: {
           log,
         ),
       });
-    if (ran.outcome === "passed")
-      return before("They already pass without it.");
+    if (ran.outcome === "passed") {
+      const more = [...changed].filter((file) => !files.includes(file));
+      return before(
+        testsOnly && more.length
+          ? `They already pass, because this step also changed ${listed(more)} in ${own.name}. It writes only tests: take the rest back, it is built after them.`
+          : "They already pass without it.",
+      );
+    }
     if (ran.outcome === "failed") {
       const output = plain(ran.log);
       if (ran.names.length) {

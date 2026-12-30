@@ -1,6 +1,7 @@
 package work
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -121,6 +122,37 @@ func agreementsFirst(tasks []contracts.HandedTask, needs map[string][]string, ag
 	return found
 }
 
+// oneRepositoryEach finds tasks that change several repositories, and in a first
+// plan the repositories that no task changes. Names of files are seen from the
+// folder of their repository, so the name of the repository before them goes.
+func oneRepositoryEach(tasks []contracts.HandedTask, names map[string]string, first bool) []string {
+	var found []string
+	left := maps.Clone(names)
+	for i, t := range tasks {
+		delete(left, t.RepositoryId)
+		own := names[t.RepositoryId] + "/"
+		if !slices.ContainsFunc(t.Files, func(file string) bool { return strings.HasPrefix(file, own) }) {
+			continue
+		}
+		tasks[i].Files = make([]string, len(t.Files))
+		for j, file := range t.Files {
+			tasks[i].Files[j] = strings.TrimPrefix(file, own)
+			for id, name := range names {
+				if id != t.RepositoryId && strings.HasPrefix(file, name+"/") {
+					found = append(found, "Task “"+t.Key+"” would change “"+file+"”, which is in another repository. One task changes one repository: give “"+name+"” a task of its own.")
+				}
+			}
+		}
+	}
+	if first {
+		for _, name := range left {
+			found = append(found, "No task changes “"+name+"”, which belongs to this ticket.")
+		}
+	}
+	slices.Sort(found)
+	return slices.Compact(found)
+}
+
 // takePlan creates the tasks of a ticket plan, or says what is wrong with it.
 func (s *step) takePlan(it item, reports []report) ([]string, error) {
 	i := slices.IndexFunc(reports, func(r report) bool { return r.Tasks != nil })
@@ -128,6 +160,23 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 		return nil, nil
 	}
 	handed := *reports[i].Tasks
+	old, err := s.tasksOf(it.ticket.Id)
+	if err != nil {
+		return nil, err
+	}
+	if len(it.ticket.Repositories) > 1 {
+		names := map[string]string{}
+		for _, one := range it.ticket.Repositories {
+			r, err := store.Get[contracts.Repository](s, one.RepositoryId)
+			if err != nil {
+				return nil, err
+			}
+			names[r.Id] = r.Name
+		}
+		if found := oneRepositoryEach(handed, names, len(old) == 0); len(found) > 0 {
+			return found, nil
+		}
+	}
 	_, agreements, err := s.readBy(it.ticket.AppId)
 	if err != nil {
 		return nil, err
@@ -136,10 +185,6 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 		return found, nil
 	}
 	app, err := store.Get[contracts.App](s, it.ticket.AppId)
-	if err != nil {
-		return nil, err
-	}
-	old, err := s.tasksOf(it.ticket.Id)
 	if err != nil {
 		return nil, err
 	}

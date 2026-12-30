@@ -142,9 +142,12 @@ func (e *env) firstWords(ticket string) []string {
 func TestTheTalkBeginsWithTheWish(t *testing.T) {
 	e := newEnv(t)
 	e.begun("Add a counter to the page", false)
-	m := e.understood(sorted("quick_fix", "Add a counter to the page"))
+	m := e.understood(sorted("quick_fix", "Add a **counter** to `page.html`"))
 	want[contracts.Message](t, e.send("POST", "/messages/"+m.Id+"/wish", wishBody(0, "yes")), 200)
 	ticket := testkit.List[contracts.Ticket](t, e.store)[0]
+	if ticket.Title != "Add a counter to page.html" {
+		t.Fatal(ticket.Title)
+	}
 	words := e.firstWords(ticket.Id)
 	if len(words) != 1 || words[0] != e.messages(m.ChatId)[0].Text {
 		t.Fatal(words)

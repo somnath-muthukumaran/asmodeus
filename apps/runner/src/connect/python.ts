@@ -171,6 +171,14 @@ export async function pythonRecipe(files: Files): Promise<Recipe | undefined> {
       shown = `flask --app ${app.module} run`;
     }
   }
+  if (!start) {
+    const app = await find(/\b\w*HTTPServer\s*\(/);
+    if (app) {
+      kind = "opens";
+      start = `.venv/bin/python -m ${app.module}`;
+      shown = `python -m ${app.module}`;
+    }
+  }
   const script =
     /\[(?:project|tool\.poetry)\.scripts\]\s*\n\s*["']?([\w.-]+)["']?\s*=/.exec(
       project ?? "",

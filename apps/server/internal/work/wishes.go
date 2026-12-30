@@ -132,6 +132,12 @@ func (s *step) yeses(it item) (int, error) {
 	return count, nil
 }
 
+// plainTitle takes the marks out of the words of an agent: a title is shown as
+// it is written.
+func plainTitle(text string) string {
+	return strings.NewReplacer("`", "", "**", "").Replace(text)
+}
+
 const wishWhere = "Not named. See the text."
 
 // makeWish writes the ticket or the idea of a wish, with its note. Nothing is
@@ -141,7 +147,7 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 	if from.Text != "" && from.Text != said {
 		said += "\n\nWhat was written: " + from.Text
 	}
-	title := strings.TrimRight(short(wish.Understood, titleSigns*2), ".")
+	title := strings.TrimRight(short(plainTitle(wish.Understood), titleSigns*2), ".")
 	note := contracts.NoteText{Text: said, Where: wishWhere, HowToCheck: "“" + title + "” works as described.", Points: &[]string{wish.Understood}}
 	urgent := wish.Urgent
 	switch wish.Kind {

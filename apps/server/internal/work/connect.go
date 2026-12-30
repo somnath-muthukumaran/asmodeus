@@ -619,6 +619,9 @@ func (s *Service) CreateApp(ctx context.Context, person contracts.Person, body c
 		if err := st.addAgreements(body.Calls, found, picked, ids); err != nil {
 			return err
 		}
+		if err := st.wireParts(&app); err != nil {
+			return err
+		}
 		made = true
 		return st.keep(appMadeKey(person.Id, body.ConnectionId), app.Id)
 	})
@@ -778,6 +781,78 @@ func (s *step) addAgreements(kept *[]contracts.FoundCall, found contracts.Connec
 		}
 	}
 	return nil
+}
+
+// wireParts tells each part of an app where the parts are that it calls, and
+// starts those first. A part learns an address by one of its settings.
+func (s *step) wireParts(app *contracts.App) error {
+	repositories, err := s.repositoriesOf(app.Id)
+	if err != nil {
+		return err
+	}
+	agreements, err := s.agreementsOf(repositories)
+	if err != nil || len(agreements) == 0 {
+		return err
+	}
+	parts := app.RunRecipe.Parts
+	byID := map[string]contracts.RunPart{}
+	var ids []string
+	for i, part := range parts {
+		called := []contracts.Repository{}
+		for _, r := range repositories {
+			opens := slices.ContainsFunc(parts, func(p contracts.RunPart) bool {
+				return p.RepositoryId == r.Id && p.Kind == contracts.RunKindOpens
+			})
+			if opens && slices.ContainsFunc(agreements, func(a contracts.Agreement) bool {
+				return a.FromRepositoryId == part.RepositoryId && a.ToRepositoryId == r.Id
+			}) {
+				called = append(called, r)
+			}
+		}
+		if needs := needsOf(part.Settings, called); len(needs) > 0 {
+			parts[i].Needs = &needs
+		}
+		byID[part.RepositoryId], ids = parts[i], append(ids, part.RepositoryId)
+	}
+	sorted := []contracts.RunPart{}
+	for _, id := range calledFirst(ids, agreements) {
+		sorted = append(sorted, byID[id])
+	}
+	app.RunRecipe.Parts = sorted
+	return s.save(app)
+}
+
+var (
+	addressEnd  = regexp.MustCompile(`_(BASE_?URL|URL|URI|ADDRESS|ADDR|ENDPOINT|ORIGIN)$`)
+	anyServices = []string{"API", "BACKEND", "SERVER", "SERVICE"}
+	wordsOf     = regexp.MustCompile(`[A-Z0-9]+`)
+)
+
+// needsOf finds the settings that hold the addresses of called repositories,
+// such as BILLING_URL for shop-billing. API_URL fits when only one is called.
+func needsOf(settings []string, called []contracts.Repository) []contracts.RunNeed {
+	needs := []contracts.RunNeed{}
+	for _, r := range called {
+		name := wordsOf.FindAllString(strings.ToUpper(r.Name), -1)
+		i := slices.IndexFunc(settings, func(setting string) bool {
+			upper := strings.ToUpper(setting)
+			if !addressEnd.MatchString(upper) || slices.ContainsFunc(needs, func(n contracts.RunNeed) bool { return n.Setting == setting }) {
+				return false
+			}
+			words := wordsOf.FindAllString(addressEnd.ReplaceAllString(upper, ""), -1)
+			// A prefix of a build tool is no part of the name.
+			words = slices.DeleteFunc(words, func(w string) bool { return w == "VITE" || w == "NEXT" || w == "PUBLIC" || w == "REACT" || w == "APP" })
+			if len(called) == 1 && len(words) == 1 && slices.Contains(anyServices, words[0]) {
+				return true
+			}
+			words = slices.DeleteFunc(words, func(w string) bool { return slices.Contains(anyServices, w) && !slices.Contains(name, w) })
+			return len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(name, w) })
+		})
+		if i >= 0 {
+			needs = append(needs, contracts.RunNeed{RepositoryId: r.Id, Setting: settings[i]})
+		}
+	}
+	return needs
 }
 
 func optionalList(all []string) *[]string {

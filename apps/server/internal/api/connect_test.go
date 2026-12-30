@@ -488,3 +488,42 @@ func TestWhoCallsWhom(t *testing.T) {
 		t.Fatalf("%+v", all)
 	}
 }
+
+// A service learns where the ones are that it calls, and they start first.
+func TestServicesKnowEachOther(t *testing.T) {
+	e := newEnv(t)
+	web, billing, tax := foundRepository("web", "/work/shop/web"), foundRepository("shop-billing", "/work/shop/billing"), foundRepository("tax", "/work/shop/tax")
+	for _, one := range []struct {
+		r        *contracts.FoundRepository
+		settings []string
+	}{{&web, []string{"API_URL", "STRIPE_URL"}}, {&billing, []string{"TAX_URL", "TAX_KEY"}}, {&tax, []string{"API_URL"}}} {
+		one.r.Run.Kind, one.r.Run.Start, one.r.Run.Settings = contracts.RunKindOpens, ptr("run"), one.settings
+	}
+	c := e.connect("/work/shop")
+	e.nextStep()
+	calls := []contracts.FoundCall{
+		{Caller: "web", Called: "shop-billing", Kind: "openapi", File: "openapi.yaml", Names: []string{}},
+		{Caller: "shop-billing", Called: "tax", Kind: "openapi", File: "openapi.yaml", Names: []string{}},
+	}
+	c = e.reports(c.Id, contracts.ConnectionReport{Found: &[]contracts.FoundRepository{web, billing, tax}, Calls: &calls})
+	body := newApp(c.Id, web, billing, tax)
+	body.Calls = &calls
+	app := want[contracts.AppShort](t, e.send("POST", "/apps", body), 200)
+	names := map[string]string{}
+	for _, r := range app.Repositories {
+		names[r.Id] = r.Name
+	}
+	var got []string
+	for _, part := range testkit.Get[contracts.App](t, e.store, app.Id).RunRecipe.Parts {
+		line := names[part.RepositoryId]
+		if part.Needs != nil {
+			for _, need := range *part.Needs {
+				line += " " + need.Setting + "=" + names[need.RepositoryId]
+			}
+		}
+		got = append(got, line)
+	}
+	if !slices.Equal(got, []string{"tax", "shop-billing TAX_URL=tax", "web API_URL=shop-billing"}) {
+		t.Fatal(got)
+	}
+}

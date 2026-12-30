@@ -107,7 +107,7 @@ func (s *step) takeSplit(it item, reports []report) ([]string, error) {
 	made := make([]contracts.Ticket, len(handed))
 	for i, h := range handed {
 		made[i] = contracts.Ticket{
-			Title: h.Title, Kind: h.Kind, Size: &h.Size, SizeReason: &h.SizeReason, Range: h.Range,
+			Title: plainTitle(h.Title), Kind: h.Kind, Size: &h.Size, SizeReason: &h.SizeReason, Range: h.Range,
 			Risks:  append([]contracts.RiskKind{}, h.Risks...),
 			Covers: contracts.TicketCovers{Points: append([]int{}, h.Points...), ScreenIds: append([]string{}, h.ScreenIds...)},
 		}

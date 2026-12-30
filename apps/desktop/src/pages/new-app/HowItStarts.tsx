@@ -220,6 +220,9 @@ function Part({ part, name }: { part: StartedPart; name: string }) {
           <p>
             {tests.passed !== undefined &&
               `${tests.passed} ${tests.passed === 1 ? "test passes" : "tests pass"}. `}
+            {tests.passed === undefined &&
+              tests.outcome === "passed" &&
+              "Its tests pass."}
             {already > 0 &&
               `${already} ${already === 1 ? "fails" : "fail"} already, and agents are not blamed for ${already === 1 ? "it" : "them"}.`}
           </p>

@@ -259,6 +259,18 @@ func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.
 		},
 		StrategyKey: run.StrategyKey, Strategy: run.Strategy,
 	}
+	for _, r := range m.Repositories {
+		mine := job.RepositoryId != nil && *job.RepositoryId == r.Id
+		reviewed := job.RepositoryId == nil && m.Ticket != nil && slices.ContainsFunc(m.Ticket.Repositories,
+			func(one contracts.TicketRepository) bool { return one.RepositoryId == r.Id })
+		if mine || reviewed {
+			for _, name := range r.Languages {
+				if !slices.Contains(in.Job.Languages, name) {
+					in.Job.Languages = append(in.Job.Languages, name)
+				}
+			}
+		}
+	}
 	if m.Idea != nil && m.Idea.Tries != nil {
 		in.Job.TriesChoice = *m.Idea.Tries
 	}

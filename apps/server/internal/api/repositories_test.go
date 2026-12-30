@@ -97,18 +97,23 @@ func TestTheAgreementComesFirst(t *testing.T) {
 	a.screens = false
 	api := a.secondRepository("api")
 	agreement := a.calls(a.repo.Id, api.Id)
-	var refusedOnce bool
+	own := testkit.Get[contracts.Repository](t, a.store, a.repo.Id).Name
+	asked := 0
 	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
 		if cmd.Tickets != nil {
 			cmd.Tickets = &[]contracts.HandedTicket{draft("a", []int{1, 2}, []string{}, a.repo.Id, api.Id)}
 		}
 		if cmd.Tasks != nil {
-			web := part("web", a.repo.Id, nil, "page.ts")
-			if refusedOnce {
-				web = part("web", a.repo.Id, []string{"api"}, "page.ts")
+			// First one task over both, then two at the same time, then in order.
+			asked++
+			switch asked {
+			case 1:
+				cmd.Tasks = &[]contracts.HandedTask{part("api", api.Id, nil, "api/openapi.yaml", own+"/page.ts")}
+			case 2:
+				cmd.Tasks = &[]contracts.HandedTask{part("api", api.Id, nil, "openapi.yaml"), part("web", a.repo.Id, nil, "page.ts")}
+			default:
+				cmd.Tasks = &[]contracts.HandedTask{part("api", api.Id, nil, "api/openapi.yaml"), part("web", a.repo.Id, []string{"api"}, "page.ts")}
 			}
-			refusedOnce = true
-			cmd.Tasks = &[]contracts.HandedTask{part("api", api.Id, nil, "openapi.yaml"), web}
 		}
 	}
 	a.split()
@@ -118,7 +123,7 @@ func TestTheAgreementComesFirst(t *testing.T) {
 		t.Fatalf("%+v", ticket.Repositories)
 	}
 	tasks := want[[]contracts.Task](t, a.send("GET", "/tasks?ticketId="+ticket.Id, nil), 200)
-	if len(tasks) != 2 || len(tasks[1].DependsOnIds) != 1 || !slices.Equal(tasks[1].AgreementIds, []string{agreement.Id}) {
+	if asked != 3 || len(tasks) != 2 || len(tasks[1].DependsOnIds) != 1 || !slices.Equal(tasks[0].Files, []string{"openapi.yaml"}) || !slices.Equal(tasks[1].AgreementIds, []string{agreement.Id}) {
 		t.Fatalf("%+v", tasks)
 	}
 }

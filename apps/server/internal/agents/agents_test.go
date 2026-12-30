@@ -618,3 +618,19 @@ func TestSorting(t *testing.T) {
 		}
 	}
 }
+
+// Who works on code knows its language. Who plans or writes documents does not
+// need it.
+func TestSkillsForTheLanguage(t *testing.T) {
+	for _, name := range []string{"Go", "Java", "Python"} {
+		in := input(t, contracts.StageKeyBuild)
+		in.Job.Languages = []string{name, "Cobol"}
+		if text := *setup(t, in).Instructions().text; !strings.Contains(text, "## Skill: "+name+"\n") {
+			t.Errorf("the builder has no skill for %s", name)
+		}
+		in.Job.Stage = contracts.StageKeyPlan
+		if text := *setup(t, in).Instructions().text; strings.Contains(text, "## Skill: "+name+"\n") {
+			t.Errorf("the planner has a skill for %s", name)
+		}
+	}
+}

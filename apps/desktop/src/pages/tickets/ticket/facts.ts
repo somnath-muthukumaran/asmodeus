@@ -287,6 +287,11 @@ export function repositoriesOf(
   closed: string[] = [],
 ) {
   const all = ticket.repositories.map((repository, at) => {
+    const work = tasks.filter(
+      (task) =>
+        task.repositoryId === repository.repositoryId &&
+        task.state !== "stopped",
+    );
     const own = liveRuns(runs).filter(
       (run) => run.repositoryId === repository.repositoryId,
     );
@@ -296,14 +301,10 @@ export function repositoriesOf(
         ? { tone: "bad", word: "Stuck" }
         : own.some((run) => run.state === "working")
           ? { tone: "info", word: "Being built" }
-          : repository.commit
+          : // The tests are written before the code, in a commit of their own.
+            repository.commit && work.every((task) => task.state === "done")
             ? { tone: "good", word: "Built" }
             : { tone: "neutral", word: "Not built yet" };
-    const work = tasks.filter(
-      (task) =>
-        task.repositoryId === repository.repositoryId &&
-        task.state !== "stopped",
-    );
     const name = known.find((r) => r.id === repository.repositoryId)?.name;
     return {
       ...repository,

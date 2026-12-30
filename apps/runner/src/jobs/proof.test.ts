@@ -644,6 +644,19 @@ describe("a failure that must not hide behind a known one", () => {
     expect(run.failure?.happened).toContain("They already pass without it.");
   });
 
+  it("says when the step for tests built the change too", async () => {
+    const w = await setup({ "a.txt": "one\n" }, async () => passing);
+    const commit = await w.commit({ "new.test.js": "x\n", "a.txt": "two\n" });
+    const run = await w.proof.newTests({
+      ...w.asked(commit),
+      newTests: [{ file: "new.test.js", failsWith: "old" }],
+      testsOnly: true,
+    });
+    expect(run.failure?.happened).toContain(
+      "They already pass, because this step also changed a.txt in web.",
+    );
+  });
+
   it.each([
     [
       "Vitest",

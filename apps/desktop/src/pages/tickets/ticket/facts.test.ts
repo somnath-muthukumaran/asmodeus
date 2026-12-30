@@ -213,7 +213,7 @@ it("says how far each repository is before the first is merged", () => {
     ...(commit ? { commit } : {}),
   });
   const found = repositoriesOf(
-    ticket(1, { repositories: [repo("a", "c1"), repo("b")] }),
+    ticket(1, { repositories: [repo("a", "c1"), repo("b", "only tests")] }),
     [],
     [],
     [
