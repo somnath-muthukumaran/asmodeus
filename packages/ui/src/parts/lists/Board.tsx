@@ -118,6 +118,8 @@ export type BoardColumn = {
   tone?: Tone;
   /** Shown when the column has no cards. */
   empty: string;
+  /** How many are in it that have no card here. */
+  more?: number;
   cards: BoardCardData[];
 };
 
@@ -204,7 +206,7 @@ export function Board({ label, columns, lanes, onOpen }: BoardProps) {
       <h3 id={`${id}-${index}`} className={styles.name}>
         {column.title}
       </h3>
-      <span>{column.cards.length}</span>
+      <span>{column.cards.length + (column.more ?? 0)}</span>
     </div>
   );
 

@@ -114,6 +114,14 @@ it("says what an update is and where a thing stands", () => {
   ).toMatchObject({ kind: "3 agents working", text: "Working on Build." });
   expect(words(news("merged", item)).kind).toBe("In main");
   expect(words(news("finished", item)).kind).toBe("Finished");
+  expect(
+    words(
+      news("declined", item, { by: "Dan Ruiz", why: "Too few ask for it." }),
+    ),
+  ).toMatchObject({
+    kind: "Not going ahead",
+    text: "Dan Ruiz declined your idea: Too few ask for it.",
+  });
   const asks = { asks: "Dan Ruiz", jobId: "j1" };
   expect(words(news("asked", item, { ...asks, byHand: true })).text).toBe(
     "Dan Ruiz asks: do you still work on this? The agent waits until you hand it back.",

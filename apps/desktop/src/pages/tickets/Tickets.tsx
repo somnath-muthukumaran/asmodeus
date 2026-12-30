@@ -1,5 +1,4 @@
 import {
-  type Event,
   type Idea,
   type Inbox,
   may,
@@ -9,9 +8,9 @@ import {
   type TicketProgress,
 } from "@asmodeus/contracts";
 import { Button, Icon, ViewSwitch } from "@asmodeus/ui";
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
-import { pages, sees } from "../../app/pages.ts";
+import { useEffect, useMemo, useRef } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
+import { Asked, type Loaded, useSeen } from "../../parts/Asked.tsx";
 import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
 import { ListHead } from "../../parts/ListHead.tsx";
@@ -34,36 +33,8 @@ import {
   stateName,
 } from "./words.ts";
 
-type Loaded<T> = ReturnType<typeof useLoaded<T>> | undefined;
-
-/** Asks only when `when` holds: what a person may not see is not asked for. */
-function Asked<T>(props: {
-  when: boolean;
-  path: string;
-  kinds: Event["object"][];
-  children: (loaded: Loaded<T>) => ReactNode;
-}) {
-  return props.when ? <Ask {...props} /> : props.children(undefined);
-}
-
-function Ask<T>({
-  path,
-  kinds,
-  children,
-}: {
-  path: string;
-  kinds: Event["object"][];
-  children: (loaded: Loaded<T>) => ReactNode;
-}) {
-  return children(useLoaded<T>(path, kinds));
-}
-
 export function Tickets() {
-  const { me } = useParts();
-  const seen = (path: string) => {
-    const page = pages.find((p) => p.path === path);
-    return !!page && sees(me, page);
-  };
+  const seen = useSeen();
   return (
     <Asked<Release[]>
       when={seen("/releases")}

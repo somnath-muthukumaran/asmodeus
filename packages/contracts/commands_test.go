@@ -299,6 +299,29 @@ func TestReadOld(t *testing.T) {
 	}
 }
 
+func TestCheckDeclineAndReopen(t *testing.T) {
+	checkWork(t, CheckDecline, map[string]judged{
+		"new":       {idea(IdeaStateNew), EffectDone, ""},
+		"twice":     {idea(IdeaStateDeclined), EffectNothing, ""},
+		"draft":     {idea(IdeaStateDraft), "", "This idea is “Draft” and cannot be declined."},
+		"discovery": {idea(IdeaStateDiscovery), "", "This idea is “Discovery” and cannot be declined."},
+	})
+	checkWork(t, CheckReopen, map[string]judged{
+		"declined":  {idea(IdeaStateDeclined), EffectDone, ""},
+		"twice":     {idea(IdeaStateNew), EffectNothing, ""},
+		"cancelled": {idea(IdeaStateCancelled), "", "This idea is “Cancelled” and cannot be opened again."},
+	})
+	wants := func(w Work) (Effect, error) { return CheckWant(w, false, true) }
+	checkWork(t, wants, map[string]judged{
+		"wanted":       {idea(IdeaStateNew), EffectDone, ""},
+		"being shaped": {idea(IdeaStateDiscovery), "", "Only a new idea can be wanted too."},
+		"not going on": {idea(IdeaStateDeclined), "", "Only a new idea can be wanted too."},
+	})
+	if effect, err := CheckWant(idea(IdeaStateNew), true, true); err != nil || effect != EffectNothing {
+		t.Errorf("wanted twice: %v, %v", effect, err)
+	}
+}
+
 func TestCheckStartNow(t *testing.T) {
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	later, over := now.Add(time.Second), now

@@ -49,7 +49,10 @@ func (s *step) apply(card contracts.Decision) error {
 		err = s.answerFile(card)
 	case card.Kind == contracts.DecisionKindBug || card.Kind == contracts.DecisionKindIdea && it.kind == contracts.ItemKindIdea:
 		if card.State != contracts.DecisionStateDone {
-			return nil
+			if it.state() != string(contracts.IdeaStateNew) {
+				return nil
+			}
+			return s.decline(it, lastNote(card))
 		}
 		return s.engine().move(it.kind, it.id(), true)
 	case card.Kind == contracts.DecisionKindIdea && card.State == contracts.DecisionStateDone:

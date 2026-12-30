@@ -251,6 +251,26 @@ describe("Board in lanes", () => {
 });
 
 describe("Board", () => {
+  it("counts in a column what has no card there", () => {
+    render(
+      <Board
+        label="Plants"
+        columns={[
+          {
+            id: "a",
+            title: "Seeds",
+            empty: "3 more are coming",
+            more: 3,
+            cards: [],
+          },
+        ]}
+        onOpen={() => {}}
+      />,
+    );
+    const column = screen.getByRole("region", { name: "Seeds" });
+    expect(column.textContent).toBe("Seeds33 more are coming");
+  });
+
   const card = (id: string) => ({ id, title: `Card ${id}` });
   const columns: BoardColumn[] = [
     { id: "1", title: "Seeds", empty: "None", cards: [card("a"), card("b")] },

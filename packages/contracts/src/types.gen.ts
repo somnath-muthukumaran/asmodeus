@@ -892,6 +892,23 @@ export interface paths {
     patch: operations["changeIdea"];
     trace?: never;
   };
+  "/idea-progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How far the ideas are, and how many are being prepared */
+    get: operations["listIdeaProgress"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tickets": {
     parameters: {
       query?: never;
@@ -1718,6 +1735,73 @@ export interface paths {
      *     Sent twice: nothing happens.
      */
     post: operations["answerComment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/want": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says that a person wants an idea too, or no longer
+     * @description Allowed when: the idea is new. For everybody who sees it.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["wantIdea"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/decline": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says that a new idea is not going ahead
+     * @description Allowed when: the idea is new. For who may start an idea.
+     *     Voids: the open decision whether to start it.
+     *     Sent twice: nothing happens.
+     *     Whose idea it is sees the reason in the Inbox.
+     */
+    post: operations["declineIdea"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/reopen": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Makes a declined idea new again
+     * @description Allowed when: the idea is declined. For who may start an idea.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["reopenIdea"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3088,6 +3172,26 @@ export interface components {
     MessageChange: {
       revision: number;
       text: components["schemas"]["MessageText"];
+    };
+    IdeaProgress: {
+      ideaId: string;
+      /** @description How many of its gates have their yes */
+      yeses: number;
+      /** @description How many gates wait for a person on its way. 0 before it starts */
+      gates: number;
+      /** @description How many agents work on it now */
+      working: number;
+      /** @description Why it was declined or cancelled */
+      why?: string;
+    };
+    IdeasInApp: {
+      appId: string;
+      ideas: number;
+    };
+    IdeasProgress: {
+      ideas: components["schemas"]["IdeaProgress"][];
+      /** @description How many ideas of each app are being prepared that the person does not see yet */
+      preparing: components["schemas"]["IdeasInApp"][];
     };
     TicketProgress: {
       ticketId: string;
@@ -4960,6 +5064,20 @@ export interface components {
       commentId: string;
       text: string;
     };
+    WantCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+      wanted: boolean;
+    };
+    DeclineCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+      reason: string;
+    };
+    ReopenCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+    };
     ResolveCommentCommand: {
       commandId: components["schemas"]["CommandId"];
       commentId: string;
@@ -5224,6 +5342,9 @@ export interface components {
       | "change_document"
       | "comment_on_document"
       | "answer_comment"
+      | "want"
+      | "decline"
+      | "reopen"
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
@@ -5265,6 +5386,9 @@ export interface components {
       | "change_document"
       | "comment_on_document"
       | "answer_comment"
+      | "want"
+      | "decline"
+      | "reopen"
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
@@ -5734,10 +5858,10 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours
        * @enum {string}
        */
-      kind: "working" | "merged" | "finished" | "asked";
+      kind: "working" | "merged" | "finished" | "asked" | "declined";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -5750,6 +5874,10 @@ export interface components {
       agents?: number;
       /** @description Of asked, the name of who asks */
       asks?: string;
+      /** @description Of declined, the name of who said it */
+      by?: string;
+      /** @description Of declined, the reason */
+      why?: string;
       /** @description Of asked, the run */
       jobId?: string;
       /** @description Of asked, whether the reader works on it themselves */
@@ -7727,6 +7855,28 @@ export interface operations {
       409: components["responses"]["Conflict"];
     };
   };
+  listIdeaProgress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One for each idea that the person sees */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IdeasProgress"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
   listTickets: {
     parameters: {
       query?: never;
@@ -8914,6 +9064,93 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["AnswerCommentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  wantIdea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WantCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  declineIdea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeclineCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  reopenIdea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReopenCommand"];
       };
     };
     responses: {

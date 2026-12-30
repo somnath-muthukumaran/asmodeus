@@ -161,6 +161,13 @@ export function newsWords({ news }: NewsRow): {
   if (news.kind === "finished") {
     return { kind: "Finished", icon: "approve", text: "The idea is done." };
   }
+  if (news.kind === "declined") {
+    return {
+      kind: "Not going ahead",
+      icon: "close",
+      text: `${news.by ?? "Somebody"} declined your idea${news.why ? `: ${news.why}` : "."}`,
+    };
+  }
   if (news.kind === "asked") {
     const who = news.asks ?? "Somebody";
     return {

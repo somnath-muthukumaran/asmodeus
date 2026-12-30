@@ -534,12 +534,14 @@ const (
 	CommandNameContinue          CommandName = "continue"
 	CommandNameContinueAll       CommandName = "continue_all"
 	CommandNameDecide            CommandName = "decide"
+	CommandNameDecline           CommandName = "decline"
 	CommandNameHandBack          CommandName = "hand_back"
 	CommandNameHandIn            CommandName = "hand_in"
 	CommandNamePassOn            CommandName = "pass_on"
 	CommandNamePause             CommandName = "pause"
 	CommandNamePauseAll          CommandName = "pause_all"
 	CommandNameRemind            CommandName = "remind"
+	CommandNameReopen            CommandName = "reopen"
 	CommandNameResolveComment    CommandName = "resolve_comment"
 	CommandNameRunChecks         CommandName = "run_checks"
 	CommandNameSendBack          CommandName = "send_back"
@@ -550,6 +552,7 @@ const (
 	CommandNameTakeBack          CommandName = "take_back"
 	CommandNameTakeOver          CommandName = "take_over"
 	CommandNameTestByHand        CommandName = "test_by_hand"
+	CommandNameWant              CommandName = "want"
 )
 
 // Valid indicates whether the value is a known member of the CommandName enum.
@@ -585,6 +588,8 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameDecide:
 		return true
+	case CommandNameDecline:
+		return true
 	case CommandNameHandBack:
 		return true
 	case CommandNameHandIn:
@@ -596,6 +601,8 @@ func (e CommandName) Valid() bool {
 	case CommandNamePauseAll:
 		return true
 	case CommandNameRemind:
+		return true
+	case CommandNameReopen:
 		return true
 	case CommandNameResolveComment:
 		return true
@@ -616,6 +623,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameTakeOver:
 		return true
 	case CommandNameTestByHand:
+		return true
+	case CommandNameWant:
 		return true
 	default:
 		return false
@@ -1062,6 +1071,7 @@ const (
 	EventCommandContinueAll       EventCommand = "continue_all"
 	EventCommandCreate            EventCommand = "create"
 	EventCommandDecide            EventCommand = "decide"
+	EventCommandDecline           EventCommand = "decline"
 	EventCommandHandBack          EventCommand = "hand_back"
 	EventCommandHandIn            EventCommand = "hand_in"
 	EventCommandNextStep          EventCommand = "next_step"
@@ -1069,6 +1079,7 @@ const (
 	EventCommandPause             EventCommand = "pause"
 	EventCommandPauseAll          EventCommand = "pause_all"
 	EventCommandRemind            EventCommand = "remind"
+	EventCommandReopen            EventCommand = "reopen"
 	EventCommandResolveComment    EventCommand = "resolve_comment"
 	EventCommandRunChecks         EventCommand = "run_checks"
 	EventCommandSendBack          EventCommand = "send_back"
@@ -1080,6 +1091,7 @@ const (
 	EventCommandTakeJob           EventCommand = "take_job"
 	EventCommandTakeOver          EventCommand = "take_over"
 	EventCommandTestByHand        EventCommand = "test_by_hand"
+	EventCommandWant              EventCommand = "want"
 )
 
 // Valid indicates whether the value is a known member of the EventCommand enum.
@@ -1121,6 +1133,8 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandDecide:
 		return true
+	case EventCommandDecline:
+		return true
 	case EventCommandHandBack:
 		return true
 	case EventCommandHandIn:
@@ -1134,6 +1148,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandPauseAll:
 		return true
 	case EventCommandRemind:
+		return true
+	case EventCommandReopen:
 		return true
 	case EventCommandResolveComment:
 		return true
@@ -1156,6 +1172,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandTakeOver:
 		return true
 	case EventCommandTestByHand:
+		return true
+	case EventCommandWant:
 		return true
 	default:
 		return false
@@ -1513,6 +1531,7 @@ func (e IdeaUntil) Valid() bool {
 // Defines values for InboxNewsKind.
 const (
 	InboxNewsKindAsked    InboxNewsKind = "asked"
+	InboxNewsKindDeclined InboxNewsKind = "declined"
 	InboxNewsKindFinished InboxNewsKind = "finished"
 	InboxNewsKindMerged   InboxNewsKind = "merged"
 	InboxNewsKindWorking  InboxNewsKind = "working"
@@ -1522,6 +1541,8 @@ const (
 func (e InboxNewsKind) Valid() bool {
 	switch e {
 	case InboxNewsKindAsked:
+		return true
+	case InboxNewsKindDeclined:
 		return true
 	case InboxNewsKindFinished:
 		return true
@@ -4635,6 +4656,16 @@ type DecisionRuleChange struct {
 // DecisionState defines model for DecisionState.
 type DecisionState string
 
+// DeclineCommand defines model for DeclineCommand.
+type DeclineCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	IdeaId    string    `json:"ideaId"`
+	Reason    string    `json:"reason"`
+}
+
 // Document defines model for Document.
 type Document struct {
 	// AuthorId Who last changed it by hand. Left out when no person did
@@ -5296,11 +5327,41 @@ type IdeaNumber = string
 // clear_change: starts with a note that has numbered points.
 type IdeaPath string
 
+// IdeaProgress defines model for IdeaProgress.
+type IdeaProgress struct {
+	// Gates How many gates wait for a person on its way. 0 before it starts
+	Gates  int    `json:"gates"`
+	IdeaId string `json:"ideaId"`
+
+	// Why Why it was declined or cancelled
+	Why *string `json:"why,omitempty"`
+
+	// Working How many agents work on it now
+	Working int `json:"working"`
+
+	// Yeses How many of its gates have their yes
+	Yeses int `json:"yeses"`
+}
+
 // IdeaState defines model for IdeaState.
 type IdeaState string
 
 // IdeaUntil Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
 type IdeaUntil string
+
+// IdeasInApp defines model for IdeasInApp.
+type IdeasInApp struct {
+	AppId string `json:"appId"`
+	Ideas int    `json:"ideas"`
+}
+
+// IdeasProgress defines model for IdeasProgress.
+type IdeasProgress struct {
+	Ideas []IdeaProgress `json:"ideas"`
+
+	// Preparing How many ideas of each app are being prepared that the person does not see yet
+	Preparing []IdeasInApp `json:"preparing"`
+}
 
 // Inbox defines model for Inbox.
 type Inbox struct {
@@ -5344,6 +5405,9 @@ type InboxNews struct {
 	// At When it began, or happened
 	At time.Time `json:"at"`
 
+	// By Of declined, the name of who said it
+	By *string `json:"by,omitempty"`
+
 	// ByHand Of asked, whether the reader works on it themselves
 	ByHand *bool `json:"byHand,omitempty"`
 
@@ -5353,14 +5417,17 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
 	Stage *StageKey `json:"stage,omitempty"`
+
+	// Why Of declined, the reason
+	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -6454,6 +6521,15 @@ type RenewJob struct {
 
 	// Versions The versions of the texts and rules a run works with
 	Versions RuleVersions `json:"versions"`
+}
+
+// ReopenCommand defines model for ReopenCommand.
+type ReopenCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	IdeaId    string    `json:"ideaId"`
 }
 
 // Repository defines model for Repository.
@@ -7925,6 +8001,16 @@ type UsagePanel struct {
 // WalkScope defines model for WalkScope.
 type WalkScope string
 
+// WantCommand defines model for WantCommand.
+type WantCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	IdeaId    string    `json:"ideaId"`
+	Wanted    bool      `json:"wanted"`
+}
+
 // Wish defines model for Wish.
 type Wish struct {
 	ItemId     *string   `json:"itemId,omitempty"`
@@ -8249,6 +8335,9 @@ type ContinueAllJSONRequestBody = PauseAllCommand
 // DecideJSONRequestBody defines body for Decide for application/json ContentType.
 type DecideJSONRequestBody = DecideCommand
 
+// DeclineIdeaJSONRequestBody defines body for DeclineIdea for application/json ContentType.
+type DeclineIdeaJSONRequestBody = DeclineCommand
+
 // HandBackJSONRequestBody defines body for HandBack for application/json ContentType.
 type HandBackJSONRequestBody = HandBackCommand
 
@@ -8266,6 +8355,9 @@ type PauseAllJSONRequestBody = PauseAllCommand
 
 // RemindJSONRequestBody defines body for Remind for application/json ContentType.
 type RemindJSONRequestBody = RemindCommand
+
+// ReopenIdeaJSONRequestBody defines body for ReopenIdea for application/json ContentType.
+type ReopenIdeaJSONRequestBody = ReopenCommand
 
 // ResolveCommentJSONRequestBody defines body for ResolveComment for application/json ContentType.
 type ResolveCommentJSONRequestBody = ResolveCommentCommand
@@ -8296,6 +8388,9 @@ type TakeOverJSONRequestBody = TakeOverCommand
 
 // TestByHandJSONRequestBody defines body for TestByHand for application/json ContentType.
 type TestByHandJSONRequestBody = ByHandCommand
+
+// WantIdeaJSONRequestBody defines body for WantIdea for application/json ContentType.
+type WantIdeaJSONRequestBody = WantCommand
 
 // ConnectCodeJSONRequestBody defines body for ConnectCode for application/json ContentType.
 type ConnectCodeJSONRequestBody = ConnectCode

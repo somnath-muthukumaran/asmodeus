@@ -197,7 +197,7 @@ func TestUsageIsOfThePersonAndTheMonthOfTheApp(t *testing.T) {
 
 func TestWhoOnlyReadsIdeasIsNotGivenOne(t *testing.T) {
 	e := newTeam(t)
-	idea := e.idea("Refunds")
+	idea := e.ideaOf("owner", contracts.IdeaStateDiscovery)
 	give := func(role contracts.Role) response {
 		owner := e.people[role].Id
 		return e.as("lead", "PATCH", "/ideas/"+idea.Id, contracts.IdeaChange{

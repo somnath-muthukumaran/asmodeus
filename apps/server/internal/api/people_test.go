@@ -55,7 +55,7 @@ func (e *team) ideaOf(role contracts.Role, state contracts.IdeaState) contracts.
 	idea := e.idea("An idea of " + string(role))
 	stored := testkit.Get[contracts.Idea](e.t, e.store, idea.Id)
 	stored.OwnerId = e.people[role].Id
-	for _, next := range []contracts.IdeaState{"discovery", "requirements", "screen_map", "screens", "split", "in_build"} {
+	for _, next := range []contracts.IdeaState{"new", "discovery", "requirements", "screen_map", "screens", "split", "in_build"} {
 		stored.State = next
 		testkit.Save(e.t, e.store, &stored)
 		if next == state {
@@ -161,6 +161,10 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 			[]question{{"early", "view"}}},
 		{"POST", "/commands/answer-suggestion", contracts.AnswerSuggestionCommand{CommandId: id(), SuggestionId: suggestion.Id},
 			[]question{{"ideas", "others"}, {"early", "view"}}},
+		{"GET", "/idea-progress", nil, []question{{"ideas", "view"}}},
+		{"POST", "/commands/want", contracts.WantCommand{CommandId: id(), IdeaId: early.Id, Wanted: true}, []question{{"early", "view"}}},
+		{"POST", "/commands/decline", contracts.DeclineCommand{CommandId: id(), IdeaId: early.Id, Reason: "x"}, []question{{"start", "do"}, {"early", "view"}}},
+		{"POST", "/commands/reopen", contracts.ReopenCommand{CommandId: id(), IdeaId: early.Id}, []question{{"start", "do"}, {"early", "view"}}},
 		{"POST", "/commands/start", start("idea", split.Id), []question{{"start", "do"}}},
 		{"POST", "/commands/start", start("idea", early.Id), []question{{"start", "do"}, {"early", "view"}}},
 		{"GET", "/tickets", nil, []question{{"tickets", "view"}}},
@@ -439,7 +443,7 @@ func TestCounts(t *testing.T) {
 		t.Helper()
 		return want[contracts.Counts](t, e.as(role, "GET", "/counts", nil), 200)
 	}
-	idea := e.idea("Refunds")
+	idea := e.ideaOf("owner", contracts.IdeaStateNew)
 	first := testkit.Card(t, e.store, "what", "idea", idea.Id, []contracts.Role{"product"})
 	testkit.Card(t, e.store, "what", "idea", idea.Id, []contracts.Role{"product", "lead"})
 	for role, waiting := range map[contracts.Role]int{"product": 2, "lead": 1, "qa": 0, "owner": 0} {

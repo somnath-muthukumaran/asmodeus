@@ -1083,6 +1083,18 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/idea-progress":
+    get:
+      operationId: listIdeaProgress
+      summary: How far the ideas are, and how many are being prepared
+      responses:
+        "200":
+          description: One for each idea that the person sees
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/IdeasProgress" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
   "/tickets":
     get:
       operationId: listTickets
@@ -2097,6 +2109,79 @@ paths:
         content:
           application/json:
             schema: { "$ref": "#/components/schemas/AnswerCommentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/want":
+    post:
+      operationId: wantIdea
+      summary: Says that a person wants an idea too, or no longer
+      description: |
+        Allowed when: the idea is new. For everybody who sees it.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/WantCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/decline":
+    post:
+      operationId: declineIdea
+      summary: Says that a new idea is not going ahead
+      description: |
+        Allowed when: the idea is new. For who may start an idea.
+        Voids: the open decision whether to start it.
+        Sent twice: nothing happens.
+        Whose idea it is sees the reason in the Inbox.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/DeclineCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/reopen":
+    post:
+      operationId: reopenIdea
+      summary: Makes a declined idea new again
+      description: |
+        Allowed when: the idea is declined. For who may start an idea.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ReopenCommand" }
       responses:
         "200":
           description: The answer, also when it was sent before
@@ -3935,6 +4020,42 @@ components:
         text: { "$ref": "#/components/schemas/MessageText" }
       required: [revision, text]
       additionalProperties: false
+    IdeaProgress:
+      type: object
+      properties:
+        ideaId: { type: string }
+        yeses:
+          type: integer
+          description: How many of its gates have their yes
+        gates:
+          type: integer
+          description: How many gates wait for a person on its way. 0 before it starts
+        working:
+          type: integer
+          description: How many agents work on it now
+        why:
+          type: string
+          description: Why it was declined or cancelled
+      required: [ideaId, yeses, gates, working]
+    IdeasInApp:
+      type: object
+      properties:
+        appId: { type: string }
+        ideas: { type: integer }
+      required: [appId, ideas]
+    IdeasProgress:
+      type: object
+      properties:
+        ideas:
+          type: array
+          items: { "$ref": "#/components/schemas/IdeaProgress" }
+        preparing:
+          type: array
+          description: >-
+            How many ideas of each app are being prepared that the person does
+            not see yet
+          items: { "$ref": "#/components/schemas/IdeasInApp" }
+      required: [ideas, preparing]
     TicketProgress:
       type: object
       properties:
@@ -6870,6 +6991,29 @@ components:
         text: { type: string, minLength: 1, maxLength: 5000 }
       required: [commandId, commentId, text]
       additionalProperties: false
+    WantCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+        wanted: { type: boolean }
+      required: [commandId, ideaId, wanted]
+      additionalProperties: false
+    DeclineCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+      required: [commandId, ideaId, reason]
+      additionalProperties: false
+    ReopenCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+      required: [commandId, ideaId]
+      additionalProperties: false
     ResolveCommentCommand:
       type: object
       properties:
@@ -7295,6 +7439,9 @@ components:
         - change_document
         - comment_on_document
         - answer_comment
+        - want
+        - decline
+        - reopen
         - resolve_comment
         - suggest_change
         - answer_suggestion
@@ -7336,6 +7483,9 @@ components:
         - change_document
         - comment_on_document
         - answer_comment
+        - want
+        - decline
+        - reopen
         - resolve_comment
         - suggest_change
         - answer_suggestion
@@ -8014,11 +8164,12 @@ components:
       properties:
         kind:
           type: string
-          enum: [working, merged, finished, asked]
+          enum: [working, merged, finished, asked, declined]
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
-            if the reader still works on a run
+            if the reader still works on a run. declined: an idea of the reader
+            is not going ahead, since the last 26 hours
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string
@@ -8032,6 +8183,9 @@ components:
           minimum: 1
           description: Of working, how many copies are at it
         asks: { type: string, description: "Of asked, the name of who asks" }
+        by:
+          { type: string, description: "Of declined, the name of who said it" }
+        why: { type: string, description: "Of declined, the reason" }
         jobId: { type: string, description: "Of asked, the run" }
         byHand:
           type: boolean

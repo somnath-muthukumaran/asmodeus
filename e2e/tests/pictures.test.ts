@@ -18,6 +18,7 @@ const menu = (name: RegExp) => (page: Page) =>
   page.getByRole("link", { name }).press("Enter");
 const inbox = menu(/^Inbox/);
 const tickets = menu(/^Tickets/);
+const ideas = menu(/^Ideas/);
 const card = (question: RegExp) => async (page: Page) => {
   await inbox(page);
   await page.getByRole("button", { name: question }).first().press("Enter");
@@ -79,6 +80,20 @@ const pictures: Record<string, Picture> = {
     as: "kavya",
     open: card(/Merchant payouts worth/),
     shows: (page) => first(page).getByText("Payout ledger API"),
+  },
+  "ideas-board": {
+    as: "priya",
+    open: ideas,
+    shows: (page) => page.getByRole("button", { name: "Saved cards redesign" }),
+  },
+  "ideas-list": {
+    as: "priya",
+    open: async (page) => {
+      await ideas(page);
+      await page.getByRole("radio", { name: "List" }).press("Space");
+    },
+    shows: (page) =>
+      page.getByRole("button", { name: "Refund reasons report" }),
   },
   "tickets-list": {
     as: "kavya",

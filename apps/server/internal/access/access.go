@@ -89,15 +89,35 @@ var early = []contracts.IdeaState{
 	contracts.IdeaStateScreenMap, contracts.IdeaStateScreens, contracts.IdeaStateSplit,
 }
 
-// SeeIdea asks for one idea. People always see their own.
+// SeeIdea asks for one idea. People always see their own, and nobody sees a
+// draft of somebody else.
 func (a Asker) SeeIdea(idea contracts.Idea) error {
-	if err := a.Need(contracts.FeatureIdeas, contracts.LevelView, false); err != nil {
+	if err := a.Need(contracts.FeatureIdeas, contracts.LevelView, false); err != nil || idea.OwnerId == a.Person.Id {
 		return err
 	}
-	if idea.OwnerId != a.Person.Id && slices.Contains(early, idea.State) {
-		return a.Need(contracts.FeatureEarly, contracts.LevelView, false)
+	if idea.State == contracts.IdeaStateDraft {
+		return store.ErrNotFound
 	}
-	return nil
+	before, err := a.beforeTickets(idea)
+	if err != nil || !before {
+		return err
+	}
+	return a.Need(contracts.FeatureEarly, contracts.LevelView, false)
+}
+
+// beforeTickets says whether an idea has not come as far as its tickets, also
+// one that ended before that.
+func (a Asker) beforeTickets(idea contracts.Idea) (bool, error) {
+	switch idea.State {
+	case contracts.IdeaStateDeclined:
+		return true, nil
+	case contracts.IdeaStateCancelled, contracts.IdeaStateArchived, contracts.IdeaStateDone:
+		runs, err := store.List[contracts.StageRun](a.r, store.Of{Kind: string(contracts.ItemKindIdea), ID: idea.Id})
+		return !slices.ContainsFunc(runs, func(run contracts.StageRun) bool {
+			return run.Stage == contracts.StageKeySlicing && run.State == contracts.StageRunStateDone
+		}), err
+	}
+	return slices.Contains(early, idea.State), nil
 }
 
 // MayOwn asks whether another person can be the owner of something. Their role

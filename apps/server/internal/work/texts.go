@@ -66,7 +66,7 @@ var (
 	}
 	newIdeaText = cardText{
 		"Should work on “{title}” start?", "Somebody who may not start work asked for it.",
-		"The work starts with a plan and a price.", "It stays a draft, and nothing starts.",
+		"The work starts with a plan and a price.", "It is declined, and nothing starts.",
 	}
 	noTicketsText = cardText{
 		"Every ticket of this idea is cancelled. What now?", "Nothing is left to build.",

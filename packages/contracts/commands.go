@@ -127,6 +127,39 @@ func CheckCancel(w Work) (Effect, error) {
 	return EffectDone, nil
 }
 
+// CheckWant judges the command want: whether this changes something.
+func CheckWant(w Work, wants, wanted bool) (Effect, error) {
+	switch {
+	case w.State != string(IdeaStateNew):
+		return "", refuse(ErrorCodeWrongStep, "Only a new idea can be wanted too.")
+	case wants == wanted:
+		return EffectNothing, nil
+	}
+	return EffectDone, nil
+}
+
+// CheckDecline judges the command decline.
+func CheckDecline(w Work) (Effect, error) {
+	switch w.State {
+	case string(IdeaStateDeclined):
+		return EffectNothing, nil
+	case string(IdeaStateNew):
+		return EffectDone, nil
+	}
+	return "", w.refuse("declined")
+}
+
+// CheckReopen judges the command reopen.
+func CheckReopen(w Work) (Effect, error) {
+	switch w.State {
+	case string(IdeaStateNew):
+		return EffectNothing, nil
+	case string(IdeaStateDeclined):
+		return EffectDone, nil
+	}
+	return "", w.refuse("opened again")
+}
+
 // CheckPause judges the command pause.
 func CheckPause(w Work) (Effect, error) {
 	switch {

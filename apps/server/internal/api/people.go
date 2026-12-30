@@ -136,6 +136,10 @@ func mayStart(who access.Asker, body contracts.StartCommand) error {
 	return who.Need(contracts.FeatureStart, contracts.LevelOn, false)
 }
 
+func mayStartIdea(who access.Asker, id string) error {
+	return mayStart(who, contracts.StartCommand{ItemKind: contracts.ItemKindIdea, ItemId: id})
+}
+
 func mayTakeBack(who access.Asker, body contracts.TakeBackCommand) error {
 	switch {
 	case body.TicketId != nil && body.DecisionId == nil && body.CheckId == nil:

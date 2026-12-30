@@ -221,6 +221,10 @@ func (s *step) begin(it item) (bool, error) {
 	kind, words := contracts.DecisionKindBug, newWorkText
 	if it.kind == contracts.ItemKindIdea {
 		kind, words = contracts.DecisionKindIdea, newIdeaText
+		// Others see it from now on.
+		if err := s.engine().moveTo(it, string(contracts.IdeaStateNew), nil); err != nil {
+			return false, err
+		}
 	}
 	words.question = strings.Replace(words.question, "{title}", it.title(), 1)
 	_, err = s.engine().openCard(it, contracts.Decision{Kind: kind}, words)

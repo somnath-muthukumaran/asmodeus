@@ -306,6 +306,11 @@ func (s *sampled) addIdea(d ideaData) {
 	if app.Strategy == "prototype" {
 		skipped = []string{"screen_map", "screens"}
 	}
+	// It is known with the requirements.
+	if d.state != "new" && d.state != "discovery" {
+		screens := skipped == nil && d.number != "IDEA-15"
+		idea.ScreensChange = &screens
+	}
 	s.idea(idea, d.state, skipped, daysAgo(d.opened), daysAgo(d.since))
 	s.ideas[d.number] = idea
 	if d.state == "new" {

@@ -158,6 +158,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 			}
 		}
 	}
+	if err := s.declined(who, about, since, add); err != nil {
+		return err
+	}
 	if err := s.asked(who, about, add); err != nil {
 		return err
 	}

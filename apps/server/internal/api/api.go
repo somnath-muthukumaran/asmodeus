@@ -559,6 +559,10 @@ func (a *API) routes() {
 	handle("GET /ideas", need(contracts.FeatureIdeas, view), all(a, access.Asker.SeeIdea))
 	// Everybody who sees ideas may suggest one. Starting it is another question.
 	handle("POST /ideas", need(contracts.FeatureIdeas, view), create(anyBody[contracts.IdeaNew], s.CreateIdea))
+	handle("GET /idea-progress", need(contracts.FeatureIdeas, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.IdeaProgress(asker(r))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("GET /ideas/{id}", see(idea), oneItem[contracts.Idea](a))
 	handle("PATCH /ideas/{id}", mayChange(idea), change(mayGiveIdea, pricedChange(a, s.ChangeIdea)))
 	handle("GET /tickets", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Ticket]))
@@ -618,6 +622,15 @@ func (a *API) routes() {
 			kind := contracts.DecisionKind(r.PathValue("kind"))
 			return s.ChangeDecisionRule(r.Context(), person(r), r.PathValue("id"), kind, body)
 		}))
+	handle("POST /commands/want", byBody, command(func(who access.Asker, c contracts.WantCommand) error {
+		return who.See(contracts.ObjectKindIdea, c.IdeaId)
+	}, s.Want))
+	handle("POST /commands/decline", byBody, command(func(who access.Asker, c contracts.DeclineCommand) error {
+		return mayStartIdea(who, c.IdeaId)
+	}, s.Decline))
+	handle("POST /commands/reopen", byBody, command(func(who access.Asker, c contracts.ReopenCommand) error {
+		return mayStartIdea(who, c.IdeaId)
+	}, s.Reopen))
 	handle("POST /commands/cancel", byBody, command(func(who access.Asker, c contracts.CancelCommand) error {
 		if err := who.See(contracts.ObjectKind(c.ItemKind), c.ItemId); err != nil {
 			return err
