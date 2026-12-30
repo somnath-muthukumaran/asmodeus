@@ -174,6 +174,9 @@ func (s *step) takeSplit(it item, run contracts.StageRun, reports []report) ([]s
 			return nil, err
 		}
 	}
+	if err := s.keep(splitPointsKey(run.Id), points); err != nil {
+		return nil, err
+	}
 	return nil, s.keep(splitMapKey(run.Id), rows)
 }
 

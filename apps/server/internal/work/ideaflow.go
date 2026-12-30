@@ -381,6 +381,7 @@ func (s *step) sign(it item, gate contracts.GateKey, why string) error {
 		return err
 	}
 	for _, d := range documents {
+		signed := isSigned(d)
 		for _, state := range []contracts.DocumentState{contracts.DocumentStateInReview, contracts.DocumentStateSigned} {
 			if d.State == state || d.State == contracts.DocumentStateSigned {
 				continue
@@ -391,6 +392,11 @@ func (s *step) sign(it item, gate contracts.GateKey, why string) error {
 				note = why
 			}
 			if err := s.change(store.Change{Object: &d, Note: note}); err != nil {
+				return err
+			}
+		}
+		if !signed {
+			if err := s.askRedo(it, d); err != nil {
 				return err
 			}
 		}

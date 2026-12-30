@@ -167,7 +167,12 @@ func (s *step) readable(run contracts.StageRun) ([]contracts.DocumentRef, error)
 			if err != nil {
 				return nil, err
 			}
-			documents = append(documents, above...)
+			for _, d := range above {
+				if d, err = s.inUse(d); err != nil {
+					return nil, err
+				}
+				documents = append(documents, d)
+			}
 		}
 	}
 	refs := []contracts.DocumentRef{}
@@ -241,7 +246,18 @@ func (s *step) outdate(changed contracts.Document, writer string) ([]string, err
 	if err != nil {
 		return nil, err
 	}
-	voided, err := s.void(contracts.VoidedBy(cards, ref))
+	// What was answered about an older version stays answered.
+	over := []contracts.Decision{}
+	for _, c := range contracts.VoidedBy(cards, ref) {
+		waits, err := unsettled(s, c)
+		if err != nil {
+			return nil, err
+		}
+		if waits || c.Kind != contracts.DecisionKindStale {
+			over = append(over, c)
+		}
+	}
+	voided, err := s.void(over)
 	if err != nil {
 		return nil, err
 	}
@@ -249,8 +265,17 @@ func (s *step) outdate(changed contracts.Document, writer string) ([]string, err
 	if err != nil {
 		return nil, err
 	}
+	used, err := s.inUse(changed)
+	if err != nil {
+		return nil, err
+	}
 	for _, run := range contracts.ReadOld(runs, ref) {
 		if run.Id == writer {
+			continue
+		}
+		// A ticket works with the signed version until the next one is signed. Only
+		// its merge waits.
+		if run.ItemKind == contracts.ItemKindTicket && used.Version != changed.Version && run.Stage != contracts.StageKeyRelease {
 			continue
 		}
 		jobs, err := jobsOf(s, run.Id)

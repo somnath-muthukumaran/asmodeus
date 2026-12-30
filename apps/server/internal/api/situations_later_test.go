@@ -29,13 +29,20 @@ var laterSituations = []struct {
 			CommandId: id(), DocumentId: requirements.Id, Revision: requirements.Revision, Content: "Make it blue instead",
 		}
 		want[contracts.CommandAnswer](t, a.send("POST", "/commands/change-document", cmd), 200)
-		answer := a.handIn(d, a.result(d))
-		if !*answer.OutOfDate {
-			t.Fatal("not held as out of date")
+		// The signed version is in use until the new one is signed.
+		if answer := a.handIn(d, a.result(d)); *answer.OutOfDate {
+			t.Fatal("held for a version that nobody signed")
 		}
-		again := a.take("mac")
-		if again.StageRun.Stage != contracts.StageKeyBuild || again.StageRun.Attempt != 2 {
-			t.Fatalf("%+v", again.StageRun)
+		d = a.take("mac")
+		a.yes(contracts.DecisionKindWhat)
+		ticket := a.ticketNow(d.StageRun.ItemId)
+		if !outOfDate(ticket.Flags) || len(a.cards(contracts.DecisionKindStale)) != 1 {
+			t.Fatalf("%+v %+v", ticket.Flags, a.cards(contracts.DecisionKindStale))
+		}
+		// The work of the agent is kept, and nothing is built on it before the answer.
+		a.handIn(d, a.result(d))
+		if _, more := a.one(); more {
+			t.Fatal("went on without an answer")
 		}
 	}},
 	{"says no after trying", "production", func(t *testing.T, a *agents) {

@@ -29,6 +29,10 @@ var (
 		"Should this ticket be taken back?", "The opposite change is made and tested.",
 		"The ticket is out of main and can be changed.", "The ticket stays in main.",
 	}
+	redoText = cardText{
+		"The requirements changed. Should this ticket be done again?", "",
+		"It is built again with the new text. What still fits stays.", "It goes on as it is.",
+	}
 	questionText = cardText{afterYes: "The agent goes on with your answer.", afterNo: "The work stays as it is."}
 	accessText   = cardText{afterYes: "The agent may do exactly this, for this work only.", afterNo: "The agent goes on without it."}
 	fileText     = cardText{afterYes: "You make this change yourself. The agent goes on without the file.", afterNo: "The file stays as it is."}

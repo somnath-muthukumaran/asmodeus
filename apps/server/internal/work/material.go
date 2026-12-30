@@ -117,6 +117,11 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		if err != nil {
 			return m, err
 		}
+		if it.ticket != nil {
+			if document, err = s.inUse(document); err != nil {
+				return m, err
+			}
+		}
 		m.Documents = append(m.Documents, document)
 	}
 	if m.StagesOff, err = s.stagesOff(it, m.Idea, run); err != nil {
@@ -472,7 +477,7 @@ func (s *step) agreementsOf(repositories []contracts.Repository) ([]contracts.Ag
 	})...), err
 }
 
-func orNone(list *[]string) []string {
+func orNone[T any](list *[]T) []T {
 	if list == nil {
 		return nil
 	}

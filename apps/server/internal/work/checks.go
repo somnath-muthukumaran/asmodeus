@@ -52,7 +52,13 @@ func (s *step) firstChecks(ticket contracts.Ticket, own []contracts.Document) (w
 		}
 		for _, kind := range []contracts.DocumentType{contracts.DocumentTypeRequirements, contracts.DocumentTypeNote} {
 			for _, d := range documents {
-				if from != nil || d.Type != kind || d.Points == nil || len(*d.Points) == 0 {
+				if from != nil || d.Type != kind {
+					continue
+				}
+				if d, err = s.inUse(d); err != nil {
+					return nil, nil, err
+				}
+				if d.Points == nil || len(*d.Points) == 0 {
 					continue
 				}
 				from = &d

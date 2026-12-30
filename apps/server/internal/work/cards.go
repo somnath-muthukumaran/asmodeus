@@ -160,7 +160,7 @@ func (s *step) engineCard(it item) (bool, error) {
 		return false, err
 	}
 	for _, c := range cards {
-		if c.JobId != nil || c.Kind != contracts.DecisionKindStuck && c.Kind != contracts.DecisionKindIdea {
+		if c.JobId != nil || c.Kind != contracts.DecisionKindStuck && c.Kind != contracts.DecisionKindIdea && c.Kind != contracts.DecisionKindStale {
 			continue
 		}
 		if wait, err := unsettled(s, c); err != nil || wait {

@@ -8,10 +8,17 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
-// splitMapKey keeps the rows of the map that a split was made from, and
-// splitStaysKey the tickets that a new split leaves alone.
-func splitMapKey(runID string) string   { return "split-map/" + runID }
-func splitStaysKey(runID string) string { return "split-stays/" + runID }
+// splitMapKey and splitPointsKey keep the rows of the map and the points that a
+// split was made from, and splitStaysKey the tickets that a new split leaves alone.
+func splitMapKey(runID string) string    { return "split-map/" + runID }
+func splitPointsKey(runID string) string { return "split-points/" + runID }
+func splitStaysKey(runID string) string  { return "split-stays/" + runID }
+
+// madeFrom is what a split was made from.
+type madeFrom struct {
+	rows   []contracts.MapRow
+	points []contracts.Point
+}
 
 func (s *step) rowsOf(ideaID string) ([]contracts.MapRow, error) {
 	documents, err := store.List[contracts.Document](s, of(contracts.ItemKindIdea, ideaID))
@@ -23,31 +30,34 @@ func (s *step) rowsOf(ideaID string) ([]contracts.MapRow, error) {
 	return []contracts.MapRow{}, err
 }
 
-// hasSplit says whether a split was made whose tickets can stay.
+// hasSplit says whether a split was made whose tickets can stay when the map is
+// drawn again.
 func (s *step) hasSplit(runs []contracts.StageRun) bool {
-	_, _, found, err := s.lastSplit(runs)
-	return err == nil && found
+	_, from, found, err := s.lastSplit(runs)
+	return err == nil && found && len(from.rows) > 0
 }
 
-// lastSplit is the last run that made tickets, with the rows it made them from.
-// Without rows nobody knows which ticket a new map means.
-func (s *step) lastSplit(runs []contracts.StageRun) (last contracts.StageRun, rows []contracts.MapRow, found bool, err error) {
+// lastSplit is the last run that made tickets, with what it made them from.
+// Without that nobody knows which ticket a change means.
+func (s *step) lastSplit(runs []contracts.StageRun) (last contracts.StageRun, from madeFrom, found bool, err error) {
 	for _, run := range runs {
 		if run.Stage != contracts.StageKeySlicing || found && run.Attempt < last.Attempt {
 			continue
 		}
 		body, err := s.Report(splitMapKey(run.Id), 1)
 		if err != nil {
-			return last, nil, false, err
+			return last, from, false, err
 		}
 		if body != nil {
 			last, found = run, true
 		}
 	}
 	if found {
-		err = s.kept(splitMapKey(last.Id), &rows)
+		if err = s.kept(splitMapKey(last.Id), &from.rows); err == nil {
+			err = s.kept(splitPointsKey(last.Id), &from.points)
+		}
 	}
-	return last, rows, found && len(rows) > 0, err
+	return last, from, found && len(from.rows)+len(from.points) > 0, err
 }
 
 // splitTickets are the tickets of the splits of an idea: those that nobody works
@@ -86,10 +96,19 @@ func overlap[T comparable](a, b []T) bool {
 	return slices.ContainsFunc(a, func(one T) bool { return slices.Contains(b, one) })
 }
 
-// movedRows compares the map with the one that the last split was made from.
-// moved says whether a ticket has to be split again, or a screen is new. stays
-// are the ids of the waiting tickets that this does not touch.
-func (s *step) movedRows(it item, before []contracts.MapRow) (stays []string, moved bool, err error) {
+// moved compares the map and the points with those that the last split was made
+// from. moved says whether a ticket has to be split again, or something is new.
+// stays are the ids of the waiting tickets that this does not touch.
+func (s *step) moved(it item, from madeFrom) (stays []string, moved bool, err error) {
+	before := from.rows
+	points, err := s.pointsOf(it.idea.Id)
+	if err != nil {
+		return nil, false, err
+	}
+	changed := []int{}
+	if len(from.points) > 0 {
+		changed = changedPoints(&from.points, &points)
+	}
 	now, err := s.rowsOf(it.idea.Id)
 	if err != nil {
 		return nil, false, err
@@ -100,7 +119,7 @@ func (s *step) movedRows(it item, before []contracts.MapRow) (stays []string, mo
 	}
 	stays = []string{}
 	for _, t := range waiting {
-		if slices.ContainsFunc(t.Covers.ScreenIds, func(id string) bool {
+		if overlap(t.Covers.Points, changed) || len(before) > 0 && slices.ContainsFunc(t.Covers.ScreenIds, func(id string) bool {
 			same := func(r contracts.MapRow) bool { return r.Id == id }
 			i, j := slices.IndexFunc(before, same), slices.IndexFunc(now, same)
 			return i >= 0 && (j < 0 || before[i] != now[j])
@@ -110,7 +129,18 @@ func (s *step) movedRows(it item, before []contracts.MapRow) (stays []string, mo
 			stays = append(stays, t.Id)
 		}
 	}
+	for _, p := range points {
+		// What is in main already gets a ticket for its new words. What an agent
+		// works on is asked about.
+		covered := slices.ContainsFunc(append(waiting, begun...), func(t contracts.Ticket) bool {
+			return slices.Contains(t.Covers.Points, p.Number) && !merged(t)
+		})
+		moved = moved || slices.Contains(changed, p.Number) && !covered
+	}
 	for _, r := range now {
+		if len(before) == 0 {
+			break
+		}
 		known := slices.ContainsFunc(before, func(b contracts.MapRow) bool { return b.Id == r.Id })
 		covered := slices.ContainsFunc(append(waiting, begun...), func(t contracts.Ticket) bool { return slices.Contains(t.Covers.ScreenIds, r.Id) })
 		moved = moved || !known && !covered
@@ -119,13 +149,13 @@ func (s *step) movedRows(it item, before []contracts.MapRow) (stays []string, mo
 }
 
 // mapMoved says whether a split that is through has to be made again, because a
-// screen that it was made from changed.
+// screen or a point that it was made from changed.
 func (s *step) mapMoved(it item, runs []contracts.StageRun) (bool, error) {
 	_, before, found, err := s.lastSplit(runs)
 	if err != nil || !found {
 		return false, err
 	}
-	_, moved, err := s.movedRows(it, before)
+	_, moved, err := s.moved(it, before)
 	return moved, err
 }
 
@@ -166,7 +196,7 @@ func (s *step) splitAgain(it item, runs []contracts.StageRun, run contracts.Stag
 			}
 		}
 	}
-	stays, moved, err := s.movedRows(it, before)
+	stays, moved, err := s.moved(it, before)
 	if err != nil {
 		return false, err
 	}
@@ -182,6 +212,9 @@ func (s *step) parted(it item, run contracts.StageRun) (stays, again []contracts
 	}
 	body, err := s.Report(splitStaysKey(run.Id), 1)
 	if err != nil {
+		return nil, nil, err
+	}
+	if begun, err = s.withoutChanged(it, begun); err != nil {
 		return nil, nil, err
 	}
 	if body == nil {
@@ -200,6 +233,30 @@ func (s *step) parted(it item, run contracts.StageRun) (stays, again []contracts
 		}
 	}
 	return stays, again, nil
+}
+
+// withoutChanged takes the points that changed since the last split away from what
+// the tickets in main cover: they were built for the old words.
+func (s *step) withoutChanged(it item, tickets []contracts.Ticket) ([]contracts.Ticket, error) {
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return nil, err
+	}
+	_, from, _, err := s.lastSplit(runs)
+	if err != nil || len(from.points) == 0 {
+		return tickets, err
+	}
+	points, err := s.pointsOf(it.idea.Id)
+	if err != nil {
+		return nil, err
+	}
+	changed := changedPoints(&from.points, &points)
+	for i, t := range tickets {
+		if merged(t) {
+			tickets[i].Covers.Points = slices.DeleteFunc(slices.Clone(t.Covers.Points), func(n int) bool { return slices.Contains(changed, n) })
+		}
+	}
+	return tickets, nil
 }
 
 // inPlaceOf are the keys of the new tickets that do what an old one was for.
