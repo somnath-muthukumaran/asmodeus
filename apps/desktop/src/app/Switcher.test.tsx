@@ -171,7 +171,7 @@ describe("the app switcher", () => {
   it("leaves the logo where there is no organisation or no app", async () => {
     for (const set of [
       () => {
-        server.me = person(["owner"]);
+        server.me = person(["owner"], { organisation: false });
       },
       () => {
         server.answers["/apps"] = [];
@@ -179,8 +179,10 @@ describe("the app switcher", () => {
     ]) {
       ready();
       set();
+      // Home would lead to Setup without an organisation.
+      history.replaceState(null, "", "/inbox");
       open();
-      await title("Home");
+      await title("Inbox");
       screen.getByRole("img", { name: "Asmodeus" });
       expect(screen.queryByRole("button", { name: /Switch app/ })).toBeNull();
     }
@@ -257,7 +259,7 @@ describe("New", () => {
   it("does nothing in a full window", async () => {
     ready("/setup");
     open();
-    await title("Setup");
+    await title("Set up your organisation");
     await settled();
     expect(press({ ctrlKey: true }).defaultPrevented).toBe(false);
     expect(at()).toBe("/setup");

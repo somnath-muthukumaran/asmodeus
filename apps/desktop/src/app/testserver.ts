@@ -16,7 +16,7 @@ export const table = (): AccessTable =>
 
 export const person = (
   roles: Role[],
-  { id = "p1", alone = false, access = table() } = {},
+  { id = "p1", alone = false, access = table(), organisation = true } = {},
 ): Me => ({
   person: {
     id,
@@ -31,6 +31,9 @@ export const person = (
   } as Me["person"],
   alone,
   access,
+  ...(organisation && {
+    organisation: { id: "o1", name: "Acme Works", shortName: "AW" },
+  }),
 });
 
 export class Socket {

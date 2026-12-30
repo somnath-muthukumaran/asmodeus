@@ -3,12 +3,14 @@
 import type { ComponentType } from "react";
 import { Home } from "../pages/home/Home.tsx";
 import { Inbox } from "../pages/inbox/Inbox.tsx";
+import { Setup } from "../pages/setup/Setup.tsx";
 import { Tickets } from "../pages/tickets/Tickets.tsx";
 import { TicketPage } from "../pages/tickets/ticket/TicketPage.tsx";
 
 export const content: Record<string, ComponentType> = {
   "/": Home,
   "/inbox": Inbox,
+  "/setup": Setup,
   "/tickets": Tickets,
   "/tickets/*": TicketPage,
 };

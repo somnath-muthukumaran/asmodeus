@@ -8,7 +8,6 @@ import {
   Icon,
   IconButton,
   Loading,
-  Logo,
   MenuEntry,
   MenuGroup,
   PageHead,
@@ -20,6 +19,7 @@ import { useEffect, useRef } from "react";
 import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
 import { useInboxMessages } from "../pages/inbox/messages.ts";
+import { setupIsOpen } from "../pages/setup/steps.ts";
 import { useAsking } from "../parts/asking.tsx";
 import { PartsContext, useParts } from "../parts/context.ts";
 import { watchLinks } from "../shell/index.ts";
@@ -105,6 +105,14 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
       router.go("/", true);
     }
   }, [me, path]);
+
+  // Setup comes before everything else, and goes on where it was left.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!me || begun.current) return;
+    begun.current = true;
+    if (path === "/" && setupIsOpen(me, prefs)) router.go("/setup", true);
+  }, [me]);
 
   // The network is back: no need to wait for the next try.
   useEffect(() => {
@@ -399,7 +407,6 @@ function Content({ found: { page, title, item } }: { found: Found }) {
     <>
       <PageHead title={title} {...(back && { back })} />
       <div className={styles.body}>
-        {page.path === "/setup" && <Logo label="Asmodeus" />}
         <EmptyState title="This page is not built yet." />
       </div>
     </>

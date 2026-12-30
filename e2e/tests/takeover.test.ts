@@ -1,17 +1,10 @@
-import { spawn } from "node:child_process";
-import { join } from "node:path";
 import { expect, test } from "../fixtures.ts";
-
-const madeUp = join(import.meta.dirname, "../../apps/runner/dev/main.ts");
+import { startMadeUp } from "../runner.ts";
 
 test("a person takes a task over and hands it back", async ({ as }) => {
-  const { page, url, session, data } = await as("niklaus");
-  // The runner of the sample: it answers, and starts no coding tool.
-  const runner = spawn(process.execPath, [madeUp, "--app"], {
-    env: { PATH: process.env.PATH ?? "", ASMODEUS_DATA: data },
-    stdio: ["pipe", "ignore", "inherit"],
-  });
-  runner.stdin.write(`${JSON.stringify({ secret: session, server: url })}\n`);
+  const app = await as("niklaus");
+  const { page } = app;
+  const runner = startMadeUp(app);
   try {
     await page.getByRole("link", { name: "Tickets" }).press("Enter");
     await page.getByRole("button", { name: /Partial refunds/ }).press("Enter");
@@ -45,7 +38,6 @@ test("a person takes a task over and hands it back", async ({ as }) => {
       page.getByRole("button", { name: /Backend 3 of Partial/ }),
     ).toBeHidden({ timeout: 15_000 });
   } finally {
-    runner.stdin.end();
-    runner.kill();
+    runner.stop();
   }
 });

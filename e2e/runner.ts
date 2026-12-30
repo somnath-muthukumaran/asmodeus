@@ -1,9 +1,28 @@
 // Answers a message as the runner does, with words of the test. No coding tool.
+import { spawn } from "node:child_process";
+import { join } from "node:path";
 import type { components } from "@asmodeus/contracts";
 import type { App } from "./fixtures.ts";
 
 type Schemas = components["schemas"];
 export type Wish = Schemas["SortedWish"];
+
+const madeUp = join(import.meta.dirname, "../apps/runner/dev/main.ts");
+
+/** The runner of the sample: it answers, and starts no coding tool. */
+export function startMadeUp({ url, session, data }: App) {
+  const runner = spawn(process.execPath, [madeUp, "--app"], {
+    env: { PATH: process.env.PATH ?? "", ASMODEUS_DATA: data },
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+  runner.stdin.write(`${JSON.stringify({ secret: session, server: url })}\n`);
+  return {
+    stop() {
+      runner.stdin.end();
+      runner.kill();
+    },
+  };
+}
 
 export async function answerMessage(app: App, wishes: Wish[]) {
   const post = async (path: string, body: unknown, token?: string) => {

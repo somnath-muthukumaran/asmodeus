@@ -200,7 +200,7 @@ describe("addresses", () => {
   it.each([
     ["/", "Home"],
     ["/help", "Help"],
-    ["/setup", "Setup"],
+    ["/setup", "Set up your organisation"],
     ["/new-app", "New app"],
     ["/designs/workspace", "Design workspace"],
     ["/tickets/PAY-1", "PAY-1"],
@@ -250,7 +250,7 @@ describe("addresses", () => {
   it("shows the logo in Setup", async () => {
     start("/setup");
     open();
-    await title("Setup");
+    await title("Set up your organisation");
     screen.getByRole("img", { name: "Asmodeus" });
   });
 
@@ -338,9 +338,32 @@ describe("Back", () => {
   it("goes home from a full window that was opened first", async () => {
     start("/setup");
     open();
-    await title("Setup");
-    await userEvent.click(button("Back to Home"));
+    await title("Set up your organisation");
+    await userEvent.click(button("Back"));
     await title("Home");
+  });
+});
+
+describe("Setup", () => {
+  it("comes first without an organisation, and where it was left", async () => {
+    start();
+    server.me = person(["owner"], { organisation: false });
+    open();
+    await title("Set up your organisation");
+
+    start();
+    localStorage.setItem("asmodeus.prefs.p1", JSON.stringify({ setup: 1 }));
+    open();
+    await title("Connect the AI you already pay for");
+    await userEvent.click(button("Skip to the app"));
+    await title("Home");
+  });
+
+  it("leaves a page alone that a link opened", async () => {
+    start("/inbox");
+    server.me = person(["owner"], { organisation: false });
+    open();
+    await title("Inbox");
   });
 });
 

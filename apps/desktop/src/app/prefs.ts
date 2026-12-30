@@ -11,6 +11,8 @@ export type Prefs = {
   scope?: "mine" | "team";
   /** The id of the app that is open. Unset is all apps together. */
   app?: string | undefined;
+  /** The step of Setup that was left open. Unset when none is. */
+  setup?: number | undefined;
   /** What pops up on this computer. */
   desktop?: "all" | "decisions" | "none";
 };

@@ -75,6 +75,8 @@ export function useRouter(scroller: () => HTMLElement | null) {
       show(current());
     };
     addEventListener("popstate", moved);
+    // It may have moved after it was drawn and before anybody listened.
+    if (entries.get(key.current)?.address !== address()) show(current());
     return () => removeEventListener("popstate", moved);
   }, [leave, show]);
 
