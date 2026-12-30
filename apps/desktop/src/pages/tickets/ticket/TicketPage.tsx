@@ -379,6 +379,7 @@ function Full({
                   cards={cards}
                   names={names}
                   maySteer={maySteer}
+                  working={all.filter((run) => run.state === "working")}
                   onStop={
                     maySteer &&
                     !isPaused(ticket) &&

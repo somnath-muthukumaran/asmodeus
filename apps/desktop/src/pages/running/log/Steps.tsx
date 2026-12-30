@@ -9,6 +9,7 @@ import {
   PageState,
   SearchField,
   Spinner,
+  Written,
 } from "@asmodeus/ui";
 import { useMemo, useState } from "react";
 import { useParts } from "../../../parts/context.ts";
@@ -21,6 +22,7 @@ import {
   type Gap,
   type Line,
   linesOf,
+  readWord,
   shortened,
 } from "./lines.ts";
 import styles from "./RunLog.module.css";
@@ -44,7 +46,6 @@ type Props = {
   deleted: boolean;
   error: string | undefined;
   reload: () => void;
-  technical: boolean;
   /** Where a changed file can be looked at. */
   changes: ((path: string) => void) | undefined;
   view: View;
@@ -52,7 +53,7 @@ type Props = {
 };
 
 export function Steps(props: Props) {
-  const { detail, steps, gaps, loaded, technical, view, change } = props;
+  const { detail, steps, gaps, loaded, view, change } = props;
   const { every, filter, search, aim } = view;
   const { done } = useParts();
   const { run, moments, checkpoints } = detail;
@@ -60,8 +61,8 @@ export function Steps(props: Props) {
   const now = new Date();
 
   const all = useMemo(
-    () => linesOf({ moments, checkpoints, steps, gaps, every, technical }),
-    [moments, checkpoints, steps, gaps, every, technical],
+    () => linesOf({ moments, checkpoints, steps, gaps, every }),
+    [moments, checkpoints, steps, gaps, every],
   );
   const lines = useMemo(
     () => (every ? filterLines(all, filter, search) : all),
@@ -87,8 +88,8 @@ export function Steps(props: Props) {
 
   const copy = (text: string) =>
     navigator.clipboard.writeText(text).then(
-      () => done("Output copied."),
-      () => done("The output could not be copied."),
+      () => done("Copied."),
+      () => done("It could not be copied."),
     );
 
   const draw = (line: Line) => {
@@ -110,7 +111,7 @@ export function Steps(props: Props) {
         }),
       ...(line.output !== undefined && {
         details: short?.text ?? line.output,
-        detailsLabel: "Output",
+        detailsLabel: line.opens ?? "Output",
         open: isOpen,
         onOpenChange: (next: boolean) => {
           setOpen((old) => new Map(old).set(line.key, next));
@@ -223,9 +224,9 @@ export function Steps(props: Props) {
               row={row}
               time={clock(line.at, now)}
               kind={line.kind}
-              text={line.text}
+              text={line.written ? <Written text={line.text} /> : line.text}
               code={line.code}
-              note={line.note}
+              note={line.message ? readWord(line.message) : line.note}
               mark={aim?.key === line.key ? "here" : line.mark}
               error={line.failed ? "Failed" : undefined}
               {...draw(line)}

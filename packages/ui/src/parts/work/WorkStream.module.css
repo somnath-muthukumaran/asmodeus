@@ -1,0 +1,81 @@
+.stream {
+  max-height: 26rem;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+}
+
+.said {
+  color: var(--ink);
+}
+
+.did,
+.event {
+  color: var(--ink2);
+  font-size: 0.8125rem;
+}
+
+.line {
+  margin: 0;
+}
+
+/* It wraps as text does, so that a long command starts beside its words. */
+.line > *,
+.summary > * {
+  margin-right: 0.375rem;
+}
+
+.summary {
+  min-height: var(--target);
+  line-height: var(--target);
+  color: var(--ink2);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.code {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.note {
+  color: var(--ink2);
+  font-size: 0.75rem;
+}
+
+.pre {
+  max-height: 16rem;
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+  color: var(--grT);
+  font-size: 0.8125rem;
+}

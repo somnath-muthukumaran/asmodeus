@@ -60,6 +60,9 @@ func TestAskAboutATicket(t *testing.T) {
 			kinds = append(kinds, "instruction")
 		case entry.Report != nil:
 			kinds = append(kinds, "report")
+			if entry.Report.JobId != d.Job.Id {
+				t.Error("its steps cannot be found")
+			}
 		}
 	}
 	if !slices.Equal(kinds, []string{"question", "answer", "instruction", "report"}) {

@@ -8,6 +8,8 @@ export type Answer = {
   /** What happens after pressing it, in one line. */
   after: string;
   onPress: () => void;
+  /** Not yet. The button has its place, so that the others stay. */
+  disabled?: boolean | undefined;
 };
 
 export type AnswersProps = {
@@ -45,7 +47,9 @@ export function Answers({
       variant={which === "yes" && !first ? "main" : "normal"}
       className={styles.button}
       busy={busy === which}
-      disabled={disabled || (busy !== undefined && busy !== which)}
+      disabled={
+        disabled || answer.disabled || (busy !== undefined && busy !== which)
+      }
       aria-describedby={`${id}-${which}`}
       onClick={answer.onPress}
     >

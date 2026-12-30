@@ -185,14 +185,26 @@ describe("what a run shows", () => {
     expect(panel().textContent).toContain("9f8e7d6");
   });
 
-  it.each([
-    ["Runs npm ci", "Running a command"],
-    ["Changes src/a.ts", "Changing a file"],
-  ])("says %s without the command or path", async (doing, plain) => {
-    give({ doing });
+  it("shows live what the agent says, thinks and runs", async () => {
+    world.answers["/jobs/j1/steps"] = {
+      steps: [
+        { number: 1, kind: "thinking", text: "Cents or euros?" },
+        { number: 2, kind: "text", text: "I check the **amount**." },
+        { number: 3, kind: "command", text: "npm test", output: "2 passed" },
+        { number: 4, kind: "file", text: "src/a.ts" },
+      ].map((one) => ({ ...one, delivery: 1, at: "2026-03-09T10:00:00Z" })),
+      more: false,
+    };
+    give({ doing: "Runs npm ci" });
     await open();
-    expect(panel().textContent).toContain(plain);
-    expect(document.body.textContent).not.toMatch(/npm ci|src\/a\.ts/);
+    const work = inPanel().getByRole("region", { name: "What the agent does" });
+    expect(work.querySelector("strong")?.textContent).toBe("amount");
+    for (const part of ["npm test", "src/a.ts", "Runs npm ci"])
+      expect(work.textContent).toContain(part);
+    const folds = [...work.querySelectorAll("details")];
+    expect(folds.map((one) => one.open)).toEqual([false, false]);
+    expect(folds[0]?.textContent).toContain("Cents or euros?");
+    expect(folds[1]?.textContent).toContain("2 passed");
   });
 
   it("leaves out what it was told when that is nothing", async () => {

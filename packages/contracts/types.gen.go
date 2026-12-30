@@ -2312,6 +2312,7 @@ const (
 	RunStepKindFile       RunStepKind = "file"
 	RunStepKindQuestion   RunStepKind = "question"
 	RunStepKindText       RunStepKind = "text"
+	RunStepKindThinking   RunStepKind = "thinking"
 )
 
 // Valid indicates whether the value is a known member of the RunStepKind enum.
@@ -2332,6 +2333,8 @@ func (e RunStepKind) Valid() bool {
 	case RunStepKindQuestion:
 		return true
 	case RunStepKindText:
+		return true
+	case RunStepKindThinking:
 		return true
 	default:
 		return false
@@ -6421,6 +6424,9 @@ type RunMoment struct {
 	Delivery *int          `json:"delivery,omitempty"`
 	Kind     RunMomentKind `json:"kind"`
 
+	// Message What a person told an agent while it worked
+	Message *JobMessage `json:"message,omitempty"`
+
 	// Text In plain words
 	Text string `json:"text"`
 }
@@ -6535,7 +6541,8 @@ type RunStep struct {
 	Delivery int       `json:"delivery"`
 	Failed   *bool     `json:"failed,omitempty"`
 
-	// Kind connection: the server could not be reached for a while. The steps of
+	// Kind thinking: what an agent thought, where its tool tells it.
+	// connection: the server could not be reached for a while. The steps of
 	// that time came later.
 	Kind RunStepKind `json:"kind"`
 
@@ -6553,7 +6560,8 @@ type RunStep struct {
 	Text string `json:"text"`
 }
 
-// RunStepKind connection: the server could not be reached for a while. The steps of
+// RunStepKind thinking: what an agent thought, where its tool tells it.
+// connection: the server could not be reached for a while. The steps of
 // that time came later.
 type RunStepKind string
 
@@ -7233,7 +7241,10 @@ type TicketEntry struct {
 		// ByHand A person finished the work
 		ByHand *bool    `json:"byHand,omitempty"`
 		Done   []string `json:"done"`
-		Open   []string `json:"open"`
+
+		// JobId Its steps can be read, as long as they are kept
+		JobId string   `json:"jobId"`
+		Open  []string `json:"open"`
 
 		// Part Short name of a part of a ticket
 		//

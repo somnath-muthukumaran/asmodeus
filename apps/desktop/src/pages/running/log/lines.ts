@@ -1,5 +1,11 @@
 // What the log says: one line for each moment or step.
-import type { Checkpoint, RunMoment, RunStep } from "@asmodeus/contracts";
+import type {
+  Checkpoint,
+  JobMessage,
+  RunMoment,
+  RunStep,
+} from "@asmodeus/contracts";
+import type { WorkItem } from "@asmodeus/ui";
 
 export type Filter = "all" | "command" | "file" | "message" | "problem";
 
@@ -33,6 +39,12 @@ export type Line = {
   /** A file that was changed, of a step. */
   path?: string;
   output?: string;
+  /** What opens, when it is not an output. */
+  opens?: string;
+  /** What an agent wrote, with its marks. */
+  written?: true;
+  /** What a person wrote to the agent. */
+  message?: JobMessage;
   leftOut?: number;
   /** Which checkpoint this line is, counted through the run. */
   point?: number;
@@ -58,6 +70,7 @@ const momentKinds: Record<RunMoment["kind"], string> = {
 
 const stepKinds: Record<RunStep["kind"], string> = {
   text: "Message",
+  thinking: "Thinking",
   command: "Command",
   file: "File",
   question: "Question",
@@ -71,19 +84,15 @@ const groups: Partial<Record<RunStep["kind"], Line["group"]>> = {
   command: "command",
   file: "file",
   text: "message",
+  thinking: "message",
   question: "message",
   error: "problem",
   connection: "problem",
 };
 
-/** Said instead of the content, when technical details are off. */
-const plainly: Partial<Record<RunStep["kind"], string>> = {
-  text: "Wrote a message",
+const plainly = {
   command: "Ran a command",
   file: "Changed a file",
-  question: "Asked a question",
-  error: "Ran into a problem",
-  end: "Finished",
 };
 
 const took = (seconds: number) =>
@@ -95,13 +104,14 @@ const took = (seconds: number) =>
 
 const many = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+const answers = /^([\s\S]*?)```json\s*\n([\s\S]*?)\n?```\s*$/;
+
 /** "Checkpoint 2", or only "Checkpoint" when it cannot be told which. */
 const pointName = (one: Checkpoint | undefined) =>
   one ? `Checkpoint ${one.number}` : "Checkpoint";
 
 function stepLine(
   step: RunStep,
-  technical: boolean,
   checkpoints: Checkpoint[],
   point: number,
 ): Line {
@@ -122,11 +132,12 @@ function stepLine(
   } else if (kind === "connection") {
     line.text = plainText(step.text);
     line.mark = "gap";
-  } else if (!technical) {
-    const words = plainly[kind] ?? "A step";
-    line.text = failed ? `${words}, and it failed` : words;
+  } else if (kind === "thinking") {
+    line.text = "Thought about it";
+    line.output = plainText(step.text);
+    line.opens = "Thinking";
   } else if (kind === "command" || kind === "file") {
-    line.text = plainly[kind] as string;
+    line.text = plainly[kind];
     line.code = plainText(step.text);
     if (kind === "file") line.path = step.text;
     else {
@@ -135,7 +146,19 @@ function stepLine(
       if (step.output !== undefined) line.output = plainText(step.output);
       if (step.leftOut) line.leftOut = step.leftOut;
     }
-  } else line.text = plainText(step.text);
+  } else {
+    line.text = plainText(step.text);
+    if (kind === "text") {
+      // The end of the work is an answer for the app, not for a reader.
+      const [, said = "", answer] = answers.exec(line.text) ?? [];
+      if (answer !== undefined) {
+        line.text = said.trim() || "Handed in its answer";
+        line.output = answer;
+        line.opens = "Its answer to the app";
+      }
+      line.written = true;
+    }
+  }
   return line;
 }
 
@@ -145,7 +168,6 @@ export function linesOf({
   steps,
   gaps,
   every,
-  technical,
 }: {
   moments: RunMoment[];
   checkpoints: Checkpoint[];
@@ -153,7 +175,6 @@ export function linesOf({
   gaps: Gap[];
   /** With every step, or the main moments only. */
   every: boolean;
-  technical: boolean;
 }): Line[] {
   // With the steps, their own lines say when the work was saved.
   const saved = every && steps.some((step) => step.kind === "checkpoint");
@@ -170,8 +191,9 @@ export function linesOf({
       group: moment.kind === "message" ? "message" : "other",
       text:
         at === undefined
-          ? moment.text
+          ? (moment.message?.text ?? moment.text)
           : `${pointName(checkpoints[at])}: the work was saved`,
+      ...(moment.message && { message: moment.message }),
       ...(at !== undefined && { mark: "point", point: at }),
     });
   }
@@ -194,7 +216,7 @@ export function linesOf({
     }
     const at = step.kind === "checkpoint" ? point++ : point;
     if (every || step.kind === "connection") {
-      taken.push(stepLine(step, technical, checkpoints, at));
+      taken.push(stepLine(step, checkpoints, at));
     }
   }
 
@@ -264,3 +286,31 @@ export function shortened(output: string) {
     lines: lines.length,
   };
 }
+
+export const readWord = (message: JobMessage) =>
+  message.readAt ? "Read" : "Not read yet";
+
+/** The same lines, as a conversation. */
+export const itemsOf = (
+  lines: Line[],
+  clock: (at: string) => string,
+  name: (personId: string) => string,
+): WorkItem[] =>
+  lines.map((line) => ({
+    key: line.key,
+    time: clock(line.at),
+    kind: line.message
+      ? "person"
+      : line.written
+        ? "said"
+        : line.group === "command" || line.group === "file" || line.opens
+          ? "did"
+          : "event",
+    text: line.text,
+    name: line.message && name(line.message.personId),
+    code: line.code,
+    note: line.message ? readWord(line.message) : line.note,
+    error: line.failed ? "Failed" : undefined,
+    details: line.output,
+    detailsLabel: line.opens,
+  }));

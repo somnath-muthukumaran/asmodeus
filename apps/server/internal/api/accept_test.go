@@ -247,8 +247,18 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 		*talk.Entries[i].Asked.Stage != contracts.StageKeyBuild {
 		t.Fatalf("%+v", talk.Entries)
 	}
-	// The same words again are the same check.
+	// The same words again are the same check, and stand in the talk again.
 	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")
+	talk = want[contracts.TicketConversation](t, a.send("GET", "/tickets/"+ticket+"/conversation", nil), 200)
+	requests := 0
+	for _, e := range talk.Entries {
+		if e.Asked != nil {
+			requests++
+		}
+	}
+	if requests != 2 {
+		t.Fatal(requests)
+	}
 	if all := a.checks(ticket).Checks; len(all) != 2 {
 		t.Fatalf("%+v", all)
 	}

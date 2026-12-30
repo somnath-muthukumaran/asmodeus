@@ -40,3 +40,8 @@ export {
   type RunViewProps,
 } from "./RunView.tsx";
 export { type Signer, Signers, type SignersProps } from "./Signers.tsx";
+export {
+  type WorkItem,
+  WorkStream,
+  type WorkStreamProps,
+} from "./WorkStream.tsx";

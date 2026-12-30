@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type Answer,
   CheckList,
   DecisionCard,
   type DecisionCardProps,
@@ -90,14 +91,16 @@ describe("decision card", () => {
     expect([later, yes, no].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
-  it("draws a new row of answers when the yes comes later", () => {
-    const row = () => button("Change").parentElement?.parentElement;
-    const { yes: _, ...waiting } = card;
-    const view = render(<DecisionCard {...waiting} />);
-    const before = row();
+  it("keeps the focus on an answer when the yes becomes possible", () => {
+    const plant = card.yes as Answer;
+    const view = render(
+      <DecisionCard {...card} yes={{ ...plant, disabled: true }} />,
+    );
+    expect((button("Plant") as HTMLButtonElement).disabled).toBe(true);
+    button("Change").focus();
     view.rerender(<DecisionCard {...card} />);
-    expect(row()).not.toBe(before);
-    expect(row()?.contains(button("Plant"))).toBe(true);
+    expect((button("Plant") as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(button("Change"));
   });
 
   it("keeps the focus while busy and moves it to what happened", async () => {

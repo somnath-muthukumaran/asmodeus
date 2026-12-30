@@ -1,5 +1,10 @@
 // Messages, events and decisions in time order, and the box to write in.
-import type { InboxCard, Ticket, TicketEntry } from "@asmodeus/contracts";
+import type {
+  InboxCard,
+  RunRow,
+  Ticket,
+  TicketEntry,
+} from "@asmodeus/contracts";
 import {
   Button,
   Icon,
@@ -24,6 +29,7 @@ import { useTechnical } from "../../../parts/technical.tsx";
 import { when } from "../../../parts/time.tsx";
 import { later } from "../../home/useRun.ts";
 import { partName } from "../words.ts";
+import { AtWork, Worked } from "./AtWork.tsx";
 import styles from "./Ticket.module.css";
 import { agentName, eventText, type Names, nameOf } from "./words.ts";
 
@@ -33,6 +39,8 @@ type Props = {
   cards: InboxCard[];
   names: Names;
   maySteer: boolean;
+  /** The agents that work on it now. */
+  working: RunRow[];
   /** Set while an agent works on it, for who may steer it. */
   onStop: (() => void) | undefined;
   aim: { card: string } | undefined;
@@ -43,10 +51,10 @@ type Props = {
 const near = 40;
 
 export function Conversation(props: Props) {
-  const { entries, aim } = props;
+  const { entries, working, names, aim } = props;
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  const length = entries.length;
+  const length = entries.length + working.length;
 
   useLayoutEffect(() => {
     const list = box.current;
@@ -91,6 +99,9 @@ export function Conversation(props: Props) {
             entry={entry}
             {...props}
           />
+        ))}
+        {working.map((run) => (
+          <AtWork key={run.jobId} run={run} people={names.people} />
         ))}
       </div>
       <Write {...props} />
@@ -185,6 +196,7 @@ function Entry({
         {report.byHand && <p>A person finished this by hand.</p>}
         <Listed title="Done" items={report.done} />
         <Listed title="Still open" items={report.open} />
+        <Worked jobId={report.jobId} people={names.people} />
       </Message>
     );
   }

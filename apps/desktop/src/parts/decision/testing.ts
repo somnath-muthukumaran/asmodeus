@@ -66,6 +66,7 @@ export function server(connection: Connection["state"] = "online") {
         const found = world.answers[path] ?? world.answers[short];
         if (found !== undefined) return found;
         if (short.endsWith("/changes")) return noChanges();
+        if (short.endsWith("/steps")) return { steps: [], more: false };
         if (short.endsWith("/checks")) return noChecks();
         return [];
       },

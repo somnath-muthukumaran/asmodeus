@@ -3,7 +3,7 @@
 // on the disk before the next step begins, so it may be killed at any moment.
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type {
   AccessWish,
   JobDelivery,
@@ -270,9 +270,16 @@ export function together(all: Usage[]): Usage[] {
 }
 
 /** What a step looks like for a person, if it says anything. */
-export function doingOf(step: Step): string | undefined {
+export function doingOf(
+  step: Step,
+  /** Left out of what is said: where the work lies on this computer. */
+  folders: string[] = [],
+): string | undefined {
   const line = (text: string) =>
-    cover(text).replace(/\s+/g, " ").trim().slice(0, 190);
+    cover(folders.reduce((all, one) => all.replaceAll(`${one}/`, ""), text))
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 190);
   if (step.type === "command") return `Runs ${line(step.command)}`;
   if (step.type === "file") return `Changes ${line(step.path)}`;
   if (step.type === "thinking") return "Thinks";
@@ -1110,6 +1117,7 @@ export async function createWorker(options: WorkerOptions) {
     const record = recorder(
       (entry: Entry) => void stories.add(job.id, job.delivery, entry),
       place.folder,
+      dirname(place.home),
     );
     one.record = record;
     let saving: Promise<void> | undefined;
@@ -1141,7 +1149,8 @@ export async function createWorker(options: WorkerOptions) {
         } catch (error) {
           log(reasonOf(error));
         }
-        one.doing = doingOf(step) ?? one.doing ?? "";
+        one.doing =
+          doingOf(step, [place.folder, dirname(place.home)]) ?? one.doing ?? "";
         if (one.yields !== undefined && isOver(step)) one.end(takenOver);
       });
       one.run = run;

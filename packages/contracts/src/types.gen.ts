@@ -3753,12 +3753,14 @@ export interface components {
       files: components["schemas"]["ChangedFile"][];
     };
     /**
-     * @description connection: the server could not be reached for a while. The steps of
+     * @description thinking: what an agent thought, where its tool tells it.
+     *     connection: the server could not be reached for a while. The steps of
      *     that time came later.
      * @enum {string}
      */
     RunStepKind:
       | "text"
+      | "thinking"
       | "command"
       | "file"
       | "question"
@@ -3822,6 +3824,7 @@ export interface components {
       /** @description In plain words */
       text: string;
       delivery?: number;
+      message?: components["schemas"]["JobMessage"];
     };
     /** @description What one task changed, as of its last checkpoint */
     ChangesOfJob: {
@@ -4246,6 +4249,8 @@ export interface components {
       instruction?: components["schemas"]["JobMessage"];
       /** @description What an agent said when its work was done */
       report?: {
+        /** @description Its steps can be read, as long as they are kept */
+        jobId: string;
         stage: components["schemas"]["StageKey"];
         part?: components["schemas"]["PartName"];
         /** @description A person finished the work */

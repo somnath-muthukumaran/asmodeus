@@ -120,7 +120,7 @@ func (s *step) moments(detail *contracts.RunDetail, job contracts.Job, run contr
 			if name == "" {
 				name = "A person"
 			}
-			add(contracts.RunMomentKindMessage, contracts.RunMoment{At: m.Time, Text: name + " wrote to the agent."})
+			add(contracts.RunMomentKindMessage, contracts.RunMoment{At: m.Time, Text: name + " wrote to the agent.", Message: &m})
 		}
 	}
 	cards, err := decisionsOf(s, run.ItemKind, run.ItemId)

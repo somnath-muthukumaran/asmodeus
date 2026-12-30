@@ -6,7 +6,7 @@ import styles from "./LogLine.module.css";
 export type LogLineProps = {
   time: string;
   kind: string;
-  text: string;
+  text: ReactNode;
   /** The word for an error, for example "Failed". Left out for other lines. */
   error?: string | undefined;
   /** A command or a path under the text. */

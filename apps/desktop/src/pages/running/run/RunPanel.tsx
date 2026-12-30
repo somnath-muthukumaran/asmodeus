@@ -26,15 +26,8 @@ import { since } from "../../../parts/takeover/words.ts";
 import { useTechnical } from "../../../parts/technical.tsx";
 import { runName } from "../../tickets/ticket/words.ts";
 import { count, someNotKnown, spent } from "../../tickets/words.ts";
-import {
-  clock,
-  doingText,
-  firstName,
-  isEnded,
-  modelName,
-  providerName,
-  whose,
-} from "../rows.ts";
+import { Stream } from "../log/Stream.tsx";
+import { firstName, isEnded, modelName, providerName, whose } from "../rows.ts";
 import { AskOwner } from "./AskOwner.tsx";
 import { Controls } from "./Controls.tsx";
 import { Message, whyNoMessage } from "./Message.tsx";
@@ -288,25 +281,7 @@ function Run({
             </Button>
           }
         >
-          {detail.moments.map((moment, index) => (
-            <BesideRow
-              key={index}
-              start={
-                <span className={styles.time}>{clock(moment.at, now)}</span>
-              }
-              title={moment.text}
-            />
-          ))}
-          <BesideRow
-            start={<span className={styles.time}>now</span>}
-            title={
-              <strong>
-                {run.state === "working"
-                  ? doingText(run.doing ?? "Working", technical)
-                  : badge(run, id).word}
-              </strong>
-            }
-          />
+          <Stream detail={detail} people={people} />
         </BesideBlock>
 
         {files > 0 && (

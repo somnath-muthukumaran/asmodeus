@@ -274,7 +274,7 @@ describe("a yes", () => {
     await open(card("c1", "what", idea, { versions }));
     screen.getByRole("alert");
     screen.getByRole("heading", { name: "Question c1?" });
-    no("Yes, that is it");
+    expect(button("Yes, that is it")).toHaveProperty("disabled", true);
     button("Ask for changes");
   });
 });

@@ -23,6 +23,7 @@ import {
   RunView,
   Signers,
   TextField,
+  WorkStream,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
 import { query, Section } from "./section.tsx";
@@ -470,6 +471,47 @@ export function Work() {
             { text: long, command: long },
           ]}
           onCopy={open}
+        />
+      </Section>
+      <Section title="Work of an agent">
+        <WorkStream
+          label="Baking"
+          now="Kneads the dough"
+          items={[
+            {
+              key: "a",
+              time: "09:52",
+              kind: "did",
+              text: "Weighed it in mind",
+              detailsLabel: "In mind",
+              details: "Rye needs more water than wheat.",
+            },
+            {
+              key: "b",
+              time: "09:53",
+              kind: "said",
+              text: "I take the **rye** flour first.",
+            },
+            {
+              key: "c",
+              time: "09:54",
+              kind: "did",
+              text: "Used the scale",
+              code: "weigh flour",
+              note: "Failed · 2 s",
+              error: "Failed",
+              details: `scale: empty\n${long}`,
+            },
+            {
+              key: "d",
+              time: "09:55",
+              kind: "person",
+              name: "Ada",
+              text: "Use the small scale.",
+              note: "Read",
+            },
+            { key: "e", time: "09:56", kind: "event", text: "Dough was saved" },
+          ]}
         />
       </Section>
       <Section title="Log">

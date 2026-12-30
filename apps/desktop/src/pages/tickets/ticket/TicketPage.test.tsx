@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../app/api.ts";
 import { person, start } from "../../../app/testserver.ts";
 import { SessionContext } from "../../../lib/session.ts";
-import { show, wait } from "../../../parts/harness.tsx";
+import { frame, show, wait } from "../../../parts/harness.tsx";
 import { TicketPage } from "./TicketPage.tsx";
 import {
   decision,
@@ -54,6 +54,7 @@ beforeEach(() => {
     {
       at: "2026-03-09T12:00:00Z",
       report: {
+        jobId: "j0",
         stage: "build",
         part: "BE",
         byHand: true,
@@ -186,6 +187,21 @@ describe("the conversation", () => {
     screen.getByText("For the agents · Read");
     screen.getByRole("article", { name: /^Builder · Backend/ });
     screen.getByText("The errors");
+  });
+
+  it("has the work of the agents in it, live and later", async () => {
+    await open();
+    const live = screen.getByRole("region", { name: /at work$/ });
+    expect(live.textContent).toContain("Writing the endpoint");
+    screen.getByText("See what it did");
+    // Nothing is asked for before it is opened.
+    expect(world.server.asked.some((path) => /^\/runs\//.test(path))).toBe(
+      false,
+    );
+    await userEvent.click(
+      within(live).getByRole("button", { name: "Open the run" }),
+    );
+    expect(frame.address).toBe("/running?run=j1");
   });
 
   it("shows what a person sent back, with what went along", async () => {

@@ -88,12 +88,14 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			entry := contracts.TicketEntry{At: one.job.UpdatedAt}
 			entry.Report = &struct {
 				// ByHand A person finished the work
-				ByHand *bool               `json:"byHand,omitempty"`
-				Done   []string            `json:"done"`
-				Open   []string            `json:"open"`
-				Part   *contracts.PartName `json:"part,omitempty"`
-				Stage  contracts.StageKey  `json:"stage"`
-			}{Done: one.Handover.Done, Open: one.Handover.Open, Stage: run.Stage}
+				ByHand *bool    `json:"byHand,omitempty"`
+				Done   []string `json:"done"`
+				// JobId Its steps can be read, as long as they are kept
+				JobId string              `json:"jobId"`
+				Open  []string            `json:"open"`
+				Part  *contracts.PartName `json:"part,omitempty"`
+				Stage contracts.StageKey  `json:"stage"`
+			}{JobId: one.job.Id, Done: one.Handover.Done, Open: one.Handover.Open, Stage: run.Stage}
 			if one.job.ByHand != nil {
 				yes := true
 				entry.Report.ByHand = &yes
@@ -103,9 +105,7 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 					entry.Report.Part = &part
 				}
 			}
-			if len(one.Handover.Done)+len(one.Handover.Open) > 0 {
-				add(entry)
-			}
+			add(entry)
 		}
 	}
 	cards, err := decisionsOf(r, contracts.ItemKindTicket, ticketID)

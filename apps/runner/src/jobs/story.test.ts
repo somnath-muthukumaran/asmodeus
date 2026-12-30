@@ -273,24 +273,29 @@ describe("a checkpoint", () => {
 describe("the steps of a run", { timeout: 30_000 }, () => {
   const listen = () => {
     const got: Parameters<Parameters<typeof recorder>[0]>[0][] = [];
-    const record = recorder((entry) => got.push(entry), "/work/web");
+    const record = recorder((entry) => got.push(entry), "/work/web", "/work");
     let cursor = 0;
     const hear = (step: StepBody) => record.hear({ ...step, cursor: ++cursor });
     return { got, record, hear };
   };
 
-  it("reports a command once, joins text, and leaves thinking out", () => {
+  it("reports a command once, joins text, and keeps thinking apart", () => {
     const { got, record, hear } = listen();
     hear({ type: "text", text: "I look" });
-    hear({ type: "thinking", text: "hm" });
     hear({ type: "text", text: "and fix." });
-    const run = { type: "command" as const, id: "1", command: "make" };
+    hear({ type: "thinking", text: `Is it ${secret}?` });
+    hear({ type: "thinking", text: "No." });
+    const run = {
+      type: "command" as const,
+      id: "1",
+      command: "make /work/web/a /work/b",
+    };
     hear({ ...run, status: "running" });
     hear({
       ...run,
       status: "done",
       exitCode: 2,
-      output: `${key(body)}\n${secret}\n`,
+      output: `(node:41) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.\n(Use \`node --trace-warnings ...\` to show where the warning was created)\n${key(body)}\n${secret}\n`,
     });
     hear({ ...run, status: "done" });
     hear({ type: "file", id: "2", path: "/work/web/a.txt", status: "done" });
@@ -298,11 +303,12 @@ describe("the steps of a run", { timeout: 30_000 }, () => {
     record.finish();
     expect(got.map((one) => [one.kind, one.text])).toEqual([
       ["text", "I look\nand fix."],
-      ["command", "make"],
+      ["thinking", expect.stringMatching(/^Is it .*\?\nNo\.$/)],
+      ["command", "make a b"],
       ["file", "a.txt"],
     ]);
-    expect(got[1]).toMatchObject({ failed: true, seconds: expect.any(Number) });
-    expect(got[1]?.output?.split("\n")).toHaveLength(5);
+    expect(got[2]).toMatchObject({ failed: true, seconds: expect.any(Number) });
+    expect(got[2]?.output?.split("\n")).toHaveLength(5);
     expect(JSON.stringify(got)).not.toContain(body);
     expect(JSON.stringify(got)).not.toContain(secret);
   });

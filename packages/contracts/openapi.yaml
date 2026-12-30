@@ -5149,8 +5149,20 @@ components:
       required: [id, jobId, number, at, repositoryId, commit, files]
     RunStepKind:
       type: string
-      enum: [text, command, file, question, error, checkpoint, connection, end]
+      enum:
+        [
+          text,
+          thinking,
+          command,
+          file,
+          question,
+          error,
+          checkpoint,
+          connection,
+          end,
+        ]
       description: |
+        thinking: what an agent thought, where its tool tells it.
         connection: the server could not be reached for a while. The steps of
         that time came later.
     RunStep:
@@ -5232,6 +5244,7 @@ components:
           enum: [started, checkpoint, broke_off, message, card, ended]
         text: { type: string, description: In plain words }
         delivery: { type: integer, minimum: 1 }
+        message: { "$ref": "#/components/schemas/JobMessage" }
       required: [at, kind, text]
     ChangesOfJob:
       type: object
@@ -5866,6 +5879,9 @@ components:
           type: object
           description: What an agent said when its work was done
           properties:
+            jobId:
+              type: string
+              description: Its steps can be read, as long as they are kept
             stage: { "$ref": "#/components/schemas/StageKey" }
             part: { "$ref": "#/components/schemas/PartName" }
             byHand:
@@ -5873,7 +5889,7 @@ components:
               description: A person finished the work
             done: { type: array, items: { type: string } }
             open: { type: array, items: { type: string } }
-          required: [stage, done, open]
+          required: [jobId, stage, done, open]
         event:
           type: object
           properties:

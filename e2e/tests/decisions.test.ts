@@ -95,9 +95,9 @@ test("a result is accepted, and before that asked about when nobody opened it", 
   await expect(
     card.getByRole("button", { name: "Review and accept" }),
   ).toBeVisible();
-  await card
-    .getByRole("button", { name: "Accept", exact: true })
-    .press("Enter");
+  const accept = card.getByRole("button", { name: "Accept", exact: true });
+  await expect(accept).toBeEnabled();
+  await accept.press("Enter");
   await expect(card.getByText(/You have not opened it yet/)).toBeVisible();
   expect((await now())?.signatures).toHaveLength(0);
   await card.getByRole("button", { name: "Accept anyway" }).press("Enter");

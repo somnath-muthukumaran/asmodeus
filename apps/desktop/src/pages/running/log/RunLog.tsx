@@ -148,7 +148,7 @@ function Log({
   const read = useSteps(jobId, working);
 
   const [view, setView] = useState<View>({
-    every: false,
+    every: true,
     filter: "all",
     search: "",
     follow: true,
@@ -248,7 +248,6 @@ function Log({
       steps: read.steps,
       gaps: read.gaps,
       every: view.every,
-      technical,
     }).find((one) => one.point === index);
     if (line) jump(line.key, view.every);
   };
@@ -257,7 +256,6 @@ function Log({
     <Steps
       detail={detail.data}
       {...read}
-      technical={technical}
       changes={
         seen && run.itemKind === "ticket"
           ? (file) =>

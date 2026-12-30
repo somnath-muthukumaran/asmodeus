@@ -177,7 +177,6 @@ const press = async (name: string | RegExp) => {
   await wait();
 };
 const asked = () => world.asked.filter((path) => path.includes("/steps"));
-const everyStep = () => press("Show every step");
 
 describe("the main moments", () => {
   it("is the page of one run", () => {
@@ -185,14 +184,8 @@ describe("the main moments", () => {
     expect(pageAt("/running")?.item).toBeUndefined();
   });
 
-  it("come first, and every step adds each step with its output", async () => {
-    technicalFor("p1");
+  it("show alone when a person wants only them", async () => {
     await open();
-    screen.getByText("The main moments, in plain words.", { exact: false });
-    expect(lines().join("|")).toContain("It started.");
-    expect(lines().join("|")).toContain("Checkpoint 1: the work was saved");
-    expect(lines().join("|")).not.toContain("npm test");
-    await everyStep();
     const all = lines().join("|");
     expect(all).toContain("I will check the amount first.");
     expect(all).toContain("src/refunds/service.ts");
@@ -201,13 +194,60 @@ describe("the main moments", () => {
     // The checkpoint stands once.
     expect(all.match(/the work was saved/g)).toHaveLength(1);
     await press("Show only the main moments");
+    screen.getByText("The main moments, in plain words.", { exact: false });
+    expect(lines().join("|")).toContain("It started.");
+    expect(lines().join("|")).toContain("Checkpoint 1: the work was saved");
     expect(lines().join("|")).not.toContain("npm test");
+    await press("Show every step");
+    expect(lines().join("|")).toContain("npm test");
+  });
+
+  it("have what the agent thought folded, and its answer for the app", async () => {
+    steps = [
+      step(1, "thinking", "The amount is in cents."),
+      step(2, "text", 'I **fixed** it.\n\n```json\n{"done":[]}\n```'),
+    ];
+    await open();
+    expect(lines().join("|")).toContain("Thought about it");
+    expect(lines().join("|")).not.toContain("in cents");
+    expect(lines().join("|")).not.toContain('{"done"');
+    expect(log().querySelector("strong")?.textContent).toBe("fixed");
+    await userEvent.click(
+      within(log()).getByText("Thinking", { selector: "summary" }),
+    );
+    await wait();
+    expect(log().querySelector("pre")?.textContent).toBe(
+      "The amount is in cents.",
+    );
+  });
+
+  it("say what a person wrote, and whether the agent has read it", async () => {
+    const message = { personId: "p1", text: "Use euros.", time: at(2) };
+    give(
+      {},
+      {
+        moments: [
+          { at: at(2), kind: "message", text: "Kim wrote.", message },
+          {
+            at: at(3),
+            kind: "message",
+            text: "Kim wrote.",
+            message: { ...message, text: "Now.", readAt: at(4) },
+          },
+        ],
+      },
+    );
+    await open();
+    const all = lines();
+    expect(all.find((one) => one.includes("Use euros."))).toContain(
+      "Not read yet",
+    );
+    expect(all.find((one) => one.includes("Now."))).toMatch(/Read$/);
   });
 
   it("shows output as plain text, without colour codes, and copies it", async () => {
     technicalFor("p1");
     const view = await open();
-    await everyStep();
     await userEvent.click(within(log()).getByText("Output"));
     await wait();
     const output = log().querySelector("pre") as HTMLElement;
@@ -229,7 +269,6 @@ describe("the main moments", () => {
     const output = Array.from({ length: 40 }, (_, i) => `row ${i}`).join("\n");
     steps = [step(1, "command", "seq", { output, leftOut: 7 })];
     await open();
-    await everyStep();
     await userEvent.click(within(log()).getByText("Output"));
     await wait();
     const shown = () => log().querySelector("pre")?.textContent ?? "";
@@ -242,24 +281,15 @@ describe("the main moments", () => {
   it("links a changed file to the changes of its ticket", async () => {
     technicalFor("p1");
     await open();
-    await everyStep();
     await press("See the change");
     expect(frame.address).toBe(
       "/tickets/GA-1?tab=changes&file=src%2Frefunds%2Fservice.ts",
     );
   });
 
-  it("says only the kind of step without technical details", async () => {
+  it("leave numbers and terminals out without technical details", async () => {
     const view = await open();
-    await everyStep();
-    const all = lines().join("|");
-    expect(all).toContain("Wrote a message");
-    expect(all).toContain("Ran a command, and it failed");
-    expect(all).toContain("Changed a file");
-    for (const hidden of ["npm", "service.ts", "1 failed", "check the amount"])
-      expect(view.container.textContent).not.toContain(hidden);
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByText("Output")).toBeNull();
     expect(view.container.textContent).not.toContain("tokens");
   });
 });
@@ -268,7 +298,6 @@ describe("with every step", () => {
   it("filters by kind and searches, also in outputs", async () => {
     technicalFor("p1");
     await open();
-    await everyStep();
     await userEvent.click(screen.getByRole("radio", { name: "Commands 1" }));
     await wait();
     expect(lines()).toHaveLength(1);
@@ -293,7 +322,6 @@ describe("with every step", () => {
   it("stops following when the person scrolls up, and goes on by a button", async () => {
     technicalFor("p1");
     await open();
-    await everyStep();
     const follow = () => screen.getByRole("button", { name: "Follow" });
     expect(follow().getAttribute("aria-pressed")).toBe("true");
     const scroll = (top: number) => {
@@ -356,7 +384,6 @@ describe("new steps", () => {
     pageSize = 2;
     technicalFor("p1");
     await open();
-    await everyStep();
     expect(asked().slice(0, 3)).toEqual([
       "/jobs/j1/steps?after=0",
       "/jobs/j1/steps?after=2",
@@ -386,7 +413,6 @@ describe("new steps", () => {
   it("leave the focus where it is, and are not read out one by one", async () => {
     technicalFor("p1");
     await open();
-    await everyStep();
     await userEvent.click(within(log()).getByText("Output"));
     const summary = within(log()).getByText("Output");
     summary.focus();
@@ -568,7 +594,6 @@ describe("a long log", () => {
     );
     let from = performance.now();
     await open();
-    await everyStep();
     expect(performance.now() - from).toBeLessThan(2000);
     expect(asked()).toHaveLength(20);
     expect(lines().length).toBeLessThan(60);

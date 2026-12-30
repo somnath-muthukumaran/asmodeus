@@ -411,6 +411,9 @@ describe("the card to accept a ticket", () => {
     expect(screen.getByRole("alert").textContent).toContain(
       "The proof did not come.",
     );
-    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Accept" })
+        .disabled,
+    ).toBe(true);
   });
 });

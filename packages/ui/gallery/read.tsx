@@ -78,7 +78,7 @@ export function Read() {
   const [resolved, setResolved] = useState(false);
   return (
     <div className={styles.sections}>
-      <Section title="Written text">
+      <Section title="Text with marks">
         <DocumentText>
           <Written text={note} />
         </DocumentText>

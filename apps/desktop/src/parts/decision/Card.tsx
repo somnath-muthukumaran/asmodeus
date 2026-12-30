@@ -315,9 +315,15 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
               onChoose: () => ask({ for: "offer", key: o.key }),
             })),
           })}
-        {...(offered && {
+        {...(answers && {
           ...(body.first && { first: body.first }),
-          yes: { label: yesLabel, after: d.afterYes, onPress: yes },
+          yes: {
+            label: yesLabel,
+            after: d.afterYes,
+            onPress: yes,
+            // What it says yes to has to be there first.
+            disabled: !offered,
+          },
         })}
         {...(answers &&
           words.no && {

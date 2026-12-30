@@ -100,16 +100,27 @@ export function shorten(output: string): { output: string; leftOut?: number } {
 }
 
 /**
- * Turns what a tool says into steps: a command or a change of a file once, when
- * it is over, and text that comes in pieces as one.
+ * What Node prints about itself because of the way out of the closed space. It
+ * says nothing about the command, and would stand above every output.
  */
-export function recorder(add: (entry: Entry) => void, folder: string) {
-  let said: { text: string; at: string } | undefined;
+const ownNoise =
+  /^\(node:\d+\) \[UNDICI-EHPA\] Warning: EnvHttpProxyAgent is experimental.*\n?(?:\(Use `node --trace-warnings .*\n?)?/gm;
+
+/**
+ * Turns what a tool says into steps: a command or a change of a file once, when
+ * it is over, and what is said or thought in pieces as one.
+ */
+export function recorder(
+  add: (entry: Entry) => void,
+  folder: string,
+  /** The folder of the job, with what lies beside the code. */
+  around = folder,
+) {
+  let said: { kind: "text" | "thinking"; text: string; at: string } | undefined;
   const open = new Map<string, { from: number; entry: Entry }>();
   const done = new Set<string>();
   const speak = () => {
-    if (said?.text.trim())
-      add({ kind: "text", text: cut(coverLines(said.text)), at: said.at });
+    if (said?.text.trim()) add({ ...said, text: cut(coverLines(said.text)) });
     said = undefined;
   };
   const finish = () => {
@@ -129,12 +140,13 @@ export function recorder(add: (entry: Entry) => void, folder: string) {
       done.clear();
     },
     hear(step: Step) {
-      if (step.type === "thinking") return;
       const at = new Date().toISOString();
-      if (step.type === "text") {
+      if (step.type === "text" || step.type === "thinking") {
+        const kind = step.type;
+        if (said?.kind !== kind) speak();
         said = said
           ? { ...said, text: `${said.text}\n${step.text}` }
-          : { text: step.text, at };
+          : { kind, text: step.text, at };
         return;
       }
       speak();
@@ -147,6 +159,8 @@ export function recorder(add: (entry: Entry) => void, folder: string) {
       const what =
         step.type === "command"
           ? step.command
+              .replaceAll(`${folder}/`, "")
+              .replaceAll(`${around}/`, "")
           : step.path.startsWith(`${folder}/`)
             ? step.path.slice(folder.length + 1)
             : step.path;
@@ -164,7 +178,7 @@ export function recorder(add: (entry: Entry) => void, folder: string) {
         failed: step.status === "failed" || !!exit,
         ...(before ? { seconds: (Date.now() - before.from) / 1000 } : {}),
         ...(step.type === "command" && step.output
-          ? shorten(coverLines(step.output))
+          ? shorten(coverLines(step.output.replace(ownNoise, "")))
           : {}),
       });
     },
