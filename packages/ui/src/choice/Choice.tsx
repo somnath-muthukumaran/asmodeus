@@ -1,5 +1,6 @@
 import { RadioGroup } from "radix-ui";
 import { useId } from "react";
+import { cx } from "../cx.ts";
 import styles from "./Choice.module.css";
 
 export type ChoiceOption = {
@@ -18,6 +19,8 @@ export type ChoiceProps = {
   error?: string;
   disabled?: boolean;
   readOnly?: boolean;
+  /** Small buttons beside each other, for short labels. */
+  small?: boolean;
 };
 
 export function Choice({
@@ -28,6 +31,7 @@ export function Choice({
   error,
   disabled = false,
   readOnly,
+  small = false,
 }: ChoiceProps) {
   const id = useId();
   return (
@@ -36,7 +40,7 @@ export function Choice({
         {label}
       </span>
       <RadioGroup.Root
-        className={styles.options}
+        className={cx(styles.options, small && styles.small)}
         value={value}
         disabled={disabled}
         aria-labelledby={id}

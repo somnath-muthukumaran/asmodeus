@@ -285,6 +285,21 @@ describe("wish card", () => {
     expect(chosen).not.toHaveBeenCalled();
   });
 
+  it("has small choices, and is open without a yes", async () => {
+    const throwAway = vi.fn();
+    render(
+      <WishCard
+        {...wish}
+        yes={undefined}
+        more={[{ label: "Throw it away", onPress: throwAway }]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Cook" })).toBeNull();
+    button("Snack");
+    await userEvent.setup().click(button("Throw it away"));
+    expect(throwAway).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ["started", "Started"],
     ["thrown", "Thrown away"],

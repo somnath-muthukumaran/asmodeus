@@ -216,6 +216,13 @@ export function Controls() {
             value={pace}
             onValueChange={setPace}
           />
+          <Choice
+            small
+            label="Pace, small"
+            options={paces.map(({ value, label }) => ({ value, label }))}
+            value={pace}
+            onValueChange={setPace}
+          />
           <Row>
             <ViewSwitch
               label="Show as"

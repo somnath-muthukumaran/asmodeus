@@ -91,3 +91,37 @@
   font-size: 0.75rem;
   font-weight: 500;
 }
+
+/* Beside each other. The label shows the focus, because the circle is gone. */
+.small {
+  flex-flow: row wrap;
+}
+
+.small .option {
+  position: relative;
+  padding: 0.3125rem 0.75rem;
+  border-color: var(--inputLine);
+}
+
+.small .option:has([data-state="checked"]) {
+  border-color: var(--ink);
+  background: var(--chip);
+}
+
+.small .radio {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+}
+
+.small .dot {
+  display: none;
+}
+
+.small .option:not(:has([data-state="checked"])) .label {
+  font-weight: 500;
+}

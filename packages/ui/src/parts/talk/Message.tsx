@@ -59,6 +59,12 @@ export function Message({
           ))}
         </ul>
       )}
+      {state === "writing" && (
+        <div role="status" className={styles.writing}>
+          <Spinner />
+          {writingWord}
+        </div>
+      )}
       {actions.length > 0 && (
         <div className={styles.actions}>
           {actions.map((action) => (
@@ -71,12 +77,6 @@ export function Message({
               {action.label}
             </button>
           ))}
-        </div>
-      )}
-      {state === "writing" && (
-        <div role="status" className={styles.writing}>
-          <Spinner />
-          {writingWord}
         </div>
       )}
       {state === "failed" && (

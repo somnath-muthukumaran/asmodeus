@@ -2,6 +2,7 @@ import { type ReactNode, useId } from "react";
 import { Button } from "../../button/Button.tsx";
 import { cx } from "../../cx.ts";
 import { Spinner } from "../../feedback/Spinner.tsx";
+import { LinkButton } from "../../link/Link.tsx";
 import { ViewSwitch } from "../../view-switch/ViewSwitch.tsx";
 import { useAnswered } from "../work/useAnswered.ts";
 import styles from "./WishCard.module.css";
@@ -27,9 +28,12 @@ export type WishCardProps = {
     value: string;
     onValueChange: (value: string) => void;
   };
-  yes: WishChoice;
+  /** Left out when there is nothing to say yes to yet. */
+  yes?: WishChoice | undefined;
   /** Other ways to read the wish. */
   others?: WishChoice[];
+  /** Small ones that need no words of their own. */
+  more?: Omit<WishChoice, "after">[];
   state?: "open" | "busy" | "started" | "thrown";
   /** Says what happened, once it is started or thrown away. */
   stateText?: string;
@@ -49,6 +53,7 @@ export function WishCard({
   howFar,
   yes,
   others = [],
+  more = [],
   state = "open",
   stateText,
   startedWord = "Started",
@@ -63,13 +68,13 @@ export function WishCard({
   // Busy with a choice that was not made here: nothing can be pressed.
   const unknown = state === "busy" && busy === undefined;
 
-  const choice = (which: number, given: WishChoice) => (
+  const choice = (given: WishChoice, which: number) => (
     <div key={given.label} className={styles.choice}>
       <span id={`${id}-${which}`} className={styles.after}>
         {given.after}
       </span>
       <Button
-        variant={which === 0 ? "main" : "normal"}
+        variant={given === yes ? "main" : "normal"}
         className={styles.button}
         aria-describedby={`${id}-${which}`}
         busy={busy === String(which)}
@@ -103,8 +108,24 @@ export function WishCard({
           </div>
         )}
         <div className={styles.choices}>
-          {[yes, ...others].map((c, i) => choice(i, c))}
+          {[...(yes ? [yes] : []), ...others].map(choice)}
         </div>
+        {more.length > 0 && (
+          <div className={styles.more}>
+            {more.map((one) => (
+              <LinkButton
+                key={one.label}
+                disabled={state === "busy"}
+                onClick={() => {
+                  setPressed(one.label);
+                  one.onPress();
+                }}
+              >
+                {one.label}
+              </LinkButton>
+            ))}
+          </div>
+        )}
       </>
     );
   }

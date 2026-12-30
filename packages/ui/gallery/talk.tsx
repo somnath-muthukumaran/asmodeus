@@ -209,6 +209,10 @@ export function Talk() {
             price={long}
             priceLine={long}
             yes={{ label: long, after: long, onPress: open }}
+            more={[
+              { label: "It was only a question", onPress: open },
+              { label: "No, throw it away", onPress: open },
+            ]}
           />
           <WishCard
             kind="Started one"
