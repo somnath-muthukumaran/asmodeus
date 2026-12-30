@@ -179,6 +179,7 @@ export async function createRunner(
     | "brief"
     | "merge"
     | "prove"
+    | "breaks"
     | "again"
     | "read"
   > &
@@ -221,6 +222,7 @@ export async function createRunner(
     ...worker,
     merge: merging.merge,
     prove: proof.prove,
+    breaks: proof.breaks,
     again: proof.again,
     read,
     data,

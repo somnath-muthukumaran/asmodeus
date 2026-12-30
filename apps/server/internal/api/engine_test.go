@@ -347,6 +347,37 @@ func TestARiskFoundInTheReview(t *testing.T) {
 	a.card(contracts.DecisionKindAccept)
 }
 
+// The runner saw that another repository still uses what a build takes away.
+func TestABrokenAgreementHasThreeReviewers(t *testing.T) {
+	a := newAgents(t, "mvp")
+	a.screens = false
+	other := contracts.Repository{AppId: a.app.Id, Name: "shop", Place: "/work/shop", MainBranch: "main",
+		Languages: []string{}, ProtectedFiles: []string{}}
+	testkit.Save(t, a.store, &other)
+	agreement := contracts.Agreement{FromRepositoryId: other.Id, ToRepositoryId: a.repo.Id,
+		Kind: contracts.AgreementKindOpenapi, File: "openapi.yaml", Version: 1, Tests: []string{}}
+	testkit.Save(t, a.store, &agreement)
+	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+		if cmd.Tickets != nil {
+			cmd.Tickets = &[]contracts.HandedTicket{draft("a", []int{1, 2}, []string{}, a.repo.Id)}
+		}
+		if d.StageRun.Stage == contracts.StageKeyBuild {
+			cmd.Risks = &[]contracts.RiskKind{contracts.RiskKindBreaksAgreement}
+		}
+	}
+	a.split()
+	d := a.until(contracts.StageKeyBuild)
+	if m := a.material(d); len(m.Agreements) != 1 || m.Agreements[0].Id != agreement.Id {
+		t.Fatalf("%+v", m.Agreements)
+	}
+	a.handIn(d, a.result(d))
+	a.work()
+	if count(a, "review") != 3 {
+		t.Fatal(stages(a))
+	}
+	a.card(contracts.DecisionKindAccept)
+}
+
 func TestASmallJobThatFailedMovesUp(t *testing.T) {
 	a := newAgents(t, "production")
 	a.screens = false

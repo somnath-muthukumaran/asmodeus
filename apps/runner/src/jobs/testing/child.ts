@@ -275,6 +275,7 @@ const worker = await createWorker({
   repository,
   merge: merging.merge,
   prove: proof.prove,
+  breaks: proof.breaks,
   again: proof.again,
   // Only the build is played, and what follows it waits, unless all is.
   brief: (given) => {

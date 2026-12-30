@@ -592,6 +592,7 @@ async function worker(
     }),
     merge: async () => new Promise(() => {}),
     prove: async () => [],
+    breaks: async () => [],
     again: async () => new Promise(() => {}),
     read: async () => ({
       kind: "done",

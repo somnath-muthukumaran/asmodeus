@@ -537,6 +537,29 @@ export function createGit(options: { data: string; path?: string }) {
       ).map(readable);
     },
 
+    /** Whether a commit has one of these words in its code. Notes do not count. */
+    async uses(id: string, commit: string, words: string[], except?: string) {
+      const { code } = await run(id, [
+        "grep",
+        "--quiet",
+        "-I",
+        "-F",
+        "-w",
+        ...words.flatMap((one) => ["-e", one]),
+        commit,
+        "--",
+        ".",
+        ...["*.md", "*.lock", "package-lock.json", "pnpm-lock.yaml"].map(
+          (one) => `:(exclude,glob)**/${one}`,
+        ),
+        ...(except ? [`:(exclude,top,literal)${except}`] : []),
+        ...(except
+          ? [`:(exclude)*/${except.replace(/[*?[\\]/g, "\\$&")}`]
+          : []),
+      ]);
+      return code === 0;
+    },
+
     /** The text of a file of a commit, if it is there and not too long. */
     async read(id: string, commit: string, path: string) {
       const name = `${commit}:${path}`;

@@ -39,7 +39,7 @@ import {
   type Source,
 } from "./git.ts";
 import { type Places, tooMany } from "./places.ts";
-import type { Again, Prove } from "./proof.ts";
+import type { Again, Breaks, Prove } from "./proof.ts";
 import { notRules, proposals } from "./rules.ts";
 import { Away, Refused, type ServerClient } from "./server.ts";
 import {
@@ -151,6 +151,8 @@ export interface WorkerOptions {
   merge(given: JobDelivery, dir: string, merging: Merging): Promise<Result>;
   /** Tests a result on the commit that the ticket gets. */
   prove: Prove;
+  /** Says what a build takes away from repositories that call it. */
+  breaks: Breaks;
   /** Runs the tests of a commit again, without an agent. */
   again: Again;
   /** Reads the result from an agent that is ready. */
@@ -1443,11 +1445,35 @@ export async function createWorker(options: WorkerOptions) {
           dir,
           kept.signal,
         ));
+      const broken =
+        code.proof?.stage === "build"
+          ? await options.breaks(
+              report,
+              { ...code.proof, repositoryId: code.repositoryId, commit },
+              dir,
+              kept.signal,
+            )
+          : [];
       kept.signal.throwIfAborted();
+      const { body } = report;
+      const risk = "breaks_agreement" as const;
       await swap(report, [
         {
           ...report,
-          body: { ...report.body, commit, ...(testRuns ? { testRuns } : {}) },
+          body: {
+            ...body,
+            commit,
+            ...(testRuns ? { testRuns } : {}),
+            ...(broken.length
+              ? {
+                  risks: [...new Set([...(body.risks ?? []), risk])],
+                  handover: {
+                    ...body.handover,
+                    open: [...body.handover.open, ...broken],
+                  },
+                }
+              : {}),
+          },
         },
       ]);
       at("proved");

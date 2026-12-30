@@ -18,6 +18,7 @@ import { createApps, DidNotStart, type Limits, within } from "../app/run.ts";
 import { givePorts } from "../sandbox/ports.ts";
 import { createProgramSpace, endGroup } from "../sandbox/program.ts";
 import { cover, coverAll } from "../sandbox/secrets.ts";
+import { findBreaks, saysBreak } from "./breaks.ts";
 import type { Git } from "./git.ts";
 import { collectPictures, type Picture } from "./pictures.ts";
 import { Refused, type ServerClient } from "./server.ts";
@@ -838,6 +839,29 @@ export function createProof(options: {
     return [result];
   };
 
+  /** What a finished build takes away from those that call it, in sentences. */
+  const breaks = async (
+    from: { jobId: string; token: string; delivery?: number },
+    work: Work,
+    dir: string,
+    signal: AbortSignal,
+  ): Promise<string[]> => {
+    const { material, all, base } = await askedFor(from, work, dir, signal);
+    const found = await findBreaks({
+      git,
+      agreements: material.agreements,
+      own: { id: work.repositoryId, base, commit: work.commit },
+      others: all.map((one) => ({ id: one.repository.id, commit: one.commit })),
+    });
+    return found.map((one) =>
+      saysBreak(
+        one,
+        all.find((a) => a.repository.id === one.repositoryId)?.repository
+          .name ?? "Another repository",
+      ),
+    );
+  };
+
   /**
    * Runs the tests of a commit again, because a person asked for it, and
    * compares with main as it is now.
@@ -857,6 +881,7 @@ export function createProof(options: {
     judge,
     newTests,
     prove,
+    breaks,
     again,
     /** Tests what a person has in their folder, for them to see. */
     async tryOut(
@@ -885,5 +910,6 @@ export function createProof(options: {
 }
 
 export type Prove = ReturnType<typeof createProof>["prove"];
+export type Breaks = ReturnType<typeof createProof>["breaks"];
 export type Again = ReturnType<typeof createProof>["again"];
 export type TryOut = ReturnType<typeof createProof>["tryOut"];
