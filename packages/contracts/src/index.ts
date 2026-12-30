@@ -266,6 +266,7 @@ export type SendBackCommand = Schemas["SendBackCommand"];
 export type SentBackWhy = Schemas["SentBackWhy"];
 export type SettleFindingCommand = Schemas["SettleFindingCommand"];
 export type Signature = Schemas["Signature"];
+export type SinceLastVisit = Schemas["SinceLastVisit"];
 export type SizeDefault = Schemas["SizeDefault"];
 export type Skill = Schemas["Skill"];
 export type SkillDefault = Schemas["SkillDefault"];

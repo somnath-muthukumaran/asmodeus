@@ -55,6 +55,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/last-visit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What was done since a time, and what it cost
+     * @description What waits and what goes on is in the numbers of the menu. The app knows when the person was last here
+     */
+    get: operations["getSinceLastVisit"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/inbox": {
     parameters: {
       query?: never;
@@ -5228,6 +5248,17 @@ export interface components {
         [key: string]: number;
       };
     };
+    SinceLastVisit: {
+      /** @description Tickets that came into main, and ideas that are done */
+      done: number;
+      /**
+       * Format: double
+       * @description What the work cost. Left out for people who may not see costs
+       */
+      usd?: number;
+      /** @description A part of the work has no known price */
+      notKnown?: boolean;
+    };
     /** @description What a card or a piece of news is about, in short */
     InboxItem: {
       kind: components["schemas"]["ObjectKind"];
@@ -5754,6 +5785,30 @@ export interface operations {
           "application/json": components["schemas"]["Counts"];
         };
       };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getSinceLastVisit: {
+    parameters: {
+      query: {
+        from: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Of the items of the person, and of all when they work alone */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SinceLastVisit"];
+        };
+      };
+      400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
     };
   };

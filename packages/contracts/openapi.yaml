@@ -68,6 +68,26 @@ paths:
             application/json:
               schema: { "$ref": "#/components/schemas/Counts" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/last-visit":
+    get:
+      operationId: getSinceLastVisit
+      summary: What was done since a time, and what it cost
+      description: >-
+        What waits and what goes on is in the numbers of the menu. The app knows
+        when the person was last here
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Of the items of the person, and of all when they work alone
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SinceLastVisit" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
   "/inbox":
     get:
       operationId: getInbox
@@ -7316,6 +7336,20 @@ components:
           additionalProperties: { type: integer }
           description: The same decisions for each app, by its id
       required: [decisions, agents, decisionsByApp]
+    SinceLastVisit:
+      type: object
+      properties:
+        done:
+          type: integer
+          description: Tickets that came into main, and ideas that are done
+        usd:
+          type: number
+          format: double
+          description: What the work cost. Left out for people who may not see costs
+        notKnown:
+          type: boolean
+          description: A part of the work has no known price
+      required: [done]
     InboxItem:
       type: object
       description: What a card or a piece of news is about, in short

@@ -6586,6 +6586,18 @@ type Signature struct {
 	StandingInFor *string `json:"standingInFor,omitempty"`
 }
 
+// SinceLastVisit defines model for SinceLastVisit.
+type SinceLastVisit struct {
+	// Done Tickets that came into main, and ideas that are done
+	Done int `json:"done"`
+
+	// NotKnown A part of the work has no known price
+	NotKnown *bool `json:"notKnown,omitempty"`
+
+	// Usd What the work cost. Left out for people who may not see costs
+	Usd *float64 `json:"usd,omitempty"`
+}
+
 // SizeDefault defines model for SizeDefault.
 type SizeDefault struct {
 	For  string    `json:"for"`
@@ -7660,6 +7672,11 @@ type KeepPictureParams struct {
 type ListRunStepsParams struct {
 	// After Only steps with a higher number
 	After *int `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// GetSinceLastVisitParams defines parameters for GetSinceLastVisit.
+type GetSinceLastVisitParams struct {
+	From time.Time `form:"from" json:"from"`
 }
 
 // WatchEventsParams defines parameters for WatchEvents.
