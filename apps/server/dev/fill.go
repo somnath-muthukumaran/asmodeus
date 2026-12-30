@@ -271,7 +271,7 @@ func (f *filler) cost(job *contracts.Job, run *contracts.StageRun, appID string,
 func (f *filler) costOf(provider string, windows *[]contracts.PlanWindow, job *contracts.Job, run *contracts.StageRun,
 	appID string, idea *string, ticket, by string, usd float64, at time.Time) {
 	line := &contracts.CostLine{
-		JobId: job.Id, Delivery: 1, AppId: appID, IdeaId: idea, PersonId: f.person(by).Id, Stage: run.Stage,
+		JobId: job.Id, Delivery: 1, AppId: appID, IdeaId: idea, PersonId: f.person(by).Id, Stage: &run.Stage,
 		Provider: provider, Model: "sample-model", Windows: windows, Size: job.Size, HowKnown: contracts.HowKnownReported,
 		Input: int64(usd * 100_000), Output: int64(usd * 10_000), Usd: &usd, CountsAs: &usd, Time: at,
 	}

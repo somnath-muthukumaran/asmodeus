@@ -359,6 +359,130 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/chats/{id}/move":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: moveChat
+      summary: Moves a private chat to an app
+      description: |
+        Everybody who works in the app can then read the whole chat and its files.
+        This cannot be taken back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MoveChat" }
+      responses:
+        "200":
+          description: The chat
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Chat" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/messages/{id}/stop":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: stopMessage
+      summary: Stops the agent that reads a message
+      responses:
+        "200":
+          description: The message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/messages/{id}/again":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: readMessageAgain
+      summary: Lets a message be read once more
+      description: |
+        Only for a message that was stopped or got no answer.
+      responses:
+        "200":
+          description: The message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/messages/{id}/wish":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: answerWish
+      summary: Says yes or no to a wish, or reads it another way
+      description: |
+        Only a yes makes something. Then the ticket or the idea starts, or the
+        person who decides gets a card when this person may not start work.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/WishAnswer" }
+      responses:
+        "200":
+          description: The message with its wishes
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/messages/take":
+    post:
+      operationId: takeMessage
+      summary: Gives the next message to the runner
+      description: |
+        Only messages of the person who is signed in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/TakeMessage" }
+      responses:
+        "200":
+          description: The message to answer
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/MessageWork" }
+        "204": { description: Nothing waits }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/messages/{id}/answer":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: answerMessage
+      summary: Hands in what the agent found
+      description: |
+        With the token of the message. Sent twice, the first one stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MessageAnswer" }
+      responses:
+        "200":
+          description: The message that was answered
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/people":
     get:
       operationId: listPeople
@@ -577,6 +701,28 @@ paths:
                 }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/tickets/origin":
+    post:
+      operationId: findTicketOrigin
+      summary: Suggests the ticket that a bug came from
+      description: |
+        Code compares the files and checks that the text names with those of
+        tickets that are in main. A person confirms it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/TicketOriginQuestion" }
+      responses:
+        "200":
+          description: The ticket, or nothing
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/TicketOrigin" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/tickets/{id}":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -2180,7 +2326,12 @@ components:
             title: { type: string }
             private:
               type: boolean
-              description: Nobody else reads it. Always so without an app
+              description: It is in no app, so nobody else reads it
+            shared:
+              type: boolean
+              description: >-
+                It was moved to its app, and everybody who works there can read
+                it. A chat that began in an app stays with the person
             last:
               type: string
               description: The start of the last message
@@ -2208,7 +2359,226 @@ components:
               items: { type: string }
               description: Names of what was attached to it
             editedAt: { type: string, format: date-time }
+            step:
+              allOf: [{ "$ref": "#/components/schemas/MessageStep" }]
+              description: >-
+                How far the answer is. Left out when an agent wrote the message,
+                and for a message from before there were answers
+            noAnswerBecause: { type: string }
+            answersId:
+              type: string
+              description: The message that this one answers
+            nothingChanged:
+              type: boolean
+              description: It answers a question. Say that nothing was changed
+            wishes:
+              type: array
+              items: { "$ref": "#/components/schemas/Wish" }
+              description: What was understood. Nothing exists before a yes
           required: [chatId, text]
+    MessageStep:
+      type: string
+      enum: [waiting, reading, answering, done, stopped, failed]
+      description: |
+        waiting: no agent has it yet.
+        reading: an agent finds out what kind of work it is.
+        answering: an agent answers a question.
+    WishKind:
+      type: string
+      enum: [question, quick_fix, exact, batch, clear_change, idea]
+      description: |
+        exact: the same change in many places, made by code.
+        batch: the same change in many places, and each one needs a look.
+    WishState:
+      type: string
+      enum: [open, started, sent, thrown, answered]
+      description: |
+        sent: somebody else decides whether it starts.
+        answered: a question. Nothing was changed.
+    WishPlace:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+      required: [id, name]
+    Wish:
+      type: object
+      properties:
+        kind: { "$ref": "#/components/schemas/WishKind" }
+        understood: { type: string }
+        risks:
+          type: array
+          items: { "$ref": "#/components/schemas/RiskKind" }
+        question:
+          type: string
+          description: >-
+            Asked when the agent was not sure. Without an answer it takes the
+            longer way
+        urgent:
+          type: boolean
+          description: It goes before all other work. No check is left out
+        range:
+          allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+          description: Left out for people who may not see costs
+        priceNotKnown: { type: boolean }
+        yeses:
+          type: integer
+          minimum: 0
+          description: How many more times a person decides after this yes
+        places:
+          type: array
+          items: { "$ref": "#/components/schemas/WishPlace" }
+          description: >-
+            The repositories to choose from, when the app has several and the
+            work changes one
+        placeId:
+          type: string
+          description: The one that was named, or the first
+        state: { "$ref": "#/components/schemas/WishState" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        itemNumber: { type: string }
+      required: [kind, understood, risks, state]
+    MoveChat:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        appId: { type: string }
+      required: [commandId, appId]
+      additionalProperties: false
+    WishAnswer:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        wish: { type: integer, minimum: 0, description: Its place in the list }
+        answer:
+          type: string
+          enum: [yes, no, read_as]
+          description: |
+            read_as: it was understood wrongly. It is shown again as the other
+            kind, and still needs a yes.
+        kind:
+          allOf: [{ "$ref": "#/components/schemas/WishKind" }]
+          description: >-
+            The other reading. With yes it starts as this kind. Needed for
+            read_as
+        until: { "$ref": "#/components/schemas/IdeaUntil" }
+        placeId: { type: string }
+      required: [commandId, wish, answer]
+      additionalProperties: false
+    TakeMessage:
+      type: object
+      properties:
+        versions: { "$ref": "#/components/schemas/RuleVersions" }
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolHere" }
+          description: In the order of the person
+      required: [versions, tools]
+      additionalProperties: false
+    EarlierMessage:
+      type: object
+      properties:
+        fromPerson: { type: boolean }
+        text: { type: string }
+      required: [fromPerson, text]
+    MessageWork:
+      type: object
+      properties:
+        messageId: { type: string }
+        token: { type: string }
+        step: { "$ref": "#/components/schemas/MessageStep" }
+        tool: { type: string }
+        model: { type: string }
+        size: { "$ref": "#/components/schemas/ModelSize" }
+        effort: { "$ref": "#/components/schemas/Effort" }
+        coveredByPlan: { type: boolean }
+        instructions:
+          type: string
+          description: >-
+            For the coding tool only. It is never shown, logged or kept
+        text: { type: string }
+        files:
+          type: array
+          items: { type: string }
+          description: Names of what is attached
+        earlier:
+          type: array
+          items: { "$ref": "#/components/schemas/EarlierMessage" }
+          description: The last messages before it, the oldest first
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/Repository" }
+          description: Only to read, and only for a question in an app
+      required:
+        [
+          messageId,
+          token,
+          step,
+          tool,
+          model,
+          size,
+          effort,
+          coveredByPlan,
+          instructions,
+          text,
+          files,
+          earlier,
+          repositories,
+        ]
+    SortedWish:
+      type: object
+      properties:
+        kind: { "$ref": "#/components/schemas/WishKind" }
+        understood: { type: string, minLength: 1, maxLength: 1000 }
+        risks:
+          type: array
+          items: { "$ref": "#/components/schemas/RiskKind" }
+        sure: { type: boolean }
+        question: { type: string, maxLength: 1000 }
+        urgent: { type: boolean }
+      required: [kind, understood, risks, sure]
+      additionalProperties: false
+    MessageAnswer:
+      type: object
+      properties:
+        wishes:
+          type: array
+          maxItems: 10
+          items: { "$ref": "#/components/schemas/SortedWish" }
+          description: After reading
+        text:
+          type: string
+          description: After answering
+        failed:
+          type: string
+          description: Why there is no answer, in plain words
+        usage:
+          type: array
+          items: { "$ref": "#/components/schemas/Usage" }
+      required: [usage]
+      additionalProperties: false
+    HowBad:
+      type: string
+      enum: [stops_people, has_a_way_around, small]
+    TicketOriginQuestion:
+      type: object
+      properties:
+        appId: { type: string }
+        text: { type: string, maxLength: 20000 }
+      required: [appId, text]
+      additionalProperties: false
+    TicketOrigin:
+      type: object
+      properties:
+        ticketId: { type: string }
+        number: { type: string }
+        title: { type: string }
+        names:
+          type: array
+          items: { type: string }
+          description: The files and checks that the text and the ticket share
+      required: [names]
     MessageWay:
       type: object
       description: >-
@@ -2335,6 +2705,9 @@ components:
               type: array
               items: { type: string }
               description: People who want this too
+            urgent:
+              type: boolean
+              description: Its work goes before all other work
             cost:
               type: number
               format: double
@@ -2580,6 +2953,13 @@ components:
             sizeReason:
               type: string
               description: Left out until the ticket is planned, like the size
+            howBad: { "$ref": "#/components/schemas/HowBad" }
+            urgent:
+              type: boolean
+              description: It goes before all other work. No check is left out
+            cameFromId:
+              type: string
+              description: The ticket in main that this bug came from
             risks:
               type: array
               items: { "$ref": "#/components/schemas/RiskKind" }
@@ -3069,8 +3449,12 @@ components:
           properties:
             jobId: { type: string }
             delivery: { type: integer, minimum: 1 }
-            stage: { "$ref": "#/components/schemas/StageKey" }
-            appId: { type: string }
+            stage:
+              allOf: [{ "$ref": "#/components/schemas/StageKey" }]
+              description: Left out for a message, whose id is then the job
+            appId:
+              type: string
+              description: Empty for a chat that is in no app
             ideaId: { type: string }
             ticketId: { type: string }
             personId: { type: string }
@@ -3086,7 +3470,7 @@ components:
             stopped:
               type: boolean
               description: The delivery ended without a result
-          required: [jobId, delivery, stage, appId, personId, time, stopped]
+          required: [jobId, delivery, appId, personId, time, stopped]
     CostGroupBy:
       type: string
       enum: [ticket, idea, app, job, stage, model, day, month]
@@ -4195,6 +4579,23 @@ components:
           description: >-
             The repositories it changes. A quick fix has one. Left out, it is the
             only repository of the app
+        howBad: { "$ref": "#/components/schemas/HowBad" }
+        releaseId:
+          type: string
+          description: Only for people who may change releases
+        attachmentIds:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: Files that the person kept for this ticket
+        cameFromId:
+          type: string
+          description: The ticket in main that this bug came from
+        begin:
+          type: boolean
+          description: >-
+            Starts it at once. When the person may not start work, whoever
+            decides about new bugs gets a card
       required: [appId, title, kind]
     ReleaseNew:
       type: object

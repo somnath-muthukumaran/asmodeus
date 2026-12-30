@@ -277,7 +277,9 @@ func keyOf(l contracts.CostLine, by contracts.CostGroupBy, zone *time.Location) 
 	case contracts.CostGroupByJob:
 		return l.JobId
 	case contracts.CostGroupByStage:
-		return string(l.Stage)
+		if l.Stage != nil {
+			return string(*l.Stage)
+		}
 	case contracts.CostGroupByModel:
 		return l.Model
 	case contracts.CostGroupByDay:

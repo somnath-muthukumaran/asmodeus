@@ -257,6 +257,135 @@ export interface paths {
     patch: operations["changeMessage"];
     trace?: never;
   };
+  "/chats/{id}/move": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Moves a private chat to an app
+     * @description Everybody who works in the app can then read the whole chat and its files.
+     *     This cannot be taken back.
+     */
+    post: operations["moveChat"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/messages/{id}/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stops the agent that reads a message */
+    post: operations["stopMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/messages/{id}/again": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets a message be read once more
+     * @description Only for a message that was stopped or got no answer.
+     */
+    post: operations["readMessageAgain"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/messages/{id}/wish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says yes or no to a wish, or reads it another way
+     * @description Only a yes makes something. Then the ticket or the idea starts, or the
+     *     person who decides gets a card when this person may not start work.
+     */
+    post: operations["answerWish"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/messages/take": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Gives the next message to the runner
+     * @description Only messages of the person who is signed in.
+     */
+    post: operations["takeMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/messages/{id}/answer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hands in what the agent found
+     * @description With the token of the message. Sent twice, the first one stays.
+     */
+    post: operations["answerMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/people": {
     parameters: {
       query?: never;
@@ -424,6 +553,27 @@ export interface paths {
     get: operations["listTicketProgress"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tickets/origin": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Suggests the ticket that a bug came from
+     * @description Code compares the files and checks that the text names with those of
+     *     tickets that are in main. A person confirms it.
+     */
+    post: operations["findTicketOrigin"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1622,8 +1772,10 @@ export interface components {
       personId: string;
       appId?: string;
       title: string;
-      /** @description Nobody else reads it. Always so without an app */
+      /** @description It is in no app, so nobody else reads it */
       private: boolean;
+      /** @description It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person */
+      shared?: boolean;
       /** @description The start of the last message */
       last: string;
       /** Format: date-time */
@@ -1642,6 +1794,149 @@ export interface components {
       files?: string[];
       /** Format: date-time */
       editedAt?: string;
+      /** @description How far the answer is. Left out when an agent wrote the message, and for a message from before there were answers */
+      step?: components["schemas"]["MessageStep"];
+      noAnswerBecause?: string;
+      /** @description The message that this one answers */
+      answersId?: string;
+      /** @description It answers a question. Say that nothing was changed */
+      nothingChanged?: boolean;
+      /** @description What was understood. Nothing exists before a yes */
+      wishes?: components["schemas"]["Wish"][];
+    };
+    /**
+     * @description waiting: no agent has it yet.
+     *     reading: an agent finds out what kind of work it is.
+     *     answering: an agent answers a question.
+     * @enum {string}
+     */
+    MessageStep:
+      | "waiting"
+      | "reading"
+      | "answering"
+      | "done"
+      | "stopped"
+      | "failed";
+    /**
+     * @description exact: the same change in many places, made by code.
+     *     batch: the same change in many places, and each one needs a look.
+     * @enum {string}
+     */
+    WishKind:
+      | "question"
+      | "quick_fix"
+      | "exact"
+      | "batch"
+      | "clear_change"
+      | "idea";
+    /**
+     * @description sent: somebody else decides whether it starts.
+     *     answered: a question. Nothing was changed.
+     * @enum {string}
+     */
+    WishState: "open" | "started" | "sent" | "thrown" | "answered";
+    WishPlace: {
+      id: string;
+      name: string;
+    };
+    Wish: {
+      kind: components["schemas"]["WishKind"];
+      understood: string;
+      risks: components["schemas"]["RiskKind"][];
+      /** @description Asked when the agent was not sure. Without an answer it takes the longer way */
+      question?: string;
+      /** @description It goes before all other work. No check is left out */
+      urgent?: boolean;
+      /** @description Left out for people who may not see costs */
+      range?: components["schemas"]["PriceRange"];
+      priceNotKnown?: boolean;
+      /** @description How many more times a person decides after this yes */
+      yeses?: number;
+      /** @description The repositories to choose from, when the app has several and the work changes one */
+      places?: components["schemas"]["WishPlace"][];
+      /** @description The one that was named, or the first */
+      placeId?: string;
+      state: components["schemas"]["WishState"];
+      itemKind?: components["schemas"]["ItemKind"];
+      itemId?: string;
+      itemNumber?: string;
+    };
+    MoveChat: {
+      commandId: components["schemas"]["CommandId"];
+      appId: string;
+    };
+    WishAnswer: {
+      commandId: components["schemas"]["CommandId"];
+      /** @description Its place in the list */
+      wish: number;
+      /**
+       * @description read_as: it was understood wrongly. It is shown again as the other
+       *     kind, and still needs a yes.
+       * @enum {string}
+       */
+      answer: "yes" | "no" | "read_as";
+      /** @description The other reading. With yes it starts as this kind. Needed for read_as */
+      kind?: components["schemas"]["WishKind"];
+      until?: components["schemas"]["IdeaUntil"];
+      placeId?: string;
+    };
+    TakeMessage: {
+      versions: components["schemas"]["RuleVersions"];
+      /** @description In the order of the person */
+      tools: components["schemas"]["ToolHere"][];
+    };
+    EarlierMessage: {
+      fromPerson: boolean;
+      text: string;
+    };
+    MessageWork: {
+      messageId: string;
+      token: string;
+      step: components["schemas"]["MessageStep"];
+      tool: string;
+      model: string;
+      size: components["schemas"]["ModelSize"];
+      effort: components["schemas"]["Effort"];
+      coveredByPlan: boolean;
+      /** @description For the coding tool only. It is never shown, logged or kept */
+      instructions: string;
+      text: string;
+      /** @description Names of what is attached */
+      files: string[];
+      /** @description The last messages before it, the oldest first */
+      earlier: components["schemas"]["EarlierMessage"][];
+      /** @description Only to read, and only for a question in an app */
+      repositories: components["schemas"]["Repository"][];
+    };
+    SortedWish: {
+      kind: components["schemas"]["WishKind"];
+      understood: string;
+      risks: components["schemas"]["RiskKind"][];
+      sure: boolean;
+      question?: string;
+      urgent?: boolean;
+    };
+    MessageAnswer: {
+      /** @description After reading */
+      wishes?: components["schemas"]["SortedWish"][];
+      /** @description After answering */
+      text?: string;
+      /** @description Why there is no answer, in plain words */
+      failed?: string;
+      usage: components["schemas"]["Usage"][];
+    };
+    /** @enum {string} */
+    HowBad: "stops_people" | "has_a_way_around" | "small";
+    TicketOriginQuestion: {
+      appId: string;
+      text: string;
+    };
+    TicketOrigin: {
+      ticketId?: string;
+      number?: string;
+      title?: string;
+      /** @description The files and checks that the text and the ticket share */
+      names: string[];
     };
     /** @description How the agent works on a message. What is left out is set by the app */
     MessageWay: {
@@ -1724,6 +2019,8 @@ export interface components {
       screensChange?: boolean;
       /** @description People who want this too */
       wantedByIds: string[];
+      /** @description Its work goes before all other work */
+      urgent?: boolean;
       /**
        * Format: double
        * @description Left out for people who may not see costs
@@ -1863,6 +2160,11 @@ export interface components {
       size?: components["schemas"]["ModelSize"];
       /** @description Left out until the ticket is planned, like the size */
       sizeReason?: string;
+      howBad?: components["schemas"]["HowBad"];
+      /** @description It goes before all other work. No check is left out */
+      urgent?: boolean;
+      /** @description The ticket in main that this bug came from */
+      cameFromId?: string;
       /** @description Empty means not risky */
       risks: components["schemas"]["RiskKind"][];
       /** @description Left out for people who may not see costs */
@@ -2135,7 +2437,9 @@ export interface components {
       components["schemas"]["Usage"] & {
         jobId: string;
         delivery: number;
-        stage: components["schemas"]["StageKey"];
+        /** @description Left out for a message, whose id is then the job */
+        stage?: components["schemas"]["StageKey"];
+        /** @description Empty for a chat that is in no app */
         appId: string;
         ideaId?: string;
         ticketId?: string;
@@ -2853,6 +3157,15 @@ export interface components {
       note?: components["schemas"]["NoteText"];
       /** @description The repositories it changes. A quick fix has one. Left out, it is the only repository of the app */
       repositoryIds?: string[];
+      howBad?: components["schemas"]["HowBad"];
+      /** @description Only for people who may change releases */
+      releaseId?: string;
+      /** @description Files that the person kept for this ticket */
+      attachmentIds?: string[];
+      /** @description The ticket in main that this bug came from */
+      cameFromId?: string;
+      /** @description Starts it at once. When the person may not start work, whoever decides about new bugs gets a card */
+      begin?: boolean;
     };
     ReleaseNew: {
       /** @description Sent again with the same commandId, no second release is made and the first one is the answer */
@@ -4101,6 +4414,185 @@ export interface operations {
       409: components["responses"]["Conflict"];
     };
   };
+  moveChat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoveChat"];
+      };
+    };
+    responses: {
+      /** @description The chat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Chat"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  stopMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  readMessageAgain: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  answerWish: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WishAnswer"];
+      };
+    };
+    responses: {
+      /** @description The message with its wishes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  takeMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TakeMessage"];
+      };
+    };
+    responses: {
+      /** @description The message to answer */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageWork"];
+        };
+      };
+      /** @description Nothing waits */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  answerMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageAnswer"];
+      };
+    };
+    responses: {
+      /** @description The message that was answered */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   listPeople: {
     parameters: {
       query?: never;
@@ -4399,6 +4891,34 @@ export interface operations {
       };
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
+    };
+  };
+  findTicketOrigin: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TicketOriginQuestion"];
+      };
+    };
+    responses: {
+      /** @description The ticket, or nothing */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TicketOrigin"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   getTicket: {

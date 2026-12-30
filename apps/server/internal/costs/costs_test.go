@@ -80,7 +80,7 @@ func TestGroupsAddUp(t *testing.T) {
 	for range 20000 {
 		line := contracts.CostLine{
 			AppId: "app", JobId: fmt.Sprint("job", random.IntN(5000)), Model: fmt.Sprint("m", random.IntN(3)),
-			Stage: "build", Time: time.Unix(random.Int64N(20_000_000)+1_770_000_000, 0),
+			Stage: new(contracts.StageKey("build")), Time: time.Unix(random.Int64N(20_000_000)+1_770_000_000, 0),
 		}
 		if n := random.IntN(1001); n > 0 {
 			ticket := fmt.Sprint("ticket", n)

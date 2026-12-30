@@ -88,7 +88,7 @@ func (s *step) spend(job contracts.Job, delivery int, usage []contracts.Usage, s
 		line.Provider, line.Model, line.Size, line.CoveredByPlan, line.Windows = u.Provider, u.Model, u.Size, u.CoveredByPlan, u.Windows
 		line.Input, line.Output, line.CacheRead, line.CacheWrite = u.Input, u.Output, u.CacheRead, u.CacheWrite
 		line.HowKnown, line.Usd, line.CountsAs = u.HowKnown, u.Usd, &countsAs
-		line.Stage, line.AppId, line.PersonId, line.Time, line.Stopped = run.Stage, o.app, s.person.Id, s.Now().UTC(), stopped
+		line.Stage, line.AppId, line.PersonId, line.Time, line.Stopped = &run.Stage, o.app, s.person.Id, s.Now().UTC(), stopped
 		line.IdeaId, line.TicketId = optionalText(o.idea), optionalText(o.ticket)
 		if err := s.save(&line); err != nil {
 			return err

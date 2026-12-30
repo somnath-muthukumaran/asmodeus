@@ -146,7 +146,7 @@ func TestUsageIsOfThePersonAndTheMonthOfTheApp(t *testing.T) {
 	soon, past := now.Add(time.Hour), now.Add(-time.Minute)
 	line := func(role contracts.Role, provider string, usd float64, at time.Time, windows ...contracts.PlanWindow) {
 		l := contracts.CostLine{
-			PersonId: e.people[role].Id, AppId: app.Id, JobId: "job", Delivery: 1, Stage: "build", Provider: provider, Model: "m",
+			PersonId: e.people[role].Id, AppId: app.Id, JobId: "job", Delivery: 1, Stage: new(contracts.StageKey("build")), Provider: provider, Model: "m",
 			Size: "standard", HowKnown: "reported", Usd: &usd, CountsAs: &usd, Time: at,
 		}
 		if windows != nil {

@@ -994,6 +994,27 @@ func (e Horizon) Valid() bool {
 	}
 }
 
+// Defines values for HowBad.
+const (
+	HowBadHasAWayAround HowBad = "has_a_way_around"
+	HowBadSmall         HowBad = "small"
+	HowBadStopsPeople   HowBad = "stops_people"
+)
+
+// Valid indicates whether the value is a known member of the HowBad enum.
+func (e HowBad) Valid() bool {
+	switch e {
+	case HowBadHasAWayAround:
+		return true
+	case HowBadSmall:
+		return true
+	case HowBadStopsPeople:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HowKnown.
 const (
 	HowKnownEstimated HowKnown = "estimated"
@@ -1252,6 +1273,36 @@ func (e LimitKind) Valid() bool {
 	case LimitKindOrganisationMonth:
 		return true
 	case LimitKindTicket:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageStep.
+const (
+	MessageStepAnswering MessageStep = "answering"
+	MessageStepDone      MessageStep = "done"
+	MessageStepFailed    MessageStep = "failed"
+	MessageStepReading   MessageStep = "reading"
+	MessageStepStopped   MessageStep = "stopped"
+	MessageStepWaiting   MessageStep = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MessageStep enum.
+func (e MessageStep) Valid() bool {
+	switch e {
+	case MessageStepAnswering:
+		return true
+	case MessageStepDone:
+		return true
+	case MessageStepFailed:
+		return true
+	case MessageStepReading:
+		return true
+	case MessageStepStopped:
+		return true
+	case MessageStepWaiting:
 		return true
 	default:
 		return false
@@ -2287,6 +2338,84 @@ func (e WalkScope) Valid() bool {
 	}
 }
 
+// Defines values for WishAnswerAnswer.
+const (
+	WishAnswerAnswerNo     WishAnswerAnswer = "no"
+	WishAnswerAnswerReadAs WishAnswerAnswer = "read_as"
+	WishAnswerAnswerYes    WishAnswerAnswer = "yes"
+)
+
+// Valid indicates whether the value is a known member of the WishAnswerAnswer enum.
+func (e WishAnswerAnswer) Valid() bool {
+	switch e {
+	case WishAnswerAnswerNo:
+		return true
+	case WishAnswerAnswerReadAs:
+		return true
+	case WishAnswerAnswerYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WishKind.
+const (
+	WishKindBatch       WishKind = "batch"
+	WishKindClearChange WishKind = "clear_change"
+	WishKindExact       WishKind = "exact"
+	WishKindIdea        WishKind = "idea"
+	WishKindQuestion    WishKind = "question"
+	WishKindQuickFix    WishKind = "quick_fix"
+)
+
+// Valid indicates whether the value is a known member of the WishKind enum.
+func (e WishKind) Valid() bool {
+	switch e {
+	case WishKindBatch:
+		return true
+	case WishKindClearChange:
+		return true
+	case WishKindExact:
+		return true
+	case WishKindIdea:
+		return true
+	case WishKindQuestion:
+		return true
+	case WishKindQuickFix:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WishState.
+const (
+	WishStateAnswered WishState = "answered"
+	WishStateOpen     WishState = "open"
+	WishStateSent     WishState = "sent"
+	WishStateStarted  WishState = "started"
+	WishStateThrown   WishState = "thrown"
+)
+
+// Valid indicates whether the value is a known member of the WishState enum.
+func (e WishState) Valid() bool {
+	switch e {
+	case WishStateAnswered:
+		return true
+	case WishStateOpen:
+		return true
+	case WishStateSent:
+		return true
+	case WishStateStarted:
+		return true
+	case WishStateThrown:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessChange defines model for AccessChange.
 type AccessChange struct {
 	Level Level `json:"level"`
@@ -2758,12 +2887,15 @@ type Chat struct {
 	LastAt   time.Time `json:"lastAt"`
 	PersonId string    `json:"personId"`
 
-	// Private Nobody else reads it. Always so without an app
+	// Private It is in no app, so nobody else reads it
 	Private bool  `json:"private"`
 	Removed *bool `json:"removed,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int       `json:"revision"`
+	Revision int `json:"revision"`
+
+	// Shared It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person
+	Shared    *bool     `json:"shared,omitempty"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -2942,6 +3074,7 @@ type CostGroupBy string
 
 // CostLine defines model for CostLine.
 type CostLine struct {
+	// AppId Empty for a chat that is in no app
 	AppId string `json:"appId"`
 
 	// CacheRead Left out when the tool does not say
@@ -2979,7 +3112,9 @@ type CostLine struct {
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int       `json:"revision"`
 	Size     ModelSize `json:"size"`
-	Stage    StageKey  `json:"stage"`
+
+	// Stage Left out for a message, whose id is then the job
+	Stage *StageKey `json:"stage,omitempty"`
 
 	// Stopped The delivery ended without a result
 	Stopped   bool      `json:"stopped"`
@@ -3210,6 +3345,12 @@ type DocumentState string
 
 // DocumentType defines model for DocumentType.
 type DocumentType string
+
+// EarlierMessage defines model for EarlierMessage.
+type EarlierMessage struct {
+	FromPerson bool   `json:"fromPerson"`
+	Text       string `json:"text"`
+}
 
 // Effect done: it was carried out.
 // nothing: it was already so. The answer says how it is.
@@ -3506,6 +3647,9 @@ type HelperDefault struct {
 // Horizon defines model for Horizon.
 type Horizon string
 
+// HowBad defines model for HowBad.
+type HowBad string
+
 // HowKnown reported: the tool named the amount.
 // worked_out: from the tokens and the price list.
 // estimated: from similar work, because the tokens are not known either.
@@ -3555,6 +3699,9 @@ type Idea struct {
 	// Until Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
 	Until     *IdeaUntil `json:"until,omitempty"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+
+	// Urgent Its work goes before all other work
+	Urgent *bool `json:"urgent,omitempty"`
 
 	// WantedByIds People who want this too
 	WantedByIds []string `json:"wantedByIds"`
@@ -3887,24 +4034,49 @@ type MergeWork struct {
 
 // Message defines model for Message.
 type Message struct {
+	// AnswersId The message that this one answers
+	AnswersId *string    `json:"answersId,omitempty"`
 	ChatId    string     `json:"chatId"`
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt,omitempty"`
 
 	// Files Names of what was attached to it
-	Files *[]string `json:"files,omitempty"`
-	Id    string    `json:"id"`
+	Files           *[]string `json:"files,omitempty"`
+	Id              string    `json:"id"`
+	NoAnswerBecause *string   `json:"noAnswerBecause,omitempty"`
+
+	// NothingChanged It answers a question. Say that nothing was changed
+	NothingChanged *bool `json:"nothingChanged,omitempty"`
 
 	// PersonId Left out when an agent wrote the message
 	PersonId *string `json:"personId,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int       `json:"revision"`
-	Text      string    `json:"text"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Revision int `json:"revision"`
+
+	// Step How far the answer is. Left out when an agent wrote the message, and for a message from before there were answers
+	Step      *MessageStep `json:"step,omitempty"`
+	Text      string       `json:"text"`
+	UpdatedAt time.Time    `json:"updatedAt"`
 
 	// Way How the agent works on a message. What is left out is set by the app
 	Way *MessageWay `json:"way,omitempty"`
+
+	// Wishes What was understood. Nothing exists before a yes
+	Wishes *[]Wish `json:"wishes,omitempty"`
+}
+
+// MessageAnswer defines model for MessageAnswer.
+type MessageAnswer struct {
+	// Failed Why there is no answer, in plain words
+	Failed *string `json:"failed,omitempty"`
+
+	// Text After answering
+	Text  *string `json:"text,omitempty"`
+	Usage []Usage `json:"usage"`
+
+	// Wishes After reading
+	Wishes *[]SortedWish `json:"wishes,omitempty"`
 }
 
 // MessageChange defines model for MessageChange.
@@ -3912,6 +4084,11 @@ type MessageChange struct {
 	Revision int         `json:"revision"`
 	Text     MessageText `json:"text"`
 }
+
+// MessageStep waiting: no agent has it yet.
+// reading: an agent finds out what kind of work it is.
+// answering: an agent answers a question.
+type MessageStep string
 
 // MessageText defines model for MessageText.
 type MessageText = string
@@ -3926,6 +4103,35 @@ type MessageWay struct {
 	// Model As the tool names it. Always together with the tool
 	Model *string `json:"model,omitempty"`
 	Tool  *string `json:"tool,omitempty"`
+}
+
+// MessageWork defines model for MessageWork.
+type MessageWork struct {
+	CoveredByPlan bool `json:"coveredByPlan"`
+
+	// Earlier The last messages before it, the oldest first
+	Earlier []EarlierMessage `json:"earlier"`
+	Effort  Effort           `json:"effort"`
+
+	// Files Names of what is attached
+	Files []string `json:"files"`
+
+	// Instructions For the coding tool only. It is never shown, logged or kept
+	Instructions string `json:"instructions"`
+	MessageId    string `json:"messageId"`
+	Model        string `json:"model"`
+
+	// Repositories Only to read, and only for a question in an app
+	Repositories []Repository `json:"repositories"`
+	Size         ModelSize    `json:"size"`
+
+	// Step waiting: no agent has it yet.
+	// reading: an agent finds out what kind of work it is.
+	// answering: an agent answers a question.
+	Step  MessageStep `json:"step"`
+	Text  string      `json:"text"`
+	Token string      `json:"token"`
+	Tool  string      `json:"tool"`
 }
 
 // ModelChoice defines model for ModelChoice.
@@ -3955,6 +4161,16 @@ type ModelPrice struct {
 
 // ModelSize defines model for ModelSize.
 type ModelSize string
+
+// MoveChat defines model for MoveChat.
+type MoveChat struct {
+	AppId string `json:"appId"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+}
 
 // NewBriefing defines model for NewBriefing.
 type NewBriefing struct {
@@ -4705,6 +4921,18 @@ type SkillDefaultSource string
 // SkillState defines model for SkillState.
 type SkillState string
 
+// SortedWish defines model for SortedWish.
+type SortedWish struct {
+	// Kind exact: the same change in many places, made by code.
+	// batch: the same change in many places, and each one needs a look.
+	Kind       WishKind   `json:"kind"`
+	Question   *string    `json:"question,omitempty"`
+	Risks      []RiskKind `json:"risks"`
+	Sure       bool       `json:"sure"`
+	Understood string     `json:"understood"`
+	Urgent     *bool      `json:"urgent,omitempty"`
+}
+
 // SplitDefaults defines model for SplitDefaults.
 type SplitDefaults struct {
 	Batch struct {
@@ -4895,6 +5123,15 @@ type TakeJob struct {
 	Working []string `json:"working"`
 }
 
+// TakeMessage defines model for TakeMessage.
+type TakeMessage struct {
+	// Tools In the order of the person
+	Tools []ToolHere `json:"tools"`
+
+	// Versions The versions of the texts and rules a run works with
+	Versions RuleVersions `json:"versions"`
+}
+
 // Task defines model for Task.
 type Task struct {
 	AgreementIds []string  `json:"agreementIds"`
@@ -4961,11 +5198,15 @@ type TestScope string
 type Ticket struct {
 	AppId string `json:"appId"`
 
+	// CameFromId The ticket in main that this bug came from
+	CameFromId *string `json:"cameFromId,omitempty"`
+
 	// CodeAuthorIds People who changed the code by hand after taking over
 	CodeAuthorIds []string     `json:"codeAuthorIds"`
 	Covers        TicketCovers `json:"covers"`
 	CreatedAt     time.Time    `json:"createdAt"`
 	Flags         []Flag       `json:"flags"`
+	HowBad        *HowBad      `json:"howBad,omitempty"`
 	Id            string       `json:"id"`
 	IdeaId        *string      `json:"ideaId,omitempty"`
 	Kind          TicketKind   `json:"kind"`
@@ -5008,6 +5249,9 @@ type Ticket struct {
 	State     TicketState `json:"state"`
 	Title     string      `json:"title"`
 	UpdatedAt time.Time   `json:"updatedAt"`
+
+	// Urgent It goes before all other work. No check is left out
+	Urgent *bool `json:"urgent,omitempty"`
 }
 
 // TicketChange defines model for TicketChange.
@@ -5035,8 +5279,18 @@ type TicketKind string
 type TicketNew struct {
 	AppId string `json:"appId"`
 
+	// AttachmentIds Files that the person kept for this ticket
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
+	// Begin Starts it at once. When the person may not start work, whoever decides about new bugs gets a card
+	Begin *bool `json:"begin,omitempty"`
+
+	// CameFromId The ticket in main that this bug came from
+	CameFromId *string `json:"cameFromId,omitempty"`
+
 	// CommandId Sent again with the same commandId, no second ticket is made and the first one is the answer
 	CommandId *CommandId `json:"commandId,omitempty"`
+	HowBad    *HowBad    `json:"howBad,omitempty"`
 	IdeaId    *string    `json:"ideaId,omitempty"`
 	Kind      TicketKind `json:"kind"`
 
@@ -5047,6 +5301,9 @@ type TicketNew struct {
 	// exact: the same change in many places, made by code.
 	Path *TicketPath `json:"path,omitempty"`
 
+	// ReleaseId Only for people who may change releases
+	ReleaseId *string `json:"releaseId,omitempty"`
+
 	// RepositoryIds The repositories it changes. A quick fix has one. Left out, it is the only repository of the app
 	RepositoryIds *[]string `json:"repositoryIds,omitempty"`
 	Title         string    `json:"title"`
@@ -5054,6 +5311,21 @@ type TicketNew struct {
 
 // TicketNumber Example: PAY-131
 type TicketNumber = string
+
+// TicketOrigin defines model for TicketOrigin.
+type TicketOrigin struct {
+	// Names The files and checks that the text and the ticket share
+	Names    []string `json:"names"`
+	Number   *string  `json:"number,omitempty"`
+	TicketId *string  `json:"ticketId,omitempty"`
+	Title    *string  `json:"title,omitempty"`
+}
+
+// TicketOriginQuestion defines model for TicketOriginQuestion.
+type TicketOriginQuestion struct {
+	AppId string `json:"appId"`
+	Text  string `json:"text"`
+}
 
 // TicketPath quick_fix: a small fix in one known place, with a note.
 // exact: the same change in many places, made by code.
@@ -5240,6 +5512,82 @@ type UsagePanel struct {
 // WalkScope defines model for WalkScope.
 type WalkScope string
 
+// Wish defines model for Wish.
+type Wish struct {
+	ItemId     *string   `json:"itemId,omitempty"`
+	ItemKind   *ItemKind `json:"itemKind,omitempty"`
+	ItemNumber *string   `json:"itemNumber,omitempty"`
+
+	// Kind exact: the same change in many places, made by code.
+	// batch: the same change in many places, and each one needs a look.
+	Kind WishKind `json:"kind"`
+
+	// PlaceId The one that was named, or the first
+	PlaceId *string `json:"placeId,omitempty"`
+
+	// Places The repositories to choose from, when the app has several and the work changes one
+	Places        *[]WishPlace `json:"places,omitempty"`
+	PriceNotKnown *bool        `json:"priceNotKnown,omitempty"`
+
+	// Question Asked when the agent was not sure. Without an answer it takes the longer way
+	Question *string `json:"question,omitempty"`
+
+	// Range Left out for people who may not see costs
+	Range *PriceRange `json:"range,omitempty"`
+	Risks []RiskKind  `json:"risks"`
+
+	// State sent: somebody else decides whether it starts.
+	// answered: a question. Nothing was changed.
+	State      WishState `json:"state"`
+	Understood string    `json:"understood"`
+
+	// Urgent It goes before all other work. No check is left out
+	Urgent *bool `json:"urgent,omitempty"`
+
+	// Yeses How many more times a person decides after this yes
+	Yeses *int `json:"yeses,omitempty"`
+}
+
+// WishAnswer defines model for WishAnswer.
+type WishAnswer struct {
+	// Answer read_as: it was understood wrongly. It is shown again as the other
+	// kind, and still needs a yes.
+	Answer WishAnswerAnswer `json:"answer"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Kind The other reading. With yes it starts as this kind. Needed for read_as
+	Kind    *WishKind `json:"kind,omitempty"`
+	PlaceId *string   `json:"placeId,omitempty"`
+
+	// Until Set when a person wants only a part of the way. The idea is done after this gate, and can go on later
+	Until *IdeaUntil `json:"until,omitempty"`
+
+	// Wish Its place in the list
+	Wish int `json:"wish"`
+}
+
+// WishAnswerAnswer read_as: it was understood wrongly. It is shown again as the other
+// kind, and still needs a yes.
+type WishAnswerAnswer string
+
+// WishKind exact: the same change in many places, made by code.
+// batch: the same change in many places, and each one needs a look.
+type WishKind string
+
+// WishPlace defines model for WishPlace.
+type WishPlace struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// WishState sent: somebody else decides whether it starts.
+// answered: a question. Nothing was changed.
+type WishState string
+
 // WrittenTests defines model for WrittenTests.
 type WrittenTests struct {
 	// Commit The commit with the tests
@@ -5380,6 +5728,9 @@ type ChangeChatJSONRequestBody = ChatChange
 // CreateMessageJSONRequestBody defines body for CreateMessage for application/json ContentType.
 type CreateMessageJSONRequestBody = NewMessage
 
+// MoveChatJSONRequestBody defines body for MoveChat for application/json ContentType.
+type MoveChatJSONRequestBody = MoveChat
+
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
 
@@ -5446,8 +5797,17 @@ type MessageJobJSONRequestBody = NewJobMessage
 // RenewJobJSONRequestBody defines body for RenewJob for application/json ContentType.
 type RenewJobJSONRequestBody = RenewJob
 
+// TakeMessageJSONRequestBody defines body for TakeMessage for application/json ContentType.
+type TakeMessageJSONRequestBody = TakeMessage
+
 // ChangeMessageJSONRequestBody defines body for ChangeMessage for application/json ContentType.
 type ChangeMessageJSONRequestBody = MessageChange
+
+// AnswerMessageJSONRequestBody defines body for AnswerMessage for application/json ContentType.
+type AnswerMessageJSONRequestBody = MessageAnswer
+
+// AnswerWishJSONRequestBody defines body for AnswerWish for application/json ContentType.
+type AnswerWishJSONRequestBody = WishAnswer
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew
@@ -5460,6 +5820,9 @@ type ChangeTaskJSONRequestBody = TaskChange
 
 // CreateTicketJSONRequestBody defines body for CreateTicket for application/json ContentType.
 type CreateTicketJSONRequestBody = TicketNew
+
+// FindTicketOriginJSONRequestBody defines body for FindTicketOrigin for application/json ContentType.
+type FindTicketOriginJSONRequestBody = TicketOriginQuestion
 
 // ChangeTicketJSONRequestBody defines body for ChangeTicket for application/json ContentType.
 type ChangeTicketJSONRequestBody = TicketChange

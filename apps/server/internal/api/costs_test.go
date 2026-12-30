@@ -70,7 +70,7 @@ func TestWhatADeliveryUsedIsKept(t *testing.T) {
 	e.twice("/commands/broke-off", broke, "Job-Token", first.Token)
 	if lines := e.lines(); len(lines) != 3 || !lines[0].Stopped || lines[1].HowKnown != "worked_out" || *lines[1].Usd != 3 ||
 		lines[2].HowKnown != "not_known" || lines[2].Usd != nil || *lines[2].CountsAs <= 0 || lines[2].IdeaId == nil ||
-		lines[0].PersonId != e.me.Id || lines[0].Stage != "discovery" || lines[0].Delivery != 1 {
+		lines[0].PersonId != e.me.Id || *lines[0].Stage != "discovery" || lines[0].Delivery != 1 {
 		t.Fatalf("%+v", lines)
 	}
 
@@ -141,7 +141,7 @@ func TestTicketsAddUpToTheApp(t *testing.T) {
 	for i := range 3000 {
 		amount := float64(random.Int64N(5_000_000_000)) / 1e9
 		line := contracts.CostLine{
-			JobId: fmt.Sprint(i), Delivery: 1, AppId: e.app.Id, PersonId: e.me.Id, Stage: "build", Provider: "claude",
+			JobId: fmt.Sprint(i), Delivery: 1, AppId: e.app.Id, PersonId: e.me.Id, Stage: new(contracts.StageKey("build")), Provider: "claude",
 			Model: "claude-sonnet-5-6", Size: "standard", HowKnown: "reported", Usd: &amount, CountsAs: &amount, Time: time.Now().UTC(),
 		}
 		if n := random.IntN(1001); n > 0 {
