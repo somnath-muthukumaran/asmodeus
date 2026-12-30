@@ -528,6 +528,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tickets/{id}/open": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** Says whether the person has the result of a ticket open */
+    get: operations["getOpening"];
+    put?: never;
+    /**
+     * Starts the result of a ticket on the computer of the person
+     * @description In a closed space, with the commits that the ticket has now. A person has
+     *     one result open. Another one takes its place. Nothing is kept: a new start
+     *     of the server forgets it.
+     */
+    post: operations["openResult"];
+    /** Ends what was started */
+    delete: operations["closeResult"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/openings/take": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Gives the runner the next result to open or to end for its person */
+    post: operations["takeOpening"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/openings/{id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Says how far the start of a result is */
+    put: operations["reportOpening"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/connections": {
     parameters: {
       query?: never;
@@ -1179,6 +1241,81 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/comment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Writes a comment on a line of the code of a ticket
+     * @description Allowed when: the ticket is not in main, and the file was changed by it.
+     *     For everybody who may change tickets, and its owner.
+     *     An agent that works on it reads the comment at its next checkpoint.
+     *     Otherwise it waits and goes along when the ticket is sent back.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["comment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/settle-finding": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Gives a finding of a review to the agent, or dismisses it
+     * @description Allowed when: the finding is of the latest review, and the ticket is not in
+     *     main. For everybody who may change tickets, and its owner.
+     *     What is given waits and goes along when the ticket is sent back. What is
+     *     dismissed is not raised again.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["settleFinding"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/change-rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets a proposed text of a file with rules into the code
+     * @description Allowed when: the text is the one that the person has seen, the code is
+     *     still the code of the ticket, its card for Try and accept is open, and the
+     *     person may approve protected files and did not write the code.
+     *     Voids: the open card. The runner puts the text in, outside the closed
+     *     space and without an agent. Then tests and review run, and it asks again.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["changeRules"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/take-back": {
     parameters: {
       query?: never;
@@ -1189,10 +1326,12 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Takes back a decision, a merged ticket or a check by hand
+     * Takes back a decision, a merged ticket, a check by hand or a remark
      * @description Allowed when: a decision was signed by this person less than 10 seconds ago
      *     and has not taken effect, or a ticket is in main and not released, or a
-     *     check was passed by hand and its ticket is not in main.
+     *     check was passed by hand and its ticket is not in main, or a comment or a
+     *     settled finding of this person has not gone to an agent yet. What was
+     *     dismissed can be taken back until the ticket is in main.
      *     Voids: nothing. For a ticket, the opposite change is made, tested and tried.
      *     Sent twice: nothing happens.
      */
@@ -2965,6 +3104,8 @@ export interface components {
       text: string;
       /** @description The point of the requirements that it comes from. Left out for the check of a note */
       point?: number;
+      /** @description It came up while somebody tried the result. Then the point is one of the note of the ticket */
+      wish?: boolean;
       byHand?: components["schemas"]["CheckedByHand"];
       /** @description The engine works it out from what is known of the code that the ticket has now */
       state: components["schemas"]["CheckState"];
@@ -3068,6 +3209,7 @@ export interface components {
       facts: string[];
       /** @description What the agents tried before a person was asked, the oldest first. Only on a card about something stuck */
       tried?: components["schemas"]["Try"][];
+      sentBackWhy?: components["schemas"]["SentBackWhy"];
       notReadyBecause?: string;
       /** @description The document versions the answer covers */
       versions: components["schemas"]["DocumentRef"][];
@@ -3453,6 +3595,8 @@ export interface components {
       merge?: components["schemas"]["MergeWork"];
       /** @description Nothing is written. The tests run again on the start commit of the job, without an agent and without a model */
       testsOnly?: boolean;
+      /** @description Nothing else is done. The runner puts these texts in, which a person has accepted, outside the closed space and without an agent */
+      ruleChanges?: components["schemas"]["RuleChange"][];
       /** @description The builder writes a new test itself, or says why none makes sense */
       needsTest?: boolean;
       /** @description The tests that were written before the code. The builder may not change them */
@@ -3634,7 +3778,10 @@ export interface components {
       notReachable?: boolean;
     };
     ReviewFinding: {
+      id: string;
       finding: components["schemas"]["Finding"];
+      /** @description What a person did with it */
+      remark?: components["schemas"]["Remark"];
       /** @description Set when its place is a changed file */
       path?: string;
       line?: number;
@@ -3643,6 +3790,92 @@ export interface components {
       repositoryId: string;
       path: string;
       mayApprove: components["schemas"]["Role"][];
+    };
+    /** @description A comment on a line, or what a person did with a finding */
+    Remark: {
+      id: string;
+      /** @enum {string} */
+      kind: "comment" | "given" | "dismissed";
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      text: string;
+      findingId?: string;
+      repositoryId?: string;
+      path?: string;
+      line?: number;
+      commit?: string;
+      /**
+       * Format: date-time
+       * @description When it went to an agent. Before that it waits for the ticket to be sent back
+       */
+      sentAt?: string;
+    };
+    /** @description A new text of a file with rules for agents, tests or pipelines. An agent only proposes it */
+    RuleChange: {
+      path: string;
+      /** @description The text now, from the runner. Left out for a new file */
+      before?: string;
+      text: string;
+      why: string;
+    };
+    ProposedRuleChange: {
+      id: string;
+      repositoryId: string;
+      change: components["schemas"]["RuleChange"];
+      /** @enum {string} */
+      state: "proposed" | "accepted" | "in_code";
+      mayApprove: components["schemas"]["Role"][];
+      /** @description Who said yes */
+      personId?: string;
+    };
+    NewPackage: {
+      repositoryId: string;
+      path: string;
+      name: string;
+    };
+    /**
+     * @description open: it runs, and the address leads to it.
+     *     ran: it is a command, and the lines show what it printed.
+     *     tests_only: there is nothing to open.
+     * @enum {string}
+     */
+    OpeningState:
+      | "closed"
+      | "starting"
+      | "open"
+      | "ran"
+      | "tests_only"
+      | "failed";
+    Opening: {
+      state: components["schemas"]["OpeningState"];
+      /** @description What happens now */
+      doing?: string;
+      address?: string;
+      reason?: string;
+      /** @description The last that it printed */
+      lines?: string[];
+      /** @description Settings that have no value, so what needs them is not real */
+      missing: string[];
+      /** @description The ticket has other code by now */
+      outOfDate?: boolean;
+    };
+    OpeningWork: {
+      id: string;
+      /** @enum {string} */
+      do: "open" | "close";
+      repositories: components["schemas"]["Repository"][];
+      /** @description One for each repository of the app */
+      commits: components["schemas"]["RepositoryCommit"][];
+      recipe?: components["schemas"]["RunRecipe"];
+    };
+    OpeningReport: {
+      reached: components["schemas"]["OpeningState"];
+      doing?: string;
+      address?: string;
+      reason?: string;
+      lines?: string[];
+      missing?: string[];
     };
     TicketChanges: {
       /** @enum {string} */
@@ -3664,6 +3897,15 @@ export interface components {
       findings: components["schemas"]["ReviewFinding"][];
       jobs: components["schemas"]["ChangesOfJob"][];
       protected: components["schemas"]["ProtectedChange"][];
+      comments: components["schemas"]["Remark"][];
+      ruleChanges: components["schemas"]["ProposedRuleChange"][];
+      newPackages: components["schemas"]["NewPackage"][];
+      /** @description What the strategy leaves out, in plain words */
+      notChecked: string[];
+      /** @description This person may comment and settle findings now */
+      mayRemark: boolean;
+      /** @description This person may say yes to a proposed text now */
+      mayChangeRules: boolean;
       /** @description The open card about this code */
       decisionId?: string;
     };
@@ -3700,6 +3942,8 @@ export interface components {
       /** @description The person whose computer that is */
       personId?: string;
       byHand?: components["schemas"]["ByHand"];
+      /** @description The runner puts accepted texts of files with rules in. No agent */
+      rulesOnly?: boolean;
       /** @description The tests run again. No agent works, and it costs nothing */
       testsOnly?: boolean;
       asked?: components["schemas"]["OwnerQuestion"][];
@@ -4206,6 +4450,13 @@ export interface components {
       /** @description Which tickets a person tries. Only for the price of an idea */
       tries?: components["schemas"]["TriesChoice"];
     };
+    /**
+     * @description missed: it does not do what was asked. It goes back to the build.
+     *     new_wish: it does, and something else is wanted. The note says so first,
+     *     with a check of its own, and then it goes back to the build.
+     * @enum {string}
+     */
+    SentBackWhy: "missed" | "new_wish";
     SendBackCommand: {
       commandId: components["schemas"]["CommandId"];
       decisionId: string;
@@ -4213,17 +4464,45 @@ export interface components {
       note: string;
       /** @description Where the work goes on. Left out, the engine chooses */
       stage?: components["schemas"]["StageKey"];
+      /** @description Only for Try and accept. Left out, something was missed */
+      why?: components["schemas"]["SentBackWhy"];
       /** @description The versions the person has seen */
       versions: components["schemas"]["DocumentRef"][];
       /** @description The commits the person has seen */
       commits: components["schemas"]["RepositoryCommit"][];
     };
-    /** @description Names either a decision, a ticket or a check */
+    CommentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ticketId: string;
+      repositoryId: string;
+      path: string;
+      line: number;
+      /** @description The version the line is of */
+      commit: string;
+      text: string;
+    };
+    SettleFindingCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ticketId: string;
+      findingId: string;
+      /** @enum {string} */
+      how: "give" | "dismiss";
+    };
+    ChangeRulesCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ticketId: string;
+      /** @description Each stands for a file and its exact text */
+      changeIds: string[];
+      /** @description The commits the person has seen */
+      commits: components["schemas"]["RepositoryCommit"][];
+    };
+    /** @description Names either a decision, a ticket, a check or a remark */
     TakeBackCommand: {
       commandId: components["schemas"]["CommandId"];
       decisionId?: string;
       ticketId?: string;
       checkId?: string;
+      remarkId?: string;
       reason?: string;
     };
     RunChecksCommand: {
@@ -4302,6 +4581,8 @@ export interface components {
       looksTheSame?: string;
       /** @description Only for a review of work where the builder says that nothing can be seen */
       looksTheSameConfirmed?: boolean;
+      /** @description Only for a build */
+      ruleChanges?: components["schemas"]["RuleChange"][];
       /** @description Only for a build. What came back from a review and is wrong, as the builder sees it */
       contested?: components["schemas"]["Contested"][];
     };
@@ -4481,6 +4762,9 @@ export interface components {
       | "take_back"
       | "run_checks"
       | "check_by_hand"
+      | "comment"
+      | "settle_finding"
+      | "change_rules"
       | "start_now"
       | "pass_on"
       | "remind"
@@ -4514,6 +4798,9 @@ export interface components {
       | "take_back"
       | "run_checks"
       | "check_by_hand"
+      | "comment"
+      | "settle_finding"
+      | "change_rules"
       | "start_now"
       | "pass_on"
       | "remind"
@@ -6291,6 +6578,135 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  getOpening: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Opening"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  openResult: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Opening"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  closeResult: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description It ends */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  takeOpening: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Given out once */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OpeningWork"];
+        };
+      };
+      /** @description Nothing to do */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  reportOpening: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OpeningReport"];
+      };
+    };
+    responses: {
+      /** @description Kept */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   connectCode: {
     parameters: {
       query?: never;
@@ -7411,6 +7827,93 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["CheckByHandCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  comment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CommentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  settleFinding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SettleFindingCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeRulesCommand"];
       };
     };
     responses: {
@@ -8577,6 +9080,8 @@ export interface operations {
       query: {
         itemKind: components["parameters"]["itemKind"];
         itemId: components["parameters"]["itemId"];
+        /** @description Only for a ticket. What it will cost when it is sent back to the build now */
+        again?: boolean;
       };
       header?: never;
       path?: never;

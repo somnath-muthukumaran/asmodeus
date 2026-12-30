@@ -504,7 +504,9 @@ const (
 	CommandNameBrokeOff       CommandName = "broke_off"
 	CommandNameCancel         CommandName = "cancel"
 	CommandNameChangeDocument CommandName = "change_document"
+	CommandNameChangeRules    CommandName = "change_rules"
 	CommandNameCheckByHand    CommandName = "check_by_hand"
+	CommandNameComment        CommandName = "comment"
 	CommandNameContinue       CommandName = "continue"
 	CommandNameContinueAll    CommandName = "continue_all"
 	CommandNameDecide         CommandName = "decide"
@@ -516,6 +518,7 @@ const (
 	CommandNameRemind         CommandName = "remind"
 	CommandNameRunChecks      CommandName = "run_checks"
 	CommandNameSendBack       CommandName = "send_back"
+	CommandNameSettleFinding  CommandName = "settle_finding"
 	CommandNameStart          CommandName = "start"
 	CommandNameStartNow       CommandName = "start_now"
 	CommandNameTakeBack       CommandName = "take_back"
@@ -538,7 +541,11 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameChangeDocument:
 		return true
+	case CommandNameChangeRules:
+		return true
 	case CommandNameCheckByHand:
+		return true
+	case CommandNameComment:
 		return true
 	case CommandNameContinue:
 		return true
@@ -561,6 +568,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameRunChecks:
 		return true
 	case CommandNameSendBack:
+		return true
+	case CommandNameSettleFinding:
 		return true
 	case CommandNameStart:
 		return true
@@ -1007,7 +1016,9 @@ const (
 	EventCommandCancel         EventCommand = "cancel"
 	EventCommandChange         EventCommand = "change"
 	EventCommandChangeDocument EventCommand = "change_document"
+	EventCommandChangeRules    EventCommand = "change_rules"
 	EventCommandCheckByHand    EventCommand = "check_by_hand"
+	EventCommandComment        EventCommand = "comment"
 	EventCommandContinue       EventCommand = "continue"
 	EventCommandContinueAll    EventCommand = "continue_all"
 	EventCommandCreate         EventCommand = "create"
@@ -1021,6 +1032,7 @@ const (
 	EventCommandRemind         EventCommand = "remind"
 	EventCommandRunChecks      EventCommand = "run_checks"
 	EventCommandSendBack       EventCommand = "send_back"
+	EventCommandSettleFinding  EventCommand = "settle_finding"
 	EventCommandStart          EventCommand = "start"
 	EventCommandStartNow       EventCommand = "start_now"
 	EventCommandTakeBack       EventCommand = "take_back"
@@ -1048,7 +1060,11 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandChangeDocument:
 		return true
+	case EventCommandChangeRules:
+		return true
 	case EventCommandCheckByHand:
+		return true
+	case EventCommandComment:
 		return true
 	case EventCommandContinue:
 		return true
@@ -1075,6 +1091,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandRunChecks:
 		return true
 	case EventCommandSendBack:
+		return true
+	case EventCommandSettleFinding:
 		return true
 	case EventCommandStart:
 		return true
@@ -1804,6 +1822,54 @@ func (e ObjectKind) Valid() bool {
 	}
 }
 
+// Defines values for OpeningState.
+const (
+	OpeningStateClosed    OpeningState = "closed"
+	OpeningStateFailed    OpeningState = "failed"
+	OpeningStateOpen      OpeningState = "open"
+	OpeningStateRan       OpeningState = "ran"
+	OpeningStateStarting  OpeningState = "starting"
+	OpeningStateTestsOnly OpeningState = "tests_only"
+)
+
+// Valid indicates whether the value is a known member of the OpeningState enum.
+func (e OpeningState) Valid() bool {
+	switch e {
+	case OpeningStateClosed:
+		return true
+	case OpeningStateFailed:
+		return true
+	case OpeningStateOpen:
+		return true
+	case OpeningStateRan:
+		return true
+	case OpeningStateStarting:
+		return true
+	case OpeningStateTestsOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpeningWorkDo.
+const (
+	OpeningWorkDoClose OpeningWorkDo = "close"
+	OpeningWorkDoOpen  OpeningWorkDo = "open"
+)
+
+// Valid indicates whether the value is a known member of the OpeningWorkDo enum.
+func (e OpeningWorkDo) Valid() bool {
+	switch e {
+	case OpeningWorkDoClose:
+		return true
+	case OpeningWorkDoOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrganisationStorage.
 const (
 	OrganisationStorageLocal      OrganisationStorage = "local"
@@ -1978,6 +2044,27 @@ func (e PersonShortStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProposedRuleChangeState.
+const (
+	ProposedRuleChangeStateAccepted ProposedRuleChangeState = "accepted"
+	ProposedRuleChangeStateInCode   ProposedRuleChangeState = "in_code"
+	ProposedRuleChangeStateProposed ProposedRuleChangeState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the ProposedRuleChangeState enum.
+func (e ProposedRuleChangeState) Valid() bool {
+	switch e {
+	case ProposedRuleChangeStateAccepted:
+		return true
+	case ProposedRuleChangeStateInCode:
+		return true
+	case ProposedRuleChangeStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseState.
 const (
 	ReleaseStateCancelled      ReleaseState = "cancelled"
@@ -1999,6 +2086,27 @@ func (e ReleaseState) Valid() bool {
 	case ReleaseStateReadyToRelease:
 		return true
 	case ReleaseStateReleased:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemarkKind.
+const (
+	RemarkKindComment   RemarkKind = "comment"
+	RemarkKindDismissed RemarkKind = "dismissed"
+	RemarkKindGiven     RemarkKind = "given"
+)
+
+// Valid indicates whether the value is a known member of the RemarkKind enum.
+func (e RemarkKind) Valid() bool {
+	switch e {
+	case RemarkKindComment:
+		return true
+	case RemarkKindDismissed:
+		return true
+	case RemarkKindGiven:
 		return true
 	default:
 		return false
@@ -2230,6 +2338,42 @@ func (e ScreenState) Valid() bool {
 	case ScreenStateNoFile:
 		return true
 	case ScreenStateSigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SentBackWhy.
+const (
+	SentBackWhyMissed  SentBackWhy = "missed"
+	SentBackWhyNewWish SentBackWhy = "new_wish"
+)
+
+// Valid indicates whether the value is a known member of the SentBackWhy enum.
+func (e SentBackWhy) Valid() bool {
+	switch e {
+	case SentBackWhyMissed:
+		return true
+	case SentBackWhyNewWish:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettleFindingCommandHow.
+const (
+	SettleFindingCommandHowDismiss SettleFindingCommandHow = "dismiss"
+	SettleFindingCommandHowGive    SettleFindingCommandHow = "give"
+)
+
+// Valid indicates whether the value is a known member of the SettleFindingCommandHow enum.
+func (e SettleFindingCommandHow) Valid() bool {
+	switch e {
+	case SettleFindingCommandHowDismiss:
+		return true
+	case SettleFindingCommandHowGive:
 		return true
 	default:
 		return false
@@ -3589,6 +3733,21 @@ type ChangeDocumentCommand struct {
 	Revision int `json:"revision"`
 }
 
+// ChangeRulesCommand defines model for ChangeRulesCommand.
+type ChangeRulesCommand struct {
+	// ChangeIds Each stands for a file and its exact text
+	ChangeIds []string `json:"changeIds"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commits The commits the person has seen
+	Commits  []RepositoryCommit `json:"commits"`
+	TicketId string             `json:"ticketId"`
+}
+
 // ChangedFile defines model for ChangedFile.
 type ChangedFile struct {
 	// Added Lines
@@ -3690,6 +3849,9 @@ type Check struct {
 	Text      string     `json:"text"`
 	TicketId  string     `json:"ticketId"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+
+	// Wish It came up while somebody tried the result. Then the point is one of the note of the ticket
+	Wish *bool `json:"wish,omitempty"`
 }
 
 // CheckByHandCommand defines model for CheckByHandCommand.
@@ -3861,6 +4023,22 @@ type CommandId = string
 
 // CommandName defines model for CommandName.
 type CommandName string
+
+// CommentCommand defines model for CommentCommand.
+type CommentCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commit The version the line is of
+	Commit       string `json:"commit"`
+	Line         int    `json:"line"`
+	Path         string `json:"path"`
+	RepositoryId string `json:"repositoryId"`
+	Text         string `json:"text"`
+	TicketId     string `json:"ticketId"`
+}
 
 // Conflict defines model for Conflict.
 type Conflict struct {
@@ -4166,10 +4344,15 @@ type Decision struct {
 	Reminders  *[]CardReminder   `json:"reminders,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision   int           `json:"revision"`
-	Rule       DecisionRule  `json:"rule"`
-	Signatures []Signature   `json:"signatures"`
-	State      DecisionState `json:"state"`
+	Revision int          `json:"revision"`
+	Rule     DecisionRule `json:"rule"`
+
+	// SentBackWhy missed: it does not do what was asked. It goes back to the build.
+	// new_wish: it does, and something else is wanted. The note says so first,
+	// with a check of its own, and then it goes back to the build.
+	SentBackWhy *SentBackWhy  `json:"sentBackWhy,omitempty"`
+	Signatures  []Signature   `json:"signatures"`
+	State       DecisionState `json:"state"`
 
 	// Tried What the agents tried before a person was asked, the oldest first. Only on a card about something stuck
 	Tried *[]Try `json:"tried,omitempty"`
@@ -4600,6 +4783,9 @@ type HandInCommand struct {
 	// Risks Seen in the files that were touched
 	Risks *[]RiskKind `json:"risks,omitempty"`
 
+	// RuleChanges Only for a build
+	RuleChanges *[]RuleChange `json:"ruleChanges,omitempty"`
+
 	// ScreensChange Only for requirements
 	ScreensChange *bool `json:"screensChange,omitempty"`
 
@@ -4925,7 +5111,10 @@ type Job struct {
 	ResultCommit *string `json:"resultCommit,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision   int       `json:"revision"`
+	Revision int `json:"revision"`
+
+	// RulesOnly The runner puts accepted texts of files with rules in. No agent
+	RulesOnly  *bool     `json:"rulesOnly,omitempty"`
 	Size       ModelSize `json:"size"`
 	StageRunId string    `json:"stageRunId"`
 
@@ -5016,6 +5205,9 @@ type JobMaterial struct {
 
 	// Reviewed What the review before this one has read. Only what is new since then and the old findings are left to read
 	Reviewed *[]RepositoryCommit `json:"reviewed,omitempty"`
+
+	// RuleChanges Nothing else is done. The runner puts these texts in, which a person has accepted, outside the closed space and without an agent
+	RuleChanges *[]RuleChange `json:"ruleChanges,omitempty"`
 
 	// Settled Findings that a person left as they are. They are not raised again
 	Settled *[]string `json:"settled,omitempty"`
@@ -5371,6 +5563,13 @@ type NewMessage struct {
 	Way *MessageWay `json:"way,omitempty"`
 }
 
+// NewPackage defines model for NewPackage.
+type NewPackage struct {
+	Name         string `json:"name"`
+	Path         string `json:"path"`
+	RepositoryId string `json:"repositoryId"`
+}
+
 // NewRunSteps defines model for NewRunSteps.
 type NewRunSteps struct {
 	Delivery int       `json:"delivery"`
@@ -5464,6 +5663,61 @@ type NotificationKey string
 
 // ObjectKind defines model for ObjectKind.
 type ObjectKind string
+
+// Opening defines model for Opening.
+type Opening struct {
+	Address *string `json:"address,omitempty"`
+
+	// Doing What happens now
+	Doing *string `json:"doing,omitempty"`
+
+	// Lines The last that it printed
+	Lines *[]string `json:"lines,omitempty"`
+
+	// Missing Settings that have no value, so what needs them is not real
+	Missing []string `json:"missing"`
+
+	// OutOfDate The ticket has other code by now
+	OutOfDate *bool   `json:"outOfDate,omitempty"`
+	Reason    *string `json:"reason,omitempty"`
+
+	// State open: it runs, and the address leads to it.
+	// ran: it is a command, and the lines show what it printed.
+	// tests_only: there is nothing to open.
+	State OpeningState `json:"state"`
+}
+
+// OpeningReport defines model for OpeningReport.
+type OpeningReport struct {
+	Address *string   `json:"address,omitempty"`
+	Doing   *string   `json:"doing,omitempty"`
+	Lines   *[]string `json:"lines,omitempty"`
+	Missing *[]string `json:"missing,omitempty"`
+
+	// Reached open: it runs, and the address leads to it.
+	// ran: it is a command, and the lines show what it printed.
+	// tests_only: there is nothing to open.
+	Reached OpeningState `json:"reached"`
+	Reason  *string      `json:"reason,omitempty"`
+}
+
+// OpeningState open: it runs, and the address leads to it.
+// ran: it is a command, and the lines show what it printed.
+// tests_only: there is nothing to open.
+type OpeningState string
+
+// OpeningWork defines model for OpeningWork.
+type OpeningWork struct {
+	// Commits One for each repository of the app
+	Commits      []RepositoryCommit `json:"commits"`
+	Do           OpeningWorkDo      `json:"do"`
+	Id           string             `json:"id"`
+	Recipe       *RunRecipe         `json:"recipe,omitempty"`
+	Repositories []Repository       `json:"repositories"`
+}
+
+// OpeningWorkDo defines model for OpeningWork.Do.
+type OpeningWorkDo string
 
 // Organisation defines model for Organisation.
 type Organisation struct {
@@ -5690,6 +5944,22 @@ type PriceRange struct {
 	Low  float64 `json:"low"`
 }
 
+// ProposedRuleChange defines model for ProposedRuleChange.
+type ProposedRuleChange struct {
+	// Change A new text of a file with rules for agents, tests or pipelines. An agent only proposes it
+	Change     RuleChange `json:"change"`
+	Id         string     `json:"id"`
+	MayApprove []Role     `json:"mayApprove"`
+
+	// PersonId Who said yes
+	PersonId     *string                 `json:"personId,omitempty"`
+	RepositoryId string                  `json:"repositoryId"`
+	State        ProposedRuleChangeState `json:"state"`
+}
+
+// ProposedRuleChangeState defines model for ProposedRuleChange.State.
+type ProposedRuleChangeState string
+
 // ProtectedChange defines model for ProtectedChange.
 type ProtectedChange struct {
 	MayApprove   []Role `json:"mayApprove"`
@@ -5792,6 +6062,26 @@ type ReleaseNumber = string
 // ReleaseState defines model for ReleaseState.
 type ReleaseState string
 
+// Remark A comment on a line, or what a person did with a finding
+type Remark struct {
+	At           time.Time  `json:"at"`
+	Commit       *string    `json:"commit,omitempty"`
+	FindingId    *string    `json:"findingId,omitempty"`
+	Id           string     `json:"id"`
+	Kind         RemarkKind `json:"kind"`
+	Line         *int       `json:"line,omitempty"`
+	Path         *string    `json:"path,omitempty"`
+	PersonId     string     `json:"personId"`
+	RepositoryId *string    `json:"repositoryId,omitempty"`
+
+	// SentAt When it went to an agent. Before that it waits for the ticket to be sent back
+	SentAt *time.Time `json:"sentAt,omitempty"`
+	Text   string     `json:"text"`
+}
+
+// RemarkKind defines model for Remark.Kind.
+type RemarkKind string
+
 // RemindCommand defines model for RemindCommand.
 type RemindCommand struct {
 	// At Not more than 31 days ahead
@@ -5891,10 +6181,14 @@ type Requirements struct {
 // ReviewFinding defines model for ReviewFinding.
 type ReviewFinding struct {
 	Finding Finding `json:"finding"`
+	Id      string  `json:"id"`
 	Line    *int    `json:"line,omitempty"`
 
 	// Path Set when its place is a changed file
 	Path *string `json:"path,omitempty"`
+
+	// Remark What a person did with it
+	Remark *Remark `json:"remark,omitempty"`
 }
 
 // ReviewerCounts defines model for ReviewerCounts.
@@ -5914,6 +6208,15 @@ type Role string
 type RoleRule struct {
 	Roles []Role       `json:"roles"`
 	Rule  DecisionRule `json:"rule"`
+}
+
+// RuleChange A new text of a file with rules for agents, tests or pipelines. An agent only proposes it
+type RuleChange struct {
+	// Before The text now, from the runner. Left out for a new file
+	Before *string `json:"before,omitempty"`
+	Path   string  `json:"path"`
+	Text   string  `json:"text"`
+	Why    string  `json:"why"`
 }
 
 // RuleVersions The versions of the texts and rules a run works with
@@ -6247,7 +6550,29 @@ type SendBackCommand struct {
 
 	// Versions The versions the person has seen
 	Versions []DocumentRef `json:"versions"`
+
+	// Why Only for Try and accept. Left out, something was missed
+	Why *SentBackWhy `json:"why,omitempty"`
 }
+
+// SentBackWhy missed: it does not do what was asked. It goes back to the build.
+// new_wish: it does, and something else is wanted. The note says so first,
+// with a check of its own, and then it goes back to the build.
+type SentBackWhy string
+
+// SettleFindingCommand defines model for SettleFindingCommand.
+type SettleFindingCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId               `json:"commandId"`
+	FindingId string                  `json:"findingId"`
+	How       SettleFindingCommandHow `json:"how"`
+	TicketId  string                  `json:"ticketId"`
+}
+
+// SettleFindingCommandHow defines model for SettleFindingCommand.How.
+type SettleFindingCommandHow string
 
 // Signature defines model for Signature.
 type Signature struct {
@@ -6525,7 +6850,7 @@ type StrategyStages struct {
 	Ux        StageDepth `json:"ux"`
 }
 
-// TakeBackCommand Names either a decision, a ticket or a check
+// TakeBackCommand Names either a decision, a ticket, a check or a remark
 type TakeBackCommand struct {
 	CheckId *string `json:"checkId,omitempty"`
 
@@ -6535,6 +6860,7 @@ type TakeBackCommand struct {
 	CommandId  CommandId `json:"commandId"`
 	DecisionId *string   `json:"decisionId,omitempty"`
 	Reason     *string   `json:"reason,omitempty"`
+	RemarkId   *string   `json:"remarkId,omitempty"`
 	TicketId   *string   `json:"ticketId,omitempty"`
 }
 
@@ -6723,12 +7049,25 @@ type TicketChange struct {
 
 // TicketChanges defines model for TicketChanges.
 type TicketChanges struct {
+	Comments []Remark `json:"comments"`
+
 	// DecisionId The open card about this code
-	DecisionId *string            `json:"decisionId,omitempty"`
-	Findings   []ReviewFinding    `json:"findings"`
-	Jobs       []ChangesOfJob     `json:"jobs"`
-	Protected  []ProtectedChange  `json:"protected"`
-	State      TicketChangesState `json:"state"`
+	DecisionId *string         `json:"decisionId,omitempty"`
+	Findings   []ReviewFinding `json:"findings"`
+	Jobs       []ChangesOfJob  `json:"jobs"`
+
+	// MayChangeRules This person may say yes to a proposed text now
+	MayChangeRules bool `json:"mayChangeRules"`
+
+	// MayRemark This person may comment and settle findings now
+	MayRemark   bool         `json:"mayRemark"`
+	NewPackages []NewPackage `json:"newPackages"`
+
+	// NotChecked What the strategy leaves out, in plain words
+	NotChecked  []string             `json:"notChecked"`
+	Protected   []ProtectedChange    `json:"protected"`
+	RuleChanges []ProposedRuleChange `json:"ruleChanges"`
+	State       TicketChangesState   `json:"state"`
 
 	// Summary By the Reviewer. Left out before the first review
 	Summary *struct {
@@ -7281,6 +7620,9 @@ type GetCostsParams struct {
 type GetCostEstimateParams struct {
 	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
 	ItemId   ItemId   `form:"itemId" json:"itemId"`
+
+	// Again Only for a ticket. What it will cost when it is sent back to the build now
+	Again *bool `form:"again,omitempty" json:"again,omitempty"`
 }
 
 // ListDecisionsParams defines parameters for ListDecisions.
@@ -7407,8 +7749,14 @@ type CancelJSONRequestBody = CancelCommand
 // ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
 type ChangeDocumentJSONRequestBody = ChangeDocumentCommand
 
+// ChangeRulesJSONRequestBody defines body for ChangeRules for application/json ContentType.
+type ChangeRulesJSONRequestBody = ChangeRulesCommand
+
 // CheckByHandJSONRequestBody defines body for CheckByHand for application/json ContentType.
 type CheckByHandJSONRequestBody = CheckByHandCommand
+
+// CommentJSONRequestBody defines body for Comment for application/json ContentType.
+type CommentJSONRequestBody = CommentCommand
 
 // ContinueWorkJSONRequestBody defines body for ContinueWork for application/json ContentType.
 type ContinueWorkJSONRequestBody = ContinueCommand
@@ -7442,6 +7790,9 @@ type RunChecksJSONRequestBody = RunChecksCommand
 
 // SendBackJSONRequestBody defines body for SendBack for application/json ContentType.
 type SendBackJSONRequestBody = SendBackCommand
+
+// SettleFindingJSONRequestBody defines body for SettleFinding for application/json ContentType.
+type SettleFindingJSONRequestBody = SettleFindingCommand
 
 // StartJSONRequestBody defines body for Start for application/json ContentType.
 type StartJSONRequestBody = StartCommand
@@ -7511,6 +7862,9 @@ type AnswerMessageJSONRequestBody = MessageAnswer
 
 // AnswerWishJSONRequestBody defines body for AnswerWish for application/json ContentType.
 type AnswerWishJSONRequestBody = WishAnswer
+
+// ReportOpeningJSONRequestBody defines body for ReportOpening for application/json ContentType.
+type ReportOpeningJSONRequestBody = OpeningReport
 
 // SetUpOrganisationJSONRequestBody defines body for SetUpOrganisation for application/json ContentType.
 type SetUpOrganisationJSONRequestBody = OrganisationSetup

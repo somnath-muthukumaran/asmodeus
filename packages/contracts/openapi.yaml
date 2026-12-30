@@ -631,6 +631,80 @@ paths:
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/open":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getOpening
+      summary: Says whether the person has the result of a ticket open
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Opening" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: openResult
+      summary: Starts the result of a ticket on the computer of the person
+      description: |
+        In a closed space, with the commits that the ticket has now. A person has
+        one result open. Another one takes its place. Nothing is kept: a new start
+        of the server forgets it.
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Opening" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: closeResult
+      summary: Ends what was started
+      responses:
+        "204": { description: It ends }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/openings/take":
+    post:
+      operationId: takeOpening
+      summary: Gives the runner the next result to open or to end for its person
+      responses:
+        "200":
+          description: Given out once
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/OpeningWork" }
+        "204": { description: Nothing to do }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/openings/{id}/report":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: reportOpening
+      summary: Says how far the start of a result is
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/OpeningReport" }
+      responses:
+        "204": { description: Kept }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/connections":
     post:
       operationId: connectCode
@@ -1473,14 +1547,97 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/comment":
+    post:
+      operationId: comment
+      summary: Writes a comment on a line of the code of a ticket
+      description: |
+        Allowed when: the ticket is not in main, and the file was changed by it.
+        For everybody who may change tickets, and its owner.
+        An agent that works on it reads the comment at its next checkpoint.
+        Otherwise it waits and goes along when the ticket is sent back.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CommentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/settle-finding":
+    post:
+      operationId: settleFinding
+      summary: Gives a finding of a review to the agent, or dismisses it
+      description: |
+        Allowed when: the finding is of the latest review, and the ticket is not in
+        main. For everybody who may change tickets, and its owner.
+        What is given waits and goes along when the ticket is sent back. What is
+        dismissed is not raised again.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SettleFindingCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/change-rules":
+    post:
+      operationId: changeRules
+      summary: Lets a proposed text of a file with rules into the code
+      description: |
+        Allowed when: the text is the one that the person has seen, the code is
+        still the code of the ticket, its card for Try and accept is open, and the
+        person may approve protected files and did not write the code.
+        Voids: the open card. The runner puts the text in, outside the closed
+        space and without an agent. Then tests and review run, and it asks again.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ChangeRulesCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/take-back":
     post:
       operationId: takeBack
-      summary: Takes back a decision, a merged ticket or a check by hand
+      summary: Takes back a decision, a merged ticket, a check by hand or a remark
       description: |
         Allowed when: a decision was signed by this person less than 10 seconds ago
         and has not taken effect, or a ticket is in main and not released, or a
-        check was passed by hand and its ticket is not in main.
+        check was passed by hand and its ticket is not in main, or a comment or a
+        settled finding of this person has not gone to an agent yet. What was
+        dismissed can be taken back until the ticket is in main.
         Voids: nothing. For a ticket, the opposite change is made, tested and tried.
         Sent twice: nothing happens.
       requestBody:
@@ -2515,6 +2672,12 @@ paths:
       parameters:
         - { "$ref": "#/components/parameters/itemKind" }
         - { "$ref": "#/components/parameters/itemId" }
+        - name: again
+          in: query
+          description: >-
+            Only for a ticket. What it will cost when it is sent back to the build
+            now
+          schema: { type: boolean }
       responses:
         "200":
           description: The range, and what is left of the limits
@@ -3954,6 +4117,11 @@ components:
               description: >-
                 The point of the requirements that it comes from. Left out for the
                 check of a note
+            wish:
+              type: boolean
+              description: >-
+                It came up while somebody tried the result. Then the point is one
+                of the note of the ticket
             byHand: { "$ref": "#/components/schemas/CheckedByHand" }
             state:
               allOf: [{ "$ref": "#/components/schemas/CheckState" }]
@@ -4117,6 +4285,7 @@ components:
               description: >-
                 What the agents tried before a person was asked, the oldest
                 first. Only on a card about something stuck
+            sentBackWhy: { "$ref": "#/components/schemas/SentBackWhy" }
             notReadyBecause: { type: string }
             versions:
               type: array
@@ -4714,6 +4883,12 @@ components:
           description: >-
             Nothing is written. The tests run again on the start commit of the
             job, without an agent and without a model
+        ruleChanges:
+          type: array
+          items: { "$ref": "#/components/schemas/RuleChange" }
+          description: >-
+            Nothing else is done. The runner puts these texts in, which a person
+            has accepted, outside the closed space and without an agent
         needsTest:
           type: boolean
           description: >-
@@ -5000,11 +5175,15 @@ components:
     ReviewFinding:
       type: object
       properties:
+        id: { type: string }
         finding: { "$ref": "#/components/schemas/Finding" }
+        remark:
+          allOf: [{ "$ref": "#/components/schemas/Remark" }]
+          description: What a person did with it
         path:
           { type: string, description: Set when its place is a changed file }
         line: { type: integer, minimum: 1 }
-      required: [finding]
+      required: [id, finding]
     ProtectedChange:
       type: object
       properties:
@@ -5014,6 +5193,120 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Role" }
       required: [repositoryId, path, mayApprove]
+    Remark:
+      type: object
+      description: A comment on a line, or what a person did with a finding
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [comment, given, dismissed] }
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        text: { type: string }
+        findingId: { type: string }
+        repositoryId: { type: string }
+        path: { type: string }
+        line: { type: integer, minimum: 1 }
+        commit: { type: string }
+        sentAt:
+          type: string
+          format: date-time
+          description: >-
+            When it went to an agent. Before that it waits for the ticket to be
+            sent back
+      required: [id, kind, personId, at, text]
+    RuleChange:
+      type: object
+      description: >-
+        A new text of a file with rules for agents, tests or pipelines. An agent
+        only proposes it
+      properties:
+        path: { type: string }
+        before:
+          type: string
+          maxLength: 200000
+          description: The text now, from the runner. Left out for a new file
+        text: { type: string, maxLength: 200000 }
+        why: { type: string, maxLength: 2000 }
+      required: [path, text, why]
+      additionalProperties: false
+    ProposedRuleChange:
+      type: object
+      properties:
+        id: { type: string }
+        repositoryId: { type: string }
+        change: { "$ref": "#/components/schemas/RuleChange" }
+        state:
+          type: string
+          enum: [proposed, accepted, in_code]
+        mayApprove:
+          type: array
+          items: { "$ref": "#/components/schemas/Role" }
+        personId: { type: string, description: Who said yes }
+      required: [id, repositoryId, change, state, mayApprove]
+    NewPackage:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        path: { type: string }
+        name: { type: string }
+      required: [repositoryId, path, name]
+    OpeningState:
+      type: string
+      enum: [closed, starting, open, ran, tests_only, failed]
+      description: |
+        open: it runs, and the address leads to it.
+        ran: it is a command, and the lines show what it printed.
+        tests_only: there is nothing to open.
+    Opening:
+      type: object
+      properties:
+        state: { "$ref": "#/components/schemas/OpeningState" }
+        doing: { type: string, description: What happens now }
+        address: { type: string }
+        reason: { type: string }
+        lines:
+          type: array
+          items: { type: string }
+          description: The last that it printed
+        missing:
+          type: array
+          items: { type: string }
+          description: Settings that have no value, so what needs them is not real
+        outOfDate:
+          type: boolean
+          description: The ticket has other code by now
+      required: [state, missing]
+    OpeningWork:
+      type: object
+      properties:
+        id: { type: string }
+        do: { type: string, enum: [open, close] }
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/Repository" }
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: One for each repository of the app
+        recipe: { "$ref": "#/components/schemas/RunRecipe" }
+      required: [id, do, repositories, commits]
+    OpeningReport:
+      type: object
+      properties:
+        reached: { "$ref": "#/components/schemas/OpeningState" }
+        doing: { type: string, maxLength: 300 }
+        address: { type: string, maxLength: 300 }
+        reason: { type: string, maxLength: 1000 }
+        lines:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 500 }
+        missing:
+          type: array
+          maxItems: 100
+          items: { type: string, maxLength: 200 }
+      required: [reached]
+      additionalProperties: false
     TicketChanges:
       type: object
       properties:
@@ -5039,10 +5332,41 @@ components:
         protected:
           type: array
           items: { "$ref": "#/components/schemas/ProtectedChange" }
+        comments:
+          type: array
+          items: { "$ref": "#/components/schemas/Remark" }
+        ruleChanges:
+          type: array
+          items: { "$ref": "#/components/schemas/ProposedRuleChange" }
+        newPackages:
+          type: array
+          items: { "$ref": "#/components/schemas/NewPackage" }
+        notChecked:
+          type: array
+          items: { type: string }
+          description: What the strategy leaves out, in plain words
+        mayRemark:
+          type: boolean
+          description: This person may comment and settle findings now
+        mayChangeRules:
+          type: boolean
+          description: This person may say yes to a proposed text now
         decisionId:
           type: string
           description: The open card about this code
-      required: [state, findings, jobs, protected]
+      required:
+        [
+          state,
+          findings,
+          jobs,
+          protected,
+          comments,
+          ruleChanges,
+          newPackages,
+          notChecked,
+          mayRemark,
+          mayChangeRules,
+        ]
     FileChange:
       type: object
       properties:
@@ -5092,6 +5416,10 @@ components:
               type: string
               description: The person whose computer that is
             byHand: { "$ref": "#/components/schemas/ByHand" }
+            rulesOnly:
+              type: boolean
+              description: >-
+                The runner puts accepted texts of files with rules in. No agent
             testsOnly:
               type: boolean
               description: The tests run again. No agent works, and it costs nothing
@@ -5839,6 +6167,13 @@ components:
           description: Which tickets a person tries. Only for the price of an idea
       required: [commandId, decisionId, answer, versions, commits]
       additionalProperties: false
+    SentBackWhy:
+      type: string
+      enum: [missed, new_wish]
+      description: |
+        missed: it does not do what was asked. It goes back to the build.
+        new_wish: it does, and something else is wanted. The note says so first,
+        with a check of its own, and then it goes back to the build.
     SendBackCommand:
       type: object
       properties:
@@ -5848,6 +6183,9 @@ components:
         stage:
           allOf: [{ "$ref": "#/components/schemas/StageKey" }]
           description: Where the work goes on. Left out, the engine chooses
+        why:
+          allOf: [{ "$ref": "#/components/schemas/SentBackWhy" }]
+          description: Only for Try and accept. Left out, something was missed
         versions:
           type: array
           items: { "$ref": "#/components/schemas/DocumentRef" }
@@ -5858,14 +6196,52 @@ components:
           description: The commits the person has seen
       required: [commandId, decisionId, note, versions, commits]
       additionalProperties: false
+    CommentCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ticketId: { type: string }
+        repositoryId: { type: string }
+        path: { type: string }
+        line: { type: integer, minimum: 1 }
+        commit: { type: string, description: The version the line is of }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+      required: [commandId, ticketId, repositoryId, path, line, commit, text]
+      additionalProperties: false
+    SettleFindingCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ticketId: { type: string }
+        findingId: { type: string }
+        how: { type: string, enum: [give, dismiss] }
+      required: [commandId, ticketId, findingId, how]
+      additionalProperties: false
+    ChangeRulesCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ticketId: { type: string }
+        changeIds:
+          type: array
+          minItems: 1
+          items: { type: string }
+          description: Each stands for a file and its exact text
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The commits the person has seen
+      required: [commandId, ticketId, changeIds, commits]
+      additionalProperties: false
     TakeBackCommand:
       type: object
-      description: Names either a decision, a ticket or a check
+      description: Names either a decision, a ticket, a check or a remark
       properties:
         commandId: { "$ref": "#/components/schemas/CommandId" }
         decisionId: { type: string }
         ticketId: { type: string }
         checkId: { type: string }
+        remarkId: { type: string }
         reason: { type: string }
       required: [commandId]
       additionalProperties: false
@@ -6012,6 +6388,11 @@ components:
           description: >-
             Only for a review of work where the builder says that nothing can be
             seen
+        ruleChanges:
+          type: array
+          maxItems: 20
+          items: { "$ref": "#/components/schemas/RuleChange" }
+          description: Only for a build
         contested:
           type: array
           items: { "$ref": "#/components/schemas/Contested" }
@@ -6288,6 +6669,9 @@ components:
         - take_back
         - run_checks
         - check_by_hand
+        - comment
+        - settle_finding
+        - change_rules
         - start_now
         - pass_on
         - remind
@@ -6321,6 +6705,9 @@ components:
         - take_back
         - run_checks
         - check_by_hand
+        - comment
+        - settle_finding
+        - change_rules
         - start_now
         - pass_on
         - remind
