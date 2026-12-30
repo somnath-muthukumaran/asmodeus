@@ -1,0 +1,408 @@
+// The page of one ticket: its head, the tabs and the panel beside them.
+import {
+  type Document,
+  type Idea,
+  type Inbox,
+  may,
+  type PersonShort,
+  type Release,
+  type RunList,
+  type Task,
+  type Ticket,
+  type TicketConversation,
+  type TicketProgress,
+} from "@asmodeus/contracts";
+import { Button, EmptyState, IconButton, PageState, Tabs } from "@asmodeus/ui";
+import { useState } from "react";
+import { pages, sees } from "../../../app/pages.ts";
+import { useLoaded, useSession } from "../../../lib/session.ts";
+import { useApps } from "../../../parts/apps.ts";
+import { useParts } from "../../../parts/context.ts";
+import { useTechnical } from "../../../parts/technical.tsx";
+import { ViewOptions } from "../../../parts/ViewOptions.tsx";
+import { useView } from "../../../parts/view.ts";
+import { BackButton } from "../../home/BackButton.tsx";
+import { Actions, useCommands } from "./Actions.tsx";
+import { Asked, type Loaded } from "./Asked.tsx";
+import { Conversation } from "./Conversation.tsx";
+import { Documents } from "./Documents.tsx";
+import {
+  flagsOf,
+  isOver,
+  liveRuns,
+  mineOf,
+  openCards,
+  partsOf,
+  type Tab,
+  type Target,
+} from "./facts.ts";
+import { Head } from "./Head.tsx";
+import { Overview } from "./Overview.tsx";
+import { Side } from "./Side.tsx";
+import styles from "./Ticket.module.css";
+
+export function TicketPage() {
+  const { me, address, go } = useParts();
+  const tickets = useLoaded<Ticket[]>("/tickets", [
+    "ticket",
+    "decision",
+    "job",
+    "cost_line",
+  ]);
+  const number = decodeURIComponent(
+    (address.split("?", 1)[0] ?? "").split("/")[2] ?? "",
+  );
+  const ticket = tickets.data?.find((t) => t.number === number);
+  const seen = (path: string) => {
+    const page = pages.find((p) => p.path === path);
+    return !!page && sees(me, page);
+  };
+
+  if (!ticket) {
+    return (
+      <div className={styles.lone}>
+        <BackButton />
+        <h1 className={styles.spoken} tabIndex={-1}>
+          {number}
+        </h1>
+        {tickets.loading ? (
+          <PageState kind="loading" />
+        ) : tickets.error ? (
+          <PageState
+            kind="error"
+            text={tickets.error}
+            action={<Button onClick={tickets.reload}>Try again</Button>}
+          />
+        ) : (
+          <EmptyState
+            title="No ticket has this number"
+            text={`There is no ticket ${number}, or you cannot see it.`}
+            action={
+              <Button onClick={() => go("/tickets")}>Open Tickets</Button>
+            }
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Asked<Release[]>
+      key={ticket.id}
+      when={seen("/releases")}
+      path="/releases"
+      kinds={["release", "ticket"]}
+    >
+      {(releases) => (
+        <Asked<Idea[]> when={seen("/ideas")} path="/ideas" kinds={["idea"]}>
+          {(ideas) => (
+            <Asked<RunList>
+              when={may(me, "running", "view")}
+              path={`/runs?itemKind=ticket&itemId=${ticket.id}`}
+              kinds={[
+                "job",
+                "stage_run",
+                "decision",
+                "ticket",
+                "task",
+                "organisation",
+              ]}
+            >
+              {(runs) => (
+                <Asked<Document[]>
+                  when={!!ticket.ideaId && seen("/ideas")}
+                  path={`/documents?itemKind=idea&itemId=${ticket.ideaId}`}
+                  kinds={["idea", "decision", "document", "stage_run"]}
+                >
+                  {(ofIdea) => (
+                    <Full
+                      ticket={ticket}
+                      tickets={tickets}
+                      releases={releases}
+                      idea={ideas?.data?.find((i) => i.id === ticket.ideaId)}
+                      ofIdea={ofIdea}
+                      runs={runs}
+                    />
+                  )}
+                </Asked>
+              )}
+            </Asked>
+          )}
+        </Asked>
+      )}
+    </Asked>
+  );
+}
+
+const tabs: Tab[] = [
+  "conversation",
+  "overview",
+  "graph",
+  "changes",
+  "checks",
+  "documents",
+];
+
+function Full({
+  ticket,
+  tickets,
+  releases,
+  idea,
+  ofIdea,
+  runs,
+}: {
+  ticket: Ticket;
+  tickets: NonNullable<Loaded<Ticket[]>>;
+  releases: Loaded<Release[]>;
+  idea: Idea | undefined;
+  ofIdea: Loaded<Document[]>;
+  runs: Loaded<RunList>;
+}) {
+  const { me, address, go } = useParts();
+  const { connection } = useSession();
+  const [technical] = useTechnical();
+  const { appOf } = useApps();
+  const progress = useLoaded<TicketProgress[]>("/ticket-progress", [
+    "ticket",
+    "task",
+    "stage_run",
+    "job",
+  ]);
+  const inbox = useLoaded<Inbox>("/inbox", ["decision", "ticket"]);
+  const people =
+    useLoaded<PersonShort[]>("/people", ["person"]).data ?? ([] as const);
+  const tasks = useLoaded<Task[]>(`/tasks?ticketId=${ticket.id}`, [
+    "task",
+    "ticket",
+  ]);
+  const talk = useLoaded<TicketConversation>(
+    `/tickets/${ticket.id}/conversation`,
+    [
+      "message",
+      "chat",
+      "job",
+      "stage_run",
+      "decision",
+      "ticket",
+      "task",
+      "organisation",
+    ],
+  );
+  const documents = useLoaded<Document[]>(
+    `/documents?itemKind=ticket&itemId=${ticket.id}`,
+    ["decision", "ticket", "document", "stage_run"],
+  );
+  const view = useView({});
+  const [panel, setPanel] = useState(true);
+  /** The decision to bring into view. A new object each time. */
+  const [aim, setAim] = useState<{ card: string }>();
+
+  const entries = talk.data?.entries ?? [];
+  const cards = (inbox.data?.cards ?? []).filter(
+    (card) => card.item.id === ticket.id,
+  );
+  const mine = mineOf(cards, me.person.id);
+  const all = runs?.data?.runs ?? [];
+  const release = releases?.data?.find((r) => r.id === ticket.releaseId);
+  const at = progress.data?.find((p) => p.ticketId === ticket.id);
+  const parts = partsOf(at?.parts ?? [], all, tasks.data ?? [], technical);
+  const read = [...(ofIdea?.data ?? []), ...(documents.data ?? [])];
+
+  const asked = new URLSearchParams(address.split("?", 2)[1] ?? "").get("tab");
+  const tab = tabs.find((t) => t === asked) ?? "conversation";
+  // Back leaves the ticket, and does not step through its tabs.
+  const show = (next: Tab) => {
+    const query = new URLSearchParams(location.search);
+    if (next === "conversation") query.delete("tab");
+    else query.set("tab", next);
+    const text = query.toString();
+    go(`${location.pathname}${text && `?${text}`}`, true);
+  };
+  const reload = () => {
+    for (const one of [tickets, talk, runs, progress, inbox]) one?.reload();
+  };
+  const commands = useCommands(ticket, reload);
+  const follow = (to: Target) => {
+    if ("page" in to) go(to.page);
+    else if ("tab" in to) show(to.tab);
+    else if ("resume" in to) commands.resume();
+    else {
+      setAim({ card: to.card });
+      show("conversation");
+    }
+  };
+
+  const maySteer = may(me, "running", "edit", ticket.ownerId);
+  const flags = flagsOf(ticket, {
+    tickets: tickets.data ?? [],
+    release,
+    idea,
+    mine,
+    cards,
+    runs: all,
+    decisionIds: entries.flatMap((e) => (e.decision ? [e.decision.id] : [])),
+    maySteer,
+  });
+  const names = { me: me.person.id, alone: me.alone, people: [...people] };
+  const viewOnly =
+    !maySteer &&
+    !may(me, "tickets", "edit", ticket.ownerId) &&
+    !may(me, "cancel", "on");
+
+  const old = [tickets, talk, progress, inbox].some((one) => one.old);
+  const failed = talk.error ?? progress.error ?? inbox.error;
+  const open = openCards(cards).length;
+  const checks = at?.checks;
+  const later = (words: string) => <EmptyState title={words} />;
+
+  return (
+    <div className={styles.page}>
+      <Head
+        ticket={ticket}
+        app={appOf(ticket.appId)}
+        release={release}
+        idea={idea}
+        people={[...people]}
+        parts={parts}
+        checks={checks}
+        flags={flags}
+        onFlag={follow}
+        reload={reload}
+      />
+      {(old || connection.state !== "online") && (
+        <PageState
+          kind="offline"
+          {...(connection.state === "online" && { title: "Not up to date" })}
+          text="You see what was loaded last."
+          action={old && <Button onClick={reload}>Try again</Button>}
+        />
+      )}
+      {viewOnly && !isOver(ticket) && (
+        <PageState
+          kind="view_only"
+          text="You can read this ticket and ask about it."
+        />
+      )}
+      {failed ? (
+        <PageState
+          kind="error"
+          text={failed}
+          action={<Button onClick={reload}>Try again</Button>}
+        />
+      ) : talk.loading || progress.loading ? (
+        <PageState kind="loading" />
+      ) : (
+        <Tabs
+          label="Views of the ticket"
+          value={tab}
+          end={
+            <>
+              <ViewOptions view={view} />
+              <Actions
+                ticket={ticket}
+                app={appOf(ticket.appId)}
+                people={[...people]}
+                releases={releases?.data}
+                commands={commands}
+                reload={reload}
+              />
+              <IconButton
+                icon="sidebar"
+                label={panel ? "Hide side panel" : "Show side panel"}
+                title={panel ? "Hide side panel" : "Show side panel"}
+                aria-expanded={panel}
+                onClick={() => setPanel(!panel)}
+              />
+            </>
+          }
+          beside={
+            panel && (
+              <Side
+                ticket={ticket}
+                tickets={tickets.data ?? []}
+                appOf={appOf}
+                parts={parts}
+                runs={all}
+                entries={entries}
+                cards={cards}
+                names={names}
+                onFlag={follow}
+              />
+            )
+          }
+          onValueChange={(next) => show(next as Tab)}
+          tabs={[
+            {
+              value: "conversation",
+              label: "Conversation",
+              count: open,
+              waits: mine.length > 0,
+              content: (
+                <Conversation
+                  ticket={ticket}
+                  entries={entries}
+                  cards={cards}
+                  names={names}
+                  maySteer={maySteer}
+                  aim={aim}
+                  reload={reload}
+                />
+              ),
+            },
+            {
+              value: "overview",
+              label: "Overview",
+              content: (
+                <Overview
+                  ticket={ticket}
+                  tickets={tickets.data ?? []}
+                  release={release}
+                  app={appOf(ticket.appId)}
+                  parts={parts}
+                  runs={liveRuns(all)}
+                  checks={checks}
+                  names={names}
+                  cards={mine}
+                  entries={entries}
+                  onFlag={follow}
+                />
+              ),
+            },
+            {
+              value: "graph",
+              label: "Work graph",
+              content: later("The work graph is not built yet."),
+            },
+            {
+              value: "changes",
+              label: "Changes",
+              content: later("Changes are not built yet."),
+            },
+            {
+              value: "checks",
+              label: "Checks",
+              count: checks?.total && `${checks.passed}/${checks.total}`,
+              content: later("Checks are not built yet."),
+            },
+            {
+              value: "documents",
+              label: "Documents",
+              count: read.length,
+              content: (
+                <Documents
+                  documents={read}
+                  loading={documents.loading || !!ofIdea?.loading}
+                  error={documents.error ?? ofIdea?.error}
+                  onRetry={() => {
+                    documents.reload();
+                    ofIdea?.reload();
+                  }}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
+    </div>
+  );
+}
