@@ -2817,8 +2817,12 @@ type AppShort struct {
 	// Key IDEA is reserved, so that ticket and idea numbers never match
 	//
 	// Example: PAY
-	Key  AppKey `json:"key"`
-	Name string `json:"name"`
+	Key          AppKey `json:"key"`
+	Name         string `json:"name"`
+	Repositories []struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"repositories"`
 
 	// Strategy Key of the strategy
 	Strategy string `json:"strategy"`

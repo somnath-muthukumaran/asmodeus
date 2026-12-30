@@ -5716,7 +5716,13 @@ components:
           additionalProperties: { "$ref": "#/components/schemas/RoleRule" }
           description: >-
             Who takes a kind of decision, where it differs from the default
-      required: [id, name, key, strategy, archived]
+        repositories:
+          type: array
+          items:
+            type: object
+            properties: { id: { type: string }, name: { type: string } }
+            required: [id, name]
+      required: [id, name, key, strategy, archived, repositories]
     AccessDefaults:
       type: object
       properties:

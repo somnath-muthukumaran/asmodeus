@@ -4042,6 +4042,10 @@ export interface components {
       decisionRules?: {
         [key: string]: components["schemas"]["RoleRule"];
       };
+      repositories: {
+        id: string;
+        name: string;
+      }[];
     };
     AccessDefaults: {
       roles: components["schemas"]["Role"][];

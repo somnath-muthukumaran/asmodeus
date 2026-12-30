@@ -51,9 +51,25 @@ func (a *API) people(w http.ResponseWriter, _ *http.Request) {
 
 func (a *API) apps(w http.ResponseWriter, _ *http.Request) {
 	all, err := store.List[contracts.App](a.work.Store, store.Of{})
+	if err != nil {
+		answer(w, http.StatusOK, all, err)
+		return
+	}
+	repositories, err := store.List[contracts.Repository](a.work.Store, store.Of{})
 	short := make([]contracts.AppShort, len(all))
 	for i, app := range all {
-		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived, DecisionRules: app.DecisionRules}
+		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived, DecisionRules: app.DecisionRules, Repositories: []struct {
+			Id   string `json:"id"`
+			Name string `json:"name"`
+		}{}}
+		for _, r := range repositories {
+			if r.AppId == app.Id {
+				short[i].Repositories = append(short[i].Repositories, struct {
+					Id   string `json:"id"`
+					Name string `json:"name"`
+				}{r.Id, r.Name})
+			}
+		}
 	}
 	answer(w, http.StatusOK, short, err)
 }
