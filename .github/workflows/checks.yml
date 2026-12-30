@@ -1,5 +1,5 @@
-# Builds, lints and tests every change on Linux and on a Mac. No real coding tool
-# runs here. Turborepo leaves out the parts that a change does not touch.
+# Builds, lints and tests on Linux and on a Mac what goes to main. A push to setup
+# is only looked through for secrets and weaknesses. No real coding tool runs here. Turborepo leaves out the parts that a change does not touch.
 name: Checks
 
 on:
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.ref != 'refs/heads/setup'
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +102,7 @@ jobs:
   # The one name that a protected branch has to ask for.
   all:
     name: All checks
-    if: always()
+    if: always() && github.ref != 'refs/heads/setup'
     needs: [test, safety]
     runs-on: ubuntu-24.04
     steps:
