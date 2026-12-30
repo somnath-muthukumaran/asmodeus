@@ -441,6 +441,88 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/organisation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Names the organisation, and makes it when there is none yet
+     * @description The first step of Setup. A new name needs Edit on Settings. What a person
+     *     mostly does is kept for themselves only and gives them no rights.
+     */
+    put: operations["setUpOrganisation"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tool-checks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Says which coding tools work on the computer of the person
+     * @description Only what was looked up since the server started. Empty before that.
+     */
+    get: operations["listToolChecks"];
+    put?: never;
+    /**
+     * Lets the runner of the person look for their coding tools
+     * @description The runner tries each with a tiny task. A tool that is being checked is
+     *     not asked twice.
+     */
+    post: operations["checkTools"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tool-checks/take": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Gives the runner the tools that its person wants to have checked */
+    post: operations["takeToolChecks"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tool-checks/{tool}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tool: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Says what the runner found out about a tool */
+    put: operations["reportToolCheck"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/access/{feature}": {
     parameters: {
       query?: never;
@@ -1049,6 +1131,30 @@ export interface paths {
      *     Sent twice: the folder is opened once more, also in another program.
      */
     post: operations["takeOver"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/ask-owner": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks the person who has a run whether they still work on it
+     * @description Allowed when: somebody else has the job, and it has not ended.
+     *     Voids: nothing.
+     *     Sent twice: the first question stays.
+     *     The question stands in the Inbox of that person, until the run ends or
+     *     goes to somebody else.
+     */
+    post: operations["askOwner"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2983,6 +3089,7 @@ export interface components {
       /** @description The person whose computer that is */
       personId?: string;
       byHand?: components["schemas"]["ByHand"];
+      asked?: components["schemas"]["OwnerQuestion"][];
       /**
        * Format: date-time
        * @description After this the job waits for its computer
@@ -3021,6 +3128,19 @@ export interface components {
       where: components["schemas"]["ByHandPlace"];
       /** @description Does not wait for the end of the step */
       atOnce?: boolean;
+    };
+    AskOwnerCommand: {
+      commandId: components["schemas"]["CommandId"];
+      jobId: string;
+    };
+    /** @description Somebody asked the person who has a job if they still work on it */
+    OwnerQuestion: {
+      /** @description Who asks */
+      personId: string;
+      /** @description Who had the job then */
+      toId: string;
+      /** Format: date-time */
+      at: string;
     };
     ByHandCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -3189,6 +3309,8 @@ export interface components {
       maySteer: boolean;
       /** @description Also false when it runs on the computer of somebody else */
       mayTakeOver: boolean;
+      /** @description Set when the reader has asked the person who has it now */
+      asked?: boolean;
     };
     TicketConversation: {
       entries: components["schemas"]["TicketEntry"][];
@@ -3736,6 +3858,7 @@ export interface components {
       | "take_over"
       | "test_by_hand"
       | "hand_back"
+      | "ask_owner"
       | "change_document"
       | "hand_in"
       | "ask"
@@ -3766,6 +3889,7 @@ export interface components {
       | "take_over"
       | "test_by_hand"
       | "hand_back"
+      | "ask_owner"
       | "change_document"
       | "hand_in"
       | "ask"
@@ -3885,6 +4009,56 @@ export interface components {
         shortName: string;
       };
     };
+    OrganisationSetup: {
+      name: string;
+      /**
+       * @description What the person mostly does. It is not a role
+       * @enum {string}
+       */
+      mostly?: "product" | "design" | "developer" | "qa" | "lead" | "admin";
+      /** @description Of a new organisation, such as Europe/Berlin */
+      timeZone?: string;
+    };
+    /** @enum {string} */
+    ToolCheckState:
+      | "checking"
+      | "works"
+      | "not_installed"
+      | "needs_sign_in"
+      | "failed";
+    /** @description What is known of one coding tool on the computer of a person */
+    ToolCheck: {
+      tool: string;
+      state: components["schemas"]["ToolCheckState"];
+      version?: string;
+      /** @description The names of its models, when it works */
+      models?: string[];
+      /** @description What the person runs in a terminal, one after the other: to install it, to sign in, or to allow the closed space. The app never runs them */
+      commands?: string[];
+      /** @description Why it failed */
+      reason?: string;
+      /** @description What the command of a failure is for */
+      why?: string;
+    };
+    ToolChecks: {
+      tools: components["schemas"]["ToolCheck"][];
+    };
+    CheckTools: {
+      /** @description Left out for all */
+      tools?: string[];
+    };
+    ToolsToCheck: {
+      tools: string[];
+    };
+    ToolCheckResult: {
+      /** @enum {string} */
+      found: "works" | "not_installed" | "needs_sign_in" | "failed";
+      version?: string;
+      models?: string[];
+      commands?: string[];
+      reason?: string;
+      why?: string;
+    };
     /**
      * @description chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
      * @enum {string}
@@ -3971,10 +4145,10 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run
        * @enum {string}
        */
-      kind: "working" | "merged" | "finished";
+      kind: "working" | "merged" | "finished" | "asked";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -3985,6 +4159,12 @@ export interface components {
       stage?: components["schemas"]["StageKey"];
       /** @description Of working, how many copies are at it */
       agents?: number;
+      /** @description Of asked, the name of who asks */
+      asks?: string;
+      /** @description Of asked, the run */
+      jobId?: string;
+      /** @description Of asked, whether the reader works on it themselves */
+      byHand?: boolean;
     };
     Inbox: {
       cards: components["schemas"]["InboxCard"][];
@@ -5142,6 +5322,130 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
     };
   };
+  setUpOrganisation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OrganisationSetup"];
+      };
+    };
+    responses: {
+      /** @description The person with their organisation */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Me"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  listToolChecks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The tools of the person who asks */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToolChecks"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  checkTools: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckTools"];
+      };
+    };
+    responses: {
+      /** @description The tools of the person who asks */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToolChecks"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  takeToolChecks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The keys of the tools. Each is given out once */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToolsToCheck"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  reportToolCheck: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tool: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ToolCheckResult"];
+      };
+    };
+    responses: {
+      /** @description The tools of the person who asks */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToolChecks"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   changeAccess: {
     parameters: {
       query?: never;
@@ -6114,6 +6418,35 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["TakeOverCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  askOwner: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AskOwnerCommand"];
       };
     };
     responses: {

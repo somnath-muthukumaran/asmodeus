@@ -457,6 +457,7 @@ func (e CheckState) Valid() bool {
 // Defines values for CommandName.
 const (
 	CommandNameAsk            CommandName = "ask"
+	CommandNameAskOwner       CommandName = "ask_owner"
 	CommandNameBlocked        CommandName = "blocked"
 	CommandNameBrokeOff       CommandName = "broke_off"
 	CommandNameCancel         CommandName = "cancel"
@@ -482,6 +483,8 @@ const (
 func (e CommandName) Valid() bool {
 	switch e {
 	case CommandNameAsk:
+		return true
+	case CommandNameAskOwner:
 		return true
 	case CommandNameBlocked:
 		return true
@@ -862,6 +865,7 @@ func (e ErrorCode) Valid() bool {
 // Defines values for EventCommand.
 const (
 	EventCommandAsk            EventCommand = "ask"
+	EventCommandAskOwner       EventCommand = "ask_owner"
 	EventCommandBlocked        EventCommand = "blocked"
 	EventCommandBrokeOff       EventCommand = "broke_off"
 	EventCommandByHand         EventCommand = "by_hand"
@@ -892,6 +896,8 @@ const (
 func (e EventCommand) Valid() bool {
 	switch e {
 	case EventCommandAsk:
+		return true
+	case EventCommandAskOwner:
 		return true
 	case EventCommandBlocked:
 		return true
@@ -1275,6 +1281,7 @@ func (e IdeaUntil) Valid() bool {
 
 // Defines values for InboxNewsKind.
 const (
+	InboxNewsKindAsked    InboxNewsKind = "asked"
 	InboxNewsKindFinished InboxNewsKind = "finished"
 	InboxNewsKindMerged   InboxNewsKind = "merged"
 	InboxNewsKindWorking  InboxNewsKind = "working"
@@ -1283,6 +1290,8 @@ const (
 // Valid indicates whether the value is a known member of the InboxNewsKind enum.
 func (e InboxNewsKind) Valid() bool {
 	switch e {
+	case InboxNewsKindAsked:
+		return true
 	case InboxNewsKindFinished:
 		return true
 	case InboxNewsKindMerged:
@@ -1624,6 +1633,36 @@ func (e OrganisationStorage) Valid() bool {
 	case OrganisationStorageLocal:
 		return true
 	case OrganisationStorageTeamServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganisationSetupMostly.
+const (
+	OrganisationSetupMostlyAdmin     OrganisationSetupMostly = "admin"
+	OrganisationSetupMostlyDesign    OrganisationSetupMostly = "design"
+	OrganisationSetupMostlyDeveloper OrganisationSetupMostly = "developer"
+	OrganisationSetupMostlyLead      OrganisationSetupMostly = "lead"
+	OrganisationSetupMostlyProduct   OrganisationSetupMostly = "product"
+	OrganisationSetupMostlyQa        OrganisationSetupMostly = "qa"
+)
+
+// Valid indicates whether the value is a known member of the OrganisationSetupMostly enum.
+func (e OrganisationSetupMostly) Valid() bool {
+	switch e {
+	case OrganisationSetupMostlyAdmin:
+		return true
+	case OrganisationSetupMostlyDesign:
+		return true
+	case OrganisationSetupMostlyDeveloper:
+		return true
+	case OrganisationSetupMostlyLead:
+		return true
+	case OrganisationSetupMostlyProduct:
+		return true
+	case OrganisationSetupMostlyQa:
 		return true
 	default:
 		return false
@@ -2380,6 +2419,57 @@ func (e TicketState) Valid() bool {
 	}
 }
 
+// Defines values for ToolCheckResultFound.
+const (
+	ToolCheckResultFoundFailed       ToolCheckResultFound = "failed"
+	ToolCheckResultFoundNeedsSignIn  ToolCheckResultFound = "needs_sign_in"
+	ToolCheckResultFoundNotInstalled ToolCheckResultFound = "not_installed"
+	ToolCheckResultFoundWorks        ToolCheckResultFound = "works"
+)
+
+// Valid indicates whether the value is a known member of the ToolCheckResultFound enum.
+func (e ToolCheckResultFound) Valid() bool {
+	switch e {
+	case ToolCheckResultFoundFailed:
+		return true
+	case ToolCheckResultFoundNeedsSignIn:
+		return true
+	case ToolCheckResultFoundNotInstalled:
+		return true
+	case ToolCheckResultFoundWorks:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolCheckState.
+const (
+	ToolCheckStateChecking     ToolCheckState = "checking"
+	ToolCheckStateFailed       ToolCheckState = "failed"
+	ToolCheckStateNeedsSignIn  ToolCheckState = "needs_sign_in"
+	ToolCheckStateNotInstalled ToolCheckState = "not_installed"
+	ToolCheckStateWorks        ToolCheckState = "works"
+)
+
+// Valid indicates whether the value is a known member of the ToolCheckState enum.
+func (e ToolCheckState) Valid() bool {
+	switch e {
+	case ToolCheckStateChecking:
+		return true
+	case ToolCheckStateFailed:
+		return true
+	case ToolCheckStateNeedsSignIn:
+		return true
+	case ToolCheckStateNotInstalled:
+		return true
+	case ToolCheckStateWorks:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ToolDefaultDefault.
 const (
 	ToolDefaultDefaultAlwaysOn ToolDefaultDefault = "always on"
@@ -2845,6 +2935,15 @@ type AskCommand struct {
 	Reason string `json:"reason"`
 }
 
+// AskOwnerCommand defines model for AskOwnerCommand.
+type AskOwnerCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	JobId     string    `json:"jobId"`
+}
+
 // AttachedTo chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 type AttachedTo string
 
@@ -3239,6 +3338,12 @@ type CheckResult struct {
 
 // CheckState defines model for CheckState.
 type CheckState string
+
+// CheckTools defines model for CheckTools.
+type CheckTools struct {
+	// Tools Left out for all
+	Tools *[]string `json:"tools,omitempty"`
+}
 
 // CommandAnswer defines model for CommandAnswer.
 type CommandAnswer struct {
@@ -4096,20 +4201,29 @@ type InboxNews struct {
 	// Agents Of working, how many copies are at it
 	Agents *int `json:"agents,omitempty"`
 
+	// Asks Of asked, the name of who asks
+	Asks *string `json:"asks,omitempty"`
+
 	// At When it began, or happened
 	At time.Time `json:"at"`
+
+	// ByHand Of asked, whether the reader works on it themselves
+	ByHand *bool `json:"byHand,omitempty"`
 
 	// Item What a card or a piece of news is about, in short
 	Item InboxItem `json:"item"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then
+	// JobId Of asked, the run
+	JobId *string `json:"jobId,omitempty"`
+
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
 	Stage *StageKey `json:"stage,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -4120,6 +4234,8 @@ type ItemKind string
 
 // Job defines model for Job.
 type Job struct {
+	Asked *[]OwnerQuestion `json:"asked,omitempty"`
+
 	// Attempt Goes up by one when the work is tried again
 	Attempt int `json:"attempt"`
 
@@ -4682,10 +4798,34 @@ type Organisation struct {
 // OrganisationStorage defines model for Organisation.Storage.
 type OrganisationStorage string
 
+// OrganisationSetup defines model for OrganisationSetup.
+type OrganisationSetup struct {
+	// Mostly What the person mostly does. It is not a role
+	Mostly *OrganisationSetupMostly `json:"mostly,omitempty"`
+	Name   string                   `json:"name"`
+
+	// TimeZone Of a new organisation, such as Europe/Berlin
+	TimeZone *string `json:"timeZone,omitempty"`
+}
+
+// OrganisationSetupMostly What the person mostly does. It is not a role
+type OrganisationSetupMostly string
+
 // OutsideText Text from outside the organisation. An agent that writes never gets it, only the note of a reader
 type OutsideText struct {
 	Source string `json:"source"`
 	Text   string `json:"text"`
+}
+
+// OwnerQuestion Somebody asked the person who has a job if they still work on it
+type OwnerQuestion struct {
+	At time.Time `json:"at"`
+
+	// PersonId Who asks
+	PersonId string `json:"personId"`
+
+	// ToId Who had the job then
+	ToId string `json:"toId"`
 }
 
 // Page defines model for Page.
@@ -5187,6 +5327,9 @@ type RunRecipe struct {
 // RunRow What one agent does, with what a list shows about it
 type RunRow struct {
 	AppId string `json:"appId"`
+
+	// Asked Set when the reader has asked the person who has it now
+	Asked *bool `json:"asked,omitempty"`
 
 	// Because Why it does not work
 	Because *string `json:"because,omitempty"`
@@ -5853,6 +5996,45 @@ type TicketRepository struct {
 // TicketState defines model for TicketState.
 type TicketState string
 
+// ToolCheck What is known of one coding tool on the computer of a person
+type ToolCheck struct {
+	// Commands What the person runs in a terminal, one after the other: to install it, to sign in, or to allow the closed space. The app never runs them
+	Commands *[]string `json:"commands,omitempty"`
+
+	// Models The names of its models, when it works
+	Models *[]string `json:"models,omitempty"`
+
+	// Reason Why it failed
+	Reason  *string        `json:"reason,omitempty"`
+	State   ToolCheckState `json:"state"`
+	Tool    string         `json:"tool"`
+	Version *string        `json:"version,omitempty"`
+
+	// Why What the command of a failure is for
+	Why *string `json:"why,omitempty"`
+}
+
+// ToolCheckResult defines model for ToolCheckResult.
+type ToolCheckResult struct {
+	Commands *[]string            `json:"commands,omitempty"`
+	Found    ToolCheckResultFound `json:"found"`
+	Models   *[]string            `json:"models,omitempty"`
+	Reason   *string              `json:"reason,omitempty"`
+	Version  *string              `json:"version,omitempty"`
+	Why      *string              `json:"why,omitempty"`
+}
+
+// ToolCheckResultFound defines model for ToolCheckResult.Found.
+type ToolCheckResultFound string
+
+// ToolCheckState defines model for ToolCheckState.
+type ToolCheckState string
+
+// ToolChecks defines model for ToolChecks.
+type ToolChecks struct {
+	Tools []ToolCheck `json:"tools"`
+}
+
 // ToolDefault defines model for ToolDefault.
 type ToolDefault struct {
 	About      string             `json:"about"`
@@ -5930,6 +6112,11 @@ type ToolRulesInternet string
 type ToolsHere struct {
 	// Tools In the order of the person
 	Tools []ToolHere `json:"tools"`
+}
+
+// ToolsToCheck defines model for ToolsToCheck.
+type ToolsToCheck struct {
+	Tools []string `json:"tools"`
 }
 
 // TriesChoice defines model for TriesChoice.
@@ -6240,6 +6427,9 @@ type MoveChatJSONRequestBody = MoveChat
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
 
+// AskOwnerJSONRequestBody defines body for AskOwner for application/json ContentType.
+type AskOwnerJSONRequestBody = AskOwnerCommand
+
 // BlockedJSONRequestBody defines body for Blocked for application/json ContentType.
 type BlockedJSONRequestBody = BlockedCommand
 
@@ -6336,6 +6526,9 @@ type AnswerMessageJSONRequestBody = MessageAnswer
 // AnswerWishJSONRequestBody defines body for AnswerWish for application/json ContentType.
 type AnswerWishJSONRequestBody = WishAnswer
 
+// SetUpOrganisationJSONRequestBody defines body for SetUpOrganisation for application/json ContentType.
+type SetUpOrganisationJSONRequestBody = OrganisationSetup
+
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew
 
@@ -6356,3 +6549,9 @@ type ChangeTicketJSONRequestBody = TicketChange
 
 // WriteAboutTicketJSONRequestBody defines body for WriteAboutTicket for application/json ContentType.
 type WriteAboutTicketJSONRequestBody = NewTicketMessage
+
+// CheckToolsJSONRequestBody defines body for CheckTools for application/json ContentType.
+type CheckToolsJSONRequestBody = CheckTools
+
+// ReportToolCheckJSONRequestBody defines body for ReportToolCheck for application/json ContentType.
+type ReportToolCheckJSONRequestBody = ToolCheckResult

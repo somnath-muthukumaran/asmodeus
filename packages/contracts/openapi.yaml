@@ -523,6 +523,93 @@ paths:
                 type: array
                 items: { "$ref": "#/components/schemas/AppShort" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/organisation":
+    put:
+      operationId: setUpOrganisation
+      summary: Names the organisation, and makes it when there is none yet
+      description: |
+        The first step of Setup. A new name needs Edit on Settings. What a person
+        mostly does is kept for themselves only and gives them no rights.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/OrganisationSetup" }
+      responses:
+        "200":
+          description: The person with their organisation
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Me" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/tool-checks":
+    get:
+      operationId: listToolChecks
+      summary: Says which coding tools work on the computer of the person
+      description: |
+        Only what was looked up since the server started. Empty before that.
+      responses:
+        "200":
+          description: The tools of the person who asks
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ToolChecks" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+    post:
+      operationId: checkTools
+      summary: Lets the runner of the person look for their coding tools
+      description: |
+        The runner tries each with a tiny task. A tool that is being checked is
+        not asked twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CheckTools" }
+      responses:
+        "200":
+          description: The tools of the person who asks
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ToolChecks" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/tool-checks/take":
+    post:
+      operationId: takeToolChecks
+      summary: Gives the runner the tools that its person wants to have checked
+      responses:
+        "200":
+          description: The keys of the tools. Each is given out once
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ToolsToCheck" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/tool-checks/{tool}":
+    parameters:
+      - name: tool
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: reportToolCheck
+      summary: Says what the runner found out about a tool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ToolCheckResult" }
+      responses:
+        "200":
+          description: The tools of the person who asks
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ToolChecks" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/access/{feature}":
     parameters:
       - name: feature
@@ -1325,6 +1412,32 @@ paths:
         content:
           application/json:
             schema: { "$ref": "#/components/schemas/TakeOverCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/ask-owner":
+    post:
+      operationId: askOwner
+      summary: Asks the person who has a run whether they still work on it
+      description: |
+        Allowed when: somebody else has the job, and it has not ended.
+        Voids: nothing.
+        Sent twice: the first question stays.
+        The question stands in the Inbox of that person, until the run ends or
+        goes to somebody else.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AskOwnerCommand" }
       responses:
         "200":
           description: The answer, also when it was sent before
@@ -4161,6 +4274,9 @@ components:
               type: string
               description: The person whose computer that is
             byHand: { "$ref": "#/components/schemas/ByHand" }
+            asked:
+              type: array
+              items: { "$ref": "#/components/schemas/OwnerQuestion" }
             leaseUntil:
               type: string
               format: date-time
@@ -4237,6 +4353,21 @@ components:
           description: Does not wait for the end of the step
       required: [commandId, jobId, where]
       additionalProperties: false
+    AskOwnerCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+      required: [commandId, jobId]
+      additionalProperties: false
+    OwnerQuestion:
+      type: object
+      description: Somebody asked the person who has a job if they still work on it
+      properties:
+        personId: { type: string, description: Who asks }
+        toId: { type: string, description: Who had the job then }
+        at: { type: string, format: date-time }
+      required: [personId, toId, at]
     ByHandCommand:
       type: object
       properties:
@@ -4453,6 +4584,9 @@ components:
         mayTakeOver:
           type: boolean
           description: Also false when it runs on the computer of somebody else
+        asked:
+          type: boolean
+          description: Set when the reader has asked the person who has it now
       required:
         - jobId
         - itemKind
@@ -5306,6 +5440,7 @@ components:
         - take_over
         - test_by_hand
         - hand_back
+        - ask_owner
         - change_document
         - hand_in
         - ask
@@ -5336,6 +5471,7 @@ components:
         - take_over
         - test_by_hand
         - hand_back
+        - ask_owner
         - change_document
         - hand_in
         - ask
@@ -5492,6 +5628,76 @@ components:
             shortName: { type: string }
           required: [id, name, shortName]
       required: [person, alone, access]
+    OrganisationSetup:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        mostly:
+          type: string
+          enum: [product, design, developer, qa, lead, admin]
+          description: What the person mostly does. It is not a role
+        timeZone:
+          type: string
+          description: Of a new organisation, such as Europe/Berlin
+      required: [name]
+      additionalProperties: false
+    ToolCheckState:
+      type: string
+      enum: [checking, works, not_installed, needs_sign_in, failed]
+    ToolCheck:
+      type: object
+      description: What is known of one coding tool on the computer of a person
+      properties:
+        tool: { type: string }
+        state: { "$ref": "#/components/schemas/ToolCheckState" }
+        version: { type: string }
+        models:
+          type: array
+          items: { type: string }
+          description: The names of its models, when it works
+        commands:
+          type: array
+          items: { type: string }
+          description: >-
+            What the person runs in a terminal, one after the other: to install
+            it, to sign in, or to allow the closed space. The app never runs
+            them
+        reason: { type: string, description: Why it failed }
+        why: { type: string, description: What the command of a failure is for }
+      required: [tool, state]
+    ToolChecks:
+      type: object
+      properties:
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolCheck" }
+      required: [tools]
+    CheckTools:
+      type: object
+      properties:
+        tools:
+          type: array
+          items: { type: string }
+          description: Left out for all
+      additionalProperties: false
+    ToolsToCheck:
+      type: object
+      properties:
+        tools: { type: array, items: { type: string } }
+      required: [tools]
+    ToolCheckResult:
+      type: object
+      properties:
+        found:
+          type: string
+          enum: [works, not_installed, needs_sign_in, failed]
+        version: { type: string }
+        models: { type: array, items: { type: string } }
+        commands: { type: array, items: { type: string } }
+        reason: { type: string }
+        why: { type: string }
+      required: [found]
+      additionalProperties: false
     AttachedTo:
       type: string
       enum: [idea, ticket, release, chat, person]
@@ -5617,10 +5823,11 @@ components:
       properties:
         kind:
           type: string
-          enum: [working, merged, finished]
+          enum: [working, merged, finished, asked]
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
-            hours, or an idea is done since then
+            hours, or an idea is done since then. asked: somebody wants to know
+            if the reader still works on a run
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string
@@ -5633,6 +5840,11 @@ components:
           type: integer
           minimum: 1
           description: Of working, how many copies are at it
+        asks: { type: string, description: "Of asked, the name of who asks" }
+        jobId: { type: string, description: "Of asked, the run" }
+        byHand:
+          type: boolean
+          description: Of asked, whether the reader works on it themselves
       required: [kind, item, at]
     Inbox:
       type: object

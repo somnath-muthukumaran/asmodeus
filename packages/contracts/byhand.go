@@ -84,3 +84,43 @@ func CheckReportByHand(job Job, personID string, report ByHandReport) error {
 	}
 	return nil
 }
+
+// HolderOf is the person who has a job now, or nothing.
+func HolderOf(j Job) string {
+	if j.ByHand != nil && j.ByHand.State != ByHandStateFinished {
+		return j.ByHand.PersonId
+	}
+	if j.PersonId != nil {
+		return *j.PersonId
+	}
+	return ""
+}
+
+// CheckAskOwner checks a question to the person who has a job.
+func CheckAskOwner(j Job, personID string) (Effect, error) {
+	holder := HolderOf(j)
+	switch {
+	case j.End != nil:
+		return "", &Refusal{Code: ErrorCodeWrongStep, Message: "This run has ended."}
+	case holder == "":
+		return "", &Refusal{Code: ErrorCodeWrongStep, Message: "Nobody has this run yet."}
+	case holder == personID:
+		return "", &Refusal{Code: ErrorCodeWrongStep, Message: "This run is yours."}
+	case HasAsked(j, personID):
+		return EffectNothing, nil
+	}
+	return EffectDone, nil
+}
+
+// HasAsked says whether the person has asked the one who has the job now.
+func HasAsked(j Job, personID string) bool {
+	if j.Asked == nil {
+		return false
+	}
+	for _, q := range *j.Asked {
+		if q.PersonId == personID && q.ToId == HolderOf(j) {
+			return true
+		}
+	}
+	return false
+}
