@@ -9,6 +9,13 @@ it("moves through the row list, opens with mouse and keyboard", async () => {
   const row = list.getByRole("listitem").filter({ hasText: "Mend the long" });
   await row.click({ position: { x: 600, y: 10 } });
   await opened.filter({ hasText: "Opened hose" }).waitFor();
+  // The open row is marked, and says so.
+  await list
+    .locator("li:has([aria-current=true])")
+    .filter({
+      hasText: "Mend the long",
+    })
+    .waitFor();
   // What is inside a row keeps its own press.
   await list.getByRole("button", { name: "Ask for help" }).click();
   expect(await opened.textContent()).toBe("Opened hose");

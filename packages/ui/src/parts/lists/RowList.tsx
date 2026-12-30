@@ -66,6 +66,8 @@ export type RowListProps = {
   folded?: string[];
   defaultFolded?: string[];
   onFoldedChange?: (folded: string[]) => void;
+  /** The row that is open beside the list. */
+  current?: string | undefined;
   onOpen: (id: string) => void;
   /** Shown when there is no group. */
   empty?: string;
@@ -79,6 +81,7 @@ export function RowList({
   folded,
   defaultFolded = [],
   onFoldedChange,
+  current,
   onOpen,
   empty,
 }: RowListProps) {
@@ -199,6 +202,7 @@ export function RowList({
                         styles.grid,
                         styles.row,
                         row.marked && styles.marked,
+                        row.id === current && styles.current,
                       )}
                     >
                       <div
@@ -213,6 +217,7 @@ export function RowList({
                             <button
                               type="button"
                               data-row
+                              aria-current={row.id === current || undefined}
                               className={styles.open}
                               tabIndex={row.id === stop ? 0 : -1}
                               onFocus={() => setStop(row.id)}

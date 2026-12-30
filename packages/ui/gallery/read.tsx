@@ -165,6 +165,18 @@ export function Read() {
           )}
           onComment={setAsked}
         />
+        <ChangeLines
+          label="Side by side"
+          split
+          lines={[
+            same(1, "pot = large"),
+            { kind: "removed", before: 2, text: "add(salt, 30)" },
+            { kind: "added", after: 2, text: "add(salt, 12)" },
+            { kind: "added", after: 3, text: `add(herbs) // ${longWord}` },
+            { kind: "gap", count: 12 },
+            same(16, "taste()"),
+          ]}
+        />
         <ChangeLines label="Nothing changed" lines={[]} />
         <ChangeLines
           label="One line changed"

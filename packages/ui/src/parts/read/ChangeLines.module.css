@@ -138,3 +138,41 @@ tr:hover .plus,
 .fold:focus-visible {
   outline-offset: -2px;
 }
+
+.gap {
+  padding: 0 0.875rem;
+  border-block: 1px solid var(--line);
+  background: var(--side);
+  color: var(--ink3);
+  font-family: var(--font);
+}
+
+.split {
+  table-layout: fixed;
+}
+
+.numberColumn {
+  width: 3rem;
+}
+
+.signColumn {
+  width: 1.25rem;
+}
+
+.split .text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.split td.added {
+  background: var(--grTint);
+}
+
+.split td.removed {
+  background: var(--reTint);
+}
+
+.none {
+  background: var(--side);
+}

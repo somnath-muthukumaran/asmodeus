@@ -19,6 +19,7 @@ export const read: Record<string, string[]> = {
   [`${at("ChangeLines")} .removed .sign`]: ["reTint"],
   [`${at("ChangeLines")} .fold`]: ["side"],
   [`${at("ChangeLines")} .fold:hover`]: ["hover"],
+  [`${at("ChangeLines")} .gap`]: ["side"],
   [`${at("CommentBeside")} .comment`]: ["panel"],
   [`${at("CommentBeside")} .when`]: ["panel"],
   [`${at("CommentBeside")} .note`]: ["panel"],

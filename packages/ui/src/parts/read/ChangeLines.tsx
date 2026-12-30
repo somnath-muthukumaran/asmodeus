@@ -10,6 +10,7 @@ import { Icon } from "../../icon/Icon.tsx";
 import hidden from "../../visually-hidden.module.css";
 import { step, useRoving } from "../lists/roving.ts";
 import styles from "./ChangeLines.module.css";
+import { visible } from "./visible.ts";
 
 export type ChangeLine = {
   kind: "added" | "removed" | "same";
@@ -25,10 +26,16 @@ export type ChangeLine = {
 /** A run of unchanged lines that is folded until it is opened. */
 export type ChangeFold = { kind: "fold"; lines: ChangeLine[] };
 
+/** Unchanged lines that are not here, so they cannot be opened. */
+export type ChangeGap = { kind: "gap"; count: number };
+
 export type ChangeLinesProps = {
   /** Names the lines, for example the file. */
   label: string;
-  lines: (ChangeLine | ChangeFold)[];
+  lines: (ChangeLine | ChangeFold | ChangeGap)[];
+  /** Before on the left and after on the right, with long lines broken. */
+  split?: boolean;
+  gapLabel?: (count: number) => string;
   /** Makes every line number a button. */
   onComment?: (line: ChangeLine) => void;
   commentLabel?: (line: ChangeLine) => string;
@@ -48,12 +55,43 @@ const comment = (line: ChangeLine) =>
 const unfold = (count: number) =>
   `Show ${count} unchanged ${count === 1 ? "line" : "lines"}`;
 
+const skipped = (count: number) =>
+  `${count} unchanged ${count === 1 ? "line" : "lines"} not shown`;
+
+/** What was removed stands beside what was added in its place. */
+function pairs(lines: ChangeLine[]) {
+  const rows: [ChangeLine | undefined, ChangeLine | undefined][] = [];
+  let removed: ChangeLine[] = [];
+  let added: ChangeLine[] = [];
+  const close = () => {
+    for (let i = 0; i < Math.max(removed.length, added.length); i++) {
+      rows.push([removed[i], added[i]]);
+    }
+    removed = [];
+    added = [];
+  };
+  for (const line of lines) {
+    if (line.kind === "removed") {
+      if (added.length) close();
+      removed.push(line);
+    } else if (line.kind === "added") added.push(line);
+    else {
+      close();
+      rows.push([line, line]);
+    }
+  }
+  close();
+  return rows;
+}
+
 const keyOf = (line: ChangeLine) => `${line.before}:${line.after}`;
 const foldOf = (key: string) => `fold:${key}`;
 
 export function ChangeLines({
   label,
   lines,
+  split = false,
+  gapLabel = skipped,
   onComment,
   commentLabel = comment,
   foldLabel = unfold,
@@ -71,6 +109,7 @@ export function ChangeLines({
 
   // The buttons of the lines and folds, from top to bottom.
   const stops = lines.flatMap((line) => {
+    if (line.kind === "gap") return [];
     if (line.kind !== "fold") return onComment ? [keyOf(line)] : [];
     const first = line.lines[0];
     if (!first) return [];
@@ -142,7 +181,7 @@ export function ChangeLines({
           <span aria-hidden="true">{signs[line.kind]}</span>
           <span className={hidden.hidden}>{words[line.kind]}</span>
         </td>
-        <td className={styles.text}>{line.text}</td>
+        <td className={styles.text}>{visible(line.text)}</td>
       </tr>
       {line.below && (
         <tr>
@@ -154,6 +193,93 @@ export function ChangeLines({
     </Fragment>
   );
 
+  const side = (line: ChangeLine | undefined, at: "before" | "after") => {
+    if (!line) return <td colSpan={3} className={styles.none} />;
+    const tone = styles[line.kind];
+    return (
+      <>
+        {number(line, at)}
+        <td className={`${styles.sign} ${tone}`}>
+          <span aria-hidden="true">{signs[line.kind]}</span>
+          <span className={hidden.hidden}>{words[line.kind]}</span>
+        </td>
+        <td className={`${styles.text} ${tone}`}>{visible(line.text)}</td>
+      </>
+    );
+  };
+
+  const draw = (run: ChangeLine[]) =>
+    split
+      ? pairs(run).map(([before, after]) => (
+          <Fragment key={keyOf((before ?? after) as ChangeLine)}>
+            <tr>
+              {side(before, "before")}
+              {side(after, "after")}
+            </tr>
+            {[...new Set([before, after])].map(
+              (line) =>
+                line?.below && (
+                  <tr key={keyOf(line)}>
+                    <td colSpan={6} className={styles.below}>
+                      {line.below}
+                    </td>
+                  </tr>
+                ),
+            )}
+          </Fragment>
+        ))
+      : run.map(row);
+
+  const whole = split ? 6 : 4;
+  // The lines between two folds are drawn together, so that they can be paired.
+  const body: ReactNode[] = [];
+  let run: ChangeLine[] = [];
+  const end = () => {
+    body.push(...draw(run));
+    run = [];
+  };
+  for (const [at, line] of lines.entries()) {
+    if (line.kind === "gap") {
+      end();
+      body.push(
+        <tr key={`gap ${at}`}>
+          <td colSpan={whole} className={styles.gap}>
+            {gapLabel(line.count)}
+          </td>
+        </tr>,
+      );
+    } else if (line.kind !== "fold") run.push(line);
+    else {
+      const first = line.lines[0];
+      if (!first) continue;
+      const key = keyOf(first);
+      if (open.has(key)) run.push(...line.lines);
+      else {
+        end();
+        body.push(
+          <tr key={`fold ${key}`}>
+            <td colSpan={whole} className={styles.foldCell}>
+              <button
+                type="button"
+                className={styles.fold}
+                {...roving(foldOf(key))}
+                onClick={() => {
+                  setOpen(new Set(open).add(key));
+                  setOpened(key);
+                }}
+              >
+                <Icon name="chevron" />
+                {foldLabel(line.lines.length)}
+              </button>
+            </td>
+          </tr>,
+        );
+      }
+    }
+  }
+  end();
+
+  const heads = [columns.before, columns.after, columns.change, columns.text];
   return (
     <section
       ref={region}
@@ -163,42 +289,35 @@ export function ChangeLines({
       tabIndex={0}
       onKeyDown={move}
     >
-      <table className={styles.table}>
+      <table
+        className={split ? `${styles.table} ${styles.split}` : styles.table}
+      >
+        {split && (
+          <colgroup>
+            {["before", "after"].map((at) => (
+              <Fragment key={at}>
+                <col className={styles.numberColumn} />
+                <col className={styles.signColumn} />
+                <col />
+              </Fragment>
+            ))}
+          </colgroup>
+        )}
         <thead className={hidden.hidden}>
           <tr>
-            <th>{columns.before}</th>
-            <th>{columns.after}</th>
-            <th>{columns.change}</th>
-            <th>{columns.text}</th>
+            {(split
+              ? [columns.before, columns.change, columns.text].concat(
+                  columns.after,
+                  columns.change,
+                  columns.text,
+                )
+              : heads
+            ).map((name, at) => (
+              <th key={at}>{name}</th>
+            ))}
           </tr>
         </thead>
-        <tbody>
-          {lines.map((line) => {
-            if (line.kind !== "fold") return row(line);
-            const first = line.lines[0];
-            if (!first) return null;
-            const key = keyOf(first);
-            if (open.has(key)) return line.lines.map(row);
-            return (
-              <tr key={`fold ${key}`}>
-                <td colSpan={4} className={styles.foldCell}>
-                  <button
-                    type="button"
-                    className={styles.fold}
-                    {...roving(foldOf(key))}
-                    onClick={() => {
-                      setOpen(new Set(open).add(key));
-                      setOpened(key);
-                    }}
-                  >
-                    <Icon name="chevron" />
-                    {foldLabel(line.lines.length)}
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
+        <tbody>{body}</tbody>
       </table>
     </section>
   );

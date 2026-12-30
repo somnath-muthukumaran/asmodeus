@@ -67,6 +67,43 @@ const same = (at: number): ChangeLine => ({
   text: `line ${at}`,
 });
 
+describe("ChangeLines side by side", () => {
+  it("pairs what was removed with what was added, and counts a gap", () => {
+    render(
+      <ChangeLines
+        label="soup"
+        split
+        lines={[
+          { kind: "removed", before: 3, text: "old" },
+          { kind: "added", after: 3, text: "new" },
+          { kind: "added", after: 4, text: "more" },
+          { kind: "gap", count: 2 },
+          same(7),
+        ]}
+      />,
+    );
+    const rows = screen.getAllByRole("row").map((row) => row.textContent);
+    expect(rows.slice(1)).toEqual([
+      "3−Removedold3+Addednew",
+      "4+Addedmore",
+      "2 unchanged lines not shown",
+      "7Sameline 77Sameline 7",
+    ]);
+  });
+
+  it("writes out characters that change the reading direction", () => {
+    render(
+      <ChangeLines
+        label="soup"
+        lines={[{ kind: "added", after: 1, text: "a\u202eb\u2066c\td" }]}
+      />,
+    );
+    screen.getByText("a⟨U+202E⟩b⟨U+2066⟩c d", {
+      normalizer: (t) => t.replace("\t", " "),
+    });
+  });
+});
+
 describe("ChangeLines", () => {
   const lines: ChangeLine[] = [
     { kind: "removed", before: 3, text: "old" },

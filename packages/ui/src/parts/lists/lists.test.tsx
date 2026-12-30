@@ -117,6 +117,15 @@ describe("RowList", () => {
     expect(screen.queryByText("Bed")).toBeNull();
   });
 
+  it("marks the row that is open beside it, and says so", () => {
+    const { rerender } = render(list({ current: "r2" }));
+    expect(button("Kale").getAttribute("aria-current")).toBe("true");
+    expect(button("Peas").hasAttribute("aria-current")).toBe(false);
+    expect(button("Kale").closest("li")?.className).toContain("current");
+    rerender(list());
+    expect(button("Kale").hasAttribute("aria-current")).toBe(false);
+  });
+
   it("keeps inner buttons apart from opening the row", async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();

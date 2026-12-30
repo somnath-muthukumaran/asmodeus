@@ -439,6 +439,7 @@ export function Lists() {
           columns={columns}
           groups={groups}
           defaultFolded={["autumn"]}
+          current={opened}
           onOpen={setOpened}
         />
       </Section>
