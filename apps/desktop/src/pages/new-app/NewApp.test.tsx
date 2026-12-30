@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Connection, FoundRepository, Me } from "@asmodeus/contracts";
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -585,6 +585,7 @@ describe("strategy and review", () => {
         ],
         addRules: [],
         addTests: false,
+        calls: [],
       },
     });
     expect(title()).toBe("Billing is ready");
@@ -595,6 +596,46 @@ describe("strategy and review", () => {
     expect(prefs.setup).toBeUndefined();
     expect(localStorage.getItem("asmodeus.draft.p1.new-app")).toBeNull();
     expect(frame.address).toBe("/");
+  });
+
+  it("creates it with the calls that were not left out", async () => {
+    const call = { caller: "web", called: "api", names: [] };
+    const address = { ...call, kind: "openapi" as const, file: "openapi.yaml" };
+    const events = {
+      caller: "jobs",
+      called: "api",
+      kind: "events" as const,
+      file: "bus.go",
+      names: ["order.paid", "order.sent"],
+    };
+    const calls = [address, events, { ...address, called: "old" }];
+    held = found(
+      [
+        repo("api"),
+        repo("web"),
+        repo("jobs"),
+        repo("old", { belongsTo: "a1" }),
+      ],
+      { calls },
+    );
+    await at(1, held);
+    const map = screen.getByRole("region", { name: "Who calls whom" });
+    expect(map.textContent).toContain(
+      "web → api web address, described in openapi.yaml",
+    );
+    expect(map.textContent).toContain("messages: order.paid, order.sent");
+    // Nothing is shown of a repository that belongs to another app.
+    expect(within(map).getAllByRole("listitem")).toHaveLength(2);
+    await press("Leave out: web calls api");
+    button("Take back in: web calls api");
+    cleanup();
+    localStorage.setItem(
+      "asmodeus.draft.p1.new-app",
+      JSON.stringify({ ...draft(), step: 3, strategy: "production" }),
+    );
+    await open();
+    await press("Create");
+    expect(sent.at(-1)?.body).toMatchObject({ calls: [events] });
   });
 
   it("goes back to the code when the connection is gone", async () => {

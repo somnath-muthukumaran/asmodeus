@@ -21,6 +21,7 @@ const (
 	stepWithin  = 2 * time.Minute
 
 	mostRepositories = 50
+	mostCalls        = 500
 
 	goneText      = "This is not here any more. Choose the folder again."
 	wrongStepText = "This cannot be done now."
@@ -267,6 +268,9 @@ func (s *Service) ReportConnection(ctx context.Context, person contracts.Person,
 		body.Start != nil && (!starts || c.State == contracts.ConnectionStateFailed) {
 		return none, refuse(contracts.ErrorCodeWrongStep, notAskedText)
 	}
+	if body.Calls != nil && body.Found == nil {
+		return none, invalid("Calls come with the repositories.")
+	}
 	var start *contracts.StartReport
 	if body.Start != nil {
 		if start, err = checkStart(*body.Start, c.about); err != nil {
@@ -291,6 +295,10 @@ func (s *Service) ReportConnection(ctx context.Context, person contracts.Person,
 				}
 			}
 			c.Repositories = all
+		}
+		if body.Calls != nil {
+			calls := checkCalls(*body.Calls, c.Repositories)
+			c.Calls = &calls
 		}
 		c.State, c.Reason = contracts.ConnectionStateFound, nil
 	}
@@ -436,6 +444,31 @@ func checkFound(found []contracts.FoundRepository, places map[string]string) ([]
 	return all, nil
 }
 
+// checkCalls keeps the calls between two repositories that were found.
+func checkCalls(calls []contracts.FoundCall, found []contracts.FoundRepository) []contracts.FoundCall {
+	known := func(key string) bool {
+		return slices.ContainsFunc(found, func(r contracts.FoundRepository) bool { return r.Key == key })
+	}
+	all := []contracts.FoundCall{}
+	for _, one := range calls {
+		if len(all) == mostCalls {
+			break
+		}
+		if one.Caller == one.Called || !known(one.Caller) || !known(one.Called) {
+			continue
+		}
+		one.File, one.Names = cut(one.File, 500), cutAll(one.Names, 20, 200)
+		if !slices.ContainsFunc(all, func(o contracts.FoundCall) bool { return sameCall(o, one) }) {
+			all = append(all, one)
+		}
+	}
+	return all
+}
+
+func sameCall(a, b contracts.FoundCall) bool {
+	return a.Caller == b.Caller && a.Called == b.Called && a.Kind == b.Kind && a.File == b.File
+}
+
 func lastLines(lines *[]string) *[]string {
 	if lines == nil {
 		return nil
@@ -579,7 +612,11 @@ func (s *Service) CreateApp(ctx context.Context, person contracts.Person, body c
 				}
 			}
 		}
-		if err := st.addRepositories(&app, picked, started, isTrue(body.AddTests)); err != nil {
+		ids, err := st.addRepositories(&app, picked, started, isTrue(body.AddTests))
+		if err != nil {
+			return err
+		}
+		if err := st.addAgreements(body.Calls, found.Calls, picked, ids); err != nil {
 			return err
 		}
 		made = true
@@ -634,7 +671,7 @@ func (s *step) newApp(body contracts.NewApp, picked []contracts.FoundRepository)
 // addRepositories saves the repositories of a new app, how they run, and the
 // first ticket for tests when the person wants one.
 func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepository, started *contracts.StartReport,
-	addTests bool) error {
+	addTests bool) ([]string, error) {
 	recipe := contracts.RunRecipe{Parts: []contracts.RunPart{}}
 	var ids []string
 	untested := -1
@@ -654,7 +691,7 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 			}
 		}
 		if err := s.save(&repository); err != nil {
-			return err
+			return nil, err
 		}
 		ids = append(ids, repository.Id)
 		if untested < 0 && !one.HasTests && text(run.Test) == "" {
@@ -667,16 +704,16 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 	}
 	app.RunRecipe = &recipe
 	if err := s.save(app); err != nil {
-		return err
+		return nil, err
 	}
 	if !addTests {
-		return nil
+		return ids, nil
 	}
 	i := max(untested, 0)
 	path := contracts.TicketPathQuickFix
 	ticket := contracts.Ticket{AppId: app.Id, OwnerId: s.person.Id, Title: testsTitle, Kind: contracts.TicketKindSmallChange, Path: &path}
 	if err := s.newTicket(&ticket, []string{ids[i]}); err != nil {
-		return err
+		return nil, err
 	}
 	_, err := s.writeDocument(contracts.ItemKindTicket, ticket.Id, noteDocument(contracts.NoteText{
 		Text: "Add a small basic set of tests for what the app does most, so that later changes are proven." +
@@ -684,5 +721,51 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 		Where:      "In the repository " + picked[i].Name + ".",
 		HowToCheck: "The command runs the tests, and they pass on the code as it is.",
 	}))
-	return err
+	return ids, err
+}
+
+// addAgreements saves the calls that the person confirmed. What was found
+// counts, never what the request says about it.
+func (s *step) addAgreements(kept, found *[]contracts.FoundCall, picked []contracts.FoundRepository, ids []string) error {
+	if kept == nil {
+		return nil
+	}
+	known := []contracts.FoundCall{}
+	if found != nil {
+		known = *found
+	}
+	idOf := func(key string) (string, error) {
+		i := slices.IndexFunc(picked, func(r contracts.FoundRepository) bool { return r.Key == key })
+		if i < 0 {
+			return "", invalid("A call is between two repositories of the app.")
+		}
+		return ids[i], nil
+	}
+	for i, one := range *kept {
+		at := slices.IndexFunc(known, func(k contracts.FoundCall) bool { return sameCall(k, one) })
+		if at < 0 || slices.ContainsFunc((*kept)[:i], func(k contracts.FoundCall) bool { return sameCall(k, one) }) {
+			return invalid("Confirm calls that were found, each once.")
+		}
+		from, err := idOf(one.Caller)
+		if err != nil {
+			return err
+		}
+		to, err := idOf(one.Called)
+		if err != nil {
+			return err
+		}
+		agreement := contracts.Agreement{FromRepositoryId: from, ToRepositoryId: to, Kind: known[at].Kind,
+			File: known[at].File, Names: optionalList(known[at].Names), Version: 1, Tests: []string{}}
+		if err := s.save(&agreement); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func optionalList(all []string) *[]string {
+	if len(all) == 0 {
+		return nil
+	}
+	return &all
 }

@@ -92,6 +92,7 @@ describe("a briefing", () => {
             toRepositoryId: "r2",
             kind: "openapi",
             file: "openapi.yaml",
+            names: ["invoice.paid"],
             version: 2,
             tests: [],
           } as never,
@@ -136,6 +137,9 @@ describe("a briefing", () => {
       "api starts at bbb222, to read only",
     );
     expect(entries["stages-off"]?.text).toContain("“screens” is off");
+    expect(entries.agreements?.text).toContain(
+      "web calls api: openapi in openapi.yaml (invoice.paid), version 2.",
+    );
     expect(entries.decisions?.text).toContain("Assumed: Prices have tax.");
     expect(entries.decisions?.text).toContain("Answer: Euro.");
     expect(entries["knowledge-1"]?.source).toBe("Knowledge: Money");

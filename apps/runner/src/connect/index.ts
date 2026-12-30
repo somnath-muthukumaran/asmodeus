@@ -5,6 +5,7 @@ import { readdir } from "node:fs/promises";
 import type { FoundRepository } from "@asmodeus/contracts";
 import { foldersOf, readComputer } from "../computer.ts";
 import { createGit, isAddress, NeedsPerson } from "../jobs/git.ts";
+import { findCalls } from "./calls.ts";
 import { createConnect, type Handle } from "./loop.ts";
 import { idOf, look, lookAt, Problem } from "./read.ts";
 import { beginGit, saveChanges } from "./save.ts";
@@ -80,13 +81,14 @@ export function createHandle(options: Connecting): Handle {
           ...(env.HOME ? { home: env.HOME } : {}),
         });
         found.set(work.id, list);
-        await report({ found: list });
+        await report({ found: list, calls: await findCalls(list) });
         return;
       }
       const [first] = work.repositories;
       if (work.do === "begin_git" && first) {
         await beginGit(first.place);
-        await report({ found: await lookAgain(first) });
+        const list = await lookAgain(first);
+        await report({ found: list, calls: await findCalls(list) });
       } else if (work.do === "save_changes" && first) {
         const saved = await saveChanges(first.place, data);
         await report({ saved, found: await lookAgain(first) });

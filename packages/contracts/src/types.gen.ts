@@ -2599,6 +2599,8 @@ export interface components {
       toRepositoryId: string;
       kind: components["schemas"]["AgreementKind"];
       file: string;
+      /** @description The messages, services or tables it is about */
+      names?: string[];
       version: number;
       tests: string[];
     };
@@ -5053,6 +5055,20 @@ export interface components {
       start?: components["schemas"]["StartReport"];
       /** @description The branch that holds what was not saved in Git */
       saved?: string;
+      /** @description Which repository calls which */
+      calls?: components["schemas"]["FoundCall"][];
+    };
+    /** @description One repository needs another. Code read it from the files, no model did */
+    FoundCall: {
+      /** @description Key of the one that calls */
+      caller: string;
+      /** @description Key of the one that is called */
+      called: string;
+      kind: components["schemas"]["AgreementKind"];
+      /** @description Where it is described, in the one that is called */
+      file: string;
+      /** @description The messages, services or tables it is about */
+      names: string[];
     };
     /** @description What code read in one folder. No model saw it */
     FoundRepository: {
@@ -5132,6 +5148,8 @@ export interface components {
     /** @description One of them. Only what is new */
     ConnectionReport: {
       found?: components["schemas"]["FoundRepository"][];
+      /** @description Comes with found, and takes the place of the last ones */
+      calls?: components["schemas"]["FoundCall"][];
       start?: components["schemas"]["StartReport"];
       saved?: string;
       problem?: string;
@@ -5177,6 +5195,8 @@ export interface components {
       addRules?: string[];
       /** @description Writes a first ticket for a small basic set of tests */
       addTests?: boolean;
+      /** @description Those that were found and that the person confirmed */
+      calls?: components["schemas"]["FoundCall"][];
     };
     ToolsReport: {
       tools: components["schemas"]["ToolHere"][];

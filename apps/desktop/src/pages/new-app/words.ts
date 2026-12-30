@@ -1,5 +1,6 @@
 import {
   type Connection,
+  type FoundCall,
   type FoundRepository,
   type FoundRun,
   strategyDefaults,
@@ -17,6 +18,8 @@ export type Form = {
   connection: string;
   /** Repositories that do not belong to the app, by their key. */
   off: Record<string, boolean>;
+  /** Calls that the person left out. */
+  offCalls: Record<string, boolean>;
   /** How they start, where the person corrected it. */
   runs: Record<string, FoundRun>;
   /** The person said that this is how it starts. */
@@ -34,6 +37,7 @@ export const empty: Form = {
   from: "",
   connection: "",
   off: {},
+  offCalls: {},
   runs: {},
   confirmed: false,
   addRules: [],
@@ -44,6 +48,7 @@ export const empty: Form = {
 /** What a new look or another folder makes void. */
 export const nothingChosen = {
   off: {},
+  offCalls: {},
   runs: {},
   confirmed: false,
   addRules: [],
@@ -84,6 +89,27 @@ export function keyFrom(name: string) {
 /** Those that belong to the app. */
 export const chosen = (found: FoundRepository[], off: Form["off"]) =>
   found.filter((one) => !one.belongsTo && !off[one.key]);
+
+export const callKey = ({ caller, called, kind, file }: FoundCall) =>
+  [caller, called, kind, file].join("\n");
+
+/** The calls between those that belong to the app. */
+export function callsBetween(
+  found: Pick<Connection, "repositories" | "calls"> | undefined,
+  off: Form["off"],
+) {
+  const keys = chosen(found?.repositories ?? [], off).map((one) => one.key);
+  return (found?.calls ?? []).filter(
+    (one) => keys.includes(one.caller) && keys.includes(one.called),
+  );
+}
+
+export function byWhat({ kind, file, names }: FoundCall) {
+  if (kind === "openapi") return `web address, described in ${file}`;
+  if (kind === "events") return `messages: ${names.join(", ")}`;
+  if (kind === "proto") return `${names.join(", ")}, described in ${file}`;
+  return `the same ${names.length === 1 ? "table" : "tables"}: ${names.join(", ")}`;
+}
 
 export const busyStates: Connection["state"][] = [
   "looking",

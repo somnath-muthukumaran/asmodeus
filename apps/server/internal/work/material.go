@@ -126,6 +126,15 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 			m.Repositories = append(m.Repositories, r)
 		}
 	}
+	agreements, err := store.List[contracts.Agreement](s, store.Of{})
+	if err != nil {
+		return m, err
+	}
+	for _, a := range agreements {
+		if slices.ContainsFunc(m.Repositories, func(r contracts.Repository) bool { return r.Id == a.FromRepositoryId }) {
+			m.Agreements = append(m.Agreements, a)
+		}
+	}
 	attached, err := s.forAgent(it)
 	if err != nil {
 		return m, err

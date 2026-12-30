@@ -3267,6 +3267,10 @@ components:
             toRepositoryId: { type: string }
             kind: { "$ref": "#/components/schemas/AgreementKind" }
             file: { type: string }
+            names:
+              type: array
+              items: { type: string }
+              description: The messages, services or tables it is about
             version: { type: integer }
             tests: { type: array, items: { type: string } }
           required:
@@ -7052,7 +7056,28 @@ components:
         saved:
           type: string
           description: The branch that holds what was not saved in Git
+        calls:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundCall" }
+          description: Which repository calls which
       required: [id, from, state, repositories]
+    FoundCall:
+      type: object
+      description: >-
+        One repository needs another. Code read it from the files, no model did
+      properties:
+        caller: { type: string, description: Key of the one that calls }
+        called: { type: string, description: Key of the one that is called }
+        kind: { "$ref": "#/components/schemas/AgreementKind" }
+        file:
+          type: string
+          description: Where it is described, in the one that is called
+        names:
+          type: array
+          items: { type: string }
+          description: The messages, services or tables it is about
+      required: [caller, called, kind, file, names]
+      additionalProperties: false
     FoundRepository:
       type: object
       description: What code read in one folder. No model saw it
@@ -7172,6 +7197,10 @@ components:
         found:
           type: array
           items: { "$ref": "#/components/schemas/FoundRepository" }
+        calls:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundCall" }
+          description: Comes with found, and takes the place of the last ones
         start: { "$ref": "#/components/schemas/StartReport" }
         saved: { type: string }
         problem: { type: string }
@@ -7240,6 +7269,10 @@ components:
         addTests:
           type: boolean
           description: Writes a first ticket for a small basic set of tests
+        calls:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundCall" }
+          description: Those that were found and that the person confirmed
       required: [name, key, strategy, connectionId, repositories]
       additionalProperties: false
     ToolsReport:

@@ -134,6 +134,7 @@ export type FirstWork = Schemas["FirstWork"];
 export type Flag = Schemas["Flag"];
 export type FlagKind = Schemas["FlagKind"];
 export type FoundRepository = Schemas["FoundRepository"];
+export type FoundCall = Schemas["FoundCall"];
 export type FoundRun = Schemas["FoundRun"];
 export type GateDefault = Schemas["GateDefault"];
 export type GateKey = Schemas["GateKey"];

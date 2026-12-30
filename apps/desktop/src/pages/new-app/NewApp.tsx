@@ -26,6 +26,8 @@ import { Code, codeHint } from "./Code.tsx";
 import styles from "./NewApp.module.css";
 import { useConnection } from "./useConnection.ts";
 import {
+  callKey,
+  callsBetween,
   chosen,
   empty,
   type Form,
@@ -352,6 +354,9 @@ function Review({
               belong.some((one) => one.key === key && !one.hasRules),
             ),
             addTests: form.addTests && belong.some((one) => !one.hasTests),
+            calls: callsBetween(found, form.off).filter(
+              (one) => !form.offCalls[callKey(one)],
+            ),
           } satisfies Wanted,
         });
         onMade(app);

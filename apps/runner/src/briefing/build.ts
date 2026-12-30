@@ -449,7 +449,7 @@ function parts(
     text: list(
       material.agreements.map(
         (a) =>
-          `${name(a.fromRepositoryId)} calls ${name(a.toRepositoryId)}: ${a.kind} in ${a.file}, version ${a.version}${a.tests.length ? `, tests ${a.tests.join(", ")}` : ""}. Do not change it.`,
+          `${name(a.fromRepositoryId)} calls ${name(a.toRepositoryId)}: ${a.kind} in ${a.file}${a.names?.length ? ` (${a.names.join(", ")})` : ""}, version ${a.version}${a.tests.length ? `, tests ${a.tests.join(", ")}` : ""}. Do not change it.`,
       ),
     ),
   });

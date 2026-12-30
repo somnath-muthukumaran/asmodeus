@@ -3328,6 +3328,9 @@ type Agreement struct {
 	Id               string        `json:"id"`
 	Kind             AgreementKind `json:"kind"`
 
+	// Names The messages, services or tables it is about
+	Names *[]string `json:"names,omitempty"`
+
 	// Revision Goes up by one with each save. Not the version people see
 	Revision       int       `json:"revision"`
 	Tests          []string  `json:"tests"`
@@ -4132,8 +4135,10 @@ type ConnectCode struct {
 
 // Connection Code that a person wants to work on, before it belongs to an app
 type Connection struct {
-	From string `json:"from"`
-	Id   string `json:"id"`
+	// Calls Which repository calls which
+	Calls *[]FoundCall `json:"calls,omitempty"`
+	From  string       `json:"from"`
+	Id    string       `json:"id"`
 
 	// Reason Why it failed
 	Reason       *string           `json:"reason,omitempty"`
@@ -4149,6 +4154,8 @@ type Connection struct {
 
 // ConnectionReport One of them. Only what is new
 type ConnectionReport struct {
+	// Calls Comes with found, and takes the place of the last ones
+	Calls   *[]FoundCall       `json:"calls,omitempty"`
 	Found   *[]FoundRepository `json:"found,omitempty"`
 	Problem *string            `json:"problem,omitempty"`
 	Saved   *string            `json:"saved,omitempty"`
@@ -4709,6 +4716,22 @@ type Flag struct {
 
 // FlagKind defines model for FlagKind.
 type FlagKind string
+
+// FoundCall One repository needs another. Code read it from the files, no model did
+type FoundCall struct {
+	// Called Key of the one that is called
+	Called string `json:"called"`
+
+	// Caller Key of the one that calls
+	Caller string `json:"caller"`
+
+	// File Where it is described, in the one that is called
+	File string        `json:"file"`
+	Kind AgreementKind `json:"kind"`
+
+	// Names The messages, services or tables it is about
+	Names []string `json:"names"`
+}
 
 // FoundRepository What code read in one folder. No model saw it
 type FoundRepository struct {
@@ -5558,8 +5581,11 @@ type NewApp struct {
 	AddRules *[]string `json:"addRules,omitempty"`
 
 	// AddTests Writes a first ticket for a small basic set of tests
-	AddTests     *bool  `json:"addTests,omitempty"`
-	ConnectionId string `json:"connectionId"`
+	AddTests *bool `json:"addTests,omitempty"`
+
+	// Calls Those that were found and that the person confirmed
+	Calls        *[]FoundCall `json:"calls,omitempty"`
+	ConnectionId string       `json:"connectionId"`
 
 	// Key IDEA is reserved, so that ticket and idea numbers never match
 	//

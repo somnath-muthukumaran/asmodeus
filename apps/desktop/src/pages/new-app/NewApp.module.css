@@ -151,3 +151,28 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.calls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.call > :last-child {
+  flex: none;
+}
+
+.call[data-out] > :first-child {
+  color: var(--ink3);
+  text-decoration: line-through;
+}

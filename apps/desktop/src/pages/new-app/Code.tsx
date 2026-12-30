@@ -16,6 +16,9 @@ import { HowItStarts } from "./HowItStarts.tsx";
 import styles from "./NewApp.module.css";
 import type { useConnection } from "./useConnection.ts";
 import {
+  byWhat,
+  callKey,
+  callsBetween,
   chosen,
   type Form,
   foundTitle,
@@ -114,15 +117,64 @@ export function Code(props: CodeProps) {
         </p>
       ) : (
         repositories.length > 0 && (
-          <HowItStarts
-            form={form}
-            change={change}
-            code={code}
-            offline={offline}
-          />
+          <>
+            <Calls {...props} />
+            <HowItStarts
+              form={form}
+              change={change}
+              code={code}
+              offline={offline}
+            />
+          </>
         )
       )}
     </div>
+  );
+}
+
+/** Which repository calls which. What stays here is confirmed by going on. */
+function Calls({ form, change, code }: CodeProps) {
+  const found = code.connection;
+  const calls = callsBetween(found, form.off);
+  if (!calls.length) return null;
+  const nameOf = (key: string) =>
+    found?.repositories.find((one) => one.key === key)?.name ?? key;
+  return (
+    <section className={styles.card} aria-label="Who calls whom">
+      <h2 className={styles.heading}>Who calls whom</h2>
+      <ul className={styles.calls}>
+        {calls.map((one) => {
+          const key = callKey(one);
+          const out = !!form.offCalls[key];
+          const names = `${nameOf(one.caller)} calls ${nameOf(one.called)}`;
+          return (
+            <li key={key} className={styles.call} data-out={out || undefined}>
+              <span>
+                <strong>{nameOf(one.caller)}</strong>
+                <span role="img" aria-label=" calls ">
+                  {" → "}
+                </span>
+                <strong>{nameOf(one.called)}</strong>{" "}
+                <span className={styles.command}>{byWhat(one)}</span>
+              </span>
+              <Button
+                variant="quiet"
+                aria-label={`${out ? "Take back in" : "Leave out"}: ${names}`}
+                onClick={() =>
+                  change({ offCalls: { ...form.offCalls, [key]: !out } })
+                }
+              >
+                {out ? "Take back in" : "Leave out"}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className={styles.hint}>
+        When one side changes, the other is checked too. Leave out what is
+        wrong.
+      </p>
+    </section>
   );
 }
 

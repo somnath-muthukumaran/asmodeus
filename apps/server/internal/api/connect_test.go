@@ -450,3 +450,41 @@ func TestWorkBeginsWithTheNewRules(t *testing.T) {
 	// Nobody asked a second time.
 	refused(t, e.send("PUT", "/connections/"+c.Id+"/report", report), 404, contracts.ErrorCodeNotFound)
 }
+
+// Which repository calls which is found by code. Only what a person confirmed
+// belongs to the app, and agents are told about it.
+func TestWhoCallsWhom(t *testing.T) {
+	e := newEnv(t)
+	web, server, jobs := foundRepository("web", "/work/shop/web"), foundRepository("server", "/work/shop/server"), foundRepository("jobs", "/work/shop/jobs")
+	c := e.connect("/work/shop")
+	e.nextStep()
+	address := contracts.FoundCall{Caller: "web", Called: "server", Kind: "openapi", File: "openapi.yaml", Names: []string{}}
+	events := contracts.FoundCall{Caller: "jobs", Called: "server", Kind: "events", File: "bus.go", Names: []string{"order.paid"}}
+	itself, unknown := address, address
+	itself.Called, unknown.Called = "web", "none"
+	refused(t, e.send("PUT", "/connections/"+c.Id+"/report", contracts.ConnectionReport{Calls: &[]contracts.FoundCall{address}}), 400, contracts.ErrorCodeInvalid)
+	c = e.reports(c.Id, contracts.ConnectionReport{Found: &[]contracts.FoundRepository{web, server, jobs},
+		Calls: &[]contracts.FoundCall{address, events, itself, unknown, address}})
+	if c.Calls == nil || !reflect.DeepEqual(*c.Calls, []contracts.FoundCall{address, events}) {
+		t.Fatalf("%+v", c.Calls)
+	}
+
+	body := newApp(c.Id, web, server)
+	made := address
+	made.File = "made-up.yaml"
+	for _, wrong := range [][]contracts.FoundCall{{made}, {address, address}, {events}} {
+		body.Calls = &wrong
+		refused(t, e.send("POST", "/apps", body), 400, contracts.ErrorCodeInvalid)
+	}
+	if len(testkit.List[contracts.Agreement](t, e.store)) != 0 {
+		t.Fatal("something was kept of what was refused")
+	}
+	body = newApp(c.Id, web, server, jobs)
+	body.Calls = &[]contracts.FoundCall{events}
+	app := want[contracts.AppShort](t, e.send("POST", "/apps", body), 200)
+	all := testkit.List[contracts.Agreement](t, e.store)
+	if len(all) != 1 || all[0].FromRepositoryId != app.Repositories[2].Id || all[0].ToRepositoryId != app.Repositories[1].Id ||
+		all[0].Kind != "events" || all[0].File != "bus.go" || all[0].Version != 1 || !slices.Equal(*all[0].Names, []string{"order.paid"}) {
+		t.Fatalf("%+v", all)
+	}
+}
