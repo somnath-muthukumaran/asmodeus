@@ -28,10 +28,11 @@ func (s *step) asksFirst(it item) (bool, error) {
 	return isTrue(app.AskBeforeWork), err
 }
 
-// FirstWork says which tool and model will work in an app, and what it may cost.
-func (s *Service) FirstWork(person contracts.Person, appID string) (contracts.FirstWork, error) {
+// FirstWork says which tool and model will work in an app, and what it may
+// cost. Chosen are the models that somebody only looks at.
+func (s *Service) FirstWork(person contracts.Person, appID string, chosen contracts.ModelChoices) (contracts.FirstWork, error) {
 	// A step, so that all of it is read at one moment. Nothing is written.
-	return (&step{Tx: onlyReads{s.Store}, Service: s, person: person}).firstWork(appID)
+	return (&step{Tx: onlyReads{s.Store}, Service: s, person: person}).firstWork(appID, chosen)
 }
 
 // toolModels are the ready tools with every model that they have.
@@ -67,7 +68,7 @@ func (l *ledger) withReaders(all []contracts.ToolModels) []contracts.ToolModels 
 	return all
 }
 
-func (s *step) firstWork(appID string) (contracts.FirstWork, error) {
+func (s *step) firstWork(appID string, chosen contracts.ModelChoices) (contracts.FirstWork, error) {
 	first := contracts.FirstWork{Work: []contracts.WorkOfSize{}}
 	app, err := store.Get[contracts.App](s, appID)
 	if err != nil {
@@ -76,6 +77,10 @@ func (s *step) firstWork(appID string) (contracts.FirstWork, error) {
 	l, err := s.ledger()
 	if err != nil {
 		return first, err
+	}
+	if chosen != (contracts.ModelChoices{}) {
+		app.Models = &chosen
+		l.apps[appID] = app
 	}
 	first.Needed = isTrue(app.AskBeforeWork)
 	first.Tools = l.withReaders(toolModels(l.person.Tools))
@@ -146,7 +151,7 @@ func (s *Service) AgreeFirstWork(ctx context.Context, person contracts.Person, a
 				return err
 			}
 		}
-		first, err = st.firstWork(appID)
+		first, err = st.firstWork(appID, contracts.ModelChoices{})
 		return err
 	})
 	return first, err

@@ -8,7 +8,7 @@ import {
   may,
 } from "@asmodeus/contracts";
 import { Button, Dialog, PageState, PickMenu } from "@asmodeus/ui";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../app/api.ts";
 import { whoCan } from "../../app/words.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
@@ -154,6 +154,7 @@ function Ask({
   const [picked, setPicked] = useState(() => named(before));
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string>();
+  const [pricing, setPricing] = useState(false);
 
   // Nothing is chosen by pressing Enter at once.
   const notNow = useCallback((button: HTMLButtonElement | null) => {
@@ -175,6 +176,32 @@ function Ask({
     return !!chosen && !!server && keyOf(chosen) === keyOf(server);
   };
   const unchanged = sizes.every(({ size }) => same(size) || !picked[size]);
+  // Another choice has another price, and maybe no known one.
+  useEffect(() => {
+    if (unchanged) {
+      setPricing(false);
+      return;
+    }
+    let latest = true;
+    setPricing(true);
+    const query = new URLSearchParams(
+      sizes.flatMap(({ size }) => {
+        const chosen = picked[size];
+        return chosen ? [[size, `${chosen.provider}/${chosen.model}`]] : [];
+      }),
+    );
+    api
+      .request<FirstWork>(`/apps/${appId}/first-work?${query}`)
+      .then(
+        (now) => latest && setFirst(now),
+        () => undefined,
+      )
+      .finally(() => latest && setPricing(false));
+    return () => {
+      latest = false;
+    };
+  }, [picked]);
+
   // Another tool that also reads the hardest work of the one that writes it.
   const reader = first.tools.find(
     (tool) => tool.provider === picked.strong?.provider,
@@ -192,7 +219,9 @@ function Ask({
     if (!may(me, "costs", "view")) return undefined;
     if (unknown.length) return `Price not known for ${unknown.join(" and ")}.`;
     if (!unchanged) {
-      return "What a quick fix costs with this choice is not worked out yet.";
+      return pricing
+        ? "Working out what a quick fix costs with this choice."
+        : "What a quick fix costs with this choice could not be worked out.";
     }
     if (!quickFix || !(quickFix.high > 0)) return "Price not known.";
     return `A quick fix will probably cost ${dollars(quickFix.low)} to ${dollars(quickFix.high)}.`;
@@ -260,7 +289,7 @@ function Ask({
             <Button
               variant="main"
               busy={busy}
-              disabled={!complete}
+              disabled={!complete || pricing}
               onClick={() => void yes()}
             >
               Yes, begin

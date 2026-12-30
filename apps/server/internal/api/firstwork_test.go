@@ -279,3 +279,28 @@ func TestTheSecondReaderIsShownAndAgreed(t *testing.T) {
 		t.Fatalf("%+v", first)
 	}
 }
+
+func TestTheFirstWorkWithAnotherChoice(t *testing.T) {
+	e := newEnv(t)
+	e.asksFirst()
+	e.toolsHere(readyTool("claude", "claude-sonnet-5", "claude-sonnet-5"), readyTool("opencode", "maker/unknown", "maker/unknown"))
+	events, before := e.latest(), e.firstWork()
+	path := "/apps/" + e.app.Id + "/first-work"
+	look := func(query string) contracts.FirstWork {
+		return want[contracts.FirstWork](t, e.send("GET", path+query, nil), 200)
+	}
+	other := look("?small=opencode/maker/unknown&standard=opencode/maker/unknown&strong=claude/claude-sonnet-5")
+	if w := other.Work; w[0].Provider != "opencode" || w[0].Model != "maker/unknown" || w[0].PriceKnown || w[2].Provider != "claude" ||
+		other.PriceNotKnown == nil || !other.Needed {
+		t.Fatalf("%+v", other)
+	}
+	if same := look("?small=claude/claude-sonnet-5"); *same.QuickFix != *before.QuickFix {
+		t.Fatalf("%+v, not %+v", same.QuickFix, before.QuickFix)
+	}
+	if look("?small=nonsense").Work[0] != before.Work[0] {
+		t.Fatal("a choice without a tool changed something")
+	}
+	if e.latest() != events || e.firstWork().Work[0] != before.Work[0] {
+		t.Fatal("looking kept something")
+	}
+}

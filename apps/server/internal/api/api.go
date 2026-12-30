@@ -524,7 +524,14 @@ func (a *API) routes() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	handle("GET /apps/{id}/first-work", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, r *http.Request) {
-		found, err := s.FirstWork(person(r), r.PathValue("id"))
+		var chosen contracts.ModelChoices
+		for name, choice := range map[string]**contracts.ModelChoice{"small": &chosen.Small, "standard": &chosen.Standard, "strong": &chosen.Strong} {
+			// A name of a model may hold a slash itself.
+			if provider, model, ok := strings.Cut(r.URL.Query().Get(name), "/"); ok {
+				*choice = &contracts.ModelChoice{Provider: provider, Model: model}
+			}
+		}
+		found, err := s.FirstWork(person(r), r.PathValue("id"), chosen)
 		answer(w, http.StatusOK, found, err)
 	})
 	// It is what lets work start, so it asks for the same right.

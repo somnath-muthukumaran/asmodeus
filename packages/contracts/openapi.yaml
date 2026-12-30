@@ -844,6 +844,17 @@ paths:
     get:
       operationId: getFirstWork
       summary: Says which tool and model will work in an app, and what it may cost
+      description: |
+        With models of its own choice, it says what those would cost. Nothing is kept.
+      parameters:
+        - {
+            name: small,
+            in: query,
+            description: "The tool and the model, with a slash between them",
+            schema: { type: string },
+          }
+        - { name: standard, in: query, schema: { type: string } }
+        - { name: strong, in: query, schema: { type: string } }
       responses:
         "200":
           description: What a person is asked before the first job

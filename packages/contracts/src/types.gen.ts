@@ -714,7 +714,10 @@ export interface paths {
       };
       cookie?: never;
     };
-    /** Says which tool and model will work in an app, and what it may cost */
+    /**
+     * Says which tool and model will work in an app, and what it may cost
+     * @description With models of its own choice, it says what those would cost. Nothing is kept.
+     */
     get: operations["getFirstWork"];
     put?: never;
     /**
@@ -6953,7 +6956,12 @@ export interface operations {
   };
   getFirstWork: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description The tool and the model, with a slash between them */
+        small?: string;
+        standard?: string;
+        strong?: string;
+      };
       header?: never;
       path: {
         id: string;

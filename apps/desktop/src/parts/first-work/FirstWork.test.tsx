@@ -52,6 +52,8 @@ let first: FirstWork;
 let sent: { path: string; body: unknown }[];
 let no: ApiError | undefined;
 let started: boolean[];
+let looked: string[];
+let other: () => FirstWork | Promise<FirstWork>;
 
 const api = {
   request: async (
@@ -60,6 +62,10 @@ const api = {
   ) => {
     if (method === "GET") {
       if (path === "/apps") return [{ id: "a1", name: "Green Apples" }];
+      if (path.includes("?")) {
+        looked.push(path);
+        return await other();
+      }
       return first;
     }
     sent.push({ path, body });
@@ -107,6 +113,8 @@ beforeEach(() => {
   sent = [];
   no = undefined;
   started = [];
+  looked = [];
+  other = () => first;
 });
 
 async function press(name: string | RegExp) {
@@ -182,6 +190,57 @@ describe("before the first work", () => {
       },
       reader: { provider: "codex", model: "gpt-5" },
     });
+  });
+
+  const picksClaude = async () => {
+    await begin();
+    await press(/^Hard work:/);
+    await userEvent.click(screen.getByRole("button", { name: /Sonnet 5.5/ }));
+    await wait();
+  };
+
+  it("works out the price of another choice before the yes", async () => {
+    let answer = (_: FirstWork) => {};
+    other = () =>
+      new Promise((done) => {
+        answer = done;
+      });
+    // Nobody reads the hardest work, so that only the price is open.
+    first = asks({
+      tools: asks().tools.map(({ provider, models }) => ({ provider, models })),
+    });
+    await picksClaude();
+    expect(looked).toEqual([
+      "/apps/a1/first-work?small=codex%2Fgpt-5&standard=codex%2Fgpt-5&strong=claude%2Fclaude-sonnet-5-5",
+    ]);
+    expect(dialog().textContent).toContain("Working out what a quick fix");
+    const yes = () =>
+      screen.getByRole<HTMLButtonElement>("button", { name: "Yes, begin" });
+    expect(yes().disabled).toBe(true);
+    const before = asks();
+    answer({
+      ...before,
+      quickFix: { low: 0.2, high: 0.9 },
+      tools: before.tools.map(({ provider, models }) => ({ provider, models })),
+      work: before.work.map((one) =>
+        one.size === "strong"
+          ? { ...one, provider: "claude", model: "claude-sonnet-5-5" }
+          : one,
+      ),
+    });
+    await wait();
+    expect(dialog().textContent).toContain("$0.20 to $0.90.");
+    expect(yes().disabled).toBe(false);
+  });
+
+  it("says when the price of another choice could not be worked out", async () => {
+    other = () => Promise.reject(new Error("gone"));
+    first = asks({
+      tools: asks().tools.map(({ provider, models }) => ({ provider, models })),
+    });
+    await picksClaude();
+    expect(dialog().textContent).toContain("could not be worked out.");
+    expect(dialog().textContent).not.toContain("$");
   });
 
   it("says when a price is not known, never as nothing", async () => {

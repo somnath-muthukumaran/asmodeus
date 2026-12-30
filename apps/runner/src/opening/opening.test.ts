@@ -146,11 +146,14 @@ describe.skipIf(!ready.ready)("opening a result", () => {
       ).toBeGreaterThan(2),
     );
 
+    // The closed space of Linux adds processes of its own.
+    const one = running();
+    expect(one).toBeGreaterThan(0);
     takes.push(work("b"));
     const second = await until("b", "open");
     await until("a", "closed");
     // The one before is gone. Its port may be taken again.
-    expect(running()).toBe(1);
+    expect(running()).toBe(one);
     expect(await readdir(join(data, "opening/checkouts"))).toHaveLength(1);
 
     // An old one is closed already.

@@ -37,7 +37,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: max(var(--target), 2.25rem);
-  padding: 0 0.5rem;
+  padding: 0.25rem 0.5rem;
   border: 0;
   border-radius: var(--radius-6);
   background: transparent;

@@ -7607,6 +7607,14 @@ type NotSignedIn = Error
 // Refused defines model for Refused.
 type Refused = Error
 
+// GetFirstWorkParams defines parameters for GetFirstWork.
+type GetFirstWorkParams struct {
+	// Small The tool and the model, with a slash between them
+	Small    *string `form:"small,omitempty" json:"small,omitempty"`
+	Standard *string `form:"standard,omitempty" json:"standard,omitempty"`
+	Strong   *string `form:"strong,omitempty" json:"strong,omitempty"`
+}
+
 // ListAttachmentsParams defines parameters for ListAttachments.
 type ListAttachmentsParams struct {
 	ItemKind AttachedTo `form:"itemKind" json:"itemKind"`
