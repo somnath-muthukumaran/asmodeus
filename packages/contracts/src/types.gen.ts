@@ -3126,6 +3126,10 @@ export interface components {
       answersId?: string;
       /** @description It answers a question. Say that nothing was changed */
       nothingChanged?: boolean;
+      /** @description The text in which an agent suggests the changes that were asked for */
+      document?: components["schemas"]["DocumentRef"];
+      /** @description How many changes were suggested in that text */
+      suggested?: number;
       /** @description What was understood. Nothing exists before a yes */
       wishes?: components["schemas"]["Wish"][];
     };
@@ -3235,6 +3239,8 @@ export interface components {
       earlier: components["schemas"]["EarlierMessage"][];
       /** @description Only to read, and only for a question in an app */
       repositories: components["schemas"]["Repository"][];
+      /** @description With its parts. The answer is what should change in it, not a text */
+      document?: components["schemas"]["Document"];
     };
     SortedWish: {
       kind: components["schemas"]["WishKind"];
@@ -3249,9 +3255,18 @@ export interface components {
       wishes?: components["schemas"]["SortedWish"][];
       /** @description After answering */
       text?: string;
+      /** @description Only for a message about a document */
+      changes?: components["schemas"]["ProposedChange"][];
       /** @description Why there is no answer, in plain words */
       failed?: string;
       usage: components["schemas"]["Usage"][];
+    };
+    /** @description What an agent wants to change in a text. A person decides on each */
+    ProposedChange: {
+      kind: components["schemas"]["SuggestionKind"];
+      partId?: string;
+      text?: string;
+      why: string;
     };
     /** @enum {string} */
     HowBad: "stops_people" | "has_a_way_around" | "small";
@@ -4791,6 +4806,8 @@ export interface components {
        * @enum {string}
        */
       kind: "question" | "instruction" | "to_owner";
+      /** @description Only for an instruction. The document that has to change. When no agent is writing it, an agent suggests the changes in its text */
+      documentId?: string;
     };
     /**
      * @description crashed: the agent or the app broke off, or took too long.

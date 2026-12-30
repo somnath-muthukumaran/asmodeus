@@ -3895,6 +3895,13 @@ components:
             nothingChanged:
               type: boolean
               description: It answers a question. Say that nothing was changed
+            document:
+              allOf: [{ "$ref": "#/components/schemas/DocumentRef" }]
+              description: >-
+                The text in which an agent suggests the changes that were asked for
+            suggested:
+              type: integer
+              description: How many changes were suggested in that text
             wishes:
               type: array
               items: { "$ref": "#/components/schemas/Wish" }
@@ -4039,6 +4046,10 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Repository" }
           description: Only to read, and only for a question in an app
+        document:
+          allOf: [{ "$ref": "#/components/schemas/Document" }]
+          description: >-
+            With its parts. The answer is what should change in it, not a text
       required:
         [
           messageId,
@@ -4079,6 +4090,11 @@ components:
         text:
           type: string
           description: After answering
+        changes:
+          type: array
+          maxItems: 100
+          items: { "$ref": "#/components/schemas/ProposedChange" }
+          description: Only for a message about a document
         failed:
           type: string
           description: Why there is no answer, in plain words
@@ -4086,6 +4102,16 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Usage" }
       required: [usage]
+      additionalProperties: false
+    ProposedChange:
+      type: object
+      description: What an agent wants to change in a text. A person decides on each
+      properties:
+        kind: { "$ref": "#/components/schemas/SuggestionKind" }
+        partId: { type: string }
+        text: { type: string, maxLength: 200000 }
+        why: { type: string, minLength: 1, maxLength: 1000 }
+      required: [kind, why]
       additionalProperties: false
     HowBad:
       type: string
@@ -6546,6 +6572,11 @@ components:
           type: string
           enum: [question, instruction, to_owner]
           description: "to_owner: for the owner of an idea, who reads it in Inbox"
+        documentId:
+          type: string
+          description: >-
+            Only for an instruction. The document that has to change. When no agent
+            is writing it, an agent suggests the changes in its text
       required: [commandId, text, kind]
       additionalProperties: false
     BreakReason:

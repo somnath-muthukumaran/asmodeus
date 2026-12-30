@@ -3,9 +3,11 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Document } from "@asmodeus/contracts";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type { Tools } from "../jobs/worker.ts";
 import type { Ended, Run, StartOptions } from "../providers/types.ts";
+import { propose } from "./propose.ts";
 import { work } from "./testing.ts";
 import { createThink } from "./think.ts";
 
@@ -121,6 +123,92 @@ const sorted = JSON.stringify({
 const left = async () => readdir(join(data, "chats"));
 const allowed = async (start: StartOptions | undefined, name: string) =>
   (await start?.permit?.({ name, input: {} }))?.allow;
+
+const document = {
+  id: "d",
+  lastPoint: 3,
+  parts: [
+    { id: "h", text: "## What it must do" },
+    { id: "one", text: "1. Pay later" },
+    { id: "two", text: "2. See the rest" },
+  ],
+} as unknown as Document;
+
+test("suggests changes in a text, and is told once what does not fit", async () => {
+  const wrong = JSON.stringify({
+    changes: [{ kind: "add", part: 3, text: "3. Stop", why: "Asked for" }],
+  });
+  const right = JSON.stringify({
+    text: "I add one point.",
+    changes: [
+      { kind: "change", part: 2, text: "1. Pay in parts", why: "Asked for" },
+      { kind: "add", part: 3, text: "4. Stop", why: "It was missing" },
+    ],
+  });
+  const { tools, seen } = madeUp([wrong, right]);
+  const result = await think(tools)(
+    work({ step: "answering", document, text: "In parts, please" }),
+    never(),
+  );
+  expect(seen.sent[0]).toContain("has the number 4, because 3 was used before");
+  expect(result).toMatchObject({
+    text: "I add one point.",
+    changes: [
+      { kind: "change", partId: "one", text: "1. Pay in parts" },
+      { kind: "add", partId: "two", text: "4. Stop" },
+    ],
+  });
+  expect(seen.start).toMatchObject({ noTools: true });
+  expect(seen.start?.text).toContain("[2] 1. Pay later");
+});
+
+test("gives up when the suggestions never fit", async () => {
+  const { tools } = madeUp(["Sure!", "Sure!"]);
+  const result = await think(tools)(
+    work({ step: "answering", document }),
+    never(),
+  );
+  expect(result.failed).toContain("does not fit the text");
+});
+
+test.each([
+  [{ changes: [{ kind: "change", part: 9, text: "x", why: "y" }] }, "1 to 3"],
+  [
+    { changes: [{ kind: "change", part: 2, text: "2. x", why: "y" }] },
+    "begin with “1. ”",
+  ],
+  [
+    { changes: [{ kind: "change", part: 1, text: "4. x", why: "y" }] },
+    "no numbered point",
+  ],
+  [
+    { changes: [{ kind: "change", part: 2, text: "1. Pay later", why: "y" }] },
+    "the same",
+  ],
+  [{ changes: [{ kind: "remove", part: 2 }] }, "“why”"],
+  [{ changes: [{ kind: "move", part: 2, why: "y" }] }, "“kind”"],
+  [
+    {
+      changes: [
+        { kind: "remove", part: 2, why: "y" },
+        { kind: "change", part: 2, text: "1. x", why: "y" },
+      ],
+    },
+    "two suggestions",
+  ],
+  [{}, "Suggest a change"],
+])("says what is wrong with %j", (answer, wrong) => {
+  expect(propose(JSON.stringify(answer), document)).toEqual({
+    wrong: expect.stringContaining(wrong),
+  });
+});
+
+test("a question back is an answer without changes", () => {
+  expect(propose('{"text": "How many parts?"}', document)).toEqual({
+    text: "How many parts?",
+    changes: [],
+  });
+});
 
 test("reading has no tools and no network, and the message is no order", async () => {
   const { tools, seen } = madeUp([sorted]);

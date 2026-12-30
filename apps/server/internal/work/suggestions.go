@@ -39,39 +39,47 @@ func (s *Service) SuggestChange(ctx context.Context, person contracts.Person, cm
 
 func (s *step) suggest(document contracts.Document, changes []contracts.SuggestedChange, by contracts.Suggestion) error {
 	for _, change := range changes {
-		was, found := partText(document, change.PartId)
-		words := strings.Trim(cover(text(change.Text)), "\n")
-		switch change.Kind {
-		case contracts.SuggestionKindAdd:
-			if words == "" {
-				return invalid("Write what is new.")
-			}
-			found = found || change.PartId == nil
-		case contracts.SuggestionKindChange:
-			if words == "" || words == was {
-				return invalid("Write what is different.")
-			}
-		case contracts.SuggestionKindRemove:
-			words = ""
-		default:
-			return invalid("A suggestion changes, adds or removes a part.")
-		}
-		if !found {
-			return refuse(contracts.ErrorCodeWrongStep, "This part is no longer in the text.")
-		}
-		one := by
-		one.DocumentId, one.Kind, one.PartId, one.State = document.Id, change.Kind, change.PartId, suggestionOpen
-		if words != "" {
-			one.Text = &words
-		}
-		if change.PartId != nil && change.Kind != contracts.SuggestionKindAdd {
-			one.Was = &was
+		one, err := suggestionOf(document, change, by)
+		if err != nil {
+			return err
 		}
 		if err := s.save(&one); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// suggestionOf is a change of one part, when it fits the text.
+func suggestionOf(document contracts.Document, change contracts.SuggestedChange, one contracts.Suggestion) (contracts.Suggestion, error) {
+	was, found := partText(document, change.PartId)
+	words := strings.Trim(cover(text(change.Text)), "\n")
+	switch change.Kind {
+	case contracts.SuggestionKindAdd:
+		if words == "" {
+			return one, invalid("Write what is new.")
+		}
+		found = found || change.PartId == nil
+	case contracts.SuggestionKindChange:
+		if words == "" || words == was {
+			return one, invalid("Write what is different.")
+		}
+	case contracts.SuggestionKindRemove:
+		words = ""
+	default:
+		return one, invalid("A suggestion changes, adds or removes a part.")
+	}
+	if !found {
+		return one, refuse(contracts.ErrorCodeWrongStep, "This part is no longer in the text.")
+	}
+	one.DocumentId, one.Kind, one.PartId, one.State = document.Id, change.Kind, change.PartId, suggestionOpen
+	if words != "" {
+		one.Text = &words
+	}
+	if change.PartId != nil && change.Kind != contracts.SuggestionKindAdd {
+		one.Was = &was
+	}
+	return one, nil
 }
 
 // behind says whether the part of an open suggestion has changed since.

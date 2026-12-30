@@ -124,6 +124,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if isTrue(m.Asks) {
 		to, size, instructions = contracts.MessageStepAnswering, contracts.ModelSizeStandard, s.agents.Answering()
 	}
+	if m.Document != nil {
+		instructions = s.agents.Suggesting()
+	}
 	l, err := s.ledger()
 	if err != nil {
 		return nil, err
@@ -197,6 +200,11 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		}
 		work.Text = about + "\n\nThe question:\n" + m.Text
 	}
+	if m.Document != nil {
+		if err := s.withDocument(&work, *m); err != nil {
+			return nil, err
+		}
+	}
 	all, err := messagesOf(s, m.ChatId)
 	if err != nil {
 		return nil, err
@@ -207,7 +215,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		}
 	}
 	work.Earlier = work.Earlier[max(0, len(work.Earlier)-earlierMessages):]
-	if to == contracts.MessageStepAnswering && in.AppId != nil {
+	if to == contracts.MessageStepAnswering && in.AppId != nil && m.Document == nil {
 		if work.Repositories, err = s.repositoriesOf(*in.AppId); err != nil {
 			return nil, err
 		}
@@ -289,6 +297,9 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 		}
 		if body.Failed != nil {
 			return st.setStep(&one, contracts.MessageStepFailed, cover(short(*body.Failed, lastSigns)))
+		}
+		if one.Document != nil {
+			return st.takeChanges(&in, &one, body)
 		}
 		if at == contracts.MessageStepAnswering {
 			words := ""

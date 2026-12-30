@@ -5907,10 +5907,13 @@ type Message struct {
 	AnswersId *string `json:"answersId,omitempty"`
 
 	// Asks It was understood as a question. An agent answers it next
-	Asks      *bool      `json:"asks,omitempty"`
-	ChatId    string     `json:"chatId"`
-	CreatedAt time.Time  `json:"createdAt"`
-	EditedAt  *time.Time `json:"editedAt,omitempty"`
+	Asks      *bool     `json:"asks,omitempty"`
+	ChatId    string    `json:"chatId"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Document The text in which an agent suggests the changes that were asked for
+	Document *DocumentRef `json:"document,omitempty"`
+	EditedAt *time.Time   `json:"editedAt,omitempty"`
 
 	// Files Names of what was attached to it
 	Files           *[]string `json:"files,omitempty"`
@@ -5928,7 +5931,10 @@ type Message struct {
 
 	// Step How far the answer is. Left out when an agent wrote the message, and for a message from before there were answers
 	Step *MessageStep `json:"step,omitempty"`
-	Text string       `json:"text"`
+
+	// Suggested How many changes were suggested in that text
+	Suggested *int   `json:"suggested,omitempty"`
+	Text      string `json:"text"`
 
 	// ToOwner It is for the owner of the idea, and no agent answers
 	ToOwner   *bool     `json:"toOwner,omitempty"`
@@ -5943,6 +5949,9 @@ type Message struct {
 
 // MessageAnswer defines model for MessageAnswer.
 type MessageAnswer struct {
+	// Changes Only for a message about a document
+	Changes *[]ProposedChange `json:"changes,omitempty"`
+
 	// Failed Why there is no answer, in plain words
 	Failed *string `json:"failed,omitempty"`
 
@@ -5988,6 +5997,9 @@ type MessageWay struct {
 // MessageWork defines model for MessageWork.
 type MessageWork struct {
 	CoveredByPlan bool `json:"coveredByPlan"`
+
+	// Document With its parts. The answer is what should change in it, not a text
+	Document *Document `json:"document,omitempty"`
 
 	// Earlier The last messages before it, the oldest first
 	Earlier []EarlierMessage `json:"earlier"`
@@ -6121,6 +6133,9 @@ type NewItemMessage struct {
 	//
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
+
+	// DocumentId Only for an instruction. The document that has to change. When no agent is writing it, an agent suggests the changes in its text
+	DocumentId *string `json:"documentId,omitempty"`
 
 	// Kind to_owner: for the owner of an idea, who reads it in Inbox
 	Kind NewItemMessageKind `json:"kind"`
@@ -6556,6 +6571,14 @@ type Point struct {
 type PriceRange struct {
 	High float64 `json:"high"`
 	Low  float64 `json:"low"`
+}
+
+// ProposedChange What an agent wants to change in a text. A person decides on each
+type ProposedChange struct {
+	Kind   SuggestionKind `json:"kind"`
+	PartId *string        `json:"partId,omitempty"`
+	Text   *string        `json:"text,omitempty"`
+	Why    string         `json:"why"`
 }
 
 // ProposedRuleChange defines model for ProposedRuleChange.

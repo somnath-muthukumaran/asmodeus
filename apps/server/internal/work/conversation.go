@@ -249,9 +249,13 @@ func (s *Service) WriteAbout(kind contracts.ItemKind) func(context.Context, cont
 			}
 			if body.Kind == contracts.NewItemMessageKindInstruction {
 				id = itemID
-				return st.instruct(it, said)
+				if body.DocumentId == nil {
+					return st.instruct(it, said)
+				}
+				id, err = st.askForChanges(it, *body.DocumentId, said)
+				return err
 			}
-			id, err = st.writeAbout(it, said, toOwner)
+			id, err = st.writeAbout(it, said, toOwner, nil)
 			return err
 		}, func() string { return id })
 		if err != nil {
@@ -299,7 +303,7 @@ func (s *step) instruct(it item, said string) error {
 }
 
 // writeAbout writes into the chat that this person has with the item.
-func (s *step) writeAbout(it item, said string, toOwner bool) (string, error) {
+func (s *step) writeAbout(it item, said string, toOwner bool, about *contracts.DocumentRef) (string, error) {
 	chats, err := store.List[contracts.Chat](s, store.Of{Kind: string(contracts.ObjectKindPerson), ID: s.person.Id})
 	if err != nil {
 		return "", err
@@ -327,7 +331,7 @@ func (s *step) writeAbout(it item, said string, toOwner bool) (string, error) {
 		// A person reads it, so no agent waits for it.
 		one.ToOwner, one.Step = new(true), nil
 	} else {
-		one.Asks = new(true)
+		one.Asks, one.Document = new(true), about
 	}
 	return one.Id, s.save(&one)
 }
