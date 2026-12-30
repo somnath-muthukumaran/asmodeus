@@ -137,7 +137,8 @@ describe.skipIf(!ready.ready)("a never command in a closed space", () => {
     await expect(
       tool("echo made > made.txt && rm -f made.txt"),
     ).resolves.toMatchObject({ code: 0 });
-  });
+    // The first git of a new space takes seconds on a Mac that is busy.
+  }, 30_000);
 
   it.each([
     ["directly", "git push -f"],

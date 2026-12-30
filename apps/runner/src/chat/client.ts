@@ -1,5 +1,11 @@
 // The two requests of the runner for messages.
-import type { ErrorCode, RuleVersions, ToolHere } from "@asmodeus/contracts";
+import type {
+  ErrorCode,
+  RuleVersions,
+  ToolCheckResult,
+  ToolHere,
+  ToolsToCheck,
+} from "@asmodeus/contracts";
 import { Away, Refused } from "../jobs/server.ts";
 import type { MessageAnswer, MessageWork, TakeMessage } from "./types.ts";
 
@@ -12,12 +18,13 @@ export function createMessageClient(options: {
     path: string,
     body?: unknown,
     token?: string,
+    method = body ? "POST" : "GET",
   ): Promise<T | undefined> => {
     let response: Response;
     let text: string;
     try {
       response = await fetch(new URL(path, options.url), {
-        method: body ? "POST" : "GET",
+        method,
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${(await options.session()).trim()}`,
@@ -52,6 +59,24 @@ export function createMessageClient(options: {
       } satisfies TakeMessage),
     async answer(id: string, token: string, body: MessageAnswer) {
       await send(`/messages/${encodeURIComponent(id)}/answer`, body, token);
+    },
+    /** The tools that the person wants to have checked, each given out once. */
+    toolsToCheck: async () =>
+      (
+        await send<ToolsToCheck>(
+          "/tool-checks/take",
+          undefined,
+          undefined,
+          "POST",
+        )
+      )?.tools ?? [],
+    async toolChecked(tool: string, body: ToolCheckResult) {
+      await send(
+        `/tool-checks/${encodeURIComponent(tool)}`,
+        body,
+        undefined,
+        "PUT",
+      );
     },
   };
 }

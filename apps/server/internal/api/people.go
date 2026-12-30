@@ -9,8 +9,9 @@ import (
 )
 
 // me says who asks and what they may do, so that the app can hide the rest.
-func (a *API) me(w http.ResponseWriter, r *http.Request) {
-	who := asker(r)
+func (a *API) me(w http.ResponseWriter, r *http.Request) { a.meOf(w, asker(r)) }
+
+func (a *API) meOf(w http.ResponseWriter, who access.Asker) {
 	// What the runner said of its tools is long, and no page needs it here.
 	who.Person.Tools = nil
 	me := contracts.Me{Person: who.Person, Alone: who.Alone, Access: who.Rules.Table()}

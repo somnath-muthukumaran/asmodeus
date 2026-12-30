@@ -29,7 +29,14 @@ export type ToolState =
   | { state: "works"; version: string; models: Model[] }
   | { state: "not_installed"; steps: string[] }
   | { state: "needs_sign_in"; version: string; command: string }
-  | { state: "failed"; version?: string; reason: string };
+  | {
+      state: "failed";
+      version?: string;
+      reason: string;
+      /** What an administrator can run, and what it is for. */
+      command?: string;
+      why?: string;
+    };
 
 export interface Abilities {
   asksBeforeActing: boolean;

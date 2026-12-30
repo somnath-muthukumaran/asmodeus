@@ -158,9 +158,49 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 			}
 		}
 	}
+	if err := s.asked(who, about, add); err != nil {
+		return err
+	}
 	slices.SortStableFunc(inbox.News, func(a, b contracts.InboxNews) int {
 		return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.Item.Id, b.Item.Id))
 	})
+	return nil
+}
+
+// asked adds the questions to this person about the runs that they have.
+func (s *Service) asked(who access.Asker, about objects, add func(contracts.InboxNews) error) error {
+	jobs, err := store.List[contracts.Job](s.Store, store.Of{})
+	if err != nil {
+		return err
+	}
+	for _, job := range jobs {
+		if job.End != nil || job.Asked == nil || contracts.HolderOf(job) != who.Person.Id {
+			continue
+		}
+		run, err := store.Get[contracts.StageRun](s.Store, job.StageRunId)
+		if err != nil {
+			return err
+		}
+		item, ok := about[contracts.ObjectKind(run.ItemKind)][run.ItemId]
+		if !ok {
+			continue
+		}
+		byHand := withPerson(job)
+		for _, q := range *job.Asked {
+			if q.ToId != who.Person.Id {
+				continue
+			}
+			asks, err := store.Get[contracts.Person](s.Store, q.PersonId)
+			if err != nil {
+				return err
+			}
+			if err := add(contracts.InboxNews{
+				Kind: contracts.InboxNewsKindAsked, Item: item, At: q.At, Stage: &run.Stage, Asks: &asks.Name, JobId: &job.Id, ByHand: &byHand,
+			}); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 

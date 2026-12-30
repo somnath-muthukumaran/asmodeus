@@ -55,6 +55,8 @@ export interface Told {
   most?: number;
   /** How often the work is saved while the agent runs. */
   checkpoint?: number;
+  /** Waits as long between two questions as the real runner. */
+  usualTimes?: boolean;
   /** Commands of the repository. The server has no way to set them yet. */
   commands?: { test?: string };
   /** Another copy of this ticket hands in while the build works. */
@@ -325,12 +327,14 @@ const worker = await createWorker({
   places: createPlaces({ most: told.most ?? 1, memory: async () => 2 ** 40 }),
   log: (text) => note(`log ${text}`),
   times: {
-    ask: 50,
-    tick: 50,
-    idle: 50,
-    longestIdle: 200,
-    slept: 500,
-    stop: 500,
+    ...(!told.usualTimes && {
+      ask: 50,
+      tick: 50,
+      idle: 50,
+      longestIdle: 200,
+      slept: 500,
+      stop: 500,
+    }),
     ...(told.checkpoint ? { checkpoint: told.checkpoint } : {}),
   },
   at,

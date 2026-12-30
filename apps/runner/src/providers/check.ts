@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { NotReady } from "../sandbox/ready.ts";
 import { defaultSizes, listModels } from "./models.ts";
 import { type Surroundings, startRun } from "./run.ts";
 import {
@@ -127,6 +128,12 @@ export function createChecker(
         state: "failed",
         ...(version ? { version } : {}),
         reason: reasonOf(error),
+        ...(error instanceof NotReady && error.command
+          ? {
+              command: error.command,
+              ...(error.why ? { why: error.why } : {}),
+            }
+          : {}),
       };
     }
   }

@@ -171,6 +171,8 @@ type sampled struct {
 	documents map[string]*contracts.Document
 	// jobs hold the ones that wait for a card, by the number of their item.
 	jobs map[string]*contracts.Job
+	// working counts the agents that are at work.
+	working int
 }
 
 func (f *filler) sample() {
@@ -329,7 +331,10 @@ func (s *sampled) addIdea(d ideaData) {
 			if s.alone && d.number == "IDEA-15" {
 				w.computer = "Niklaus's laptop"
 			}
-			s.jobs[d.number] = s.job(w, when)
+			job := s.job(w, when)
+			if s.jobs[d.number] = job; w.held {
+				s.cost(job, run, app.Id, &idea.Id, "", d.owner, 0.24, when)
+			}
 			continue
 		}
 		job := s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
@@ -470,6 +475,27 @@ func planOf(used, gone, usedWeek, goneWeek int) *[]contracts.PlanWindow {
 	return &[]contracts.PlanWindow{window("Session", 5*60, used, gone), window("Weekly", 7*24*60, usedWeek, goneWeek)}
 }
 
+// held is the part of the spend of a ticket that went into work that waits now.
+var held = map[string]float64{
+	"PAY-131/stuck": 1.4, "PAY-131/waiting": 0.6, "PAY-140/stuck": 0.9, "OPS-9": 0.6,
+}
+
+func heldOf(ticket string) (sum float64) {
+	for key, usd := range held {
+		if number, _, _ := strings.Cut(key, "/"); number == ticket {
+			sum += usd
+		}
+	}
+	return sum
+}
+
+// begun is when the next agent of the sample that works now began.
+func (s *sampled) begun() time.Time {
+	minutes := []int{23, 4, 32, 12, 9}
+	s.working++
+	return minutesAgo(minutes[(s.working-1)%len(minutes)])
+}
+
 // ticketStages adds what was done and what runs for a ticket, and what it cost.
 func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *contracts.App, when time.Time) {
 	stage := func(key contracts.StageKey, to contracts.StageRunState) *contracts.StageRun {
@@ -478,16 +504,17 @@ func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *cont
 	ended := func(run *contracts.StageRun) *contracts.Job {
 		return s.job(holding{run: run, by: d.owner, computer: computer(d.owner), ended: true}, when)
 	}
+	spend := d.spend - heldOf(d.number)
 	spent := func(job *contracts.Job, run *contracts.StageRun) {
 		if d.number == "PAY-131" {
 			// Two tools worked on it today, and each says what is left of its plan.
-			half := d.spend / 2
+			half := spend / 2
 			s.costOf("claude", planOf(42, 55, 58, 61), job, run, app.Id, ticket.IdeaId, ticket.Id, "niklaus", half, minutesAgo(9))
 			s.costOf("codex", planOf(81, 60, 61, 61), job, run, app.Id, ticket.IdeaId, ticket.Id, "niklaus", half, minutesAgo(4))
 			return
 		}
-		if d.spend > 0 {
-			s.cost(job, run, app.Id, ticket.IdeaId, ticket.Id, d.owner, d.spend, when)
+		if spend > 0 {
+			s.cost(job, run, app.Id, ticket.IdeaId, ticket.Id, d.owner, spend, when)
 		}
 	}
 	switch d.state {
@@ -535,13 +562,15 @@ func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *cont
 	}
 	if d.state == "in_review" {
 		// One person reads the code while another tries it.
-		s.job(holding{run: stage("review", "running"), by: "sana", computer: computer("sana")}, when)
-		s.job(holding{run: stage("testing", "running"), by: "rahul", computer: computer("rahul")}, when)
+		s.job(holding{run: stage("review", "running"), by: "sana", computer: computer("sana")}, s.begun())
+		s.job(holding{run: stage("testing", "running"), by: "rahul", computer: computer("rahul")}, s.begun())
 		return
 	}
 	ended(stage("review", "done"))
 	if d.number == "OPS-9" {
-		s.job(holding{run: stage("testing", "running"), by: d.owner, computer: computer(d.owner), held: true}, when)
+		run := stage("testing", "running")
+		job := s.job(holding{run: run, by: d.owner, computer: computer(d.owner), held: true}, when)
+		s.cost(job, run, app.Id, ticket.IdeaId, ticket.Id, d.owner, held[d.number], when)
 		return
 	}
 	ended(stage("testing", "done"))
@@ -583,12 +612,18 @@ func (s *sampled) tasks(d ticketData, ticket *contracts.Ticket, run *contracts.S
 			if state == idle {
 				continue
 			}
+			at := when
+			if state == working {
+				at = s.begun()
+			}
 			job := s.job(holding{
 				run: run, task: task, repository: repository.Id, by: by, computer: computer(by),
 				ended: state == contracts.TaskStateDone, held: state == stuck || state == waiting,
-			}, when)
+			}, at)
 			if state == stuck || state == waiting {
-				s.jobs[d.number+"/"+string(state)] = job
+				waits := d.number + "/" + string(state)
+				s.jobs[waits] = job
+				s.cost(job, run, ticket.AppId, ticket.IdeaId, ticket.Id, by, held[waits], minutesAgo(25))
 			}
 		}
 	}

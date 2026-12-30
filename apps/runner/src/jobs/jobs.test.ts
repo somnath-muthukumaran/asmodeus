@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -113,6 +114,38 @@ describe("a job", () => {
       expect(w.commits(`job/${w.job().id}`)).toEqual([commit]);
     },
     30_000 * slow,
+  );
+
+  it(
+    "stops within ten seconds with Pause all, and starts nothing until Continue all",
+    async () => {
+      const w = await world();
+      await w.add();
+      await w.post("/organisation", { name: "Acme" }, "PUT");
+      const all = (name: string) =>
+        w.post(`/commands/${name}`, { commandId: randomUUID() });
+      const runner = w.startRunner({
+        agent: "long",
+        most: 2,
+        usualTimes: true,
+      });
+      await until(() => w.starts() === 2 && w.left().length === 2);
+      const began = Date.now();
+      await all("pause-all");
+      await until(() => w.left().length === 0);
+      expect(Date.now() - began).toBeLessThan(10_000);
+      await until(
+        () => w.reports().filter((one) => one.why === "paused").length === 2,
+      );
+      // Longer than the runner waits before it asks for work again.
+      await new Promise((done) => setTimeout(done, 5000));
+      expect(w.starts()).toBe(2);
+      await all("continue-all");
+      await until(() => w.starts() === 4);
+      await runner.close();
+      expect(w.jobs().map((job) => job.crashes)).not.toContain(1);
+    },
+    60_000 * slow,
   );
 
   it(

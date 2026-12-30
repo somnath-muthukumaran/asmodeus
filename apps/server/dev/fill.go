@@ -34,6 +34,9 @@ var assumed = map[string][]contracts.Fact{"IDEA-7/requirements/2": {
 	{Text: "Tax is rounded for each item, not for the whole order", Trust: contracts.FactTrustAssumed},
 }}
 
+// models are only names here. Nothing of the sample ever asks one.
+var models = map[string]string{"claude": "claude-sonnet-5-5", "codex": "gpt-5"}
+
 var ruleVersions = contracts.RuleVersions{Base: "1", Skills: "1", Rules: "1"}
 
 type filler struct {
@@ -275,7 +278,7 @@ func (f *filler) costOf(provider string, windows *[]contracts.PlanWindow, job *c
 	appID string, idea *string, ticket, by string, usd float64, at time.Time) {
 	line := &contracts.CostLine{
 		JobId: job.Id, Delivery: 1, AppId: appID, IdeaId: idea, PersonId: f.person(by).Id, Stage: &run.Stage,
-		Provider: provider, Model: "sample-model", Windows: windows, Size: job.Size, HowKnown: contracts.HowKnownReported,
+		Provider: provider, Model: models[provider], Windows: windows, Size: job.Size, HowKnown: contracts.HowKnownReported,
 		Input: int64(usd * 100_000), Output: int64(usd * 10_000), Usd: &usd, CountsAs: &usd, Time: at,
 	}
 	if ticket != "" {

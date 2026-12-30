@@ -91,7 +91,7 @@ func (s *Service) Runs(who access.Asker, kind contracts.ItemKind, id string) (li
 		if row.State == contracts.RunStateWorking {
 			at[app]++
 			list.Working++
-			hour = append(hour, row.lines...)
+			hour = append(hour, lastHourOf(row.lines, s.Now().Sub(row.Since))...)
 		}
 		if err := who.See(contracts.ObjectKind(row.ItemKind), row.ItemId); err != nil {
 			if access.Refused(err) {
@@ -108,6 +108,22 @@ func (s *Service) Runs(who access.Asker, kind contracts.ItemKind, id string) (li
 		list.LastHour.Usd = &sum.Usd
 	}
 	return list, st.mostAtWork(&list, org, at)
+}
+
+// lastHourOf is the part of the last hour in what a run used since it began. It
+// is not known when it used it, so all hours count the same.
+func lastHourOf(lines []contracts.CostLine, ran time.Duration) []contracts.CostLine {
+	if ran <= time.Hour {
+		return lines
+	}
+	lines = slices.Clone(lines)
+	for i, l := range lines {
+		if l.Usd != nil {
+			usd := *l.Usd * float64(time.Hour) / float64(ran)
+			lines[i].Usd = &usd
+		}
+	}
+	return lines
 }
 
 // mostAtWork says for each app how many copies may work at once.
@@ -201,6 +217,10 @@ func (s *step) row(who access.Asker, job contracts.Job, lines []contracts.CostLi
 	}
 	row.MayTakeOver = who.May(contracts.FeatureCode, contracts.LevelOn, false) &&
 		contracts.CheckTakeOver(job, run, who.Person.Id) == nil
+	if contracts.HasAsked(job, who.Person.Id) {
+		asked := true
+		row.Asked = &asked
+	}
 	// The files of a person are for them, and for whoever may steer the work.
 	if row.ByHand = job.ByHand; row.ByHand != nil && row.ByHand.PersonId != who.Person.Id && !row.MaySteer {
 		others := *row.ByHand
@@ -259,6 +279,17 @@ func (s *step) stateOfRun(row *rowWith, job contracts.Job, run contracts.StageRu
 		return say(contracts.RunStateWaitingToStart, "")
 	case working:
 		row.Doing = optionalText(s.heard(job).doing)
+		// Other changes of the job, such as a message, do not begin it anew.
+		history, err := s.History(contracts.ObjectKindJob, job.Id)
+		if err != nil {
+			return err
+		}
+		for _, event := range slices.Backward(history) {
+			if event.Command == contracts.EventCommandTakeJob {
+				row.Since = event.At
+				break
+			}
+		}
 		return say(contracts.RunStateWorking, "")
 	case job.BrokeOff != nil && *job.BrokeOff == contracts.BreakReasonTooManyRequests:
 		return say(contracts.RunStateInterrupted, "The plan takes no more work at the moment. It goes on by itself.")

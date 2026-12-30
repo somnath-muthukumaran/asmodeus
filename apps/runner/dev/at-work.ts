@@ -89,7 +89,7 @@ export function createAtWork(options: {
         usage: [
           {
             provider: index % 3 ? "claude" : "codex",
-            model: "sample-model",
+            model: index % 3 ? "claude-sonnet-5-5" : "gpt-5",
             size: run.size,
             input: Math.round(20_000 + index * 9000 + minutes * 6000),
             output: Math.round(2000 + index * 700 + minutes * 500),
@@ -150,11 +150,11 @@ export function createAtWork(options: {
   const mine = new Set<string>();
   const round = async () => {
     const { runs } = await server.runs();
-    for (const [index, run] of runs.entries()) {
+    for (const run of runs)
       if (run.byHand && run.computer) mine.add(run.computer);
-      if (run.state !== "working") continue;
+    const working = runs.filter((run) => run.state === "working");
+    for (const [index, run] of working.entries())
       await work(run, deliveries.get(run.jobId) ?? 1, index);
-    }
     for (const computer of mine) {
       await byHand(computer);
       // What was handed back goes on. Nothing else waits in the sample.

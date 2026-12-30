@@ -124,6 +124,10 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 	}{
 		{"GET", "/me", nil, nil},
 		{"GET", "/people", nil, nil},
+		{"GET", "/tool-checks", nil, nil},
+		{"POST", "/tool-checks", contracts.CheckTools{}, nil},
+		{"POST", "/tool-checks/take", nil, nil},
+		{"PUT", "/tool-checks/codex", contracts.ToolCheckResult{Found: "works"}, nil},
 		{"GET", "/apps", nil, nil},
 		{"GET", "/events", nil, nil},
 		{"GET", "/ideas", nil, []question{{"ideas", "view"}}},
@@ -155,6 +159,7 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"GET", "/runs", nil, []question{{"running", "view"}}},
 		{"POST", "/commands/pause-all", contracts.PauseAllCommand{}, []question{{"pause", "do"}}},
 		{"POST", "/commands/continue-all", contracts.PauseAllCommand{}, []question{{"pause", "do"}}},
+		{"POST", "/commands/ask-owner", contracts.AskOwnerCommand{CommandId: id(), JobId: job.Id}, []question{{"running", "view"}}},
 		{"POST", "/commands/take-over", contracts.TakeOverCommand{CommandId: id(), JobId: job.Id, Where: "folder"}, []question{{"code", "do"}}},
 		{"GET", "/tickets/" + ticket.Id + "/conversation", nil, []question{{"tickets", "view"}}},
 		{"POST", "/tickets/" + ticket.Id + "/messages", contracts.NewTicketMessage{CommandId: id(), Text: "Go on", Kind: "instruction"}, []question{{"running", "others"}}},

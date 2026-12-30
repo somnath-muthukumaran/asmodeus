@@ -9,6 +9,17 @@ export type Ready =
   | { ready: true }
   | { ready: false; reason: string; command?: string; why?: string };
 
+/** Why there is no closed space, and what an administrator can do about it. */
+export class NotReady extends Error {
+  readonly command: string | undefined;
+  readonly why: string | undefined;
+  constructor(state: Extract<Ready, { ready: false }>) {
+    super(state.reason);
+    this.command = state.command;
+    this.why = state.why;
+  }
+}
+
 export const allowBubblewrap = `sudo tee /etc/apparmor.d/bwrap >/dev/null <<'EOF'
 abi <abi/4.0>,
 include <tunables/global>

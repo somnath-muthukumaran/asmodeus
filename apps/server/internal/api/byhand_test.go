@@ -345,3 +345,51 @@ func TestRunsOfHiddenIdeas(t *testing.T) {
 	}
 	refused(t, e.as("developer", "GET", "/runs?itemKind=idea&itemId="+idea.Id, nil), 403, "not_allowed")
 }
+
+func TestAskingWhoHasARun(t *testing.T) {
+	e := newTeam(t)
+	a := &agents{env: e.env}
+	a.quick(contracts.TicketPathQuickFix)
+	job := e.runs().Runs[0].JobId
+	ask := func(role contracts.Role) response {
+		return e.as(role, "POST", "/commands/ask-owner", contracts.AskOwnerCommand{CommandId: id(), JobId: job})
+	}
+	asked := func(role contracts.Role) []contracts.InboxNews {
+		all := want[contracts.Inbox](t, e.as(role, "GET", "/inbox", nil), 200).News
+		return slices.DeleteFunc(all, func(n contracts.InboxNews) bool { return n.Kind != contracts.InboxNewsKindAsked })
+	}
+	refused(t, ask("qa"), 409, "wrong_step")
+	e.token = "developer"
+	d := e.take("dev")
+	job = d.Job.Id
+	refused(t, ask("developer"), 409, "wrong_step")
+	refused(t, e.as("qa", "POST", "/commands/ask-owner", contracts.AskOwnerCommand{CommandId: id(), JobId: "none"}), 404, "not_found")
+	since := e.runs().Runs[0].Since
+	e.later(time.Minute)
+	want[contracts.CommandAnswer](t, ask("qa"), 200)
+	if now := e.runs().Runs[0].Since; !now.Equal(since) {
+		t.Error("a question begins the run anew", since, now)
+	}
+	if again := want[contracts.CommandAnswer](t, ask("qa"), 200); again.Effect != contracts.EffectNothing {
+		t.Error("asked twice", again.Effect)
+	}
+	news := asked("developer")
+	if len(news) != 1 || *news[0].Asks != "The qa" || *news[0].JobId != job || *news[0].ByHand {
+		t.Fatalf("%+v", news)
+	}
+	// Only the person who has the run hears of it, and only who asked sees that.
+	if len(asked("lead")) != 0 || len(asked("qa")) != 0 {
+		t.Error("others get the question")
+	}
+	row := func(role contracts.Role) contracts.RunRow {
+		return want[contracts.RunList](t, e.as(role, "GET", "/runs", nil), 200).Runs[0]
+	}
+	if r := row("qa"); r.Asked == nil || !*r.Asked {
+		t.Error("the one who asked does not see it")
+	}
+	if row("lead").Asked != nil {
+		t.Error("another person has not asked")
+	}
+	// The runner goes on as before.
+	want[contracts.JobKept](t, e.send("POST", "/jobs/"+job+"/renew", contracts.RenewJob{Delivery: d.Job.Delivery, Versions: versions}, "Job-Token", d.Token), 200)
+}

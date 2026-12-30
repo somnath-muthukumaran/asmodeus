@@ -28,7 +28,7 @@ import { innerProfile, outerProfile, shells } from "./mac.ts";
 import { givePorts } from "./ports.ts";
 import { findProtected } from "./protected.ts";
 import { hostsFor, startProxy, toolHosts } from "./proxy.ts";
-import { spaceReady } from "./ready.ts";
+import { NotReady, spaceReady } from "./ready.ts";
 import type { Plan, SpaceOptions } from "./types.ts";
 
 const run = promisify(execFile);
@@ -165,7 +165,7 @@ async function linkSignIn(plan: Plan): Promise<void> {
 
 export async function createSpace(options: SpaceOptions): Promise<Space> {
   const ready = await spaceReady();
-  if (!ready.ready) throw new Error(ready.reason);
+  if (!ready.ready) throw new NotReady(ready);
   const mac = process.platform === "darwin";
   const paths = await realPlan(options);
   await mkdir(paths.tmp, { recursive: true });

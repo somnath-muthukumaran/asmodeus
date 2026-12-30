@@ -412,6 +412,38 @@ func (a *API) routes() {
 	handle("GET /usage", everybody, a.usage)
 	handle("GET /people", everybody, a.people)
 	handle("GET /apps", everybody, a.apps)
+	// The service asks for the right to change the name.
+	handle("PUT /organisation", byBody, func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.OrganisationSetup
+		err := decode(w, r, &body)
+		if err == nil {
+			err = s.NameOrganisation(r.Context(), person(r), body)
+		}
+		who := asker(r)
+		if err == nil {
+			who.Person, err = store.Get[contracts.Person](s.Store, who.Person.Id)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		a.meOf(w, who)
+	})
+	// All of these are about the tools of the person who asks, and of nobody else.
+	handle("GET /tool-checks", everybody, func(w http.ResponseWriter, r *http.Request) {
+		reply(w, http.StatusOK, s.ToolChecks(person(r)))
+	})
+	handle("POST /tool-checks", everybody, in(http.StatusOK, anyBody[contracts.CheckTools],
+		func(r *http.Request, body contracts.CheckTools) (contracts.ToolChecks, error) {
+			return s.CheckTools(person(r), body)
+		}))
+	handle("POST /tool-checks/take", everybody, func(w http.ResponseWriter, r *http.Request) {
+		reply(w, http.StatusOK, s.TakeToolChecks(person(r)))
+	})
+	handle("PUT /tool-checks/{tool}", everybody, in(http.StatusOK, anyBody[contracts.ToolCheckResult],
+		func(r *http.Request, body contracts.ToolCheckResult) (contracts.ToolChecks, error) {
+			return s.ReportToolCheck(person(r), r.PathValue("tool"), body)
+		}))
 	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
 		func(r *http.Request, body contracts.AccessChange) (contracts.AccessTable, error) {
 			return s.ChangeAccess(r.Context(), person(r), contracts.Feature(r.PathValue("feature")), body)
@@ -506,6 +538,13 @@ func (a *API) routes() {
 	handle("POST /commands/take-over", byBody, command(func(who access.Asker, c contracts.TakeOverCommand) error {
 		return takesOver(who, c.JobId)
 	}, s.TakeOver))
+	// Everybody who sees a run may ask about it.
+	handle("POST /commands/ask-owner", byBody, command(func(who access.Asker, c contracts.AskOwnerCommand) error {
+		if err := who.Need(contracts.FeatureRunning, view, false); err != nil {
+			return err
+		}
+		return who.See(contracts.ObjectKindJob, c.JobId)
+	}, s.AskOwner))
 	// Whoever has a job may give it back, also when the right was taken away.
 	handle("POST /commands/test-by-hand", byBody, command(anyBody[contracts.ByHandCommand], s.TestByHand))
 	handle("POST /commands/hand-back", byBody, command(anyBody[contracts.HandBackCommand], s.HandBack))

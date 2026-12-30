@@ -61,6 +61,25 @@ func (s *Service) TakeOver(ctx context.Context, person contracts.Person, cmd con
 		})
 }
 
+// AskOwner asks the person who has a job if they still work on it.
+func (s *Service) AskOwner(ctx context.Context, person contracts.Person, cmd contracts.AskOwnerCommand) (contracts.CommandAnswer, error) {
+	return s.onJob(ctx, person, contracts.CommandNameAskOwner, cmd.CommandId, cmd.JobId, cmd,
+		func(st *step, job *contracts.Job, _ contracts.StageRun) (contracts.Effect, []string, error) {
+			effect, err := contracts.CheckAskOwner(*job, person.Id)
+			if err != nil || effect != contracts.EffectDone {
+				return effect, nil, err
+			}
+			holder, asked := contracts.HolderOf(*job), []contracts.OwnerQuestion{}
+			if job.Asked != nil {
+				// What an earlier person was asked is over.
+				asked = slices.DeleteFunc(*job.Asked, func(q contracts.OwnerQuestion) bool { return q.ToId != holder })
+			}
+			asked = append(asked, contracts.OwnerQuestion{PersonId: person.Id, ToId: holder, At: st.Now().UTC()})
+			job.Asked = &asked
+			return effect, nil, st.save(job)
+		})
+}
+
 // TestByHand asks the computer of the person to run the tests on their work.
 func (s *Service) TestByHand(ctx context.Context, person contracts.Person, cmd contracts.ByHandCommand) (contracts.CommandAnswer, error) {
 	return s.onJob(ctx, person, contracts.CommandNameTestByHand, cmd.CommandId, cmd.JobId, cmd,

@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { resultOf } from "../chat/start.ts";
+import { NotReady } from "../sandbox/ready.ts";
 import { type CheckOptions, createChecker } from "./check.ts";
 import {
   createWorld,
@@ -8,7 +10,13 @@ import {
   program,
   type World,
 } from "./testing/harness.ts";
-import { findTool, signedIn, toolKeys } from "./tools.ts";
+import {
+  findTool,
+  installSteps,
+  signedIn,
+  signInCommands,
+  toolKeys,
+} from "./tools.ts";
 
 // Only folders of the made-up world count, never those of the computer.
 const find: typeof findTool = (tool, env) => findTool(tool, env, []);
@@ -128,6 +136,42 @@ it("tries the closed space before it gives a task", async () => {
     reason: "The space is open.",
   });
   expect(world.model.requests).toHaveLength(seen);
+});
+
+it("hands on what an administrator can do about the closed space", async () => {
+  const checker = createChecker(world.around, {
+    find,
+    spaceTest: async () => {
+      throw new NotReady({
+        ready: false,
+        reason: "Not allowed yet.",
+        command: "sudo allow",
+        why: "Once.",
+      });
+    },
+  });
+  const state = await checker.check("claude");
+  expect(resultOf("claude", state)).toEqual({
+    found: "failed",
+    version: "9.9.9",
+    reason: "Not allowed yet.",
+    commands: ["sudo allow"],
+    why: "Once.",
+  });
+});
+
+it("says each state in the words of the app", () => {
+  expect(resultOf("codex", { state: "not_installed", steps: ["x"] })).toEqual({
+    found: "not_installed",
+    commands: [...installSteps.codex, signInCommands.codex],
+  });
+  expect(
+    resultOf("codex", { state: "needs_sign_in", version: "1", command: "c" }),
+  ).toEqual({ found: "needs_sign_in", version: "1", commands: ["c"] });
+  const model = { key: "m", name: "Model", about: "" };
+  expect(
+    resultOf("codex", { state: "works", version: "1", models: [model] }),
+  ).toEqual({ found: "works", version: "1", models: ["Model"] });
 });
 
 it("lets a new version work only after it passed", async () => {

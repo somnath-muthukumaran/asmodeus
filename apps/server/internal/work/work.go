@@ -31,6 +31,8 @@ type Service struct {
 	mu sync.Mutex
 	// now is what the runners said last about each job.
 	now map[string]now
+	// checks are the coding tools of each person, by their key.
+	checks map[string]map[string]toolCheck
 }
 
 // New makes a service on a store.
@@ -43,7 +45,8 @@ func New(s store.Store) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{}}, nil
+	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{},
+		checks: map[string]map[string]toolCheck{}}, nil
 }
 
 // Conflict is the answer when somebody else saved first.
