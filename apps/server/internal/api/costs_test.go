@@ -274,6 +274,10 @@ func TestLimitsOfIdeaAndMonth(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := newAgents(t, "production")
+			// No gate that goes on by itself lets work go past a limit.
+			a.strategy(func(s *contracts.Strategy) {
+				s.Gates = contracts.StrategyGates{What: contracts.GateModeAuto, Look: contracts.GateModeAuto, PlanPrice: contracts.GateModeAuto}
+			})
 			a.limits(c.limits)
 			if c.org {
 				testkit.Save(t, a.store, &contracts.Organisation{

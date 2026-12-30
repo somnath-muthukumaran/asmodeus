@@ -594,6 +594,9 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 	var voided []string
 	if !job.OutOfDate {
 		for _, handed := range cmd.Documents {
+			if handed, err = s.keepOwn(run, handed); err != nil {
+				return nil, err
+			}
 			ref, err := s.writeDocument(run.ItemKind, run.ItemId, handed)
 			if err != nil {
 				return nil, err

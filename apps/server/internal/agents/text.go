@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
 const baseText = `1. Do only your task. Read the briefing first.
@@ -83,7 +85,7 @@ func (c Catalog) locks() string {
 }
 
 // layers are all layers but the base instructions.
-func (c Catalog) layers(in Input, own OwnAgent, skills []Skill) []Layer {
+func (c Catalog) layers(in Input, kind contracts.AgentKey, own OwnAgent, skills []Skill) []Layer {
 	var all []Layer
 	add := func(number int, title string, source Source, body string) {
 		if strings.TrimSpace(body) != "" {
@@ -103,7 +105,12 @@ func (c Catalog) layers(in Input, own OwnAgent, skills []Skill) []Layer {
 	for _, r := range in.Repositories {
 		add(4, "AGENTS.md of "+r.Title, SourceApp, r.Body)
 	}
-	add(5, "Instructions of the agent", SourceAgent, own.Instructions)
+	add(4, "How much is written", SourceStrategy, c.short(in))
+	if own.Instructions != "" {
+		add(5, "Instructions of the agent", SourceAgent, own.Instructions)
+	} else {
+		add(5, "Instructions of the agent", SourceBuiltIn, agentTexts[kind])
+	}
 	for _, skill := range skills {
 		if skill.Baseline {
 			continue

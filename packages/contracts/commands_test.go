@@ -355,3 +355,20 @@ func TestCheckStartNow(t *testing.T) {
 		t.Errorf("take back: %q, %v", effect, err)
 	}
 }
+
+func TestCheckBring(t *testing.T) {
+	idea := func(state IdeaState) Work { return Work{Kind: ItemKindIdea, State: string(state)} }
+	for _, state := range []IdeaState{IdeaStateDraft, IdeaStateNew, IdeaStateDiscovery, IdeaStateSplit} {
+		if effect, err := CheckBring(idea(state), false); err != nil || effect != EffectDone {
+			t.Errorf("%s: %s %v", state, effect, err)
+		}
+	}
+	for _, state := range []IdeaState{IdeaStateDone, IdeaStateDeclined, IdeaStateCancelled, IdeaStateArchived} {
+		if _, err := CheckBring(idea(state), false); err == nil {
+			t.Errorf("%s takes a document", state)
+		}
+	}
+	if _, err := CheckBring(idea(IdeaStateDiscovery), true); message(err) != "This document is written already. Change it, or send it back." {
+		t.Error(err)
+	}
+}

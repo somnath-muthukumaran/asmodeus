@@ -17,7 +17,10 @@ import { promisify } from "node:util";
 import type {
   BrokeOffCommand,
   Decision,
+  Document,
+  Idea,
   Job,
+  StageRun,
   Ticket,
 } from "@asmodeus/contracts";
 import { expect } from "vitest";
@@ -89,7 +92,11 @@ async function freePort(): Promise<number> {
   }
 }
 
-export async function createWorld(programs: string) {
+export async function createWorld(
+  programs: string,
+  /** Starts an idea that goes as far as its tickets, and not the ticket. */
+  { idea = false } = {},
+) {
   const root = await mkdtemp(join(tmpdir(), "jobs-"));
   const at = (path: string) => join(root, path);
   await mkdir(at("person"));
@@ -181,7 +188,18 @@ export async function createWorld(programs: string) {
       itemId: ticket.id,
       ...more,
     });
-  await command("start");
+  if (idea) {
+    const { id } = await post<Idea>("/ideas", {
+      appId: app,
+      title: "Pay later",
+      problem: "Some cannot pay at once",
+    });
+    await command("start", {
+      itemKind: "idea",
+      itemId: id,
+      until: "plan_price",
+    });
+  } else await command("start");
 
   const query = <T>(sql: string) => {
     const file = new DatabaseSync(at("server/asmodeus.db"), { readOnly: true });
@@ -252,6 +270,26 @@ export async function createWorld(programs: string) {
         });
       }
     },
+    /** Says yes to all that waits. */
+    async yes() {
+      for (const card of objects<Decision>("decision")) {
+        if (card.state !== "waiting") continue;
+        await post("/commands/decide", {
+          commandId: randomUUID(),
+          decisionId: card.id,
+          answer: "yes",
+          versions: card.versions,
+          commits: card.commits,
+        });
+        await post("/commands/start-now", {
+          commandId: randomUUID(),
+          decisionId: card.id,
+        });
+      }
+    },
+    idea: () => objects<Idea>("idea")[0],
+    runs: () => objects<StageRun>("stage_run"),
+    documents: () => objects<Document>("document"),
     jobs: () => objects<Job>("job"),
     tickets: () => objects<Ticket>("ticket"),
     git,

@@ -163,6 +163,8 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 			[]question{{"ideas", "others"}, {"early", "view"}}},
 		{"GET", "/idea-progress", nil, []question{{"ideas", "view"}}},
 		{"POST", "/commands/want", contracts.WantCommand{CommandId: id(), IdeaId: early.Id, Wanted: true}, []question{{"early", "view"}}},
+		{"POST", "/commands/bring-document", contracts.BringDocumentCommand{CommandId: id(), IdeaId: early.Id, Type: "requirements", Content: "x"},
+			[]question{{"ideas", "others"}, {"early", "view"}}},
 		{"POST", "/commands/decline", contracts.DeclineCommand{CommandId: id(), IdeaId: early.Id, Reason: "x"}, []question{{"start", "do"}, {"early", "view"}}},
 		{"POST", "/commands/reopen", contracts.ReopenCommand{CommandId: id(), IdeaId: early.Id}, []question{{"start", "do"}, {"early", "view"}}},
 		{"POST", "/commands/start", start("idea", split.Id), []question{{"start", "do"}}},

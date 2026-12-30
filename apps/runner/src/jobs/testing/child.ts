@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import type { DocumentType, JobDelivery, StageKey } from "@asmodeus/contracts";
 import type { Ended, Run } from "../../providers/types.ts";
 import { createTakeover } from "../../runs/takeover/index.ts";
 import { createGit } from "../git.ts";
@@ -155,6 +156,58 @@ const usage = {
   howKnown: "not_known" as const,
   coveredByPlan: false,
 };
+
+const documentOf: Partial<Record<StageKey, DocumentType>> = {
+  discovery: "brief",
+  prd: "requirements",
+  map: "screen_map",
+  screens: "screen",
+  slicing: "split",
+  review: "findings",
+  testing: "proof",
+};
+
+/** What the made-up agent hands in for a stage. */
+function handed({ job, stageRun: { stage } }: JobDelivery): Result {
+  const result: Result = {
+    kind: "done",
+    documents: [
+      {
+        type: job.copy ? "findings" : (documentOf[stage] ?? "handover"),
+        content: `Written in ${stage}`,
+        facts: [],
+      },
+    ],
+    handover: { done: ["All"], open: [], needs: [] },
+    checks: [],
+  };
+  const [document] = result.documents;
+  if (job.copy || !document) return result;
+  if (stage === "prd") {
+    document.points = [{ number: 1, text: "Pay later" }];
+    result.screensChange = true;
+  }
+  if (stage === "map")
+    document.screens = [
+      { id: "S1", name: "Pay", change: "new", why: "It is asked for" },
+    ];
+  if (stage === "slicing")
+    result.tickets = [
+      {
+        key: "a",
+        title: "Pay later",
+        kind: "feature",
+        points: [1],
+        screenIds: ["S1"],
+        needs: [],
+        repositoryIds: job.startCommits.map((one) => one.repositoryId),
+        size: "standard",
+        sizeReason: "Usual",
+        risks: [],
+      },
+    ];
+  return result;
+}
 
 function agent(folder: string, made: string): Run {
   const starts = readFileSync(told.record, "utf8").match(/^start/gm)?.length;
@@ -322,23 +375,7 @@ const worker = await createWorker({
         }
       : told.agent === "asks"
         ? { kind: "ask", question: "Which one?", reason: "There are two." }
-        : {
-            kind: "done",
-            documents: [
-              {
-                type:
-                  given.stageRun.stage === "review"
-                    ? "findings"
-                    : given.stageRun.stage === "testing"
-                      ? "proof"
-                      : "handover",
-                content: "Done",
-                facts: [],
-              },
-            ],
-            handover: { done: ["All"], open: [], needs: [] },
-            checks: [],
-          },
+        : handed(given),
   tools: {
     async start({ folder, text }) {
       if (told.agent === "none") throw new Error("No tool is signed in.");

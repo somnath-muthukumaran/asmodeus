@@ -1,6 +1,7 @@
 package work
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -26,13 +27,14 @@ func (s *step) repositoriesOf(appID string) ([]contracts.Repository, error) {
 	return slices.DeleteFunc(all, func(r contracts.Repository) bool { return r.AppId != appID }), err
 }
 
-// checkSplit names what is wrong with the tickets of a split.
-func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repositories []contracts.Repository) []string {
+// checkSplit names what is wrong with the tickets of a split, together with those
+// that stay. needs says what each that stays waits for.
+func checkSplit(tickets []contracts.HandedTicket, stays []contracts.Ticket, needs map[string][]string, points []contracts.Point,
+	rows []contracts.MapRow, repositories []contracts.Repository) []string {
 	apps := map[string]string{}
 	for _, r := range repositories {
 		apps[r.Id] = r.AppId
 	}
-	needs := map[string][]string{}
 	var drafts []contracts.Ticket
 	var found []string
 	for _, t := range tickets {
@@ -40,7 +42,7 @@ func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repo
 			return []string{"Every ticket needs a key of its own."}
 		}
 		needs[t.Key] = t.Needs
-		drafts = append(drafts, contracts.Ticket{Number: t.Key, Covers: contracts.TicketCovers{Points: t.Points}})
+		drafts = append(drafts, contracts.Ticket{Number: t.Key, Covers: contracts.TicketCovers{Points: t.Points, ScreenIds: t.ScreenIds}})
 		for _, id := range t.RepositoryIds {
 			if apps[id] == "" {
 				found = append(found, "Ticket “"+t.Key+"” names a repository that the app does not have.")
@@ -52,11 +54,27 @@ func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repo
 			found = append(found, "Ticket “"+t.Key+"” names no repository.")
 		}
 	}
-	if len(tickets) == 0 {
+	if len(tickets) == 0 && len(stays) == 0 {
 		return []string{"The split has no ticket."}
 	}
-	if err := contracts.CheckSplit(points, drafts); err != nil {
+	// A point that was taken out since is no fault of a ticket that stays.
+	all := slices.Clone(drafts)
+	for _, t := range stays {
+		t.Covers.Points = slices.DeleteFunc(slices.Clone(t.Covers.Points), func(n int) bool {
+			return !slices.ContainsFunc(points, func(p contracts.Point) bool { return p.Number == n })
+		})
+		// What a person cancelled is not made again.
+		t.State = ""
+		all = append(all, t)
+	}
+	if err := contracts.CheckSplit(points, all); err != nil {
 		found = append(found, strings.Split(err.Error(), "\n")...)
+	}
+	// A map that was written before it had rows says nothing.
+	if len(rows) > 0 {
+		if err := contracts.CheckScreens(rows, stays, drafts); err != nil {
+			found = append(found, strings.Split(err.Error(), "\n")...)
+		}
 	}
 	if problem, bad := circle(needs); bad {
 		found = append(found, problem)
@@ -65,8 +83,8 @@ func checkSplit(tickets []contracts.HandedTicket, points []contracts.Point, repo
 }
 
 // takeSplit creates the tickets of a split, or says what is wrong with it.
-// Tickets of an earlier split that have not started are cancelled.
-func (s *step) takeSplit(it item, reports []report) ([]string, error) {
+// Tickets of an earlier split that are split again are cancelled.
+func (s *step) takeSplit(it item, run contracts.StageRun, reports []report) ([]string, error) {
 	i := slices.IndexFunc(reports, func(r report) bool { return r.Tickets != nil })
 	if i < 0 {
 		return nil, nil
@@ -76,34 +94,44 @@ func (s *step) takeSplit(it item, reports []report) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	rows, err := s.rowsOf(it.idea.Id)
+	if err != nil {
+		return nil, err
+	}
 	repositories, _, err := s.readBy(it.idea.AppId)
 	if err != nil {
 		return nil, err
 	}
-	if found := checkSplit(handed, points, repositories); len(found) > 0 {
-		return found, nil
-	}
-	old, err := ticketsOf(s, it.idea.Id)
+	stays, old, err := s.parted(it, run)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range old {
-		runs, err := runsOf(s, contracts.ItemKindTicket, t.Id)
-		if err != nil {
-			return nil, err
-		}
-		if len(runs) == 0 && len(t.Covers.Points) > 0 && t.State != contracts.TicketStateCancelled {
-			var all cancelled
-			if err := s.cancel(item{kind: contracts.ItemKindTicket, ticket: &t}, "Split again", &all); err != nil {
-				return nil, err
-			}
-			open, _ := contracts.VoidedByCancel(all.cards, all.jobs)
-			if _, err := s.void(open); err != nil {
-				return nil, err
+	// What waited for a ticket that is split again waits for those in its place.
+	needs, ids := map[string][]string{}, map[string]string{}
+	for _, t := range stays {
+		needs[t.Number], ids[t.Number] = []string{}, t.Id
+		for _, id := range t.NeedsIds {
+			if i := slices.IndexFunc(stays, func(o contracts.Ticket) bool { return o.Id == id }); i >= 0 {
+				needs[t.Number] = append(needs[t.Number], stays[i].Number)
+			} else if i := slices.IndexFunc(old, func(o contracts.Ticket) bool { return o.Id == id }); i >= 0 {
+				needs[t.Number] = append(needs[t.Number], inPlaceOf(old[i], handed)...)
 			}
 		}
 	}
-	ids := map[string]string{}
+	waits := maps.Clone(needs)
+	if found := checkSplit(handed, stays, needs, points, rows, repositories); len(found) > 0 {
+		return found, nil
+	}
+	for _, t := range old {
+		var all cancelled
+		if err := s.cancel(item{kind: contracts.ItemKindTicket, ticket: &t}, "Split again", &all); err != nil {
+			return nil, err
+		}
+		open, _ := contracts.VoidedByCancel(all.cards, all.jobs)
+		if _, err := s.void(open); err != nil {
+			return nil, err
+		}
+	}
 	made := make([]contracts.Ticket, len(handed))
 	for i, h := range handed {
 		made[i] = contracts.Ticket{
@@ -129,7 +157,24 @@ func (s *step) takeSplit(it item, reports []report) ([]string, error) {
 			}
 		}
 	}
-	return nil, nil
+	for _, t := range stays {
+		gone := func(id string) bool {
+			return slices.ContainsFunc(old, func(o contracts.Ticket) bool { return o.Id == id })
+		}
+		if t.State == contracts.TicketStateCancelled || !slices.ContainsFunc(t.NeedsIds, gone) {
+			continue
+		}
+		t.NeedsIds = slices.DeleteFunc(slices.Clone(t.NeedsIds), gone)
+		for _, key := range waits[t.Number] {
+			if !slices.Contains(t.NeedsIds, ids[key]) {
+				t.NeedsIds = append(t.NeedsIds, ids[key])
+			}
+		}
+		if err := s.save(&t); err != nil {
+			return nil, err
+		}
+	}
+	return nil, s.keep(splitMapKey(run.Id), rows)
 }
 
 // addTicket numbers and saves a ticket of an idea.

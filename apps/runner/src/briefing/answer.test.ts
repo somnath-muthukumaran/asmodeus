@@ -37,6 +37,7 @@ const ticket = {
   sizeReason: "Little",
   risks: [],
 };
+const row = { id: "S1", name: "Pay", change: "new", why: "It is asked for" };
 const task = {
   key: "a",
   part: "BE",
@@ -53,7 +54,7 @@ describe("the answer of an agent", () => {
       { content: "Text", points: [{ number: 1, text: "A" }] },
       "requirements",
     ],
-    ["map", { content: "Text" }, "screen_map"],
+    ["map", { content: "Text", screens: [row] }, "screen_map"],
     ["screens", { content: "Text" }, "screen"],
     ["slicing", { content: "Text", tickets: [ticket] }, "split"],
     ["plan", { content: "Text", tasks: [task] }, "ticket_plan"],
@@ -95,6 +96,33 @@ describe("the answer of an agent", () => {
       findings: [],
       documents: [{ type: "findings" }],
     });
+  });
+
+  it("of a screen map names each screen once", () => {
+    const map = asked("map");
+    const result = resultOf(map, { content: "Text", screens: [row] });
+    expect(result).toMatchObject({ documents: [{ screens: [row] }] });
+    const wrong = (screens: object[]) =>
+      problemOf(map, { content: "Text", screens });
+    expect(wrong([])).toContain("every screen");
+    expect(wrong([row, row])).toContain("id of its own");
+    expect(wrong([{ ...row, id: "Pay" }])).toContain("such as S1");
+    expect(wrong([{ ...row, change: "old" }])).toContain("new, changed");
+    expect(wrong([{ ...row, why: "" }])).toContain("why");
+  });
+
+  it("about the document of a person names what is missing", () => {
+    const own = wanted(job(), "prd", { own: ["requirements"] });
+    expect(own.own).toBe(true);
+    expect(shape(own)).not.toContain('"content"');
+    const points = [{ number: 1, text: "A" }];
+    expect(resultOf(own, { findings: [finding], points })).toMatchObject({
+      findings: [finding],
+      documents: [{ type: "requirements", points }],
+    });
+    expect(problemOf(own, { points })).toContain("findings");
+    // Another stage writes its document as always.
+    expect(wanted(job(), "map", { own: ["requirements"] }).own).toBe(false);
   });
 
   it("may ask, or say that it is blocked", () => {

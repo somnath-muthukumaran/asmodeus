@@ -78,3 +78,32 @@ func TestCheckChange(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckMapAndScreens(t *testing.T) {
+	row := func(id string) MapRow { return MapRow{Id: id, Name: "Screen " + id, Change: MapRowChangeNew, Why: "x"} }
+	if got := message(CheckMap([]MapRow{row("S1"), row("S2")})); got != "" {
+		t.Error(got)
+	}
+	if got := message(CheckMap([]MapRow{row("S1"), row("S1")})); got != "Two screens have the id S1." {
+		t.Error(got)
+	}
+	covering := func(number string, screens ...string) []Ticket {
+		return []Ticket{{Number: number, Covers: TicketCovers{ScreenIds: screens}}}
+	}
+	rows := []MapRow{row("S1"), row("S2")}
+	for name, c := range map[string]struct {
+		stay, drafts []Ticket
+		want         string
+	}{
+		"all covered":     {nil, covering("a", "S1", "S2"), ""},
+		"one that stays":  {covering("APP-1", "S1"), covering("a", "S2"), ""},
+		"an old screen":   {covering("APP-1", "S1", "S9"), covering("a", "S2"), ""},
+		"one is missing":  {nil, covering("a", "S1"), "Screen S2 “Screen S2” has no ticket."},
+		"an unknown one":  {nil, covering("a", "S1", "S2", "S3"), "Ticket a names screen S3, which is not in the map."},
+		"nobody says any": {nil, nil, "Screen S1 “Screen S1” has no ticket.\nScreen S2 “Screen S2” has no ticket."},
+	} {
+		if got := message(CheckScreens(rows, c.stay, c.drafts)); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}

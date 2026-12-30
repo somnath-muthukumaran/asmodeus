@@ -524,6 +524,7 @@ const (
 	CommandNameAsk               CommandName = "ask"
 	CommandNameAskOwner          CommandName = "ask_owner"
 	CommandNameBlocked           CommandName = "blocked"
+	CommandNameBringDocument     CommandName = "bring_document"
 	CommandNameBrokeOff          CommandName = "broke_off"
 	CommandNameCancel            CommandName = "cancel"
 	CommandNameChangeDocument    CommandName = "change_document"
@@ -567,6 +568,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameAskOwner:
 		return true
 	case CommandNameBlocked:
+		return true
+	case CommandNameBringDocument:
 		return true
 	case CommandNameBrokeOff:
 		return true
@@ -1058,6 +1061,7 @@ const (
 	EventCommandAsk               EventCommand = "ask"
 	EventCommandAskOwner          EventCommand = "ask_owner"
 	EventCommandBlocked           EventCommand = "blocked"
+	EventCommandBringDocument     EventCommand = "bring_document"
 	EventCommandBrokeOff          EventCommand = "broke_off"
 	EventCommandByHand            EventCommand = "by_hand"
 	EventCommandCancel            EventCommand = "cancel"
@@ -1106,6 +1110,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandAskOwner:
 		return true
 	case EventCommandBlocked:
+		return true
+	case EventCommandBringDocument:
 		return true
 	case EventCommandBrokeOff:
 		return true
@@ -1708,6 +1714,24 @@ func (e MainTestsOutcome) Valid() bool {
 	}
 }
 
+// Defines values for MapRowChange.
+const (
+	MapRowChangeChanged MapRowChange = "changed"
+	MapRowChangeNew     MapRowChange = "new"
+)
+
+// Valid indicates whether the value is a known member of the MapRowChange enum.
+func (e MapRowChange) Valid() bool {
+	switch e {
+	case MapRowChangeChanged:
+		return true
+	case MapRowChangeNew:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageStep.
 const (
 	MessageStepAnswering MessageStep = "answering"
@@ -1990,6 +2014,27 @@ func (e OrganisationSetupMostly) Valid() bool {
 	case OrganisationSetupMostlyProduct:
 		return true
 	case OrganisationSetupMostlyQa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OwnDocument.
+const (
+	OwnDocumentRequirements OwnDocument = "requirements"
+	OwnDocumentScreenMap    OwnDocument = "screen_map"
+	OwnDocumentSplit        OwnDocument = "split"
+)
+
+// Valid indicates whether the value is a known member of the OwnDocument enum.
+func (e OwnDocument) Valid() bool {
+	switch e {
+	case OwnDocumentRequirements:
+		return true
+	case OwnDocumentScreenMap:
+		return true
+	case OwnDocumentSplit:
 		return true
 	default:
 		return false
@@ -3734,7 +3779,10 @@ type Brief struct {
 	Problem string   `json:"problem"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int           `json:"revision"`
+	Revision int `json:"revision"`
+
+	// Screens The rows of a screen map
+	Screens   *[]MapRow     `json:"screens,omitempty"`
 	Signature *Signature    `json:"signature,omitempty"`
 	State     DocumentState `json:"state"`
 	Type      DocumentType  `json:"type"`
@@ -3767,6 +3815,17 @@ type BriefingEntry struct {
 
 	// Tokens About
 	Tokens int `json:"tokens"`
+}
+
+// BringDocumentCommand defines model for BringDocumentCommand.
+type BringDocumentCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId   `json:"commandId"`
+	Content   string      `json:"content"`
+	IdeaId    string      `json:"ideaId"`
+	Type      OwnDocument `json:"type"`
 }
 
 // BrokeOffCommand defines model for BrokeOffCommand.
@@ -4694,7 +4753,10 @@ type Document struct {
 	Points *[]Point `json:"points,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int           `json:"revision"`
+	Revision int `json:"revision"`
+
+	// Screens The rows of a screen map
+	Screens   *[]MapRow     `json:"screens,omitempty"`
 	State     DocumentState `json:"state"`
 	Type      DocumentType  `json:"type"`
 	UpdatedAt time.Time     `json:"updatedAt"`
@@ -5152,8 +5214,11 @@ type HandedDocument struct {
 	Facts   []Fact `json:"facts"`
 
 	// Points The numbered points of requirements
-	Points *[]Point     `json:"points,omitempty"`
-	Type   DocumentType `json:"type"`
+	Points *[]Point `json:"points,omitempty"`
+
+	// Screens The rows of a screen map
+	Screens *[]MapRow    `json:"screens,omitempty"`
+	Type    DocumentType `json:"type"`
 }
 
 // HandedTask One task of a ticket plan
@@ -5178,14 +5243,14 @@ type HandedTicket struct {
 	Key  string     `json:"key"`
 	Kind TicketKind `json:"kind"`
 
-	// Needs Keys of the tickets that have to be merged first
+	// Needs Keys of the tickets that have to be merged first, or the numbers of tickets that stay
 	Needs         []string    `json:"needs"`
 	Points        []int       `json:"points"`
 	Range         *PriceRange `json:"range,omitempty"`
 	RepositoryIds []string    `json:"repositoryIds"`
 	Risks         []RiskKind  `json:"risks"`
 
-	// ScreenIds The ticket waits until these are signed
+	// ScreenIds Ids of rows of the screen map. The ticket waits until these screens are signed
 	ScreenIds  []string  `json:"screenIds"`
 	Size       ModelSize `json:"size"`
 	SizeReason string    `json:"sizeReason"`
@@ -5250,8 +5315,11 @@ type Idea struct {
 	// Number Counted for the whole organisation
 	//
 	// Example: IDEA-7
-	Number  IdeaNumber `json:"number"`
-	OwnerId string     `json:"ownerId"`
+	Number IdeaNumber `json:"number"`
+
+	// OwnDocuments Written by a person and handed in. The agent of the stage checks them and does not write them again
+	OwnDocuments *[]OwnDocument `json:"ownDocuments,omitempty"`
+	OwnerId      string         `json:"ownerId"`
 
 	// Path Left out means idea
 	Path *IdeaPath `json:"path,omitempty"`
@@ -5597,7 +5665,10 @@ type JobMaterial struct {
 
 	// StagesOff Stages before this one that the strategy turned off
 	StagesOff []StageKey `json:"stagesOff"`
-	Task      *Task      `json:"task,omitempty"`
+
+	// Stays Only for a split that is made again. These tickets stay as they are. Only what they do not cover is split
+	Stays *[]Ticket `json:"stays,omitempty"`
+	Task  *Task     `json:"task,omitempty"`
 
 	// TestsOnly Nothing is written. The tests run again on the start commit of the job, without an agent and without a model
 	TestsOnly *bool   `json:"testsOnly,omitempty"`
@@ -5682,6 +5753,21 @@ type MainTests struct {
 
 // MainTestsOutcome defines model for MainTests.Outcome.
 type MainTestsOutcome string
+
+// MapRow A screen of the screen map that is new or changes
+type MapRow struct {
+	Change MapRowChange `json:"change"`
+
+	// Id Stays with its screen in every version of the map
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Why In one plain line
+	Why string `json:"why"`
+}
+
+// MapRowChange defines model for MapRow.Change.
+type MapRowChange string
 
 // Me defines model for Me.
 type Me struct {
@@ -6015,8 +6101,11 @@ type Note struct {
 	Points []Point         `json:"points"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision int           `json:"revision"`
-	State    DocumentState `json:"state"`
+	Revision int `json:"revision"`
+
+	// Screens The rows of a screen map
+	Screens *[]MapRow     `json:"screens,omitempty"`
+	State   DocumentState `json:"state"`
 
 	// Text What is wrong or wanted
 	Text      string       `json:"text"`
@@ -6179,6 +6268,9 @@ type OutsideText struct {
 	Source string `json:"source"`
 	Text   string `json:"text"`
 }
+
+// OwnDocument defines model for OwnDocument.
+type OwnDocument string
 
 // OwnerQuestion Somebody asked the person who has a job if they still work on it
 type OwnerQuestion struct {
@@ -6595,7 +6687,10 @@ type Requirements struct {
 	Points []Point         `json:"points"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision    int              `json:"revision"`
+	Revision int `json:"revision"`
+
+	// Screens The rows of a screen map
+	Screens     *[]MapRow        `json:"screens,omitempty"`
 	Sections    []map[string]any `json:"sections"`
 	Signature   *Signature       `json:"signature,omitempty"`
 	State       DocumentState    `json:"state"`
@@ -8304,6 +8399,9 @@ type AskOwnerJSONRequestBody = AskOwnerCommand
 
 // BlockedJSONRequestBody defines body for Blocked for application/json ContentType.
 type BlockedJSONRequestBody = BlockedCommand
+
+// BringDocumentJSONRequestBody defines body for BringDocument for application/json ContentType.
+type BringDocumentJSONRequestBody = BringDocumentCommand
 
 // BrokeOffJSONRequestBody defines body for BrokeOff for application/json ContentType.
 type BrokeOffJSONRequestBody = BrokeOffCommand

@@ -234,6 +234,70 @@ it("tells the planner which risks and sizes there are", () => {
   expect(text).toContain("strong for hard or risky work");
 });
 
+describe("the stages of an idea", () => {
+  const { ticket: _, ...rest } = material();
+  const idea = { number: "IDEA-1", title: "Pay later" } as never;
+  const told = (
+    stage: (typeof stageRun)["stage"],
+    more: object = {},
+    copy?: string,
+  ) =>
+    byKey(
+      buildBriefing({ ...rest, idea, ...more }, job(copy ? { copy } : {}), {
+        ...stageRun,
+        stage,
+      }),
+    )["hand-in"]?.text ?? "";
+  const rows = [
+    { id: "S1", name: "Pay", change: "changed", why: "On one page now" },
+    { id: "S2", name: "The receipt", change: "new", why: "It is asked for" },
+  ] as const;
+  const documents = [
+    document("requirements", "", {
+      points: [
+        { number: 1, text: "Pay" },
+        { number: 2, text: "A receipt" },
+      ],
+    }),
+    document("screen_map", "The map", { screens: [...rows] }),
+  ];
+
+  it("give the second reader a checklist for each document", () => {
+    const lists = (
+      ["discovery", "prd", "map", "screens", "slicing"] as const
+    ).map((stage) => told(stage, {}, "Second reader"));
+    for (const list of lists) {
+      expect(list.match(/^- .*\?/gm)?.length).toBeGreaterThan(3);
+      expect(list).toContain("Change nothing.");
+    }
+    expect(new Set(lists).size).toBe(lists.length);
+  });
+
+  it("have the document of a person read, not written", () => {
+    const own = { idea: { ownDocuments: ["requirements"] } };
+    expect(told("prd", own)).toContain("A person wrote this document.");
+    expect(told("map", own)).not.toContain("A person wrote this document.");
+    expect(told("prd")).not.toContain("A person wrote this document.");
+  });
+
+  it("name the screens to the planner, and the tickets that stay", () => {
+    const all = told("slicing", { documents });
+    expect(all).toContain("- S1 = Pay (changed): On one page now");
+    expect(all).not.toContain("These tickets stay");
+    expect(told("slicing", { documents: [] })).toContain("No screen changes");
+    const stays = [
+      {
+        number: "PAY-2",
+        title: "See the receipt",
+        covers: { points: [2], screenIds: ["S2"] },
+      },
+    ];
+    const part = told("slicing", { documents, stays });
+    expect(part).toContain("- PAY-2: See the receipt (points 2, screens S2)");
+    expect(part).toContain("Hand in tickets only for point 1, screen S1.");
+  });
+});
+
 it("tells the planner which repositories the ticket changes", () => {
   const { repositoryId: _, ...rest } = job();
   const both = material();

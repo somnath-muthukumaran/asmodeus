@@ -628,6 +628,9 @@ func (a *API) routes() {
 	handle("POST /commands/decline", byBody, command(func(who access.Asker, c contracts.DeclineCommand) error {
 		return mayStartIdea(who, c.IdeaId)
 	}, s.Decline))
+	handle("POST /commands/bring-document", byBody, command(func(who access.Asker, c contracts.BringDocumentCommand) error {
+		return who.Change(contracts.ObjectKindIdea, c.IdeaId)
+	}, s.BringDocument))
 	handle("POST /commands/reopen", byBody, command(func(who access.Asker, c contracts.ReopenCommand) error {
 		return mayStartIdea(who, c.IdeaId)
 	}, s.Reopen))

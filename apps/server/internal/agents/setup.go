@@ -187,7 +187,7 @@ func (c Catalog) For(in Input) (Setup, error) {
 	s.Skills = c.skills(in, base, own)
 	s.Tools = c.tools(in, kind, own)
 	s.Checks = checks(in)
-	s.Layers = c.layers(in, own, s.Skills)
+	s.Layers = c.layers(in, kind, own, s.Skills)
 	return s, nil
 }
 

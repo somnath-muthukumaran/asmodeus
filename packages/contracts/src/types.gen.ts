@@ -1786,6 +1786,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/bring-document": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hands in requirements, a screen map or a list of tickets that a person wrote
+     * @description Allowed when: the stage that would write the document has not begun, and the
+     *     strategy of the app has that stage.
+     *     The agent of the stage checks the document and names what is missing. It
+     *     does not write it again. With requirements there is no discovery.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["bringDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/reopen": {
     parameters: {
       query?: never;
@@ -3236,6 +3261,8 @@ export interface components {
       path?: components["schemas"]["IdeaPath"];
       /** @description A screen is new or redrawn. Without it there is no screen map, no screens and no gate Look. Left out until it is known */
       screensChange?: boolean;
+      /** @description Written by a person and handed in. The agent of the stage checks them and does not write them again */
+      ownDocuments?: components["schemas"]["OwnDocument"][];
       /** @description People who want this too */
       wantedByIds: string[];
       /** @description Its work goes before all other work */
@@ -3302,6 +3329,8 @@ export interface components {
       points?: components["schemas"]["Point"][];
       /** @description Highest point number ever given */
       lastPoint?: number;
+      /** @description The rows of a screen map */
+      screens?: components["schemas"]["MapRow"][];
     };
     Brief: components["schemas"]["Document"] & {
       problem: string;
@@ -3318,6 +3347,16 @@ export interface components {
       points: components["schemas"]["Point"][];
       /** @description Highest point number ever given */
       lastPoint: number;
+    };
+    /** @description A screen of the screen map that is new or changes */
+    MapRow: {
+      /** @description Stays with its screen in every version of the map */
+      id: string;
+      name: string;
+      /** @enum {string} */
+      change: "new" | "changed";
+      /** @description In one plain line */
+      why: string;
     };
     Point: {
       /** @description Never changes and is never used again */
@@ -3952,6 +3991,8 @@ export interface components {
       documents: components["schemas"]["Document"][];
       /** @description Stages before this one that the strategy turned off */
       stagesOff: components["schemas"]["StageKey"][];
+      /** @description Only for a split that is made again. These tickets stay as they are. Only what they do not cover is split */
+      stays?: components["schemas"]["Ticket"][];
       agreements: components["schemas"]["Agreement"][];
       /** @description All of the app. Job.repositoryId says which may be changed */
       repositories: components["schemas"]["Repository"][];
@@ -4767,6 +4808,8 @@ export interface components {
       facts: components["schemas"]["Fact"][];
       /** @description The numbered points of requirements */
       points?: components["schemas"]["Point"][];
+      /** @description The rows of a screen map */
+      screens?: components["schemas"]["MapRow"][];
     };
     /** @description One ticket of a split */
     HandedTicket: {
@@ -4775,9 +4818,9 @@ export interface components {
       title: string;
       kind: components["schemas"]["TicketKind"];
       points: number[];
-      /** @description The ticket waits until these are signed */
+      /** @description Ids of rows of the screen map. The ticket waits until these screens are signed */
       screenIds: string[];
-      /** @description Keys of the tickets that have to be merged first */
+      /** @description Keys of the tickets that have to be merged first, or the numbers of tickets that stay */
       needs: string[];
       repositoryIds: string[];
       size: components["schemas"]["ModelSize"];
@@ -5069,6 +5112,14 @@ export interface components {
       ideaId: string;
       wanted: boolean;
     };
+    /** @enum {string} */
+    OwnDocument: "requirements" | "screen_map" | "split";
+    BringDocumentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+      type: components["schemas"]["OwnDocument"];
+      content: string;
+    };
     DeclineCommand: {
       commandId: components["schemas"]["CommandId"];
       ideaId: string;
@@ -5345,6 +5396,7 @@ export interface components {
       | "want"
       | "decline"
       | "reopen"
+      | "bring_document"
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
@@ -5389,6 +5441,7 @@ export interface components {
       | "want"
       | "decline"
       | "reopen"
+      | "bring_document"
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
@@ -9122,6 +9175,35 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["DeclineCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  bringDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BringDocumentCommand"];
       };
     };
     responses: {

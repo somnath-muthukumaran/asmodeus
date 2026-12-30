@@ -34,6 +34,9 @@ export interface More {
 
 /** What a review of this has to confirm. */
 export const confirmsOf = (material: JobMaterial): Confirms => ({
+  ...(!material.ticket && material.idea?.ownDocuments?.length
+    ? { own: material.idea.ownDocuments }
+    : {}),
   noTest: !!material.noTest,
   looksTheSame: !!material.looksTheSame,
   ...(material.checks.length
@@ -66,8 +69,9 @@ interface Part {
 const handIn: Partial<Record<StageRun["stage"], string>> = {
   discovery: "The brief, with what is assumed marked as assumed.",
   prd: "The requirements, with numbered points and checks.",
-  map: "The screen map.",
-  screens: "The screens with all their states.",
+  map: "The screen map, with one row in “screens” for each screen that is new or changes. A screen that was in the map before keeps its id. A row that does not change keeps every word.",
+  screens:
+    "The key screens in their main state, with the real words. In one line each, also with the real words and what one can do next: what they show when they are empty, load, fail, or may only be looked at. Those are drawn after the yes.",
   slicing:
     "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
   plan: "The tasks of this ticket with the files of each. One task changes one repository, and its files are named as seen from the folder of that repository. Its part is BE for a service, WEB for pages in a browser, APP for an app on a computer or phone. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
@@ -80,6 +84,53 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
     "One result for each check of the list, named by its number: passed, failed or not run, with the proof.",
   release: "The draft of the release note.",
 };
+
+/** The checklist of the second reader, for each document. */
+const reading: Partial<Record<StageRun["stage"], string[]>> = {
+  discovery: [
+    "Is it clear what the problem is, and who has it?",
+    "Is each assumption marked as one? A guess that is written as a fact blocks.",
+    "Does it answer the wish as it was said, no more and no less?",
+    "Is an assumption about money, data, sign-in or how much is built still open, and nobody was asked?",
+  ],
+  prd: [
+    "Does each numbered point say one thing that a person can notice, and how to see it?",
+    "Do two points, or two sections, say different things?",
+    "Does it say what happens when something is empty, wrong, done twice or not allowed?",
+    "Is everything of the brief in it, or named as out of scope?",
+    "Is there a rule about how to build it, or an open question that hides in a sentence?",
+    "Does it say what happens to data of people, and who may see it?",
+  ],
+  map: [
+    "Does each point that a person can see have a screen?",
+    "Is a screen in it that no point asks for?",
+    "Do the names agree with those that the app uses?",
+    "Is the reason of each row true?",
+  ],
+  screens: [
+    "Is each key screen of the map there, and does it do what its points ask for?",
+    "Are the words the real ones, plain, and the same for the same thing?",
+    "Does each say what stands there when it is empty, loads, fails, or may only be looked at?",
+    "Is there a way back, and is it clear what to do next?",
+  ],
+  slicing: [
+    "Is each point and each screen in a ticket, and is each ticket useful alone?",
+    "Does a ticket wait for another one without needing it, or need one that it does not name?",
+    "Is a risk missing: money, sign-in, personal data, a change of stored data, a changed agreement?",
+    "Can a person try each ticket, and are the size and the range believable?",
+  ],
+};
+
+const readingOf = (stage: StageRun["stage"]) =>
+  lines([
+    "Read the document that was just written. Go through this list, one line after the other:",
+    list(reading[stage] ?? []),
+    "Hand in what is wrong, with the section or the point as “place” and the words that show it as “howToSee”. A finding blocks only when what is built from it would be wrong, or somebody would have to guess. Change nothing. When all is right, hand in none.",
+  ]);
+
+/** What a person wrote is read, never written again. */
+const ownText =
+  "A person wrote this document. Do not write it again, and do not change what it means. Read it against what comes after you needs. Take out of it what the fields below ask for, in its own words. Name in “findings” what is missing or unclear, so that the person can decide: hand in none when all is there.";
 
 /** What a review asks. With three reviewers each asks one of them. */
 const questions: Record<string, string> = {
@@ -110,6 +161,42 @@ const body = (document: Document) =>
   list((document.points ?? []).map((p) => `${p.number}. ${p.text}`));
 
 const screens = new Set(["screen_map", "screen"]);
+
+/** The rows of the screen map, by the ids that tickets name them with. */
+function rowsOf(documents: Document[]) {
+  const rows = documents.flatMap((d) => d.screens ?? []);
+  return rows.length
+    ? `Name each of these screens in the “screenIds” of the ticket that builds it:\n${list(rows.map((row) => `${row.id} = ${row.name} (${row.change}): ${row.why}`))}`
+    : "No screen changes, so “screenIds” stays empty.";
+}
+
+/** Tickets of an earlier split that are not split again. */
+function staysOf({ stays, documents }: JobMaterial) {
+  if (!stays?.length) return "";
+  const points = new Set(stays.flatMap((one) => one.covers.points));
+  const screens = new Set(stays.flatMap((one) => one.covers.screenIds));
+  const missing = [
+    ...documents
+      .filter((d) => d.type === "note" || d.type === "requirements")
+      .flatMap((d) => d.points ?? [])
+      .filter((p) => !points.has(p.number))
+      .map((p) => `point ${p.number}`),
+    ...documents
+      .flatMap((d) => d.screens ?? [])
+      .filter((row) => !screens.has(row.id))
+      .map((row) => `screen ${row.id}`),
+  ];
+  return lines([
+    "Only a part is split again. These tickets stay as they are. Do not hand them in:",
+    list(
+      stays.map(
+        (one) =>
+          `${one.number}${one.state === "cancelled" ? ", cancelled by a person" : ""}: ${one.title} (points ${one.covers.points.join(", ")}${one.covers.screenIds.length ? `, screens ${one.covers.screenIds.join(", ")}` : ""})`,
+      ),
+    ),
+    `Hand in tickets only for ${missing.join(", ") || "what is new"}. A ticket for a new screen may name a point that a ticket above already does. In “needs” you may name the tickets above by their numbers. The document describes all tickets, also those that stay.`,
+  ]);
+}
 
 function parts(
   material: JobMaterial,
@@ -344,8 +431,8 @@ function parts(
         : material.contested
           ? "Look only at the one point above. Hand in one finding that blocks if the point is right, or none and say in “done” why not."
           : asked.second
-            ? "Read the document and hand in what is wrong with it. Change nothing."
-            : (handIn[stageRun.stage] ?? ""),
+            ? readingOf(stageRun.stage)
+            : lines([asked.own ? ownText : "", handIn[stageRun.stage] ?? ""]),
       stageRun.stage === "slicing" || stageRun.stage === "plan"
         ? `Ids of the repositories: ${repositories.map((r) => `${r.name} = ${r.id}${r.appId === appId ? "" : " (of another app)"}`).join(", ")}`
         : "",
@@ -353,12 +440,8 @@ function parts(
       repositories.some((r) => r.appId !== appId)
         ? "A change in a repository of another app is a ticket of its own. It names only that repository, and the tickets that call it need it."
         : "",
-      stageRun.stage === "slicing"
-        ? `Ids of the screens: ${documents
-            .filter((d) => d.type === "screen")
-            .map((d) => d.id)
-            .join(", ")}`
-        : "",
+      stageRun.stage === "slicing" ? rowsOf(documents) : "",
+      stageRun.stage === "slicing" ? staysOf(material) : "",
       shape(asked),
     ]),
   });

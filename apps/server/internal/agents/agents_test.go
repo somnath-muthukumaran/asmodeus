@@ -634,3 +634,48 @@ func TestSkillsForTheLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryAgentHasAText(t *testing.T) {
+	c := catalog(t)
+	production, mvp := c.Strategies()["production"], c.Strategies()["mvp"]
+	layer := func(in Input, title string) (Layer, bool) {
+		s, err := c.For(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(s.Layers, func(l Layer) bool { return l.Title == title })
+		if i < 0 {
+			return Layer{}, false
+		}
+		return s.Layers[i], true
+	}
+	const own, length = "Instructions of the agent", "How much is written"
+	for _, a := range c.Agents() {
+		for stage, agent := range stageAgent {
+			if agent != a.Key {
+				continue
+			}
+			in := Input{Job: Job{Stage: stage}, StrategyKey: "production", Strategy: production}
+			if got, ok := layer(in, own); !ok || got.From != SourceBuiltIn || got.Body != agentTexts[a.Key] {
+				t.Errorf("%s of %s: %+v", stage, a.Key, got)
+			}
+			if got, ok := layer(in, length); ok {
+				t.Errorf("%s is told to be short: %+v", stage, got)
+			}
+			in.Agent = &OwnAgent{Agent: contracts.Agent{Key: "ours", CopyOf: &a.Key, Instructions: "Our own words"}}
+			if got, _ := layer(in, own); got.From != SourceAgent || got.Body != "Our own words" {
+				t.Errorf("%s of a copy of %s: %+v", stage, a.Key, got)
+			}
+		}
+	}
+	short := func(stage contracts.StageKey) string {
+		got, _ := layer(Input{Job: Job{Stage: stage}, StrategyKey: "mvp", Strategy: mvp}, length)
+		return got.Body
+	}
+	if got := short(contracts.StageKeyPrd); got != "This app wants this step short: One page; only what is new." {
+		t.Error(got)
+	}
+	if short(contracts.StageKeyMap) == "" || short(contracts.StageKeyScreens) != short(contracts.StageKeyMap) || short(contracts.StageKeyPlan) != "" {
+		t.Error("the wrong stages are short")
+	}
+}

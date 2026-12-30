@@ -34,6 +34,47 @@ func CheckSplit(points []Point, tickets []Ticket) error {
 	return errors.Join(problems...)
 }
 
+// CheckMap returns nil if every row of a screen map has an id of its own.
+func CheckMap(rows []MapRow) error {
+	seen := map[string]bool{}
+	for _, row := range rows {
+		if seen[row.Id] {
+			return fmt.Errorf("Two screens have the id %s.", row.Id)
+		}
+		seen[row.Id] = true
+	}
+	return nil
+}
+
+// CheckScreens returns nil if every row of the map is in a ticket. drafts are
+// the tickets that are new: they may only name what the map has.
+func CheckScreens(rows []MapRow, stay, drafts []Ticket) error {
+	exists, covered := map[string]bool{}, map[string]bool{}
+	for _, row := range rows {
+		exists[row.Id] = true
+	}
+	var problems []error
+	for _, t := range stay {
+		for _, id := range t.Covers.ScreenIds {
+			covered[id] = true
+		}
+	}
+	for _, t := range drafts {
+		for _, id := range t.Covers.ScreenIds {
+			covered[id] = true
+			if !exists[id] {
+				problems = append(problems, fmt.Errorf("Ticket %s names screen %s, which is not in the map.", t.Number, id))
+			}
+		}
+	}
+	for _, row := range rows {
+		if !covered[row.Id] {
+			problems = append(problems, fmt.Errorf("Screen %s “%s” has no ticket.", row.Id, row.Name))
+		}
+	}
+	return errors.Join(problems...)
+}
+
 // PointList is the points of the requirements or of a note, with the highest
 // number ever given.
 type PointList struct {

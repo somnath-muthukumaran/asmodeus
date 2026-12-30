@@ -27,13 +27,18 @@ func write(document *contracts.Document, version int, content string) {
 	document.Version, document.Content, document.Parts = version, &content, &parts
 }
 
-// known adds the facts to the fingerprint: what was built on a fact that changed
+// known adds the facts and the screens to the fingerprint: what was built on a fact that changed
 // is out of date, also when the text stayed the same. How sure one is of a fact
 // does not count, so confirming it changes nothing below.
 func known(document *contracts.Document) {
 	all := []string{*document.Content}
 	for _, fact := range document.Facts {
 		all = append(all, fact.Text, text(fact.Source))
+	}
+	if document.Screens != nil {
+		for _, row := range *document.Screens {
+			all = append(all, row.Id, row.Name, string(row.Change), row.Why)
+		}
 	}
 	document.Fingerprint = fingerprint(strings.Join(all, "\x00"))
 }
@@ -53,8 +58,11 @@ func (s *step) writeDocument(kind contracts.ItemKind, id string, handed contract
 		if err != nil {
 			return none, err
 		}
+		// The text of a person stays theirs as long as no word of it changes.
+		if document.Content == nil || *document.Content != handed.Content {
+			document.AuthorId = nil
+		}
 		write(&document, version, handed.Content)
-		document.AuthorId = nil
 	} else {
 		number, err := s.numberOf(kind, id)
 		if err != nil {
@@ -73,6 +81,12 @@ func (s *step) writeDocument(kind contracts.ItemKind, id string, handed contract
 		if err := setPoints(&document, *handed.Points); err != nil {
 			return none, err
 		}
+	}
+	if handed.Screens != nil {
+		if err := contracts.CheckMap(*handed.Screens); err != nil {
+			return none, invalid(err.Error())
+		}
+		document.Screens = handed.Screens
 	}
 	known(&document)
 	if err := s.save(&document); err != nil {

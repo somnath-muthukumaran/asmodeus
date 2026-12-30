@@ -123,8 +123,8 @@ func (s *step) yeses(it item) (int, error) {
 		case gate == contracts.GateKeyAccept:
 			count++
 		case it.idea == nil:
-		case it.idea.Path != nil && *it.idea.Path == contracts.IdeaPathClearChange && gate == contracts.GateKeyWhat:
-		case gate == contracts.GateKeyLook && !isTrue(it.idea.ScreensChange):
+		case gate == contracts.GateKeyWhat && !ideaStageOn(*it.idea, strategy, contracts.StageKeyPrd):
+		case gate == contracts.GateKeyLook && !ideaStageOn(*it.idea, strategy, contracts.StageKeyMap):
 		default:
 			count++
 		}

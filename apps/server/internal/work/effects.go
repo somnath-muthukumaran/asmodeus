@@ -136,7 +136,7 @@ func (s *step) passGate(it item, card contracts.Decision) error {
 		if !ok || run.State != contracts.StageRunStateDeciding {
 			return nil
 		}
-		if err := s.sign(it, gate); err != nil {
+		if err := s.sign(it, gate, ""); err != nil {
 			return err
 		}
 		if it.idea != nil && (card.Limit != nil || card.Tries != nil) {
@@ -163,9 +163,15 @@ func (s *step) sendBackFrom(it item, card contracts.Decision) error {
 	if err != nil {
 		return err
 	}
-	stages := slices.Clone(downstream[contracts.StageKey(text(card.Answer))])
-	// A split that is through stays.
-	if card.Kind != contracts.DecisionKindPlanPrice && finished(runs, contracts.StageKeySlicing) {
+	target := contracts.StageKey(text(card.Answer))
+	if err := s.agentWrites(it, target); err != nil {
+		return err
+	}
+	stages := slices.Clone(downstream[target])
+	// A split that is through stays. It is made again only for the screens that
+	// are not as they were once there is a new map.
+	if card.Kind != contracts.DecisionKindPlanPrice &&
+		(finished(runs, contracts.StageKeySlicing) || target == contracts.StageKeyMap && s.hasSplit(runs)) {
 		stages = slices.DeleteFunc(stages, func(k contracts.StageKey) bool { return k == contracts.StageKeySlicing })
 	}
 	related, err := s.related(card)

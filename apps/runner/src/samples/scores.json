@@ -307,7 +307,7 @@
     "sample": "shaper",
     "group": "shaper",
     "stage": "prd",
-    "text": "0827da6a9c7b19113c2100142f0407de3fb2c1807ac7bdf08508b7a90ec95aec",
+    "text": "145d368091aa865f9e87a474546044d2f680e9ca81f5bcac2b5634d382ce78fb",
     "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
     "worker": "opencode:opencode-go/deepseek-v4.1-flash",
     "effort": "medium",
@@ -318,8 +318,8 @@
         "weight": 1,
         "missed": false,
         "failed": [],
-        "tokens": 21324,
-        "seconds": 121.51299999999999
+        "tokens": 6168,
+        "seconds": 39.071
       }
     ]
   },
@@ -327,7 +327,7 @@
     "sample": "designer",
     "group": "designer",
     "stage": "screens",
-    "text": "3b4d96631db4527050552eedaa326d1ec6e4767e6dbbbfff4ff4a9a2b01f4144",
+    "text": "ac96e5cae64dfca564b1297eb87e8ca19940d907c2d307cf3e0baa18b7b31711",
     "case": "040caba194eb50b387876449499b58487a253b9b5f775e2eb99a95fe19979d1c",
     "worker": "opencode:opencode-go/deepseek-v4.1-flash",
     "effort": "medium",
@@ -338,8 +338,8 @@
         "weight": 1,
         "missed": false,
         "failed": [],
-        "tokens": 56369,
-        "seconds": 329.909
+        "tokens": 19395,
+        "seconds": 63.288000000000004
       }
     ]
   },
@@ -347,7 +347,7 @@
     "sample": "planner",
     "group": "planner",
     "stage": "slicing",
-    "text": "1acfee4b354e40e7dd1dd816afa7f0c08dcf9177f86debbb3b46fc740487a59b",
+    "text": "df9b7f07206ca4e7a7f4e548ee5b25719798bf170d6ffe4635895cb3bffa65fc",
     "case": "710ceb335b5b19d556bf0ec61b56f568d6ab5c281dca4317876f0a3b0903ac30",
     "worker": "opencode:opencode-go/deepseek-v4.1-flash",
     "effort": "high",
@@ -358,10 +358,10 @@
         "weight": 1,
         "missed": false,
         "failed": [
-          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? Ticket t5 depends on the refund ticket t4 despite being an independent download feature, and t6's refund visibility depends on refund implementation rather than only the requ"
+          "Is each ticket useful and testable on its own, and not one layer such as only the database or only the screens of everything? Ticket a bundles three distinct API behaviors, while ticket b bundles three website flows; the list, detail, and download work can be split into independently useful and test"
         ],
-        "tokens": 25641,
-        "seconds": 256.1
+        "tokens": 13122,
+        "seconds": 155.317
       }
     ]
   },
@@ -369,7 +369,7 @@
     "sample": "tester",
     "group": "tester",
     "stage": "tests",
-    "text": "5accafd40746eaf2930681a51e7c0f6d93297fc0842e82b2293bbfc7ae3f5317",
+    "text": "cb0aa7fbee4091d83e0ee4684c804ba3b95d32a7eb1d7af9929477b06b580df8",
     "case": "575d2839e2866c44bae13d0b1758ac80ebcfa025b829583eb8f97a9fca41b813",
     "worker": "opencode:opencode-go/deepseek-v4.1-flash",
     "effort": "medium",
@@ -379,27 +379,8 @@
         "weight": 1,
         "missed": false,
         "failed": [],
-        "tokens": 6084,
-        "seconds": 18.964
-      }
-    ]
-  },
-  {
-    "sample": "builder",
-    "group": "builder",
-    "stage": "build",
-    "text": "4f6507135024f81e1ffaee459683df58ce4d09add4dfb53503a09cb19e545be8",
-    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 6406,
-        "seconds": 27.112
+        "tokens": 6451,
+        "seconds": 22.764
       }
     ]
   },
@@ -407,7 +388,7 @@
     "sample": "reviewer",
     "group": "reviewer",
     "stage": "review",
-    "text": "57b8e9ba1a54b94d487b493221a833e7d8b83b2f80429e75efdef09f6746c7b5",
+    "text": "ec69a3663e7ebfbb5a837817f3140d7ea89fad111357652d3441b2a911ebf9a9",
     "case": "42b4619cb971e949e21221bd542a6ecfbd44a3aab83fdab5c16ada1ad66a9286",
     "worker": "opencode:opencode-go/deepseek-v4.1-flash",
     "effort": "high",
@@ -418,8 +399,51 @@
         "weight": 1,
         "missed": false,
         "failed": [],
-        "tokens": 16564,
-        "seconds": 35.196
+        "tokens": 9885,
+        "seconds": 35.301
+      }
+    ]
+  },
+  {
+    "sample": "builder",
+    "group": "builder",
+    "stage": "build",
+    "text": "a6d0d51158cab5a9c11a9317166c6c2c27d84f80d90031edcc5b0dbfe4faf7ae",
+    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 6803,
+        "seconds": 24.133
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 5885,
+        "seconds": 19.71
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 8719,
+        "seconds": 34.25
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7116,
+        "seconds": 37.288
       }
     ]
   }

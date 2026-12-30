@@ -12,7 +12,9 @@ import type {
   HandedTicket,
   Job,
   JobDelivery,
+  MapRow,
   NewTest,
+  OwnDocument,
   RuleChange,
   StageKey,
 } from "@asmodeus/contracts";
@@ -25,6 +27,8 @@ export interface Wanted {
   stage: StageKey;
   /** It only checks a document that another agent wrote. */
   second: boolean;
+  /** A person wrote the document. The agent reads it and never writes it. */
+  own?: boolean;
   /** What came back, in the order that the briefing numbers it. */
   failures: Failure[];
   /** What a review has to say yes or no to. */
@@ -43,6 +47,8 @@ export interface Confirms {
   checks?: string[];
   /** The checks that are what a person asked for. The review judges each. */
   asked?: string[];
+  /** The documents that a person wrote. */
+  own?: OwnDocument[];
 }
 
 /** Only what a review found can be contested, and only until it is final. */
@@ -55,6 +61,7 @@ export const wanted = (
   confirms: Confirms = {},
 ): Wanted => ({
   stage,
+  own: !!confirms.own?.some((one) => one === documents[stage]),
   second: job.copy === "Second reader",
   failures: job.failures,
   proposes: stage === "build" && !!job.repositoryId,
@@ -92,6 +99,7 @@ const risks = [
   "migration",
   "breaks_agreement",
 ] as const;
+const changes = ["new", "changed"] as const;
 const trusts = ["confirmed", "sourced", "assumed"] as const;
 const outcomes = ["passed", "failed", "not_run"] as const;
 
@@ -99,10 +107,13 @@ const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "block
 
 /** The fields of a stage, as the agent is shown them. */
 function fields(asked: Wanted): string[] {
-  const { stage, second, confirms, failures, proposes } = asked;
+  const { stage, second, own, confirms, failures, proposes } = asked;
   const check = confirms.checks?.[0];
   if (second) return [`"findings": [${finding}]`];
-  const content = `"content": "the whole document as text", "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
+  const whole = own
+    ? `"findings": [{"text": "what is missing or unclear, in one plain sentence", "blocks": false}]`
+    : `"content": "the whole document as text"`;
+  const content = `${whole}, "facts": [{"text": "...", "trust": "${trusts.join("|")}", "source": "optional"}]`;
   const oneOf = (all: readonly string[]) => all.join("|");
   const seen = `"risks": ["${oneOf(risks)}"]`;
   const by: Partial<Record<StageKey, string[]>> = {
@@ -112,21 +123,24 @@ function fields(asked: Wanted): string[] {
       `"points": [{"number": 1, "text": "..."}]`,
       `"screensChange": true`,
     ],
-    map: [content],
+    map: [
+      content,
+      `"screens": [{"id": "S1", "name": "...", "change": "${oneOf(changes)}", "why": "one plain line"}]`,
+    ],
     screens: [content],
     slicing: [
       content,
-      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1, 2], "screenIds": [], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}}]`,
+      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1, 2], "screenIds": ["S1"], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}}]`,
     ],
     plan: [
       content,
       `"tasks": [{"key": "a", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
     ],
     tests: [
-      `"newTests": [{"file": "path in the repository", "failsWith": "words of the output that show the expected reason", "check": "AC1"}]`,
+      `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output, that show the expected reason", "check": "AC1"}]`,
     ],
     build: [
-      `"newTests": [{"file": "path in the repository", "failsWith": "words of the output"${check ? `, "check": "${check}"` : ""}}] or "noTest": "why no new test makes sense"`,
+      `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output"${check ? `, "check": "${check}"` : ""}}] or "noTest": "why no new test makes sense"`,
       `"looksTheSame": "whenever nobody can see a difference on a screen, such as a clean-up or more speed: what changed, with the numbers before and after. Leave it out when anything looks or behaves differently for a person"`,
       seen,
       ...(proposes
@@ -272,6 +286,18 @@ const aTicket = (value: unknown, at: string): HandedTicket => {
     ...maybe(one, "range", range, `${at}.`),
   };
 };
+const aRow = (value: unknown, at: string): MapRow => {
+  const one = object(value, at);
+  const id = text(one.id, `${at}.id`);
+  if (!/^S[1-9][0-9]*$/.test(id))
+    throw new Wrong(`“${at}.id” has to be S with a number, such as S1.`);
+  return {
+    id,
+    name: text(one.name, `${at}.name`),
+    change: oneOf(one.change, changes, `${at}.change`),
+    why: text(one.why, `${at}.why`),
+  };
+};
 const aTask = (value: unknown, at: string): HandedTask => {
   const one = object(value, at);
   const part = text(one.part, `${at}.part`);
@@ -349,7 +375,7 @@ function contested(value: unknown, failures: Failure[]): Contested[] {
 }
 
 function build(given: Record_, asked: Wanted): Result {
-  const { stage, second } = asked;
+  const { stage, second, own } = asked;
   if (given.ask !== undefined) {
     const ask = object(given.ask, "ask");
     const file = maybe(ask, "file", text, "ask.").file;
@@ -380,7 +406,8 @@ function build(given: Record_, asked: Wanted): Result {
     checks: [],
   };
   const reviews = second || stage === "review";
-  if (reviews) result.findings = list(given.findings, "findings", aFinding);
+  if (reviews || own)
+    result.findings = list(given.findings, "findings", aFinding);
 
   const type = second ? "findings" : documents[stage];
   if (type) {
@@ -406,7 +433,7 @@ function build(given: Record_, asked: Wanted): Result {
     const document: HandedDocument = {
       type,
       content:
-        !second && writes.includes(stage)
+        !second && !own && writes.includes(stage)
           ? text(given.content, "content")
           : (maybe(given, "content", text).content ?? summary()),
       facts: !second && writes.includes(stage) ? (facts ?? []) : [],
@@ -419,6 +446,14 @@ function build(given: Record_, asked: Wanted): Result {
           text: text(point.text, `${at}.text`),
         };
       });
+    if (!second && stage === "map") {
+      document.screens = list(given.screens, "screens", aRow);
+      if (!document.screens.length)
+        throw new Wrong("“screens” has to name every screen of the map.");
+      const ids = document.screens.map((row) => row.id);
+      if (new Set(ids).size < ids.length)
+        throw new Wrong("Each screen needs an id of its own.");
+    }
     result.documents.push(document);
   }
   if (second) return result;

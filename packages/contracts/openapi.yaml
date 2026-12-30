@@ -2169,6 +2169,33 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/bring-document":
+    post:
+      operationId: bringDocument
+      summary: Hands in requirements, a screen map or a list of tickets that a person wrote
+      description: |
+        Allowed when: the stage that would write the document has not begun, and the
+        strategy of the app has that stage.
+        The agent of the stage checks the document and names what is missing. It
+        does not write it again. With requirements there is no discovery.
+        Voids: nothing.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/BringDocumentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/reopen":
     post:
       operationId: reopenIdea
@@ -4119,6 +4146,12 @@ components:
               description: >-
                 A screen is new or redrawn. Without it there is no screen map, no
                 screens and no gate Look. Left out until it is known
+            ownDocuments:
+              type: array
+              items: { "$ref": "#/components/schemas/OwnDocument" }
+              description: >-
+                Written by a person and handed in. The agent of the stage checks
+                them and does not write them again
             wantedByIds:
               type: array
               items: { type: string }
@@ -4235,6 +4268,10 @@ components:
               type: integer
               minimum: 0
               description: Highest point number ever given
+            screens:
+              type: array
+              items: { "$ref": "#/components/schemas/MapRow" }
+              description: The rows of a screen map
           required:
             - itemKind
             - itemId
@@ -4269,6 +4306,19 @@ components:
               minimum: 0
               description: Highest point number ever given
           required: [text, where, howToCheck, points, lastPoint]
+    MapRow:
+      type: object
+      description: A screen of the screen map that is new or changes
+      properties:
+        id:
+          type: string
+          pattern: "^S[1-9][0-9]*$"
+          description: Stays with its screen in every version of the map
+        name: { type: string, minLength: 1 }
+        change: { type: string, enum: [new, changed] }
+        why: { type: string, minLength: 1, description: In one plain line }
+      required: [id, name, change, why]
+      additionalProperties: false
     Point:
       type: object
       properties:
@@ -5287,6 +5337,12 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/StageKey" }
           description: Stages before this one that the strategy turned off
+        stays:
+          type: array
+          items: { "$ref": "#/components/schemas/Ticket" }
+          description: >-
+            Only for a split that is made again. These tickets stay as they are.
+            Only what they do not cover is split
         agreements:
           type: array
           items: { "$ref": "#/components/schemas/Agreement" }
@@ -6548,6 +6604,10 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Point" }
           description: The numbered points of requirements
+        screens:
+          type: array
+          items: { "$ref": "#/components/schemas/MapRow" }
+          description: The rows of a screen map
       required: [type, content, facts]
     HandedTicket:
       type: object
@@ -6562,11 +6622,15 @@ components:
         screenIds:
           type: array
           items: { type: string }
-          description: The ticket waits until these are signed
+          description: >-
+            Ids of rows of the screen map. The ticket waits until these screens are
+            signed
         needs:
           type: array
           items: { type: string }
-          description: Keys of the tickets that have to be merged first
+          description: >-
+            Keys of the tickets that have to be merged first, or the numbers of
+            tickets that stay
         repositoryIds: { type: array, items: { type: string } }
         size: { "$ref": "#/components/schemas/ModelSize" }
         sizeReason: { type: string }
@@ -6998,6 +7062,18 @@ components:
         ideaId: { type: string }
         wanted: { type: boolean }
       required: [commandId, ideaId, wanted]
+      additionalProperties: false
+    OwnDocument:
+      type: string
+      enum: [requirements, screen_map, split]
+    BringDocumentCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+        type: { "$ref": "#/components/schemas/OwnDocument" }
+        content: { type: string, minLength: 1, maxLength: 200000 }
+      required: [commandId, ideaId, type, content]
       additionalProperties: false
     DeclineCommand:
       type: object
@@ -7442,6 +7518,7 @@ components:
         - want
         - decline
         - reopen
+        - bring_document
         - resolve_comment
         - suggest_change
         - answer_suggestion
@@ -7486,6 +7563,7 @@ components:
         - want
         - decline
         - reopen
+        - bring_document
         - resolve_comment
         - suggest_change
         - answer_suggestion

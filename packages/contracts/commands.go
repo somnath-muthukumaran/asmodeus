@@ -149,6 +149,18 @@ func CheckDecline(w Work) (Effect, error) {
 	return "", w.refuse("declined")
 }
 
+// CheckBring judges the command bring_document. begun says whether the stage that
+// writes the document has begun.
+func CheckBring(w Work, begun bool) (Effect, error) {
+	switch {
+	case !w.open() && w.State != string(IdeaStateDraft) && w.State != string(IdeaStateNew):
+		return "", w.refuse("given a document")
+	case begun:
+		return "", refuse(ErrorCodeWrongStep, "This document is written already. Change it, or send it back.")
+	}
+	return EffectDone, nil
+}
+
 // CheckReopen judges the command reopen.
 func CheckReopen(w Work) (Effect, error) {
 	switch w.State {

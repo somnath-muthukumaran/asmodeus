@@ -37,9 +37,27 @@ func (s *step) openCard(it item, card contracts.Decision, texts cardText) (contr
 	if err != nil {
 		return card, err
 	}
+	app, err := store.Get[contracts.App](s, appID)
+	if err != nil {
+		return card, err
+	}
 	rule, err := s.ruleFor(appID, card.Kind)
 	if err != nil {
 		return card, err
+	}
+	isOwnRule := false
+	if app.DecisionRules != nil {
+		_, isOwnRule = (*app.DecisionRules)[string(card.Kind)]
+	}
+	if it.ticket != nil && card.Kind == contracts.DecisionKindAccept && !isOwnRule {
+		// What stays out of main is tried once, by whoever is there first.
+		runs, err := runsOf(s, it.kind, it.id())
+		if err != nil {
+			return card, err
+		}
+		if len(runs) > 0 && runs[0].Strategy.Lands != contracts.LandsMain {
+			rule.Rule = contracts.DecisionRuleOneIsEnough
+		}
 	}
 	card.Rule, card.MayDecide = rule.Rule, rule.Roles
 	card.ItemKind, card.ItemId, card.AppId = contracts.ObjectKind(it.kind), it.id(), &appID

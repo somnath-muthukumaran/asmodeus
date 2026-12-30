@@ -107,8 +107,12 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		}
 	}
 	// The versions that the run started with. A job whose document changed since
-	// is held when it hands in.
-	for _, ref := range run.Reads {
+	// is held when it hands in. A second reader also gets what was just written.
+	reads := run.Reads
+	if job.Copy != nil && *job.Copy == copyReader {
+		reads = withWritten(run)
+	}
+	for _, ref := range reads {
 		document, err := store.Get[contracts.Document](s, ref.DocumentId)
 		if err != nil {
 			return m, err
@@ -121,6 +125,15 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 	if m.Repositories, m.Agreements, err = s.readBy(appID); err != nil {
 		return m, err
 	}
+	if run.Stage == contracts.StageKeySlicing {
+		stays, _, err := s.parted(it, run)
+		if err != nil {
+			return m, err
+		}
+		if len(stays) > 0 {
+			m.Stays = &stays
+		}
+	}
 	attached, err := s.forAgent(it)
 	if err != nil {
 		return m, err
@@ -130,6 +143,15 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		return m, err
 	}
 	return m, s.answered(&m, it)
+}
+
+// withWritten are the documents that a run read, with those that it wrote in the
+// place of their older text.
+func withWritten(run contracts.StageRun) []contracts.DocumentRef {
+	wrote := func(r contracts.DocumentRef) bool {
+		return slices.ContainsFunc(run.Wrote, func(w contracts.DocumentRef) bool { return w.DocumentId == r.DocumentId })
+	}
+	return append(slices.DeleteFunc(slices.Clone(run.Reads), wrote), run.Wrote...)
 }
 
 func toolsOf(here []contracts.ToolHere) (tools []agents.Tool) {

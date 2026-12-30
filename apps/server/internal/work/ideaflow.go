@@ -58,15 +58,16 @@ func waitsAt(strategy contracts.Strategy, gate contracts.GateKey) bool {
 
 func ideaStageOn(idea contracts.Idea, strategy contracts.Strategy, stage contracts.StageKey) bool {
 	clear := idea.Path != nil && *idea.Path == contracts.IdeaPathClearChange
-	screens := idea.ScreensChange != nil && *idea.ScreensChange
+	requirements := isOwn(idea, contracts.StageKeyPrd)
+	screens := isTrue(idea.ScreensChange) || isOwn(idea, contracts.StageKeyMap)
 	off := contracts.StageDepthOff
 	switch {
 	case strategy.Note:
 		return false
 	case stage == contracts.StageKeyDiscovery:
-		return !clear && strategy.Stages.Discovery != off
+		return !clear && !requirements && strategy.Stages.Discovery != off
 	case stage == contracts.StageKeyPrd:
-		return !clear && strategy.Stages.Prd != off
+		return (!clear || requirements) && strategy.Stages.Prd != off
 	case stage == contracts.StageKeySlicing:
 		return strategy.Stages.Slicing != off
 	}
@@ -167,6 +168,16 @@ func (s *step) ideaPass(id string, starting bool) error {
 			continue
 		}
 		if ended(run) {
+			if stage == contracts.StageKeySlicing {
+				if moved, err := s.mapMoved(it, runs); err != nil {
+					return err
+				} else if moved {
+					if err := s.beginIdeaStage(it, runs, stage); err != nil {
+						return err
+					}
+					continue
+				}
+			}
 			if err := s.askAgain(it, run); err != nil {
 				return err
 			}
@@ -202,6 +213,14 @@ func (s *step) beginIdeaStage(it item, runs []contracts.StageRun, stage contract
 	run, err := s.newRun(it, stage, key, strategy, "")
 	if err != nil {
 		return err
+	}
+	if stage == contracts.StageKeySlicing {
+		if same, err := s.splitAgain(it, runs, run); err != nil || same {
+			if err == nil {
+				err = s.toChecking(&run)
+			}
+			return err
+		}
 	}
 	return s.newJob(it, run, contracts.Job{})
 }
@@ -244,7 +263,7 @@ func (s *step) ideaRun(it item, run contracts.StageRun) error {
 			return err
 		}
 		if run.Stage == contracts.StageKeySlicing && len(reports) > 0 {
-			problems, err := s.takeSplit(it, reports)
+			problems, err := s.takeSplit(it, run, reports)
 			if err != nil {
 				return err
 			}
@@ -273,7 +292,8 @@ func (s *step) checkDocument(it item, run contracts.StageRun, jobs []contracts.J
 		of = contracts.GateKeyLook
 	}
 	read := slices.ContainsFunc(jobs, func(j contracts.Job) bool { return j.Copy != nil && *j.Copy == copyReader })
-	if contracts.SecondReader(run.Strategy, of) && !read && len(reports) > 0 {
+	mine := isOwn(*it.idea, run.Stage)
+	if contracts.SecondReader(run.Strategy, of) && !read && !mine && len(reports) > 0 {
 		reader := copyReader
 		return s.newJob(it, run, contracts.Job{Copy: &reader})
 	}
@@ -281,16 +301,28 @@ func (s *step) checkDocument(it item, run contracts.StageRun, jobs []contracts.J
 	if found := failures(second); len(found) > 0 {
 		return s.retry(it, run.Stage, found)
 	}
+	var missing []string
+	if gated {
+		var err error
+		if missing, err = s.missing(it, gate); err != nil {
+			return err
+		}
+	}
 	switch {
 	case !gated:
 		return s.advanceRun(&run, contracts.StageRunStateDone)
-	case waitsAt(run.Strategy, gate):
+	// What is missing in the text of a person is theirs to say.
+	case waitsAt(run.Strategy, gate), len(missing) > 0:
 		if err := s.advanceRun(&run, contracts.StageRunStateDeciding); err != nil {
 			return err
 		}
 		return s.openGate(it, run)
 	case gateMode(run.Strategy, gate) == contracts.GateModeAuto:
-		if err := s.sign(it, gate); err != nil {
+		why := "Went on by itself, as the strategy “" + run.Strategy.Name + "” says."
+		if read {
+			why = "Went on by itself, as the strategy “" + run.Strategy.Name + "” says. A second reader read it and found nothing that blocks."
+		}
+		if err := s.sign(it, gate, why); err != nil {
 			return err
 		}
 	}
@@ -315,6 +347,9 @@ func (s *step) openGate(it item, run contracts.StageRun) error {
 		return err
 	}
 	card := contracts.Decision{Kind: kind}
+	if card.Facts, err = s.missing(it, gate); err != nil {
+		return err
+	}
 	for _, d := range documents {
 		if d.State == contracts.DocumentStateWriting {
 			d.State = contracts.DocumentStateInReview
@@ -331,15 +366,16 @@ func (s *step) openGate(it item, run contracts.StageRun) error {
 		}
 		tickets = slices.DeleteFunc(tickets, func(t contracts.Ticket) bool { return t.State == contracts.TicketStateCancelled })
 		if len(tickets) > 12 {
-			card.Facts = []string{cutInTwo}
+			card.Facts = append(card.Facts, cutInTwo)
 		}
 	}
 	_, err = s.openCard(it, card, gateTexts[kind])
 	return err
 }
 
-// sign signs the documents that a gate covers.
-func (s *step) sign(it item, gate contracts.GateKey) error {
+// sign signs the documents that a gate covers. why is for the history, when no
+// person said yes.
+func (s *step) sign(it item, gate contracts.GateKey, why string) error {
 	documents, err := s.coveredBy(it, gate)
 	if err != nil {
 		return err
@@ -350,7 +386,11 @@ func (s *step) sign(it item, gate contracts.GateKey) error {
 				continue
 			}
 			d.State = state
-			if err := s.save(&d); err != nil {
+			note := ""
+			if state == contracts.DocumentStateSigned {
+				note = why
+			}
+			if err := s.change(store.Change{Object: &d, Note: note}); err != nil {
 				return err
 			}
 		}
