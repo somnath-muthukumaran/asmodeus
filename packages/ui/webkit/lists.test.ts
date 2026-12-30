@@ -52,7 +52,7 @@ it("reaches the last of 500 rows", async () => {
 
 it("moves over the board and scrolls inside it", async () => {
   const page = await open("page=lists");
-  const board = page.getByRole("group", { name: "Garden plans" });
+  const board = page.getByRole("group", { name: "Garden plans", exact: true });
   await board.getByRole("button", { name: "A spiral bed for herbs" }).focus();
   await page.keyboard.press("ArrowRight");
   expect(await focused(page)).toBe("A small pond for frogs");
@@ -94,7 +94,10 @@ it("scrolls a comparison with the keyboard, head and names stay", async () => {
   await region.scrollIntoViewIfNeeded();
   const before = (await name.boundingBox())?.x;
   await region.focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  // Held for a moment, as a finger does: a shorter press may scroll nothing.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("ArrowRight", { delay: 100 });
+  }
   await expect
     .poll(() => region.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0);

@@ -46,6 +46,7 @@ it("adds a file and gives the focus back after removing it", async () => {
   const { page, field, wrap } = await box();
   const chooser = page.waitForEvent("filechooser");
   await wrap.getByRole("button", { name: "Attach" }).click();
+  await page.getByRole("button", { name: "File or screenshot" }).click();
   await (await chooser).setFiles({
     name: "list.txt",
     mimeType: "text/plain",

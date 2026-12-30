@@ -78,6 +78,8 @@
   display: flex;
   align-items: center;
   gap: 0.3125rem;
+  box-sizing: border-box;
+  min-width: 0;
   max-width: 100%;
   padding: 0.125rem 0.5rem;
   border: 1px solid var(--line);

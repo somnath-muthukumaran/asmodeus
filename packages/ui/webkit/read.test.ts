@@ -8,7 +8,8 @@ it("scrolls long code and long lines with the keyboard", async () => {
     page.getByRole("region", { name: "kitchen/soup.txt" }),
   ]) {
     await scroller.focus();
-    await page.keyboard.press("ArrowRight");
+    // Held for a moment, as a finger does: a shorter press scrolls nothing.
+    await page.keyboard.press("ArrowRight", { delay: 100 });
     await expect
       .poll(() => scroller.evaluate((el) => el.scrollLeft))
       .toBeGreaterThan(0);

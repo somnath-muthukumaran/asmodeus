@@ -18,6 +18,8 @@ afterAll(() => browser?.close());
 /** Opens a page of the gallery, for example "page=lists&theme=dark". */
 export async function open(query: string): Promise<Page> {
   page = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  // What is not there fails soon, well before the test runs out of time.
+  page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${inject("gallery")}?${query}`);
   await page.getByRole("heading", { name: "Gallery" }).waitFor();

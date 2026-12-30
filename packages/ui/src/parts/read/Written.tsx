@@ -2,6 +2,7 @@ import Markdown, { type Components } from "react-markdown";
 import gfm from "remark-gfm";
 import { cx } from "../../cx.ts";
 import styles from "./DocumentText.module.css";
+import { noHtml } from "./html.ts";
 
 export type WrittenProps = {
   /** Markdown, as a document or an agent wrote it. */
@@ -56,8 +57,7 @@ const phrases = ["a", "br", "code", "del", "em", "img", "strong"];
 export function Written({ text, inline = false }: WrittenProps) {
   const made = (
     <Markdown
-      remarkPlugins={[gfm]}
-      skipHtml
+      remarkPlugins={[gfm, noHtml]}
       components={parts}
       {...(inline && { allowedElements: phrases, unwrapDisallowed: true })}
     >

@@ -76,6 +76,66 @@ describe("written text", () => {
     expect(box.textContent).not.toMatch(/<|hidden note|onerror/);
   });
 
+  it.each([false, true])(
+    "shows what only looks like HTML as typed, inline %s",
+    (inline) => {
+      for (const text of [
+        "Returns List<string> or Map<K, V> here",
+        "Run get <name> and <id>",
+        "Holds when a < b and c > d",
+        "if (i<n && a<b && c>d) stop",
+        "Record<a, b> and Array<T>",
+        "<name> is needed",
+        "<T>",
+        "An <!-- unclosed remark",
+      ]) {
+        expect(show(text, inline).textContent).toBe(text);
+        cleanup();
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "leaves real HTML out beside it, inline %s",
+    (inline) => {
+      for (const [text, shown] of [
+        ["<b>Use</b> List<string><br>now", "Use List<string> now"],
+        ['<DIV CLASS="a">Map<K, V></Div>', "Map<K, V>"],
+        ["<img src=x onerror=alert(1)/>for <name>", "for <name>"],
+        ["<p/>a<hr />b<!-- note -->c", "abc"],
+        ["<name> <script>alert(1)</script>stays", "<name> stays"],
+        ["<style>\np { color: red }\n</style>\nList<string>", "List<string>"],
+        ["<iframe src=x>inside</iframe><object>in</object>out", "out"],
+        ["<template><name></template><T> left", "<T> left"],
+        ['Tail <img src="x" onerror="alert(1)"', "Tail"],
+        ["Tail <script", "Tail"],
+        ["Then a <style> tag is named", "Then a  tag is named"],
+        ["`<b>` and List<string>", "<b> and List<string>"],
+      ] as const) {
+        const box = show(text, inline);
+        expect(box.textContent?.trim()).toBe(shown);
+        expect(
+          box.querySelectorAll("script, style, iframe, img, b, name, string"),
+        ).toHaveLength(0);
+        cleanup();
+      }
+    },
+  );
+
+  it("formats a block that begins with such a sign", () => {
+    const box = show("<name> is **needed**\n\n<div>\n**kept**\n</div>");
+    expect(box.querySelectorAll("strong")).toHaveLength(2);
+    expect(box.textContent).toContain("<name> is needed");
+    expect(box.textContent).not.toMatch(/\*|div/);
+  });
+
+  it("keeps HTML that is code", () => {
+    const box = show("```\n<script>a()</script>\n```\n\n    <b>x</b>");
+    expect(box.textContent).toContain("<script>a()</script>");
+    expect(box.textContent).toContain("<b>x</b>");
+    expect(box.querySelector("script, b")).toBeNull();
+  });
+
   it("makes no link, and shows the address only of web and mail", () => {
     const box = show(
       [
