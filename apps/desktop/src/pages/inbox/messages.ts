@@ -29,14 +29,15 @@ export function useInboxMessages() {
     const front = !document.hidden && document.hasFocus();
     for (const row of rowsOf(data, Date.now())) {
       const card = row.type === "decision";
+      const asked = row.type === "news" && row.news.kind === "asked";
       const wanted = card
         ? waitsFor(row, me.person.id)
-        : me.alone || row.item.ownerId === me.person.id;
+        : asked || me.alone || row.item.ownerId === me.person.id;
       if (!wanted || next.has(keyOf(row))) continue;
       next.add(keyOf(row));
       // What was there at the start is not news.
       if (!known || front || choice === "none") continue;
-      if (!card && choice !== "all") continue;
+      if (!card && !asked && choice !== "all") continue;
       void notify({
         title: card ? decisionName(row) : newsWords(row).kind,
         text: card ? row.card.decision.question : row.item.title,

@@ -114,6 +114,11 @@ it("says what an update is and where a thing stands", () => {
   ).toMatchObject({ kind: "3 agents working", text: "Working on Build." });
   expect(words(news("merged", item)).kind).toBe("In main");
   expect(words(news("finished", item)).kind).toBe("Finished");
+  const asks = { asks: "Dan Ruiz", jobId: "j1" };
+  expect(words(news("asked", item, { ...asks, byHand: true })).text).toBe(
+    "Dan Ruiz asks: do you still work on this? The agent waits until you hand it back.",
+  );
+  expect(words(news("asked", item, asks)).text).toContain("on your computer");
   expect(stateOf(item)).toEqual({ word: "In test", tone: "info" });
   expect(stateOf({ ...item, kind: "app" })).toBeUndefined();
 });

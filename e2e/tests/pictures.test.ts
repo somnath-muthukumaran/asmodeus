@@ -116,6 +116,12 @@ const pictures: Record<string, Picture> = {
     shows: (page) =>
       page.getByRole("article", { name: "Brief" }).getByText(/faulty/),
   },
+  running: {
+    as: "niklaus",
+    open: menu(/^Running/),
+    shows: (page) =>
+      page.getByRole("group", { name: "Runs" }).getByText("Partial refunds"),
+  },
   "ticket-two-repositories": {
     as: "sana",
     open: ticket("Refund API v2", "Overview"),

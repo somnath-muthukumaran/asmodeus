@@ -103,7 +103,10 @@ export const signedBy = (row: DecisionRow, person: string) =>
 /** Undefined is a row that this person is not shown. */
 export function groupOf(row: Row, { me, team }: Viewer): GroupId | undefined {
   if (row.type === "news") {
-    return team || row.item.ownerId === me ? "updates" : undefined;
+    // A question reaches only the person who is asked.
+    return team || row.item.ownerId === me || row.news.kind === "asked"
+      ? "updates"
+      : undefined;
   }
   if (waitsFor(row, me)) {
     return stopping.includes(row.card.decision.kind) ? "stopped" : "you";

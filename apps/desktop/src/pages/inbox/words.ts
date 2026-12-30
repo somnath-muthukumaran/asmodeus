@@ -161,6 +161,16 @@ export function newsWords({ news }: NewsRow): {
   if (news.kind === "finished") {
     return { kind: "Finished", icon: "approve", text: "The idea is done." };
   }
+  if (news.kind === "asked") {
+    const who = news.asks ?? "Somebody";
+    return {
+      kind: "Question",
+      icon: "help",
+      text: news.byHand
+        ? `${who} asks: do you still work on this? The agent waits until you hand it back.`
+        : `${who} asks about the agent on your computer. Is this still needed?`,
+    };
+  }
   const agents = news.agents ?? 1;
   return {
     kind: agents > 1 ? `${agents} agents working` : "Agent working",
