@@ -71,6 +71,8 @@ export interface Asked {
   all: Tested[];
   /** Where the judged repository started. */
   base: string;
+  /** What a person had tried when they asked for the change. */
+  tried?: string;
   signal: AbortSignal;
   /** With it, the pictures of the run are sent to the server. */
   sender?: Sender;
@@ -693,7 +695,10 @@ export function createProof(options: {
   const newTests = async (
     asked: Asked & { newTests: NewTest[]; testsOnly?: boolean },
   ): Promise<TestRun> => {
-    const { own, base, dir, testsOnly } = asked;
+    const { own, dir, testsOnly } = asked;
+    // Asked for a change, the ticket has code already, and it is that code
+    // which lacks what the test wants.
+    const base = asked.tried ?? asked.base;
     const commit = testRun(asked, "passed").commit;
     if (!asked.newTests.length) return missing(asked);
     const files = asked.newTests.map((one) => one.file.replace(/^(\.\/)+/, ""));
@@ -801,9 +806,13 @@ export function createProof(options: {
         commit: one.id === own.id ? work.commit : start,
       });
     }
+    const seen = material.tried?.find((one) => one.repositoryId === own.id);
+    const tried = seen
+      ? { tried: await git.start(await repository(own.id), [seen.commit]) }
+      : {};
     const { jobId, token, delivery } = from;
     const sender = delivery ? { sender: { jobId, token, delivery } } : {};
-    return { dir, material, own, all, base, signal, ...sender };
+    return { dir, material, own, all, base, signal, ...tried, ...sender };
   };
 
   /** What the runner saw of the work of a job, on the commit it hands in. */

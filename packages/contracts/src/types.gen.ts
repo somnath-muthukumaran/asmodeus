@@ -3625,6 +3625,8 @@ export interface components {
       proposedRules?: components["schemas"]["RuleChange"][];
       /** @description What people asked for when they sent the result back, the oldest first. It stays until the ticket is accepted */
       asked?: components["schemas"]["AskedChange"][];
+      /** @description The code that a person had tried when they sent the result back the last time. A new test has to fail on it, not on what was there before the ticket */
+      tried?: components["schemas"]["RepositoryCommit"][];
       /** @description The builder writes a new test itself, or says why none makes sense */
       needsTest?: boolean;
       /** @description The tests that were written before the code. The builder may not change them */
@@ -4240,7 +4242,7 @@ export interface components {
     TicketConversation: {
       entries: components["schemas"]["TicketEntry"][];
     };
-    /** @description One of message, instruction, report, event, decision and asked */
+    /** @description One of message, instruction, report, event, decision, asked and back */
     TicketEntry: {
       /** Format: date-time */
       at: string;
@@ -4266,6 +4268,11 @@ export interface components {
       decision?: components["schemas"]["Decision"];
       /** @description What a person sent the result back with */
       asked?: components["schemas"]["ChangeRequest"];
+      /** @description Work that came back to an agent without a person, because something failed or a review found something */
+      back?: {
+        stage: components["schemas"]["StageKey"];
+        reasons: string[];
+      };
     };
     NewTicketMessage: {
       commandId: components["schemas"]["CommandId"];

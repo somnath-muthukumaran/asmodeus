@@ -114,12 +114,40 @@ func TestNothingIsMadeBeforeTheYes(t *testing.T) {
 		t.Error("the quick fix did not start")
 	}
 	refused(t, e.send("POST", "/messages/"+all[1].Id+"/wish", wishBody(0, "yes")), 409, "wrong_step")
+	// The message has another wish in it, so it stays in the chat.
+	if words := e.firstWords(tickets[0].Id); len(words) != 0 {
+		t.Fatal(words)
+	}
 	part := wishBody(1, "yes")
 	part.Until = ptr(contracts.IdeaUntilPlanPrice)
 	other := want[contracts.Message](t, e.send("POST", "/messages/"+all[1].Id+"/wish", part), 200)
 	ideas := testkit.List[contracts.Idea](t, e.store)
 	if len(ideas) != 1 || *ideas[0].Path != "clear_change" || *ideas[0].Until != "plan_price" || (*other.Wishes)[1].State != "started" {
 		t.Fatalf("%+v", ideas)
+	}
+}
+
+// firstWords are the messages of people in the talk of a ticket.
+func (e *env) firstWords(ticket string) []string {
+	var all []string
+	for _, entry := range want[contracts.TicketConversation](e.t, e.send("GET", "/tickets/"+ticket+"/conversation", nil), 200).Entries {
+		if entry.Message != nil && entry.Message.PersonId != nil {
+			all = append(all, entry.Message.Text)
+		}
+	}
+	return all
+}
+
+// The talk of a ticket begins with the words that it was made from.
+func TestTheTalkBeginsWithTheWish(t *testing.T) {
+	e := newEnv(t)
+	e.begun("Add a counter to the page", false)
+	m := e.understood(sorted("quick_fix", "Add a counter to the page"))
+	want[contracts.Message](t, e.send("POST", "/messages/"+m.Id+"/wish", wishBody(0, "yes")), 200)
+	ticket := testkit.List[contracts.Ticket](t, e.store)[0]
+	words := e.firstWords(ticket.Id)
+	if len(words) != 1 || words[0] != e.messages(m.ChatId)[0].Text {
+		t.Fatal(words)
 	}
 }
 

@@ -149,6 +149,24 @@ function Entry({
   if (event) {
     return <TalkEvent time={time}>{eventText(event, names)}</TalkEvent>;
   }
+  if (entry.back) {
+    return (
+      <Message
+        from="app"
+        name="Asmodeus"
+        time={time}
+        note={`Came back to the ${agentName(entry.back.stage)}`}
+      >
+        <ul aria-label="Why it came back">
+          {entry.back.reasons.map((reason, index) => (
+            <li key={index}>
+              <Written inline text={reason} />
+            </li>
+          ))}
+        </ul>
+      </Message>
+    );
+  }
   if (decision) {
     const card = cards.find((c) => c.decision.id === decision.id) ?? {
       decision,

@@ -511,6 +511,13 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		if len(asked) > 0 {
 			m.Asked = &asked
 		}
+		requests, err := s.requestsOf(it.id())
+		if err != nil {
+			return err
+		}
+		if n := len(requests); n > 0 {
+			m.Tried = &requests[n-1].Commits
+		}
 	}
 	settled, err := s.settled(it)
 	if err != nil {

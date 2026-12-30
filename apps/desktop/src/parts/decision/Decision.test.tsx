@@ -563,6 +563,22 @@ describe("after an answer", () => {
     no("Yes, that is it");
   });
 
+  it("says which of several ways was chosen, and what was said to it", async () => {
+    await open(
+      card("c1", "stuck", ticket, {
+        state: "done",
+        options: [
+          { key: "try_again", text: "Try again" },
+          { key: "skip", text: "Skip it" },
+        ],
+        answer: "try_again",
+        signatures: [{ ...signed("p3"), note: "Look at the log" }],
+        waits: [],
+      }),
+    );
+    screen.getByText(/Noa\. Chosen: Try again\. “Look at the log”/);
+  });
+
   it("shows that it was sent back", async () => {
     await open(
       card("c1", "what", idea, {

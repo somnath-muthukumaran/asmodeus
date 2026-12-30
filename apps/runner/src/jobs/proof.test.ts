@@ -138,6 +138,51 @@ describe("tests on a commit", () => {
     60_000,
   );
 
+  // The button of the first round is not there at the start of the ticket, so
+  // compared with that the test would fail for another reason.
+  runs(
+    "prove the test of a change on the code that a person had tried",
+    async () => {
+      const more: Partial<JobMaterial> = { needsTest: true };
+      const w = await setup({ "add.js": "" }, undefined, more);
+      const tried = await w.commit({
+        "add.js": add("-"),
+        "test/add.test.js": sums,
+      });
+      const change = test(
+        "adds up",
+        `const add = require("../add.js").add;
+         if (!add) throw new Error("there is no add");
+         if (add(2, 2) !== 4) throw new Error("does not add up");`,
+      );
+      const commit = await w.commit({
+        "add.js": add("+"),
+        "test/add.test.js": change,
+      });
+      const prove = async () => {
+        const [run] = await w.proof.prove(
+          { jobId: "j", token: "t" },
+          {
+            repositoryId: "web",
+            commit,
+            stage: "build",
+            starts: [{ repositoryId: "web", commit: w.base }],
+            newTests: [
+              { file: "test/add.test.js", failsWith: "does not add up" },
+            ],
+          },
+          join(w.at, "job"),
+          new AbortController().signal,
+        );
+        return run;
+      };
+      expect((await prove())?.failure?.happened).toContain("another reason");
+      w.asked(commit).material.tried = [{ repositoryId: "web", commit: tried }];
+      expect(await prove()).toMatchObject({ outcome: "passed", commit });
+    },
+    60_000,
+  );
+
   runs(
     "refuse a new test that already passes without the change",
     async () => {

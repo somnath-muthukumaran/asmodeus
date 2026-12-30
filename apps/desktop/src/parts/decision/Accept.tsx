@@ -82,9 +82,13 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
     "stage_run",
     "decision",
   ]);
+  // Sent back, the work went on. What is known now is not what was seen then.
+  const past = d.state === "sent_back";
   // Without an answer of the right shape there is nothing to show yet.
-  const changes = changesRead.data?.jobs ? changesRead.data : undefined;
-  const checks = checksRead.data?.checks ? checksRead.data.checks : undefined;
+  const changes =
+    !past && changesRead.data?.jobs ? changesRead.data : undefined;
+  const checks =
+    !past && checksRead.data?.checks ? checksRead.data.checks : undefined;
   const [missing, setMissing] = useState<string[]>([]);
   const [why, setWhy] = useState<SentBackWhy>("missed");
   const costs = levelOf(me, "costs") !== "off";
@@ -189,13 +193,13 @@ function OfTicket({ ctx }: { ctx: Ctx }) {
                 </div>
               )
             )}
-            {failed && (
+            {!past && failed && (
               <p role="alert" className={styles.line}>
                 The proof did not come. {failed}
                 <Button onClick={reload}>Try again</Button>
               </p>
             )}
-            {!failed && !(changes && checks) && <Loading />}
+            {!past && !failed && !(changes && checks) && <Loading />}
             {changes && checks && (
               <Evidence
                 ctx={ctx}

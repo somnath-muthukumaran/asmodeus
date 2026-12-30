@@ -191,6 +191,7 @@ func TestSomethingWasMissed(t *testing.T) {
 // review finds meanwhile, and each review says if it is done.
 func TestAChangeThatWasAskedFor(t *testing.T) {
 	a, ticket := builtWithCode(t, nil)
+	tried := a.card(contracts.DecisionKindAccept).Commits
 	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")
 	said := contracts.CheckOutcomeFailed
 	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
@@ -207,6 +208,11 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 		if asked == nil || len(*asked) != 1 || (*asked)[0].Text != "Make the button blue" || (*asked)[0].PersonId != a.me.Id ||
 			(*asked)[0].Check == nil || *(*asked)[0].Check != "AC2" {
 			t.Fatalf("%+v", asked)
+		}
+		// New tests are compared with what the person had tried, also after
+		// the work came back once more.
+		if got := a.material(d).Tried; got == nil || !slices.Equal(*got, tried) {
+			t.Fatalf("%+v", got)
 		}
 	}
 	d := a.until(contracts.StageKeyBuild)
@@ -246,6 +252,16 @@ func TestAChangeThatWasAskedFor(t *testing.T) {
 	if i < 0 || talk.Entries[i].Asked.Text != "Make the button blue" || talk.Entries[i].Asked.PersonId != a.me.Id ||
 		*talk.Entries[i].Asked.Stage != contracts.StageKeyBuild {
 		t.Fatalf("%+v", talk.Entries)
+	}
+	// So does why the review sent it back, once and after what was asked.
+	backs := []contracts.TicketEntry{}
+	for _, e := range talk.Entries[i:] {
+		if e.Back != nil {
+			backs = append(backs, e)
+		}
+	}
+	if len(backs) != 1 || backs[0].Back.Stage != contracts.StageKeyBuild || len(backs[0].Back.Reasons) != 1 || !strings.HasPrefix(backs[0].Back.Reasons[0], "AC2: ") {
+		t.Fatalf("%+v", backs)
 	}
 	// The same words again are the same check, and stand in the talk again.
 	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")

@@ -5,7 +5,7 @@ import type {
   PersonShort,
   Role,
 } from "@asmodeus/contracts";
-import type { DecisionState, Signer } from "@asmodeus/ui";
+import { type DecisionState, type Signer, visible } from "@asmodeus/ui";
 import { roleNames } from "../../app/words.ts";
 import type { DecisionRow } from "../../pages/inbox/rows.ts";
 import { answered, type Names } from "../../pages/inbox/words.ts";
@@ -54,7 +54,14 @@ export function stateOf({
     };
   }
   if (!isOpen(d)) {
-    const after = d.state === "done" ? d.afterYes : d.afterNo;
+    // Of several ways, the one that was chosen, with what was said to it.
+    const chosen = d.options?.find((one) => one.key === d.answer);
+    const note = d.signatures.at(-1)?.note;
+    const after = chosen
+      ? `Chosen: ${chosen.text}.${note ? ` “${visible(note)}”` : ""}`
+      : d.state === "done"
+        ? d.afterYes
+        : d.afterNo;
     return {
       kind: d.state === "sent_back" ? "sentBack" : "done",
       text: `${answered(row, who)}. ${after}`,

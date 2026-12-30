@@ -233,6 +233,18 @@ describe("the conversation", () => {
     expect(screen.queryByText("src/a.ts:2")).toBeNull();
   });
 
+  it("says why work came back without a person", async () => {
+    world.server.entries = [
+      {
+        at: "2026-03-09T11:00:00Z",
+        back: { stage: "build", reasons: ["Tests: adds up fails"] },
+      },
+    ];
+    await open();
+    screen.getByText("Came back to the Builder");
+    screen.getByText("Tests: adds up fails");
+  });
+
   it("sends a question, or an instruction for who may steer", async () => {
     await open();
     await userEvent.type(box(), "Why?");

@@ -2,8 +2,10 @@ package work
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -59,6 +61,10 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 	if err != nil {
 		return all, err
 	}
+	backs, err := cameBackIn(r, runs)
+	if err != nil {
+		return all, err
+	}
 	for _, run := range runs {
 		jobs, err := jobsOf(r, run.Id)
 		if err != nil {
@@ -108,6 +114,8 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 			add(entry)
 		}
 	}
+	// After the reports, because it follows from them.
+	all.Entries = append(all.Entries, backs...)
 	cards, err := decisionsOf(r, contracts.ItemKindTicket, ticketID)
 	if err != nil {
 		return all, err
@@ -134,18 +142,78 @@ func (s *Service) Conversation(ticketID string) (contracts.TicketConversation, e
 		return all, err
 	}
 	for _, c := range chats {
-		if text(c.TicketId) != ticketID {
+		about := text(c.TicketId) == ticketID
+		// Whoever wrote the ticket may have wished for it in a chat of their own.
+		if !about && (len(history) == 0 || c.PersonId != text(history[0].Actor.Id) || c.CreatedAt.After(history[0].At)) {
 			continue
 		}
 		messages, err := messagesOf(r, c.Id)
 		if err != nil {
 			return all, err
 		}
+		if !about {
+			if first := wishFor(messages, ticketID); first != nil {
+				add(contracts.TicketEntry{At: first.CreatedAt, Message: first})
+			}
+			continue
+		}
 		for _, m := range messages {
 			add(contracts.TicketEntry{At: m.CreatedAt, Message: &m})
 		}
 	}
 	slices.SortStableFunc(all.Entries, func(a, b contracts.TicketEntry) int { return a.At.Compare(b.At) })
+	return all, nil
+}
+
+// wishFor is the message that a ticket was made from. One with other wishes in
+// it is left out: those are nobody else's business.
+func wishFor(messages []contracts.Message, ticketID string) *contracts.Message {
+	for _, answer := range messages {
+		if answer.Wishes == nil || len(*answer.Wishes) != 1 || text((*answer.Wishes)[0].ItemId) != ticketID {
+			continue
+		}
+		i := slices.IndexFunc(messages, func(m contracts.Message) bool { return m.Id == text(answer.AnswersId) })
+		if i >= 0 {
+			return &messages[i]
+		}
+	}
+	return nil
+}
+
+// cameBackIn says when the work came back to an agent without a person, and why.
+func cameBackIn(r store.Reader, runs []contracts.StageRun) ([]contracts.TicketEntry, error) {
+	var all []contracts.TicketEntry
+	last := map[string]time.Time{}
+	for _, run := range runs {
+		reason, ok := strings.CutPrefix(text(run.Reason), rework)
+		if !ok || !run.SentBack {
+			continue
+		}
+		// A review comes back together with the build, for the same reason.
+		if at, ok := last[reason]; ok && run.UpdatedAt.Sub(at).Abs() < time.Second {
+			continue
+		}
+		last[reason] = run.UpdatedAt
+		var back cameBack
+		if body, err := r.Report(cameBackKey(run.Id), 1); err != nil {
+			return nil, err
+		} else if body != nil {
+			if err := json.Unmarshal(body, &back); err != nil {
+				return nil, err
+			}
+		}
+		reasons := []string{}
+		for _, f := range back.Failures {
+			reasons = append(reasons, cover(f.Check+": "+f.Happened))
+		}
+		if len(reasons) == 0 {
+			reasons = strings.Split(cover(reason), "\n")
+		}
+		all = append(all, contracts.TicketEntry{At: run.UpdatedAt, Back: &struct {
+			Reasons []string           `json:"reasons"`
+			Stage   contracts.StageKey `json:"stage"`
+		}{reasons, run.Stage}})
+	}
 	return all, nil
 }
 

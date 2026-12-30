@@ -175,6 +175,14 @@ describe("the card to accept a ticket", () => {
     expect(text().split("db/1.sql")).toHaveLength(2);
   });
 
+  it("keeps what is known today out of a card that was sent back", async () => {
+    await open(accept({ state: "sent_back", answer: "build" }));
+    screen.getByText("All tests passed on this code.");
+    expect(screen.queryByText(/checks? passed/)).toBeNull();
+    expect(screen.queryByText("Proof")).toBeNull();
+    expect(screen.queryByText("dayjs")).toBeNull();
+  });
+
   it("shows the facts and no prompt where there is nothing to see", async () => {
     await open(
       accept({

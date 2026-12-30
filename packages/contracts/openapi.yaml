@@ -4934,6 +4934,13 @@ components:
           description: >-
             What people asked for when they sent the result back, the oldest
             first. It stays until the ticket is accepted
+        tried:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: >-
+            The code that a person had tried when they sent the result back the
+            last time. A new test has to fail on it, not on what was there before
+            the ticket
         needsTest:
           type: boolean
           description: >-
@@ -5868,7 +5875,7 @@ components:
     TicketEntry:
       type: object
       description: >-
-        One of message, instruction, report, event, decision and asked
+        One of message, instruction, report, event, decision, asked and back
       properties:
         at: { type: string, format: date-time }
         message:
@@ -5901,6 +5908,15 @@ components:
         asked:
           allOf: [{ "$ref": "#/components/schemas/ChangeRequest" }]
           description: What a person sent the result back with
+        back:
+          type: object
+          description: >-
+            Work that came back to an agent without a person, because something
+            failed or a review found something
+          properties:
+            stage: { "$ref": "#/components/schemas/StageKey" }
+            reasons: { type: array, items: { type: string } }
+          required: [stage, reasons]
       required: [at]
     NewTicketMessage:
       type: object

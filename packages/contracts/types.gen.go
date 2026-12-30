@@ -5297,6 +5297,9 @@ type JobMaterial struct {
 	// ToolRules What agents may reach. Never wins over ask, ask over run
 	ToolRules ToolRules `json:"toolRules"`
 
+	// Tried The code that a person had tried when they sent the result back the last time. A new test has to fail on it, not on what was there before the ticket
+	Tried *[]RepositoryCommit `json:"tried,omitempty"`
+
 	// Waits Why no tool can do the job now. The job is then not started
 	Waits  *string        `json:"waits,omitempty"`
 	Wishes []AnsweredWish `json:"wishes"`
@@ -7213,12 +7216,18 @@ type TicketCovers struct {
 	ScreenIds []string `json:"screenIds"`
 }
 
-// TicketEntry One of message, instruction, report, event, decision and asked
+// TicketEntry One of message, instruction, report, event, decision, asked and back
 type TicketEntry struct {
 	// Asked What a person sent the result back with
-	Asked    *ChangeRequest `json:"asked,omitempty"`
-	At       time.Time      `json:"at"`
-	Decision *Decision      `json:"decision,omitempty"`
+	Asked *ChangeRequest `json:"asked,omitempty"`
+	At    time.Time      `json:"at"`
+
+	// Back Work that came back to an agent without a person, because something failed or a review found something
+	Back *struct {
+		Reasons []string `json:"reasons"`
+		Stage   StageKey `json:"stage"`
+	} `json:"back,omitempty"`
+	Decision *Decision `json:"decision,omitempty"`
 	Event    *struct {
 		// Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
 		Event Event `json:"event"`
