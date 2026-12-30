@@ -65,7 +65,7 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
   const opener = useRef<Element | null>(null);
   const reason = useDraft(id, `decision/${d.id}/reason`, "");
   const note = useDraft(id, `decision/${d.id}/note`, "");
-  const { busy, error, send } = useSending(ctx);
+  const { busy, error, send, dialog } = useSending(ctx);
 
   const answering = may || (standing && !!standAs);
   const needsReason = !!d.notReadyBecause || own;
@@ -348,6 +348,7 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
           );
         }}
       />
+      {dialog}
     </div>
   );
 }

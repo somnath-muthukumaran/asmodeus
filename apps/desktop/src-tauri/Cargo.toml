@@ -14,6 +14,9 @@ tauri = { version = "=2.13.1", features = [] }
 tauri-plugin-deep-link = "=2.6.3"
 # A second start hands over to the window that is open.
 tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
+# The dialog of the system to choose a folder. The pages reach only the one
+# command of the app that uses it.
+tauri-plugin-dialog = "=2.9.0"
 # Desktop messages that tell when they are clicked.
 notify-rust = "=4.19.1"
 # The secret of a start comes from the randomness of the system.

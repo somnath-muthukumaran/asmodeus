@@ -20,6 +20,7 @@ import { useSession } from "../../../lib/session.ts";
 import { plain } from "../../../parts/asking.tsx";
 import { useParts } from "../../../parts/context.ts";
 import { FormDialog } from "../../../parts/FormDialog.tsx";
+import { useFirstWork } from "../../../parts/first-work/FirstWork.tsx";
 import { later, useRun } from "../../home/useRun.ts";
 import { isOver, isPaused } from "./facts.ts";
 import styles from "./Ticket.module.css";
@@ -30,6 +31,7 @@ export type Commands = ReturnType<typeof useCommands>;
 export function useCommands(ticket: Ticket, reload: () => void) {
   const { outbox, connection } = useSession();
   const { done } = useParts();
+  const first = useFirstWork();
   const send = async (command: string, what: string) => {
     await outbox.command(
       `/commands/${command}`,
@@ -44,8 +46,12 @@ export function useCommands(ticket: Ticket, reload: () => void) {
   };
   return {
     pause: () => tell("pause", `Pausing ${ticket.number}`),
-    resume: () => tell("continue", `Continuing ${ticket.number}`),
+    resume: () =>
+      void first.ready(ticket.appId).then((yes) => {
+        if (yes) tell("continue", `Continuing ${ticket.number}`);
+      }),
     cancel: () => send("cancel", `Cancelling ${ticket.number}`),
+    dialog: first.dialog,
   };
 }
 

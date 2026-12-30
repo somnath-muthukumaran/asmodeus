@@ -44,6 +44,8 @@ export type TalkBoxProps = {
   /** Set while an agent works on it. */
   working?: { text: string; onStop: () => void } | undefined;
   onSend: (message: Outgoing) => Promise<unknown>;
+  /** Asked before sending. When it says no, everything stays in the box. */
+  before?: (() => Promise<boolean>) | undefined;
 };
 
 /** The text and the files of a message, as they were handed over. */
@@ -115,6 +117,7 @@ function Box({
   loose = false,
   working,
   onSend,
+  before: mayGo,
 }: TalkBoxProps) {
   const { me } = useParts();
   const { api, outbox, connection } = useSession();
@@ -201,15 +204,27 @@ function Box({
     }
   });
 
+  const asking = useRef(false);
   const send = () => {
+    if (!mayGo) return deliver();
+    if (sending || asking.current) return;
+    asking.current = true;
+    void mayGo().then((yes) => {
+      asking.current = false;
+      if (yes) deliver();
+    });
+  };
+  const deliver = () => {
     if (sending) return;
-    const text = draft.value.text.trim();
+    // The newest, also after a question before sending.
+    const now = latest.current;
+    const text = now.text.trim();
     if (!text && !ownFiles) {
       setError("Write something to go with the file.");
       return;
     }
     setError(undefined);
-    const sent = { text: draft.value.text, files: arrived.map((f) => f.id) };
+    const sent = { text: now.text, files: arrived.map((f) => f.id) };
     here.end = (wrong) => end(sent, wrong);
     const answer = onSend({
       text,

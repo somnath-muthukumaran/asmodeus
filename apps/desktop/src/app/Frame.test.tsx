@@ -244,7 +244,7 @@ describe("addresses", () => {
     ["/", "Home"],
     ["/help", "Help"],
     ["/setup", "Set up your organisation"],
-    ["/new-app", "New app"],
+    ["/new-app", "Name your app"],
     ["/designs/workspace", "Design workspace"],
     ["/tickets/PAY-1", "PAY-1"],
     ["/ideas/IDEA-7", "IDEA-7"],
@@ -369,7 +369,7 @@ describe("Back", () => {
     open();
     await title("Inbox");
     await follow("/new-app");
-    await title("New app");
+    await title("Name your app");
     await userEvent.keyboard("{Escape}");
     await wait();
     await title("Inbox");

@@ -1,0 +1,397 @@
+// A new app: its name, its code and how careful agents are with it. Nothing is
+// made before the last step.
+import { type AppShort, may, type NewApp as Wanted } from "@asmodeus/contracts";
+import {
+  Button,
+  Choice,
+  EmptyState,
+  Icon,
+  PageState,
+  SettingsGroup,
+  SettingsRow,
+  Steps,
+  TextField,
+} from "@asmodeus/ui";
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../app/api.ts";
+import { usePrefs } from "../../app/prefs.ts";
+import { whoCan } from "../../app/words.ts";
+import { useDraft } from "../../lib/drafts.ts";
+import { useLoaded, useSession } from "../../lib/session.ts";
+import { ActButton } from "../../parts/ActButton.tsx";
+import { useApps } from "../../parts/apps.ts";
+import { useParts } from "../../parts/context.ts";
+import { useRun } from "../home/useRun.ts";
+import { Code, codeHint } from "./Code.tsx";
+import styles from "./NewApp.module.css";
+import { useConnection } from "./useConnection.ts";
+import {
+  chosen,
+  empty,
+  type Form,
+  firstQuestion,
+  keyFrom,
+  keyPattern,
+  steps,
+  strategies,
+  strategyName,
+  titles,
+} from "./words.ts";
+
+export function NewApp() {
+  const { me, go, back } = useParts();
+  const { connection: line } = useSession();
+  const { open } = useApps();
+  const [, savePrefs] = usePrefs(me.person.id);
+  const apps = useLoaded<AppShort[]>("/apps", ["app"]);
+  const draft = useDraft(me.person.id, "new-app", empty);
+  const form = { ...empty, ...draft.value };
+  // The newest, also for an answer that comes later.
+  const latest = useRef(form);
+  latest.current = form;
+  const change = (part: Partial<Form>) => {
+    latest.current = { ...latest.current, ...part };
+    draft.change(latest.current);
+  };
+  const code = useConnection(form.connection, (connection) =>
+    change({ connection }),
+  );
+  const [made, setMade] = useState<{ app: AppShort; strategy: string }>();
+  const offline = line.wait !== undefined;
+
+  const found = code.connection;
+  // The later steps need the code that was looked at.
+  const step =
+    form.connection && (!found || found.repositories.length)
+      ? form.step
+      : Math.min(form.step, 1);
+  const waits = step > 1 && !found;
+
+  // The title of a new step takes the focus, but not that of the first one.
+  const title = useRef<HTMLHeadingElement>(null);
+  const shown = useRef<string>(undefined);
+  const now = made ? "made" : String(step);
+  useEffect(() => {
+    if (shown.current !== undefined && shown.current !== now) {
+      title.current?.focus();
+    }
+    shown.current = now;
+  }, [now]);
+
+  const leave = () => (back?.onClick ?? (() => go("/", true)))();
+  const head = (
+    <div className={styles.way}>
+      <Button variant="quiet" onClick={leave}>
+        <Icon name="chevron" className={styles.before ?? ""} />
+        Back
+      </Button>
+      <span className={styles.hint}>
+        {me.organisation ? `${me.organisation.name} · ` : ""}New app
+      </span>
+    </div>
+  );
+
+  if (!may(me, "apps", "on")) {
+    return (
+      <div className={styles.page}>
+        {head}
+        <div className={styles.content}>
+          <h1 className={styles.title}>New app</h1>
+          <PageState
+            kind="view_only"
+            text={`${whoCan(me.access, "apps", "on")} can create apps.`}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const taken = apps.data ?? [];
+  const name = form.name.trim();
+  const key = form.key ?? keyFrom(form.name);
+  const nameTaken = taken.some(
+    (app) => app.name.toLowerCase() === name.toLowerCase(),
+  );
+  const keyTaken = taken.some((app) => app.key === key);
+  const nameOk = name.length >= 3 && !nameTaken;
+  const keyOk = keyPattern.test(key) && !keyTaken;
+
+  const hint = [
+    !nameOk || !keyOk
+      ? "Enter a name of 3 letters or more and a key to go on."
+      : undefined,
+    codeHint({ form, code }),
+    form.strategy ? undefined : "Choose one to go on.",
+    undefined,
+  ][step];
+
+  if (made) {
+    return (
+      <div className={styles.page}>
+        {head}
+        <div className={styles.content}>
+          <Steps label="Steps" steps={steps} current={steps.length} />
+          <h1 ref={title} tabIndex={-1} className={styles.title}>
+            {made.app.name} is ready
+          </h1>
+          <p className={styles.text}>
+            Key {made.app.key} · {strategyName(made.strategy)}
+          </p>
+          <div className={styles.line}>
+            <Button
+              variant="main"
+              onClick={() => {
+                open(made.app.id);
+                // Setup is over once there is an app.
+                savePrefs({ setup: undefined, app: made.app.id });
+                go("/", true);
+              }}
+            >
+              Open it
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const [heading, sub] = titles[step] ?? titles[0] ?? ["", ""];
+
+  return (
+    <div className={styles.page}>
+      {head}
+      <div className={styles.content}>
+        <Steps label="Steps" steps={steps} current={step} />
+        {draft.found && (
+          <p role="status" className={styles.line}>
+            You wrote this earlier and did not finish it.
+            <Button
+              variant="quiet"
+              onClick={() => {
+                code.forget();
+                latest.current = empty;
+                draft.clear();
+              }}
+            >
+              Start again
+            </Button>
+          </p>
+        )}
+        <div className={styles.words}>
+          <h1 ref={title} tabIndex={-1} className={styles.title}>
+            {heading}
+          </h1>
+          <p className={styles.text}>{sub}</p>
+        </div>
+        {line.title && (
+          <PageState kind="offline" text="You can go on when it is back." />
+        )}
+        {apps.error ? (
+          <PageState
+            kind="error"
+            text={apps.error}
+            action={<Button onClick={apps.reload}>Try again</Button>}
+          />
+        ) : apps.loading || (waits && !code.refused) ? (
+          <PageState kind="loading" />
+        ) : (
+          <>
+            {step === 0 && (
+              <form
+                className={styles.parts}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (nameOk && keyOk) change({ step: 1 });
+                }}
+              >
+                <TextField
+                  label="Name"
+                  placeholder="For example: Billing Service"
+                  maxLength={80}
+                  value={form.name}
+                  onChange={(event) => change({ name: event.target.value })}
+                  {...(nameTaken && {
+                    error:
+                      "There is already an app with this name. Choose another one.",
+                  })}
+                />
+                <TextField
+                  label="Key"
+                  placeholder="e.g. BIL"
+                  value={key}
+                  onChange={(event) =>
+                    change({
+                      key: event.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z]/g, "")
+                        .slice(0, 4),
+                    })
+                  }
+                  {...(keyTaken
+                    ? { error: `${key} is already used by another app.` }
+                    : key && !keyOk
+                      ? { error: "Two to four capital letters." }
+                      : {
+                          hint: key
+                            ? `Tickets will be ${key}-1, ${key}-2 and so on.`
+                            : "Two to four capital letters.",
+                        })}
+                />
+                {/* Enter goes on, as the button below does. */}
+                <button type="submit" hidden />
+              </form>
+            )}
+            {(step === 1 || (waits && code.refused)) && (
+              <Code
+                form={form}
+                change={change}
+                code={code}
+                apps={taken}
+                offline={offline}
+              />
+            )}
+            {step === 2 && !waits && (
+              <div className={styles.parts}>
+                <Choice
+                  label="What fits"
+                  options={firstQuestion}
+                  value={form.strategy}
+                  onValueChange={(strategy) => change({ strategy })}
+                />
+                <Choice
+                  label="Or choose one yourself"
+                  options={strategies}
+                  value={form.strategy}
+                  onValueChange={(strategy) => change({ strategy })}
+                />
+              </div>
+            )}
+            {step === 3 && found && (
+              <Review
+                form={form}
+                change={change}
+                code={code}
+                name={name}
+                appKey={key}
+                onMade={(app) => {
+                  setMade({ app, strategy: form.strategy });
+                  latest.current = empty;
+                  draft.clear();
+                }}
+              />
+            )}
+          </>
+        )}
+        <div className={styles.foot}>
+          {step > 0 && (
+            <Button onClick={() => change({ step: step - 1 })}>Previous</Button>
+          )}
+          <span className={styles.hint} role="status">
+            {hint ?? `Step ${step + 1} of ${steps.length}`}
+          </span>
+          {step < 3 && (
+            <Button
+              variant="main"
+              className={styles.next ?? ""}
+              disabled={!!hint || apps.loading}
+              onClick={() => change({ step: step + 1 })}
+            >
+              Continue
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Review({
+  form,
+  change,
+  code,
+  name,
+  appKey,
+  onMade,
+}: {
+  form: Form;
+  change: (part: Partial<Form>) => void;
+  code: ReturnType<typeof useConnection>;
+  name: string;
+  appKey: string;
+  onMade: (app: AppShort) => void;
+}) {
+  const { api } = useSession();
+  const { busy, refused, run } = useRun();
+  const found = code.connection;
+  const belong = chosen(found?.repositories ?? [], form.off);
+  const names = belong.map((one) => one.name).join(", ");
+  const rows = [
+    { label: "Name", text: `${name} · key ${appKey}`, step: 0 },
+    {
+      label: belong.length > 1 ? "Repositories" : "Code",
+      text: `${names} · ${found?.from ?? ""}`,
+      step: 1,
+    },
+    { label: "Strategy", text: strategyName(form.strategy), step: 2 },
+  ];
+  const create = () =>
+    run(async () => {
+      try {
+        const app = await api.request<AppShort>("/apps", {
+          method: "POST",
+          body: {
+            name,
+            key: appKey,
+            strategy: form.strategy,
+            connectionId: form.connection,
+            repositories: belong.map((one) => ({
+              key: one.key,
+              run: form.runs[one.key] ?? one.run,
+            })),
+            addRules: form.addRules.filter((key) =>
+              belong.some((one) => one.key === key && !one.hasRules),
+            ),
+            addTests: form.addTests && belong.some((one) => !one.hasTests),
+          } satisfies Wanted,
+        });
+        onMade(app);
+      } catch (reason) {
+        if (reason instanceof ApiError && reason.code === "not_found") {
+          code.lost();
+          change({ step: 1 });
+        }
+        throw reason;
+      }
+    });
+
+  if (!belong.length) {
+    return <EmptyState title="Keep at least one repository." />;
+  }
+  return (
+    <div className={styles.parts}>
+      <SettingsGroup>
+        {rows.map((row) => (
+          <SettingsRow key={row.label} label={row.label} text={row.text}>
+            <Button
+              variant="quiet"
+              aria-label={`Change ${row.label.toLowerCase()}`}
+              onClick={() => change({ step: row.step })}
+            >
+              Change
+            </Button>
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+      {refused && (
+        <p role="alert" className={styles.error}>
+          {refused}
+        </p>
+      )}
+      <div className={styles.line}>
+        <ActButton variant="main" busy={busy} onClick={create}>
+          Create
+        </ActButton>
+      </div>
+    </div>
+  );
+}

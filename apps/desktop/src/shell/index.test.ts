@@ -1,7 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  canChooseFolder,
+  chooseFolder,
   type EngineState,
   notify,
+  openAddress,
   retryEngine,
   watchEngine,
   watchLinks,
@@ -107,4 +110,31 @@ test("a test can name a server where there is no app", () => {
   watchEngine(show)();
   vi.stubGlobal("asmodeusTest", undefined);
   expect(show).toHaveBeenCalledWith(state);
+});
+
+test("asks the app for a folder, and takes no answer as none", async () => {
+  expect(canChooseFolder()).toBe(true);
+  app.invoke.mockResolvedValueOnce("/work/shop");
+  expect(await chooseFolder()).toBe("/work/shop");
+  app.invoke.mockResolvedValueOnce(null);
+  expect(await chooseFolder()).toBeUndefined();
+  app.inside = false;
+  expect(canChooseFolder()).toBe(false);
+  expect(await chooseFolder()).toBeUndefined();
+});
+
+test("opens an address of this computer, and no other", async () => {
+  await openAddress("http://localhost:3000");
+  expect(app.invoke).toHaveBeenCalledWith("open_address", {
+    address: "http://localhost:3000",
+  });
+  app.inside = false;
+  const open = vi.fn();
+  vi.stubGlobal("window", { open });
+  await openAddress("http://127.0.0.1:3000/");
+  await openAddress("https://example.test/");
+  expect(open.mock.calls).toEqual([
+    ["http://127.0.0.1:3000/", "_blank", "noopener"],
+  ]);
+  vi.unstubAllGlobals();
 });

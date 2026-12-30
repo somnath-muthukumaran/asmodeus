@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { notSeen } from "../../app/words.ts";
 import { useSession } from "../../lib/session.ts";
 import { useParts } from "../../parts/context.ts";
+import { useFirstWork } from "../../parts/first-work/FirstWork.tsx";
 import { AgentAtWork } from "./AgentAtWork.tsx";
 import styles from "./Home.module.css";
 import { later, useRun } from "./useRun.ts";
@@ -154,6 +155,7 @@ function Card({
 }) {
   const { me, go } = useParts();
   const { busy, refused, waits, run } = useRun();
+  const first = useFirstWork();
   const [far, setFar] = useState<Far>("all");
   const [place, setPlace] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
@@ -254,12 +256,18 @@ function Card({
     after: starts
       ? "The work starts now. Nothing is in main before somebody tried it."
       : `It goes to ${ticket ? "Tickets" : "Ideas"}. ${capital(decider(kind, app))} decides when it starts.`,
-    onPress: () =>
-      answer({
-        answer: "yes",
-        ...(until !== "all" && { until }),
-        ...(places.length && placeId ? { placeId } : {}),
-      }),
+    onPress: () => {
+      pressed.current = true;
+      run(async () => {
+        // A yes that only sends it on starts nothing.
+        if (starts && !(await first.ready(chat.appId))) return;
+        await send({
+          answer: "yes",
+          ...(until !== "all" && { until }),
+          ...(places.length && placeId ? { placeId } : {}),
+        });
+      });
+    },
   };
   if (kind === "clear_change" && starts) yes.label = "Yes, start";
 
@@ -351,6 +359,7 @@ function Card({
         may(me, "tickets", "view") && (
           <AgentAtWork id={wish.itemId} own={own} />
         )}
+      {first.dialog}
     </div>
   );
 }

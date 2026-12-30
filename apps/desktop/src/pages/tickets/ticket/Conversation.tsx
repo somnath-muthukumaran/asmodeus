@@ -1,6 +1,7 @@
 // Messages, events and decisions in time order, and the box to write in.
 import type { InboxCard, Ticket, TicketEntry } from "@asmodeus/contracts";
 import {
+  Button,
   Choice,
   Message,
   MessageBox,
@@ -14,6 +15,10 @@ import { useSession } from "../../../lib/session.ts";
 import { plain } from "../../../parts/asking.tsx";
 import { useParts } from "../../../parts/context.ts";
 import { Decision } from "../../../parts/decision/Decision.tsx";
+import {
+  sayYesFirst,
+  useFirstWork,
+} from "../../../parts/first-work/FirstWork.tsx";
 import { when } from "../../../parts/time.tsx";
 import { later } from "../../home/useRun.ts";
 import { partName } from "../words.ts";
@@ -163,7 +168,23 @@ function Entry({
       {message.noAnswerBecause && (
         <p className={styles.quiet}>No answer: {message.noAnswerBecause}</p>
       )}
+      {message.noAnswerBecause === sayYesFirst && (
+        <SeeWhatWorks appId={ticket.appId} />
+      )}
     </Message>
+  );
+}
+
+/** The way to the yes from a question that got no answer. */
+function SeeWhatWorks({ appId }: { appId: string }) {
+  const first = useFirstWork();
+  return (
+    <>
+      <Button onClick={() => void first.ready(appId, { show: true })}>
+        See what will work
+      </Button>
+      {first.dialog}
+    </>
   );
 }
 
@@ -196,9 +217,16 @@ function Write({ ticket, maySteer, reload }: Props) {
   latest.current = draft.value;
   const kind = maySteer ? chosen : "question";
 
-  const send = () => {
-    const text = draft.value.trim();
-    if (!text) return;
+  const first = useFirstWork();
+  const asking = useRef(false);
+  const send = async () => {
+    if (!draft.value.trim() || asking.current) return;
+    // A model reads the code to answer. On a no the text stays.
+    asking.current = true;
+    const go = kind !== "question" || (await first.ready(ticket.appId));
+    asking.current = false;
+    const text = latest.current.trim();
+    if (!go || !text) return;
     setError(undefined);
     setWaits(!!connection.wait);
     // The outbox has written it down, so the draft can go.
@@ -232,7 +260,7 @@ function Write({ ticket, maySteer, reload }: Props) {
           setError(undefined);
           draft.change(text);
         }}
-        onSend={send}
+        onSend={() => void send()}
         {...(error && { error })}
         {...(maySteer && {
           options: (
@@ -258,6 +286,7 @@ function Write({ ticket, maySteer, reload }: Props) {
         {waits && later}
       </p>
       {!draft.kept && <NotSaved onRetry={() => draft.change(draft.value)} />}
+      {first.dialog}
     </div>
   );
 }

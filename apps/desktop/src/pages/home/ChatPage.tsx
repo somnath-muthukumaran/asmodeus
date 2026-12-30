@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
+import { useFirstWork } from "../../parts/first-work/FirstWork.tsx";
 import { Talk } from "../../parts/message-box/Talk.tsx";
 import { TalkBox } from "../../parts/message-box/TalkBox.tsx";
 import { useChat } from "../../parts/message-box/useChat.ts";
@@ -116,6 +117,7 @@ function Thread({
   });
 
   const app = appOf(chat.appId);
+  const first = useFirstWork();
   const offline = connection.wait !== undefined;
   const by =
     people?.find((p) => p.id === chat.personId)?.name ?? "somebody else";
@@ -155,7 +157,9 @@ function Thread({
             <AppButtons apps={apps} onPick={move} />
           </div>
         )}
-        {at && <Reading message={at} own={own} reload={reload} />}
+        {at && (
+          <Reading message={at} appId={chat.appId} own={own} reload={reload} />
+        )}
       </>
     );
   };
@@ -238,7 +242,11 @@ function Thread({
               loose={!chat.appId}
               inApp={app && <Chip>in {app.name}</Chip>}
               onSend={send}
+              {...(chat.appId && {
+                before: () => first.ready(chat.appId),
+              })}
             />
+            {first.dialog}
           </div>
         )}
       </div>

@@ -20,6 +20,7 @@ import { useApps } from "../../../parts/apps.ts";
 import { plain } from "../../../parts/asking.tsx";
 import { useParts } from "../../../parts/context.ts";
 import { FormDialog } from "../../../parts/FormDialog.tsx";
+import { useFirstWork } from "../../../parts/first-work/FirstWork.tsx";
 import { listed } from "../words.ts";
 import { Attached } from "./Attached.tsx";
 import styles from "./NewTicket.module.css";
@@ -92,6 +93,7 @@ export function NewTicket({
   const release = planned?.find((one) => one.id === releaseId)?.id;
 
   const offline = connection.wait !== undefined;
+  const first = useFirstWork();
   const missing = tried && !title.trim();
 
   // Once it is on its way there is nothing left to lose.
@@ -131,6 +133,10 @@ export function NewTicket({
       return;
     }
     running.current = true;
+    if (may(me, "start", "on") && !(await first.ready(appId))) {
+      running.current = false;
+      return;
+    }
     setSending(true);
     setRefused(undefined);
     try {
@@ -249,6 +255,7 @@ export function NewTicket({
             />
           )}
           <Attached kept={kept} offline={offline} />
+          {first.dialog}
           {bug && from && (
             <div className={styles.row} role="status">
               {origin.confirmed ? (

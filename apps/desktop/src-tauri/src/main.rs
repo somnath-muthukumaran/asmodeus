@@ -5,6 +5,7 @@ use asmodeus_desktop::links;
 use asmodeus_desktop::programs::{State as Engine, Supervisor, Times, new_secret, programs};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_dialog::DialogExt;
 
 const WINDOW: &str = "main";
 
@@ -65,6 +66,31 @@ fn notify(app: AppHandle, title: String, text: String, path: String) -> Result<(
         }
     });
     was_shown.recv().map_err(|error| error.to_string())?
+}
+
+/// Asks for a folder with the dialog of the system.
+#[tauri::command(async)]
+fn choose_folder(app: AppHandle) -> Option<String> {
+    let chosen = app.dialog().file().blocking_pick_folder()?;
+    chosen.into_path().ok()?.into_os_string().into_string().ok()
+}
+
+/// Opens an app that runs on this computer in the browser of the system.
+#[tauri::command]
+fn open_address(address: String) -> Result<(), String> {
+    let address =
+        links::local_address(&address).ok_or("Only an app on this computer is opened.")?;
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = std::process::Command::new(opener)
+        .arg(address)
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 fn to_front(app: &AppHandle) {
@@ -132,8 +158,16 @@ fn main() {
             to_front(app)
         }))
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(Waiting::default())
-        .invoke_handler(tauri::generate_handler![engine, retry, opened_link, notify])
+        .invoke_handler(tauri::generate_handler![
+            engine,
+            retry,
+            opened_link,
+            notify,
+            choose_folder,
+            open_address
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {

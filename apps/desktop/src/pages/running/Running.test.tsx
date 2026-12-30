@@ -32,11 +32,13 @@ function made(state: Connection["state"] = "online") {
     sent: [] as { path: string; body: unknown }[],
     asked: [] as string[],
     down: false,
+    firstWork: undefined as unknown,
     no: undefined as ApiError | undefined,
   };
   const read = (path: string): unknown => {
     if (path === "/people") return people;
     if (path === "/apps") return apps;
+    if (path === "/apps/a1/first-work") return server.firstWork;
     if (path === "/inbox") return { cards: server.cards, news: [] };
     const working = (app?: string) =>
       server.runs.filter(
@@ -495,5 +497,16 @@ describe("states", () => {
     view.unmount();
     await pass(20_000);
     expect(asked()).toBe(2);
+  });
+});
+
+describe("work that waits for the first yes", () => {
+  it("says so for each app that still asks", async () => {
+    world.server.runs = [run("s", { state: "waiting_to_start" })];
+    world.server.firstWork = { needed: true, work: [], tools: [] };
+    await open();
+    expect(document.body.textContent).toContain(
+      "Waits for your yes to tool and model in Green Apples",
+    );
   });
 });

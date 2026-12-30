@@ -76,3 +76,20 @@ export async function notify(message: {
   await invoke("notify", message);
   return true;
 }
+
+/** Only the app can open the folder dialog of the system. */
+export const canChooseFolder = () => isTauri();
+
+/** The folder the person chose, or nothing when they closed the dialog. */
+export async function chooseFolder(): Promise<string | undefined> {
+  if (!isTauri()) return undefined;
+  return (await invoke<string | null>("choose_folder")) ?? undefined;
+}
+
+const local = /^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/|$)/;
+
+/** Opens an app that runs on this computer in the browser of the system. */
+export async function openAddress(address: string): Promise<void> {
+  if (isTauri()) await invoke("open_address", { address });
+  else if (local.test(address)) window.open(address, "_blank", "noopener");
+}

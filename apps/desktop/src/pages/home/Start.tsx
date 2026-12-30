@@ -6,6 +6,7 @@ import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
+import { useFirstWork } from "../../parts/first-work/FirstWork.tsx";
 import { TalkBox } from "../../parts/message-box/TalkBox.tsx";
 import { useStartChat } from "../../parts/message-box/useChat.ts";
 import { AppChip } from "./AppChip.tsx";
@@ -52,6 +53,7 @@ export function Start({ fresh }: { fresh: boolean }) {
   const counts = useLoaded<Counts>("/counts", ["decision", "job", "stage_run"]);
   const { apps, app: open } = useApps();
   const start = useStartChat();
+  const first = useFirstWork();
   const box = useRef<HTMLDivElement>(null);
   const [round, setRound] = useState(0);
   const [filling, setFilling] = useState<string>();
@@ -116,6 +118,9 @@ export function Start({ fresh }: { fresh: boolean }) {
             placeholder={question}
             attachTo={{ kind: "person", id: me.person.id }}
             loose={!app}
+            {...(app && {
+              before: () => first.ready(app.id),
+            })}
             inApp={
               <AppChip
                 apps={apps}
@@ -133,6 +138,7 @@ export function Start({ fresh }: { fresh: boolean }) {
             }
           />
         </div>
+        {first.dialog}
         <TechnicalQuestion onAnswer={() => focusBox(box.current)} />
         <div className={styles.shortcuts}>
           {shortcuts.map((one) => (

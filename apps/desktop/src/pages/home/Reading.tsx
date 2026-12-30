@@ -4,15 +4,22 @@ import { Message } from "@asmodeus/ui";
 import { useEffect, useRef } from "react";
 import { useSession } from "../../lib/session.ts";
 import { useParts } from "../../parts/context.ts";
+import {
+  sayYesFirst,
+  useFirstWork,
+} from "../../parts/first-work/FirstWork.tsx";
 import styles from "./Home.module.css";
 import { later, useRun } from "./useRun.ts";
 
 export function Reading({
   message,
+  appId,
   own,
   reload,
 }: {
   message: Said;
+  /** Of the chat, when it is about an app. */
+  appId?: string | undefined;
   /** Only the person who wrote it can stop it or try again. */
   own: boolean;
   reload: () => void;
@@ -20,6 +27,7 @@ export function Reading({
   const { go } = useParts();
   const { outbox } = useSession();
   const { refused, waits, run } = useRun();
+  const first = useFirstWork();
   const box = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);
   const { step, noAnswerBecause: because = "" } = message;
@@ -51,6 +59,19 @@ export function Reading({
     onSelect: () => go("/settings/your-providers"),
   };
 
+  const look = {
+    label: "See what will work",
+    onSelect: () =>
+      void first.ready(appId, { show: true }).then((yes) => {
+        if (yes) press("again");
+      }),
+  };
+  const actions = () => {
+    if (!own) return [];
+    if (because === sayYesFirst && appId) return [look];
+    return because.includes("Settings") ? [settings] : [];
+  };
+
   return (
     <div ref={box} tabIndex={-1} className={styles.under}>
       {step === "stopped" ? (
@@ -63,7 +84,7 @@ export function Reading({
           name="Asmodeus"
           state="failed"
           failedWord={because}
-          actions={own && because.includes("Settings") ? [settings] : []}
+          actions={actions()}
           {...(own && { onRetry: () => press("again") })}
         />
       ) : (
@@ -91,6 +112,7 @@ export function Reading({
           {refused}
         </p>
       )}
+      {first.dialog}
     </div>
   );
 }

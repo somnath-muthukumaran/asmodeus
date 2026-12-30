@@ -3,10 +3,15 @@ import type { CommandAnswer } from "@asmodeus/contracts";
 import { useRef, useState } from "react";
 import { useSession } from "../../lib/session.ts";
 import { plain } from "../asking.tsx";
+import { useFirstWork } from "../first-work/FirstWork.tsx";
 import type { Ctx } from "./types.ts";
+
+const starting = new Set(["decide", "send-back", "start-now"]);
 
 export function useSending(ctx: Ctx) {
   const { outbox } = useSession();
+  const first = useFirstWork();
+  const appId = ctx.decision.appId || ctx.card.item.appId;
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -22,6 +27,8 @@ export function useSending(ctx: Ctx) {
     setBusy(true);
     setError(undefined);
     try {
+      // These answers let work go on.
+      if (starting.has(path) && !(await first.ready(appId))) return;
       const answer = await outbox.command<CommandAnswer>(
         `/commands/${path}`,
         { decisionId: ctx.decision.id, ...body },
@@ -39,5 +46,5 @@ export function useSending(ctx: Ctx) {
       setBusy(false);
     }
   };
-  return { busy, error, send };
+  return { busy, error, send, dialog: first.dialog };
 }

@@ -489,3 +489,16 @@ describe("a bug found after the merge", () => {
     expect(screen.queryByText(/come/i)).toBeNull();
   });
 });
+
+describe("the first work of an app", () => {
+  it("is asked for before the ticket is made", async () => {
+    world.server.firstWork = { needed: true, work: [], tools: [] };
+    await begin();
+    fill(titleField(), "Fix the total");
+    await create();
+    await press("Not now");
+    await wait();
+    expect(created()).toEqual([]);
+    expect(titleField().value).toBe("Fix the total");
+  });
+});

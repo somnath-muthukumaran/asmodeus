@@ -129,6 +129,8 @@ export function world(connection: Connection["state"] = "online") {
       },
     ] as TicketProgress[],
     tasks: [] as Task[],
+    /** Set when the app still asks before the first work. */
+    firstWork: undefined as unknown,
     cards: [] as InboxCard[],
     entries: [] as TicketEntry[],
     runs: [] as RunRow[],
@@ -149,6 +151,7 @@ export function world(connection: Connection["state"] = "online") {
     if (name === "/tickets") return [...server.tickets];
     if (name === "/ticket-progress") return server.progress;
     if (name === "/tasks") return server.tasks;
+    if (name.endsWith("/first-work")) return server.firstWork ?? [];
     if (name === "/inbox") return { cards: server.cards, news: [] };
     if (name === "/releases") return server.releases;
     if (name === "/ideas") return server.ideas;

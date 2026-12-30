@@ -8,6 +8,8 @@
     "allow-engine",
     "allow-retry",
     "allow-opened-link",
-    "allow-notify"
+    "allow-notify",
+    "allow-choose-folder",
+    "allow-open-address"
   ]
 }

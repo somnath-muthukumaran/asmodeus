@@ -1,0 +1,153 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.way {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+}
+
+/* The chevron points down. */
+.before {
+  transform: rotate(90deg);
+}
+
+.content,
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 41.75rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 3.5rem;
+}
+
+.content p {
+  margin: 0;
+}
+
+.words,
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 2rem;
+}
+
+.title:focus {
+  outline: 0;
+}
+
+.text {
+  color: var(--ink2);
+  font-size: 0.90625rem;
+  line-height: 1.375rem;
+}
+
+.heading {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.line,
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.next {
+  margin-left: auto;
+}
+
+.hint {
+  color: var(--ink3);
+  font-size: 0.78125rem;
+}
+
+.error {
+  color: var(--reT);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.5fr) 10rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.row > :last-child {
+  justify-self: end;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.command {
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+}
+
+.card,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 12px;
+  background: var(--amTint);
+  color: var(--amT);
+}
+
+.lines {
+  max-height: 16rem;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

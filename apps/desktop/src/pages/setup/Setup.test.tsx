@@ -177,7 +177,7 @@ describe("the tools", () => {
     screen.getByText("Not installed on this computer");
     expect(sent).toEqual([]);
     await press("Continue");
-    expect(title()).toBe("Start");
+    expect(title()).toBe("How do you want to start?");
   });
 
   it("shows how to sign in, copies the line and never runs it", async () => {
@@ -224,7 +224,7 @@ describe("the tools", () => {
     screen.getByText("Ubuntu blocks this at first.");
     expect(button("Continue").disabled).toBe(true);
     await press(/Go on without AI/);
-    expect(title()).toBe("Start");
+    expect(title()).toBe("How do you want to start?");
   });
 
   it("offers to try again when the server does not answer", async () => {
@@ -275,4 +275,39 @@ it("ends every how-to with checking again", () => {
     expect(steps.at(-1)?.text).toContain("Check again");
     expect(howTo({ tool: "codex", state })).toEqual([]);
   }
+});
+
+describe("how to start", () => {
+  async function third(who: Me = owner) {
+    localStorage.setItem("asmodeus.prefs.p1", JSON.stringify({ setup: 2 }));
+    open(who);
+    await wait();
+  }
+  const press = async (name: string) => {
+    await userEvent.click(screen.getByRole("button", { name }));
+    await wait();
+  };
+
+  it("leads to the page of a new app, and comes back to the code", async () => {
+    await third();
+    await press("We already have software");
+    expect(frame.address).toBe("/new-app");
+    expect(
+      JSON.parse(localStorage.getItem("asmodeus.prefs.p1") ?? "{}").setup,
+    ).toBe(3);
+  });
+
+  it("can be left for Home", async () => {
+    await third();
+    await press("Go to Home");
+    expect(frame.address).toBe("/");
+  });
+
+  it("says who can create apps to those who cannot", async () => {
+    await third(developer);
+    expect(document.body.textContent).toContain("can create apps.");
+    expect(
+      screen.queryByRole("button", { name: "We already have software" }),
+    ).toBeNull();
+  });
 });

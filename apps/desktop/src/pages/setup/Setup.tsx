@@ -1,10 +1,11 @@
-// The way from nothing to an app that works. The last three steps follow later.
+// The way from nothing to an app that works. The last step follows later.
 import { Button, EmptyState, Icon, Logo, Steps } from "@asmodeus/ui";
 import { useEffect, useRef } from "react";
 import { useParts } from "../../parts/context.ts";
 import { Organisation } from "./Organisation.tsx";
 import { Providers } from "./Providers.tsx";
 import styles from "./Setup.module.css";
+import { Start } from "./Start.tsx";
 import { useStep } from "./steps.ts";
 import { steps } from "./words.ts";
 
@@ -48,7 +49,18 @@ export function Setup() {
       <div ref={content} className={styles.content}>
         {step === 0 && <Organisation onDone={() => open(1)} />}
         {step === 1 && <Providers onDone={() => open(2)} />}
-        {step > 1 && (
+        {(step === 2 || step === 3) && (
+          <Start
+            step={step}
+            onCode={() => {
+              // Coming back from there leads to the step about the code.
+              open(3);
+              go("/new-app");
+            }}
+            onDone={leave}
+          />
+        )}
+        {step > 3 && (
           <>
             <h1 className={styles.title} tabIndex={-1}>
               {steps[step]}

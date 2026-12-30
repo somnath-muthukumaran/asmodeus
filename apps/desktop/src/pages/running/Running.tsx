@@ -21,6 +21,7 @@ import { whoCan } from "../../app/words.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
+import { WaitsForYes } from "../../parts/first-work/FirstWork.tsx";
 import { ListHead } from "../../parts/ListHead.tsx";
 import { ListState } from "../../parts/ListState.tsx";
 import { useScope } from "../../parts/scope.ts";
@@ -279,6 +280,18 @@ export function Running() {
             until they are continued.
           </p>
         )}
+        {[...new Set(ofApp.filter(toStart).map((run) => run.appId))].map(
+          (appId) => (
+            <WaitsForYes
+              key={appId}
+              appId={appId}
+              {...(!app && {
+                name: apps.find((one) => one.id === appId)?.name,
+              })}
+              onYes={list.reload}
+            />
+          ),
+        )}
         {continuing.refused && (
           <p role="alert" className={styles.refused}>
             {continuing.refused}
@@ -336,6 +349,8 @@ export function Running() {
     </div>
   );
 }
+
+const toStart = (run: RunRow) => run.state === "waiting_to_start";
 
 /** Who may not steer a run can ask the person who has it. */
 function AskOwner({

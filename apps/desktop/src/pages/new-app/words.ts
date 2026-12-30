@@ -1,0 +1,142 @@
+import {
+  type Connection,
+  type FoundRepository,
+  type FoundRun,
+  strategyDefaults,
+} from "@asmodeus/contracts";
+
+/** What was typed and chosen. It is kept until the app is made. */
+export type Form = {
+  step: number;
+  name: string;
+  /** Null while it is made from the name. */
+  key: string | null;
+  kind: "folder" | "address";
+  from: string;
+  /** What the server looks at. Empty when there is nothing. */
+  connection: string;
+  /** Repositories that do not belong to the app, by their key. */
+  off: Record<string, boolean>;
+  /** How they start, where the person corrected it. */
+  runs: Record<string, FoundRun>;
+  /** The person said that this is how it starts. */
+  confirmed: boolean;
+  addRules: string[];
+  addTests: boolean;
+  strategy: string;
+};
+
+export const empty: Form = {
+  step: 0,
+  name: "",
+  key: null,
+  kind: "folder",
+  from: "",
+  connection: "",
+  off: {},
+  runs: {},
+  confirmed: false,
+  addRules: [],
+  addTests: false,
+  strategy: "",
+};
+
+/** What a new look or another folder makes void. */
+export const nothingChosen = {
+  off: {},
+  runs: {},
+  confirmed: false,
+  addRules: [],
+  addTests: false,
+};
+
+export const steps = ["Name", "Code", "Strategy", "Review"];
+
+export const titles: [string, string][] = [
+  ["Name your app", "Its key starts every ticket number."],
+  [
+    "Where does its code live?",
+    "One repository or many, in any language. Their docs become the app's Knowledge.",
+  ],
+  [
+    "Are you trying something out, or do customers depend on it?",
+    "This decides how carefully agents work, what it costs and when they ask you.",
+  ],
+  [
+    "Check and create",
+    "Agents read the code, and Knowledge starts from its README and docs.",
+  ],
+];
+
+export const keyPattern = /^(?!IDEA$)[A-Z]{2,4}$/;
+
+/** The first letters of the words, or of the one word. */
+export function keyFrom(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const initials = words.map((word) => word[0]).join("");
+  const letters = words.length > 1 ? initials : name;
+  return letters
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 3);
+}
+
+/** Those that belong to the app. */
+export const chosen = (found: FoundRepository[], off: Form["off"]) =>
+  found.filter((one) => !one.belongsTo && !off[one.key]);
+
+export const busyStates: Connection["state"][] = [
+  "looking",
+  "changing",
+  "starting",
+];
+
+const numbers = ["no", "one", "two", "three", "four", "five"];
+
+export const foundTitle = (n: number) =>
+  `I found ${numbers[n] ?? n} ${n === 1 || n === 0 ? "repository" : "repositories"}`;
+
+export const listed = (all: string[]) =>
+  all.length > 1
+    ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`
+    : (all[0] ?? "");
+
+export function startsWith({ run }: FoundRepository, corrected?: FoundRun) {
+  const { start, kind } = corrected ?? run;
+  if (start) return `Starts with: ${start}`;
+  return kind === "tests_only"
+    ? "Nothing to start, only tests"
+    : "No start command found";
+}
+
+const reviewers = ["no", "one", "two", "three"];
+const count = (n: number) => reviewers[n] ?? String(n);
+
+function cardLine(key: "prototype" | "production") {
+  const { name, reviewers } = strategyDefaults.strategies[key] as NonNullable<
+    (typeof strategyDefaults.strategies)[string]
+  >;
+  return key === "prototype"
+    ? `${name}: fast and cheap. Nobody reviews the code, and it stays out of main.`
+    : `${name}: ${count(reviewers.normal)} Reviewer for a normal ticket, ${count(reviewers.risky)} for a risky one, a test for every check, and you try every ticket.`;
+}
+
+export const firstQuestion = [
+  {
+    value: "prototype",
+    label: "We are trying something out",
+    lines: [cardLine("prototype")],
+  },
+  {
+    value: "production",
+    label: "Customers depend on it",
+    lines: [cardLine("production")],
+  },
+];
+
+export const strategies = Object.entries(strategyDefaults.strategies).map(
+  ([value, { name, about }]) => ({ value, label: name, lines: [about] }),
+);
+
+export const strategyName = (key: string) =>
+  strategyDefaults.strategies[key]?.name ?? key;

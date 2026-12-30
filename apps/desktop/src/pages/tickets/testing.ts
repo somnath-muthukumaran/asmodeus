@@ -121,6 +121,8 @@ export function made(connection: Connection["state"] = "online") {
       { id: "a1", name: "Green Apples", key: "GA", strategy: "mvp" },
       { id: "a2", name: "Blue Boats", key: "BB", strategy: "mvp" },
     ],
+    /** Set when the app still asks before the first work. */
+    firstWork: undefined as unknown,
     /** Paths the person may not read. */
     closed: [] as string[],
     down: false,
@@ -146,6 +148,7 @@ export function made(connection: Connection["state"] = "online") {
     "/ideas": () => server.ideas,
     "/people": () => people,
     "/apps": () => server.apps,
+    "/apps/a1/first-work": () => server.firstWork,
   };
   const write = async (
     method: string,

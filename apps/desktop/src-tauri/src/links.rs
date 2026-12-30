@@ -37,6 +37,21 @@ pub fn page(page: &str) -> Option<String> {
     Some(page.to_string())
 }
 
+/// An address of an app that runs on this computer, such as
+/// `http://localhost:3000/start`. Nothing else is handed to the system.
+pub fn local_address(address: &str) -> Option<&str> {
+    let rest = ["http://localhost:", "http://127.0.0.1:"]
+        .iter()
+        .find_map(|start| address.strip_prefix(start))?;
+    let (port, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let port_is_good =
+        port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|port| port > 0);
+    let path_is_good = path
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"-_.~/?=&%#".contains(&b));
+    (address.len() <= LONGEST && port_is_good && path_is_good).then_some(address)
+}
+
 fn plain(text: &str) -> bool {
     text.bytes()
         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
@@ -61,6 +76,45 @@ mod tests {
             ),
         ] {
             assert_eq!(page_of(link).as_deref(), Some(page), "{link}");
+        }
+    }
+
+    #[test]
+    fn only_addresses_of_this_computer_are_opened() {
+        for good in [
+            "http://localhost:3000",
+            "http://localhost:3000/",
+            "http://127.0.0.1:65535/a/b.html?x=1&y=%20#top",
+        ] {
+            assert_eq!(local_address(good), Some(good), "{good}");
+        }
+        let long = format!("http://localhost:1/{}", "a".repeat(600));
+        for bad in [
+            "",
+            "http://localhost",
+            "http://localhost/",
+            "http://localhost:",
+            "http://localhost:0",
+            "http://localhost:65536",
+            "http://localhost:+80",
+            "http://localhost:80a",
+            "https://localhost:3000",
+            "HTTP://localhost:3000",
+            "http://localhost:3000@evil.test/",
+            "http://localhost:@evil.test",
+            "http://localhost.evil.test:3000",
+            "http://evil.test:3000",
+            "http://[::1]:3000",
+            "http://0.0.0.0:3000",
+            "file:///etc/passwd",
+            "http://localhost:3000/a b",
+            "http://localhost:3000/\n",
+            "http://localhost:3000/\\x",
+            "http://localhost:3000/$(x)",
+            " http://localhost:3000",
+            long.as_str(),
+        ] {
+            assert_eq!(local_address(bad), None, "{bad:?}");
         }
     }
 

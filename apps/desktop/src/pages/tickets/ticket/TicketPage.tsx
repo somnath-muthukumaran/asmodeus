@@ -18,6 +18,7 @@ import { pages, sees } from "../../../app/pages.ts";
 import { useLoaded, useSession } from "../../../lib/session.ts";
 import { useApps } from "../../../parts/apps.ts";
 import { useParts } from "../../../parts/context.ts";
+import { WaitsForYes } from "../../../parts/first-work/FirstWork.tsx";
 import { useTechnical } from "../../../parts/technical.tsx";
 import { ViewOptions } from "../../../parts/ViewOptions.tsx";
 import { useView } from "../../../parts/view.ts";
@@ -169,6 +170,7 @@ function Full({
     "job",
   ]);
   const inbox = useLoaded<Inbox>("/inbox", ["decision", "ticket"]);
+  const jobs = useLoaded<RunList>("/runs", ["job", "stage_run"]);
   const people =
     useLoaded<PersonShort[]>("/people", ["person"]).data ?? ([] as const);
   const tasks = useLoaded<Task[]>(`/tasks?ticketId=${ticket.id}`, [
@@ -243,6 +245,12 @@ function Full({
     decisionIds: entries.flatMap((e) => (e.decision ? [e.decision.id] : [])),
     maySteer,
   });
+  const waits =
+    !isOver(ticket) &&
+    !openCards(cards).length &&
+    (jobs.data?.runs ?? []).some(
+      (run) => run.itemId === ticket.id && run.state === "waiting_to_start",
+    );
   const names = { me: me.person.id, alone: me.alone, people: [...people] };
   const viewOnly =
     !maySteer &&
@@ -283,6 +291,7 @@ function Full({
           text="You can read this ticket and ask about it."
         />
       )}
+      {waits && <WaitsForYes appId={ticket.appId} onYes={reload} />}
       {failed ? (
         <PageState
           kind="error"
@@ -403,6 +412,7 @@ function Full({
           ]}
         />
       )}
+      {commands.dialog}
     </div>
   );
 }
