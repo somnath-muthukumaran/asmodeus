@@ -35,6 +35,9 @@ func (s *Service) KeepFiles(path string) (err error) {
 	for _, one := range all {
 		needed[text(one.Content)] = !one.Removed
 	}
+	if err := s.picturesInUse(needed); err != nil {
+		return err
+	}
 	return s.files.Sweep(func(id string) bool { return needed[id] })
 }
 

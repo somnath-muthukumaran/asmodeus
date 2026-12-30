@@ -16,6 +16,7 @@ var weight = []contracts.TaskState{
 // Progress says how far the tickets are, for those that have something to say.
 func (s *Service) Progress() ([]contracts.TicketProgress, error) {
 	r, list := s.Store, []contracts.TicketProgress{}
+	st := &step{Tx: onlyReads{r}, Service: s}
 	tickets, err := store.List[contracts.Ticket](r, store.Of{})
 	if err != nil {
 		return nil, err
@@ -24,22 +25,13 @@ func (s *Service) Progress() ([]contracts.TicketProgress, error) {
 	if err != nil {
 		return nil, err
 	}
-	runs, err := store.List[contracts.StageRun](r, store.Of{})
-	if err != nil {
-		return nil, err
-	}
 	atWork, err := working(r, s.Now())
 	if err != nil {
 		return nil, err
 	}
-	tasksOf, tests, agents := map[string][]contracts.Task{}, map[string][]contracts.StageRun{}, map[string]int{}
+	tasksOf, agents := map[string][]contracts.Task{}, map[string]int{}
 	for _, t := range tasks {
 		tasksOf[t.TicketId] = append(tasksOf[t.TicketId], t)
-	}
-	for _, run := range runs {
-		if run.ItemKind == contracts.ItemKindTicket && run.Stage == contracts.StageKeyTesting {
-			tests[run.ItemId] = append(tests[run.ItemId], run)
-		}
 	}
 	for _, w := range atWork {
 		if w.run.ItemKind == contracts.ItemKindTicket {
@@ -48,7 +40,7 @@ func (s *Service) Progress() ([]contracts.TicketProgress, error) {
 	}
 	for _, ticket := range tickets {
 		one := contracts.TicketProgress{TicketId: ticket.Id, Parts: partsOf(tasksOf[ticket.Id]), Working: agents[ticket.Id]}
-		if one.Checks, err = s.checksOf(ticket, tests[ticket.Id]); err != nil {
+		if one.Checks, err = st.countChecks(ticket); err != nil {
 			return nil, err
 		}
 		if len(one.Parts) > 0 || one.Checks != nil || one.Working > 0 {
@@ -78,40 +70,21 @@ func partsOf(tasks []contracts.Task) []contracts.PartOfTicket {
 	return parts
 }
 
-// checksOf counts the checks of the last test of a ticket. Before it, there are
+// countChecks says how many checks have their proof. Before work begins, there are
 // as many as the ticket has points.
-func (s *Service) checksOf(ticket contracts.Ticket, tests []contracts.StageRun) (*contracts.CheckCount, error) {
-	sum := &contracts.CheckCount{Total: len(ticket.Covers.Points)}
-	if run, ok := latestRun(tests, contracts.StageKeyTesting); ok {
-		jobs, err := jobsOf(s.Store, run.Id)
-		if err != nil {
-			return nil, err
-		}
-		reports, err := reportsOf(s.Store, jobs)
-		if err != nil {
-			return nil, err
-		}
-		seen := map[string]contracts.CheckOutcome{}
-		for _, r := range reports {
-			for _, c := range r.Checks {
-				// One that failed for somebody has not passed.
-				if seen[c.Check] != contracts.CheckOutcomeFailed {
-					seen[c.Check] = c.Outcome
-				}
-			}
-		}
-		for _, outcome := range seen {
-			switch outcome {
-			case contracts.CheckOutcomePassed:
-				sum.Passed++
-			case contracts.CheckOutcomeFailed:
-				sum.Failed++
-			}
-		}
-		sum.Total = max(sum.Total, len(seen))
+func (s *step) countChecks(ticket contracts.Ticket) (*contracts.CheckCount, error) {
+	checks, _, err := s.checksOf(ticket)
+	sum := contracts.CheckCount{Total: max(len(checks), len(ticket.Covers.Points))}
+	if err != nil || sum.Total == 0 {
+		return nil, err
 	}
-	if sum.Total == 0 {
-		return nil, nil
+	for _, c := range checks {
+		switch {
+		case proved(c):
+			sum.Passed++
+		case c.State == contracts.CheckStateFailing:
+			sum.Failed++
+		}
 	}
-	return sum, nil
+	return &sum, nil
 }

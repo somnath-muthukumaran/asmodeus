@@ -41,6 +41,9 @@ func describe(object any) (description, error) {
 	case *contracts.Task:
 		d = description{kind: contracts.ObjectKindTask, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
 			state: string(o.State), machine: contracts.StateObjectTask, of: Of{string(contracts.ItemKindTicket), o.TicketId}}
+	case *contracts.Check:
+		d = description{kind: contracts.ObjectKindCheck, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			state: string(o.State), machine: contracts.StateObjectCheck, of: Of{string(contracts.ItemKindTicket), o.TicketId}}
 	case *contracts.Release:
 		d = description{kind: contracts.ObjectKindRelease, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
 			state: string(o.State), machine: contracts.StateObjectRelease}

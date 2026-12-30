@@ -257,6 +257,9 @@ func (l *ledger) rest(job contracts.Job) (float64, owner, contracts.StageRun, er
 	if err != nil {
 		return 0, o, run, err
 	}
+	if isTrue(job.TestsOnly) {
+		return 0, o, run, nil
+	}
 	expected, err := l.expected(o.app, run.Stage, job.Size)
 	if err != nil {
 		return 0, o, run, err
@@ -494,7 +497,7 @@ type shortfall struct {
 // ticket were set aside before, so they go on until the money is really spent.
 func (l *ledger) fits(job contracts.Job) (*shortfall, contracts.StageRun, error) {
 	usd, o, run, err := l.rest(job)
-	if err != nil {
+	if err != nil || isTrue(job.TestsOnly) {
 		return nil, run, err
 	}
 	limits, err := l.limitsOf(o)

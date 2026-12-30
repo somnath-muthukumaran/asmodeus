@@ -33,6 +33,17 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 	if job.StartCommits, err = s.startCommits(run, appID); err != nil {
 		return err
 	}
+	if isTrue(job.TestsOnly) {
+		// It tests what the ticket has now, and brings nothing back to an agent.
+		job.Failures = []contracts.Failure{}
+		for _, own := range commitsOf(*it.ticket) {
+			for i := range job.StartCommits {
+				if job.StartCommits[i].RepositoryId == own.RepositoryId {
+					job.StartCommits[i].Commit = own.Commit
+				}
+			}
+		}
+	}
 	return s.save(&job)
 }
 

@@ -126,11 +126,14 @@ func mayStart(who access.Asker, body contracts.StartCommand) error {
 
 func mayTakeBack(who access.Asker, body contracts.TakeBackCommand) error {
 	switch {
-	case (body.TicketId == nil) == (body.DecisionId == nil):
-		// Refused as wrong right after this: exactly one is named.
-		return nil
-	case body.TicketId != nil:
+	case body.TicketId != nil && body.DecisionId == nil && body.CheckId == nil:
 		return who.Change(contracts.ObjectKindTicket, *body.TicketId)
+	case body.DecisionId != nil && body.TicketId == nil && body.CheckId == nil:
+		return who.See(contracts.ObjectKindDecision, *body.DecisionId)
+	case body.CheckId != nil && body.TicketId == nil && body.DecisionId == nil:
+		// The service asks who may.
+		return who.See(contracts.ObjectKindCheck, *body.CheckId)
 	}
-	return who.See(contracts.ObjectKindDecision, *body.DecisionId)
+	// Refused as wrong right after this: exactly one is named.
+	return nil
 }

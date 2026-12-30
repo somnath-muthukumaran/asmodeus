@@ -93,6 +93,28 @@ func (a *API) attachedFile(w http.ResponseWriter, r *http.Request) {
 	sendFile(w, one, content, err)
 }
 
+// keepPicture takes a picture that the tests of a job made.
+func (a *API) keepPicture(w http.ResponseWriter, r *http.Request) {
+	delivery, err := strconv.Atoi(r.URL.Query().Get("delivery"))
+	if err != nil || delivery < 1 {
+		fail(w, invalid("Name the delivery."))
+		return
+	}
+	if r.ContentLength > work.LargestPicture {
+		w.Header().Set("Connection", "close")
+		fail(w, invalid(work.PictureTooLarge))
+		return
+	}
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(uploadTime))
+	kept, err := a.work.KeepPicture(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), delivery,
+		r.URL.Query().Get("name"), broken{r.Body})
+	if errors.Is(err, errBroken) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	answer(w, http.StatusOK, kept, err)
+}
+
 // jobFile sends an attached file to the runner that works on a job of its item.
 func (a *API) jobFile(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("attachmentId")

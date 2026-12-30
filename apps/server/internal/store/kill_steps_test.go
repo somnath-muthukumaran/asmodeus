@@ -159,12 +159,13 @@ func until(t *testing.T, service *work.Service, in *input, stage contracts.Stage
 // decide says yes to the open card of a kind, without waiting when now.
 func decide(t *testing.T, s store.Store, service *work.Service, in *input, kind contracts.DecisionKind, now bool) {
 	t.Helper()
+	tried := "I tried it"
 	for _, card := range testkit.List[contracts.Decision](t, s) {
 		if card.Kind != kind || card.State != contracts.DecisionStateWaiting {
 			continue
 		}
 		_, err := service.Decide(context.Background(), in.Person, contracts.DecideCommand{
-			CommandId: "decide-" + card.Id, DecisionId: card.Id, Answer: "yes", Versions: card.Versions, Commits: card.Commits,
+			CommandId: "decide-" + card.Id, DecisionId: card.Id, Answer: "yes", Versions: card.Versions, Commits: card.Commits, Note: &tried,
 		})
 		if err == nil && now {
 			_, err = service.StartNow(context.Background(), in.Person,

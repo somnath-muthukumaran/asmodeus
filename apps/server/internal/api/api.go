@@ -689,6 +689,22 @@ func (a *API) routes() {
 		found, err := s.RunDetail(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("POST /jobs/{id}/pictures", byToken, a.keepPicture)
+	handle("GET /tickets/{id}/checks", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Checks(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("GET /tickets/{id}/checks/pictures/{picture}", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		one, content, err := s.OpenPicture(r.PathValue("id"), r.PathValue("picture"))
+		sendFile(w, one, content, err)
+	})
+	handle("POST /commands/run-checks", byBody, command(func(who access.Asker, c contracts.RunChecksCommand) error {
+		return who.Change(ticket, c.TicketId)
+	}, s.RunChecks))
+	// The service asks who may: the owner of the ticket, and who decides about it.
+	handle("POST /commands/check-by-hand", byBody, command(func(who access.Asker, c contracts.CheckByHandCommand) error {
+		return who.See(contracts.ObjectKindCheck, c.CheckId)
+	}, s.CheckByHand))
 	handle("GET /tickets/{id}/changes", see(ticket), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Changes(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)

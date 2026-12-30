@@ -87,15 +87,23 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 	if m.Merge, err = s.mergeWork(it, run, job); err != nil {
 		return m, err
 	}
-	// A merge is code. It needs no tool, and never waits for one.
-	if m.Merge != nil {
+	// A merge and running the tests are code. They need no tool, and never wait
+	// for one.
+	code := m.Merge != nil || isTrue(job.TestsOnly)
+	if code {
 		here.Tools = nil
 	}
+	m.TestsOnly = job.TestsOnly
 	if err := s.setup(&m, job, run, app, here); err != nil {
 		return m, err
 	}
-	if m.Merge != nil {
+	if code {
 		m.Waits, m.Instructions = nil, ""
+	}
+	if it.ticket != nil {
+		if m.Checks, _, err = s.checksOf(*it.ticket); err != nil {
+			return m, err
+		}
 	}
 	// The versions that the run started with. A job whose document changed since
 	// is held when it hands in.

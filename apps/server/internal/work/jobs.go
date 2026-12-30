@@ -522,7 +522,7 @@ func (s *Service) HandIn(ctx context.Context, person contracts.Person, token str
 // checkHanded refuses a result that leaves out what its stage has to save.
 func checkHanded(run contracts.StageRun, job contracts.Job, cmd contracts.HandInCommand) error {
 	kind, writes := stageDocument[run.Stage]
-	if !writes || run.Stage == contracts.StageKeyTests || job.Copy != nil && *job.Copy == copyReader {
+	if !writes || isTrue(job.TestsOnly) || run.Stage == contracts.StageKeyTests || job.Copy != nil && *job.Copy == copyReader {
 		return nil
 	}
 	if !slices.ContainsFunc(cmd.Documents, func(d contracts.HandedDocument) bool { return d.Type == kind }) {

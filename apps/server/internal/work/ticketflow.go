@@ -161,6 +161,11 @@ func (s *step) ticketPass(id string, starting bool) error {
 	if err != nil || closedState(w.state()) || w.paused() || w.idea != nil && (item{kind: contracts.ItemKindIdea, idea: w.idea}).paused() {
 		return err
 	}
+	if len(w.runs) > 0 {
+		if err := s.syncChecks(w.item); err != nil {
+			return err
+		}
+	}
 	if held, err := s.engineCard(w.item); err != nil || held {
 		return err
 	}
@@ -343,6 +348,10 @@ func (s *step) judgeWork(it item) error {
 	if len(open) == 0 {
 		return nil
 	}
+	again, err := s.testFailures(it, slices.DeleteFunc(slices.Clone(all), func(r report) bool { return !isTrue(r.job.TestsOnly) }))
+	if err != nil {
+		return err
+	}
 	// A risk that was found on the way asks for more than was begun.
 	if missing, err := s.checksMissing(it, runs); err != nil || len(missing) > 0 {
 		if err != nil {
@@ -351,6 +360,7 @@ func (s *step) judgeWork(it item) error {
 		return s.sendBackStages(it, riskFound, missing...)
 	}
 	v, err := s.weigh(it, runs, all)
+	v.found = withoutDoubles(append(v.found, again...))
 	switch {
 	case err != nil || v.waits:
 		return err
@@ -426,6 +436,9 @@ func (s *step) mergeWhenAccepted(id string) error {
 		}
 		return s.sendBackStages(w.item, codeChanged, contracts.StageKeyReview, contracts.StageKeyTesting)
 	}
+	if err := s.syncChecks(w.item); err != nil {
+		return err
+	}
 	facts, same, err := s.proofFacts(w)
 	if err != nil {
 		return err
@@ -474,29 +487,12 @@ func (s *step) accepted(it item, texts cardText, facts ...string) (bool, error) 
 	if err != nil || yes || held {
 		return yes && !held, err
 	}
-	runs, err := runsOf(s, it.kind, it.id())
+	card := contracts.Decision{Kind: contracts.DecisionKindAccept, Commits: commits, Facts: facts}
+	missing, err := s.notReady(it)
 	if err != nil {
 		return false, err
 	}
-	// What a person sent back is not asked again for the same code.
-	var reports []report
-	for _, stage := range ticketOrder {
-		run, ok := latestRun(runs, stage)
-		if !ok {
-			continue
-		}
-		jobs, err := jobsOf(s, run.Id)
-		if err != nil {
-			return false, err
-		}
-		found, err := s.reports(jobs)
-		if err != nil {
-			return false, err
-		}
-		reports = append(reports, found...)
-	}
-	card := contracts.Decision{Kind: contracts.DecisionKindAccept, Commits: commits, Facts: facts}
-	if missing := notRun(reports); missing != "" {
+	if missing != "" {
 		card.NotReadyBecause = &missing
 	}
 	_, err = s.openCard(it, card, texts)

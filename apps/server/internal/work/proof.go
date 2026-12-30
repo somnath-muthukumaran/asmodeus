@@ -243,6 +243,14 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 	if run.ItemKind != contracts.ItemKindTicket {
 		return nil
 	}
+	if isTrue(job.TestsOnly) {
+		switch {
+		case cmd.TestRuns == nil || len(*cmd.TestRuns) == 0:
+			return invalid("The tests did not run.")
+		case !slices.Contains(job.StartCommits, contracts.RepositoryCommit{RepositoryId: text(job.RepositoryId), Commit: text(cmd.Commit)}):
+			return invalid("The tests ran on other code.")
+		}
+	}
 	switch run.Stage {
 	case contracts.StageKeyReview:
 		why, err := s.noTest(run.ItemId)

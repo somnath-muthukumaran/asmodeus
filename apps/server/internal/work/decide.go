@@ -240,13 +240,22 @@ func (s *Service) StartNow(ctx context.Context, person contracts.Person, cmd con
 
 // TakeBack takes back a decision or a merged ticket.
 func (s *Service) TakeBack(ctx context.Context, person contracts.Person, cmd contracts.TakeBackCommand) (contracts.CommandAnswer, error) {
-	if (cmd.DecisionId == nil) == (cmd.TicketId == nil) {
-		return contracts.CommandAnswer{}, invalid("Name either a decision or a ticket.")
+	named := 0
+	for _, id := range []*string{cmd.DecisionId, cmd.TicketId, cmd.CheckId} {
+		if id != nil {
+			named++
+		}
+	}
+	if named != 1 {
+		return contracts.CommandAnswer{}, invalid("Name either a decision, a ticket or a check.")
 	}
 	reason := text(cmd.Reason)
 	return s.run(ctx, person, contracts.CommandNameTakeBack, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
 		if cmd.DecisionId != nil {
 			return st.takeBackDecision(*cmd.DecisionId, reason)
+		}
+		if cmd.CheckId != nil {
+			return st.takeBackCheck(*cmd.CheckId, reason)
 		}
 		return st.takeBackTicket(*cmd.TicketId, reason)
 	})
