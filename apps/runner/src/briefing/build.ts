@@ -70,9 +70,9 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   screens: "The screens with all their states.",
   slicing:
     "The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
-  plan: "The tasks of this ticket with the files of each. One task changes one repository, and its files are named as seen from the folder of that repository. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
+  plan: "The tasks of this ticket with the files of each. One task changes one repository, and its files are named as seen from the folder of that repository. Its part is BE for a service, WEB for pages in a browser, APP for an app on a computer or phone. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
   tests:
-    "One test for each check that belongs to this repository. Each fails now for the expected reason. Write only tests: the change itself is built after you, by somebody else.",
+    "One test for each check that belongs to this repository. Each fails now for the expected reason. When an older test demands what this ticket changes, correct it in this step: nobody after you may change these files. Write only tests: the change itself is built after you, by somebody else.",
   build:
     "The change in the files of this task, and what you did and did not test.",
   review: "Findings, each with its place and how to see it.",
@@ -80,6 +80,26 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
     "One result for each check of the list, named by its number: passed, failed or not run, with the proof.",
   release: "The draft of the release note.",
 };
+
+/** What a review asks. With three reviewers each asks one of them. */
+const questions: Record<string, string> = {
+  "Does it do what was asked?":
+    "Compare the change with every check, one by one, and with what was asked in words.",
+  "Is it safe?":
+    "Look for ways to misuse it, for leaks, and for data that is lost or wrong. Always check: can one person or client reach or change what belongs to another? Look in guides and examples as well: people copy them.",
+  "Is it well built?":
+    "Look for wrong behaviour at the edges, for what called the old code, and for tests that prove nothing.",
+};
+
+function questionsOf({ copy }: Job): string {
+  if (!copy)
+    return lines(
+      Object.entries(questions).map(([one, how]) => `${one} ${how}`),
+    );
+  // One that looks at a single point, or reads as the second, has its own words.
+  if (copy === "Second reader" || copy.startsWith("One point:")) return "";
+  return `${copy} ${questions[copy] ?? ""}\nThis is the only question you answer. Others look at the rest.`;
+}
 
 const lines = (all: string[]) => all.filter(Boolean).join("\n");
 const list = (all: string[]) => lines(all.map((one) => `- ${one}`));
@@ -179,6 +199,12 @@ function parts(
     source: "Found by a review, chosen by a person",
     marked: true,
     text: said(["finding"]),
+  });
+  part({
+    key: "question",
+    title: "Your question",
+    source: "Built in",
+    text: stageRun.stage === "review" ? questionsOf(job) : "",
   });
   part({
     key: "failure",

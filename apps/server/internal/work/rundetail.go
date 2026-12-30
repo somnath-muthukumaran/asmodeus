@@ -22,7 +22,7 @@ var cardMoments = map[contracts.DecisionKind]string{
 	contracts.DecisionKindQuestions: "It asked a question.",
 	contracts.DecisionKindAccess:    "It asked for access.",
 	contracts.DecisionKindStuck:     "It could not go on, and a person was asked.",
-	contracts.DecisionKindFile:      "A change of a protected file waits for a yes.",
+	contracts.DecisionKindFile:      "A change of a file waits for a person.",
 }
 
 var endTexts = map[contracts.JobEnd]string{

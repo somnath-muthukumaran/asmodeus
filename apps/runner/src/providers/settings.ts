@@ -2,7 +2,7 @@
 // repository is to be loaded, and a tool starts no agents of its own.
 import { mkdir, readdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ToolKey } from "./types.ts";
+import type { StartOptions, ToolKey } from "./types.ts";
 
 const claudeTools = "Bash,Read,Edit,Write,Glob,Grep";
 const claudeReplaced = ["--setting-sources", "--settings", "--mcp-config"];
@@ -143,7 +143,7 @@ export async function prepareHome(
   tool: ToolKey,
   home: string,
   folder: string,
-  noTools?: boolean,
+  { noTools, reads = [] }: Pick<StartOptions, "noTools" | "reads"> = {},
 ): Promise<void> {
   await mkdir(home, { recursive: true, mode: 0o700 });
   if ((await readdir(home)).length > 0)
@@ -182,16 +182,36 @@ ${projects.join("\n")}`,
       "websearch",
       "webfetch",
       "question",
-      // Keeps the tool's own file tools inside its folder.
-      "external_directory",
       ...(noTools ? ["bash", "edit", "read", "glob", "grep", "list"] : []),
     ];
+    // Keeps the tool's own file tools inside its folder, and what it may read
+    // beside it. Writing there is stopped by the closed space. The last rule
+    // that fits counts.
+    const beside = await Promise.all(
+      reads.map(async (path) => [path, await realpath(path)]),
+    );
+    const outside = {
+      "*": "deny",
+      ...Object.fromEntries(
+        beside.flat().flatMap((path) => [
+          [path, "allow"],
+          [join(path, "*"), "allow"],
+        ]),
+      ),
+    };
     await writeFile(
       join(dir, "opencode.json"),
       JSON.stringify({
         autoupdate: false,
         share: "disabled",
-        permission: Object.fromEntries(deny.map((name) => [name, "deny"])),
+        permission: {
+          // By itself it asks a person about these two, and nobody is there.
+          // Which files stay closed is up to the closed space.
+          read: "allow",
+          doom_loop: "deny",
+          ...Object.fromEntries(deny.map((name) => [name, "deny"])),
+          external_directory: outside,
+        },
         tools: { subagent: false, skill: false },
       }),
     );

@@ -446,12 +446,22 @@ describe("what a job is told about its proof", () => {
     expect(entries["proposed-rules"]?.text).toContain("Run the tests.");
     expect(entries["about-proposed-rules"]?.text).toContain("no finding");
     expect(entries.repositories?.text).toContain("Nothing is installed here");
+    // One reviewer asks everything, one of three asks only its own question.
+    expect(entries.question?.text).toContain("Is it safe?");
+    expect(entries.question?.text).toContain("Is it well built?");
+    const safe = told({}, { copy: "Is it safe?" }, "review").question?.text;
+    expect(safe).toContain("reach or change what belongs to another");
+    expect(safe).toContain("guides and examples");
+    expect(safe).toContain("only question");
+    expect(safe).not.toContain("Is it well built?");
+    expect(told({}, {}, "build").question).toBeUndefined();
     const one = told(
       { contested: { point: "It is wrong", reason: "It is wanted" } },
       { copy: "One point: 1" },
       "review",
     );
     expect(one.contested?.text).toContain("It is wanted");
+    expect(one.question).toBeUndefined();
     expect(one["hand-in"]?.text).toContain("only at the one point");
     expect(one["hand-in"]?.text).not.toContain("noTestConfirmed");
   });

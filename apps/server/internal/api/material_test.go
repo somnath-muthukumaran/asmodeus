@@ -124,11 +124,15 @@ func TestWishesAndAnswers(t *testing.T) {
 	file := contracts.AskCommand{CommandId: id(), JobId: d.Job.Id, Delivery: d.Job.Delivery, Question: "Change .env?",
 		Reason: "It needs a new name", Access: &contracts.AccessWish{Kind: "file", What: ".env"}}
 	closed := a.twice("/commands/ask", file, "Job-Token", d.Token).Decision
-	if !strings.Contains(closed.AfterYes, "You make this change yourself") {
-		t.Fatalf("%q", closed.AfterYes)
+	if closed.Kind != contracts.DecisionKindFile || closed.Question != "Will you change “.env” yourself?" ||
+		!strings.Contains(closed.AfterYes, "You make this change yourself") {
+		t.Fatalf("%+v", closed)
 	}
-	a.yes(contracts.DecisionKindAccess)
+	a.yes(contracts.DecisionKindFile)
 	a.due(time.Minute)
+	if m := a.material(d); len(m.Wishes) != 3 || !m.Wishes[2].Allowed || m.Wishes[2].Wish.What != ".env" {
+		t.Fatalf("%+v", m.Wishes)
+	}
 	question := contracts.AskCommand{CommandId: id(), JobId: d.Job.Id, Delivery: d.Job.Delivery, Question: "Which bank?", Reason: "Two are named"}
 	card := a.twice("/commands/ask", question, "Job-Token", d.Token).Decision
 	a.answer(*card, "The first one")

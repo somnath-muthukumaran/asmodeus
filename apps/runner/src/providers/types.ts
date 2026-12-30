@@ -117,6 +117,8 @@ export interface StartOptions {
   permit?: Permit;
   /** The agent only reads what it is given, and is offered no tool. */
   noTools?: boolean;
+  /** Folders outside its own that the closed space lets it read. */
+  reads?: string[];
 }
 
 /** `name` is the tool that wants to act, `input` what it wants to do. */

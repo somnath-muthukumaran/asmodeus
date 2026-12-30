@@ -120,7 +120,7 @@ function fields(asked: Wanted): string[] {
     ],
     plan: [
       content,
-      `"tasks": [{"key": "a", "part": "BE", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
+      `"tasks": [{"key": "a", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
     ],
     tests: [
       `"newTests": [{"file": "path in the repository", "failsWith": "words of the output that show the expected reason", "check": "AC1"}]`,

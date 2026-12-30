@@ -113,6 +113,24 @@ describe("the card", () => {
     screen.getByText("You decide");
   });
 
+  it("asks who changes a file, and whether a change of it may go in", async () => {
+    const view = await open(
+      card("c1", "file", ticket, { mayDecide: ["developer"] }),
+    );
+    button("I change it myself");
+    button("Leave it");
+    view.unmount();
+    await open(
+      card("c2", "file", ticket, {
+        mayDecide: ["developer"],
+        facts: ["AGENTS.md"],
+      }),
+    );
+    button("Approve the change");
+    button("Ask for changes");
+    no("I change it myself");
+  });
+
   it("marks done and left out gates", async () => {
     made.world.answers["/decisions"] = [
       card("c0", "what", idea, { state: "done" }).decision,

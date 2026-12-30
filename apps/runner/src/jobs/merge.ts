@@ -54,10 +54,10 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
       testRuns?: TestRun[],
     ): Result => {
       const text = !commit
-        ? "The main branch was not changed."
+        ? `The main branch of ${own.name} was not changed.`
         : work.takeBack
-          ? "The ticket was taken out of the main branch."
-          : "The ticket is in the main branch.";
+          ? `The ticket was taken out of the main branch of ${own.name}.`
+          : `The ticket is in the main branch of ${own.name}.`;
       return {
         kind: "done",
         ...(commit ? { commit } : {}),

@@ -353,7 +353,7 @@ func (s *step) answered(m *contracts.JobMaterial, it item) error {
 		if card.Kind == contracts.DecisionKindQuestions && done {
 			m.Answers = append(m.Answers, contracts.AnsweredQuestion{Question: card.Question, Answer: *card.Answer})
 		}
-		if card.Kind != contracts.DecisionKindAccess {
+		if card.Kind != contracts.DecisionKindAccess && card.Kind != contracts.DecisionKindFile {
 			continue
 		}
 		body, err := s.Report(wishKey(card.Id), 0)

@@ -59,7 +59,10 @@ export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
         );
       reaches.set(run.folder, reach);
       try {
-        const started = await providers.start(run);
+        const started = await providers.start({
+          ...run,
+          reads: reach.readOnly,
+        });
         const close = started.close.bind(started);
         started.close = async () => {
           await close();

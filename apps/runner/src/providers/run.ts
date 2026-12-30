@@ -45,10 +45,10 @@ export async function connectRun(
   tool: ToolKey,
   asked: RunPlace,
   emit: (event: ServiceEvent) => void,
-  options: Pick<StartOptions, "permit" | "noTools"> = {},
+  options: Pick<StartOptions, "permit" | "noTools" | "reads"> = {},
 ): Promise<Connection> {
   const { permit, noTools } = options;
-  await prepareHome(tool, asked.home, asked.folder, noTools);
+  await prepareHome(tool, asked.home, asked.folder, options);
   const dir = join(around.data, "runs", asked.id);
   const place: RunPlace =
     tool === "opencode"

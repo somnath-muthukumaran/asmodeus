@@ -56,7 +56,9 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
   const { me, done } = useParts();
   const { connection } = useSession();
   const id = me.person.id;
-  const words = kindWords[d.kind];
+  // Files are named when a person has changed them. Then it is about that change.
+  const words =
+    kindWords[d.kind === "file" && d.facts.length ? "page" : d.kind];
   const { may, standAs, signed, own } = rightsOf(card, d, me, authors);
   const open = isOpen(d);
   const counting = counts(d);

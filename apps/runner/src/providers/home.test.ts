@@ -58,17 +58,30 @@ it("starts a tool with exactly the environment the start function returns", asyn
 });
 
 it("writes the settings of OpenCode and Codex", async () => {
-  await prepareHome("opencode", join(dir, "opencode"), dir);
+  const beside = join(dir, "beside/api");
+  await mkdir(beside, { recursive: true });
+  await prepareHome("opencode", join(dir, "opencode"), dir, {
+    reads: [beside],
+  });
   const settings = JSON.parse(
     await readFile(
       join(dir, "opencode/.config/opencode/opencode.json"),
       "utf8",
     ),
   );
+  expect(settings.permission.webfetch).toBe("deny");
+  // Nothing is left that it would ask a person, who is not there.
   expect(settings.permission).toMatchObject({
-    external_directory: "deny",
-    webfetch: "deny",
+    read: "allow",
+    doom_loop: "deny",
   });
+  // Everything outside is closed, but for what it is given to read.
+  const outside = Object.entries(settings.permission.external_directory);
+  expect(outside[0]).toEqual(["*", "deny"]);
+  expect(outside).toContainEqual([join(beside, "*"), "allow"]);
+  expect(outside.every(([path]) => path === "*" || path.includes(beside))).toBe(
+    true,
+  );
   await prepareHome("codex", join(dir, "codex"), dir);
   const config = await readFile(join(dir, "codex/.codex/config.toml"), "utf8");
   for (const feature of ["shell_snapshot", "in_app_browser", "computer_use"])

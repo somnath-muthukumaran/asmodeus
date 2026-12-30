@@ -709,9 +709,10 @@ func (s *Service) Ask(ctx context.Context, person contracts.Person, token string
 		texts := questionText
 		if cmd.Access != nil {
 			card.Kind, texts = contracts.DecisionKindAccess, accessText
-			// Protected files stay closed for agents, also after a yes.
+			// Protected files and written tests stay closed for agents, also after a yes.
 			if cmd.Access.Kind == "file" {
-				texts = fileText
+				card.Kind, texts = contracts.DecisionKindFile, fileText
+				card.Question = "Will you change “" + cmd.Access.What + "” yourself?"
 			}
 		}
 		answer, err := st.jobCard(cmd.JobId, cmd.Delivery, token, contracts.TaskStateWaiting, texts, card)
