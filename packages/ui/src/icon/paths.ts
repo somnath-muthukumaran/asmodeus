@@ -26,6 +26,7 @@ export const controlPaths = {
   chevron: "M6 9l6 6 6-6",
   plus: "M12 5v14M5 12h14",
   board: "M4 5h4.5v14H4zM9.75 5h4.5v9h-4.5zM15.5 5H20v11h-4.5z",
+  bug: "M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 9v9M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2M19 19l-3-2",
   chat: "M4 5h16v11H9l-5 4z",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5",
   more: "M4.5 12h2M11 12h2M17.5 12h2",

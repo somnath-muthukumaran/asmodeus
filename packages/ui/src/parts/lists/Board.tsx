@@ -14,6 +14,8 @@ export type BoardCardProps = {
   tag?: string;
   /** What the tag stands for, for example the whole name of an app. */
   tagName?: string;
+  /** A sign before the title, for example that it is a bug. */
+  mark?: ReactNode;
   title: string;
   /**
    * Where it stands, in words. "waiting" marks what waits for the reader,
@@ -33,6 +35,7 @@ export function BoardCard({
   number,
   tag,
   tagName,
+  mark,
   title,
   line,
   flags,
@@ -51,7 +54,7 @@ export function BoardCard({
         line?.stopped && styles.stopped,
       )}
     >
-      {(number || tag || avatar) && (
+      {(number || tag || mark || avatar) && (
         <div className={styles.top}>
           {number && <span className={styles.number}>{number}</span>}
           {tag && (
@@ -59,6 +62,7 @@ export function BoardCard({
               {tag}
             </span>
           )}
+          {mark}
           {avatar && (
             <span className={styles.avatar}>
               <Avatar {...avatar} />

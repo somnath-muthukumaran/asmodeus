@@ -115,12 +115,15 @@
   padding: 0 1.125rem 1rem;
 }
 
-/* The answers stay in reach while a long card scrolls under them. */
 .foot {
-  position: sticky;
-  bottom: 0;
   padding: 0.75rem 1.125rem;
   border-radius: 0 0 var(--radius-12) var(--radius-12);
   background: var(--panel);
   border-top: 1px solid var(--line);
+}
+
+/* The answers stay in reach while a long card scrolls under them. */
+.pinned {
+  position: sticky;
+  bottom: 0;
 }

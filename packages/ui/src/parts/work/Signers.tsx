@@ -7,6 +7,8 @@ import styles from "./Signers.module.css";
 export type Signer = {
   id: string;
   name: string;
+  /** The whole name behind a word like "You", for the initials and colour. */
+  person?: string;
   initials?: string;
   role?: string;
   state: "signed" | "waits" | "stoodIn";
@@ -35,7 +37,7 @@ export function Signers({
         {people.map((person) => (
           <li key={person.id} className={styles.person}>
             <Avatar
-              name={person.name}
+              name={person.person ?? person.name}
               {...(person.initials && { initials: person.initials })}
             />
             <span className={styles.text}>

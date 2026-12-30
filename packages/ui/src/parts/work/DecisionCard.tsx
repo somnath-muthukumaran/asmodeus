@@ -60,6 +60,8 @@ export type DecisionCardProps = {
     hint?: string;
     error?: string;
   };
+  /** Keeps the answers in reach while this card is in view. For one card. */
+  pinned?: boolean;
   yes?: Answer;
   no?: Answer;
   more?: MenuItem[];
@@ -81,6 +83,7 @@ export function DecisionCard({
   signers,
   offers,
   note,
+  pinned = false,
   yes,
   no,
   more,
@@ -186,7 +189,10 @@ export function DecisionCard({
               {lines && <div className={styles.after}>{lines}</div>}
               {/* A new row when the yes comes later: the window on a Mac did
                   not paint a button that was added to the fixed row. */}
-              <div key={yes ? "all" : "some"} className={styles.foot}>
+              <div
+                key={yes ? "all" : "some"}
+                className={cx(styles.foot, pinned && styles.pinned)}
+              >
                 {buttons}
               </div>
             </>
