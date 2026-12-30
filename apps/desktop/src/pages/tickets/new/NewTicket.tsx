@@ -14,6 +14,7 @@ import {
   ViewSwitch,
 } from "@asmodeus/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useKept } from "../../../files/useKept.ts";
 import { useDraft } from "../../../lib/drafts.ts";
 import { useSession } from "../../../lib/session.ts";
 import { useApps } from "../../../parts/apps.ts";
@@ -24,7 +25,6 @@ import { useFirstWork } from "../../../parts/first-work/FirstWork.tsx";
 import { listed } from "../words.ts";
 import { Attached } from "./Attached.tsx";
 import styles from "./NewTicket.module.css";
-import { useKept } from "./useKept.ts";
 import { useOrigin } from "./useOrigin.ts";
 
 type HowBad = components["schemas"]["HowBad"];
@@ -54,7 +54,8 @@ export function NewTicket({
   const { connection, outbox } = useSession();
   const { apps, app } = useApps();
   const home = useDraft(me.person.id, "home", noDraft);
-  const kept = useKept();
+  const [added, setAdded] = useState<string[]>([]);
+  const kept = useKept(added, (id) => setAdded((all) => [...all, id]));
 
   const [kind, setKind] = useState<"bug" | "small_change">("bug");
   const [pickedApp, setPickedApp] = useState<string>();
@@ -102,7 +103,7 @@ export function NewTicket({
     if (sending) {
       if (offline) done(later);
     } else {
-      for (const file of kept.files) kept.remove(file.id);
+      for (const file of kept.files) kept.onRemove(file.id);
     }
     onClose();
   };

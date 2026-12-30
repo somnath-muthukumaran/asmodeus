@@ -62,3 +62,64 @@ test("a developer reads how many ideas are being prepared", async ({ as }) => {
   await expect(page.getByText("Multi-currency wallets")).toHaveCount(0);
   await expect(page.getByText("Refunds overhaul")).toBeVisible();
 });
+
+test("an idea is written, kept, saved as a draft and deleted", async ({
+  as,
+}) => {
+  const { page } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page.getByRole("button", { name: "New idea" }).press("Enter");
+  const form = page.getByRole("dialog", { name: "New idea" });
+  await expect(form.getByRole("textbox", { name: "Title" })).toBeFocused();
+  await form.getByRole("textbox", { name: "Title" }).fill("Gift cards");
+  await form
+    .getByRole("textbox", { name: "The problem" })
+    .fill("Shops sell paper cards.");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByText("Your draft is kept. New idea opens it again."),
+  ).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "New idea" }).press("Enter");
+  await expect(form.getByRole("textbox", { name: "Title" })).toHaveValue(
+    "Gift cards",
+  );
+  await form.getByRole("button", { name: "Save draft" }).press("Enter");
+  await expect(
+    page.getByText(/^IDEA-\d+ is saved as a draft\. Only you can see it\.$/),
+  ).toBeVisible();
+  const card = page.getByRole("article").filter({ hasText: "Gift cards" });
+  await expect(card).toBeVisible();
+
+  await card
+    .getByRole("button", { name: /Gift cards/ })
+    .first()
+    .press("Enter");
+  const draft = page.getByRole("dialog", { name: "Gift cards" });
+  await draft.getByRole("button", { name: "Delete draft" }).press("Enter");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete draft" })
+    .press("Enter");
+  await expect(page.getByText("Gift cards")).toHaveCount(0);
+});
+
+test("who may not start work suggests an idea with the same form", async ({
+  as,
+}) => {
+  const { page } = await as("sana");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page.getByRole("button", { name: "Suggest an idea" }).press("Enter");
+  const form = page.getByRole("dialog", { name: "Suggest an idea" });
+  await form.getByRole("textbox", { name: "Title" }).fill("Night mode");
+  await form
+    .getByRole("textbox", { name: "The problem" })
+    .fill("The screen is bright at night.");
+  await form
+    .getByRole("button", { name: "Send as a suggestion" })
+    .press("Enter");
+  await expect(
+    page.getByText(/^IDEA-\d+ is sent to .+ in Inbox\.$/),
+  ).toBeVisible();
+});

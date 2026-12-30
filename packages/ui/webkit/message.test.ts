@@ -58,7 +58,7 @@ for (const [opens, inside] of [
   it(`covers no button: ${opens.toLowerCase()}`, async () => {
     const page = await open("page=message&size=large");
     await expect.poll(() => room(page)).not.toBe("");
-    await page.getByRole("button", { name: opens }).click();
+    await page.getByRole("button", { name: opens }).press("Enter");
     await page.getByRole("button", { name: inside }).waitFor();
     expect((await look(page)).covered).toEqual([]);
   });

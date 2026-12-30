@@ -22,7 +22,12 @@ export {
   ConfirmDialog,
   type ConfirmDialogProps,
 } from "./dialog/ConfirmDialog.tsx";
-export { Dialog, type DialogProps, SidePanel } from "./dialog/Dialog.tsx";
+export {
+  Dialog,
+  type DialogProps,
+  SidePanel,
+  type SidePanelProps,
+} from "./dialog/Dialog.tsx";
 export { EmptyState, type EmptyStateProps } from "./feedback/EmptyState.tsx";
 export { Loading } from "./feedback/Loading.tsx";
 export { Spinner } from "./feedback/Spinner.tsx";

@@ -565,6 +565,13 @@ func (a *API) routes() {
 	})
 	handle("GET /ideas/{id}", see(idea), oneItem[contracts.Idea](a))
 	handle("PATCH /ideas/{id}", mayChange(idea), change(mayGiveIdea, pricedChange(a, s.ChangeIdea)))
+	handle("DELETE /ideas/{id}", mayChange(idea), func(w http.ResponseWriter, r *http.Request) {
+		if err := s.DeleteDraft(r.Context(), person(r), r.PathValue("id")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	handle("GET /tickets", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Ticket]))
 	handle("POST /tickets", need(contracts.FeatureTickets, view), create(mayAddTicket, s.CreateTicket))
 	handle("POST /tickets/origin", need(contracts.FeatureTickets, view), in(http.StatusOK, anyBody[contracts.TicketOriginQuestion],
@@ -631,6 +638,10 @@ func (a *API) routes() {
 	handle("POST /commands/bring-document", byBody, command(func(who access.Asker, c contracts.BringDocumentCommand) error {
 		return who.Change(contracts.ObjectKindIdea, c.IdeaId)
 	}, s.BringDocument))
+	// Only the owner knows of a draft, whatever they may start.
+	handle("POST /commands/send-idea", byBody, command(func(who access.Asker, c contracts.SendIdeaCommand) error {
+		return who.Change(contracts.ObjectKindIdea, c.IdeaId)
+	}, s.SendIdea))
 	handle("POST /commands/reopen", byBody, command(func(who access.Asker, c contracts.ReopenCommand) error {
 		return mayStartIdea(who, c.IdeaId)
 	}, s.Reopen))

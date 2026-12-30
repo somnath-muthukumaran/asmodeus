@@ -372,3 +372,12 @@ func TestCheckBring(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestCheckSendIdea(t *testing.T) {
+	if effect, err := CheckSendIdea(Work{Kind: ItemKindIdea, State: string(IdeaStateDraft)}); err != nil || effect != EffectDone {
+		t.Error(effect, err)
+	}
+	if _, err := CheckSendIdea(Work{Kind: ItemKindIdea, State: string(IdeaStateNew)}); message(err) != "This idea is “New” and cannot be sent again." {
+		t.Error(err)
+	}
+}

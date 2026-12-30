@@ -84,6 +84,11 @@ func (a *API) costs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) estimate(w http.ResponseWriter, r *http.Request) {
+	if app := r.URL.Query().Get("firstStepIn"); app != "" {
+		found, err := a.work.FirstStep(r.Context(), person(r), app)
+		answer(w, http.StatusOK, found, err)
+		return
+	}
 	kind, id := contracts.ItemKind(r.URL.Query().Get("itemKind")), r.URL.Query().Get("itemId")
 	if !kind.Valid() || id == "" {
 		fail(w, invalid("Name the item with itemKind and itemId."))

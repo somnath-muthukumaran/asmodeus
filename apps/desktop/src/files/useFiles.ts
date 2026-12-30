@@ -70,7 +70,9 @@ const words = (reason: unknown) =>
     ? reason.message
     : "The server does not answer. Try again.";
 
-export type ItemFiles = Omit<Required<FilesProps>, "offline"> & {
+export type ItemFiles = {
+  [K in Exclude<keyof FilesProps, "offline">]-?: NonNullable<FilesProps[K]>;
+} & {
   /** Undefined until the list is there. */
   loaded: boolean;
   error?: string | undefined;

@@ -546,6 +546,7 @@ const (
 	CommandNameResolveComment    CommandName = "resolve_comment"
 	CommandNameRunChecks         CommandName = "run_checks"
 	CommandNameSendBack          CommandName = "send_back"
+	CommandNameSendIdea          CommandName = "send_idea"
 	CommandNameSettleFinding     CommandName = "settle_finding"
 	CommandNameStart             CommandName = "start"
 	CommandNameStartNow          CommandName = "start_now"
@@ -612,6 +613,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameRunChecks:
 		return true
 	case CommandNameSendBack:
+		return true
+	case CommandNameSendIdea:
 		return true
 	case CommandNameSettleFinding:
 		return true
@@ -1087,6 +1090,7 @@ const (
 	EventCommandResolveComment    EventCommand = "resolve_comment"
 	EventCommandRunChecks         EventCommand = "run_checks"
 	EventCommandSendBack          EventCommand = "send_back"
+	EventCommandSendIdea          EventCommand = "send_idea"
 	EventCommandSettleFinding     EventCommand = "settle_finding"
 	EventCommandStart             EventCommand = "start"
 	EventCommandStartNow          EventCommand = "start_now"
@@ -1162,6 +1166,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandRunChecks:
 		return true
 	case EventCommandSendBack:
+		return true
+	case EventCommandSendIdea:
 		return true
 	case EventCommandSettleFinding:
 		return true
@@ -5331,6 +5337,9 @@ type Idea struct {
 	// Range Left out for people who may not see costs
 	Range *PriceRange `json:"range,omitempty"`
 
+	// Removed Its draft was deleted. No answer holds it
+	Removed *bool `json:"removed,omitempty"`
+
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
 
@@ -5368,6 +5377,12 @@ type IdeaChange struct {
 // IdeaNew defines model for IdeaNew.
 type IdeaNew struct {
 	AppId string `json:"appId"`
+
+	// AttachmentIds Files that were kept for the person. The idea takes them
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
+	// Begin Sends it on at once, as the command send_idea does. Left out, it stays a draft that only its owner sees
+	Begin *bool `json:"begin,omitempty"`
 
 	// CommandId Sent again with the same commandId, no second idea is made and the first one is the answer
 	CommandId *CommandId `json:"commandId,omitempty"`
@@ -7092,6 +7107,15 @@ type SendBackCommand struct {
 	Why *SentBackWhy `json:"why,omitempty"`
 }
 
+// SendIdeaCommand defines model for SendIdeaCommand.
+type SendIdeaCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	IdeaId    string    `json:"ideaId"`
+}
+
 // SentBackWhy missed: it does not do what was asked. It goes back to the build.
 // new_wish: it does, and something else is wanted. The note says so first,
 // with a check of its own, and then it goes back to the build.
@@ -8267,8 +8291,11 @@ type GetCostsParams struct {
 
 // GetCostEstimateParams defines parameters for GetCostEstimate.
 type GetCostEstimateParams struct {
-	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
-	ItemId   ItemId   `form:"itemId" json:"itemId"`
+	ItemKind *ItemKind `form:"itemKind,omitempty" json:"itemKind,omitempty"`
+	ItemId   *string   `form:"itemId,omitempty" json:"itemId,omitempty"`
+
+	// FirstStepIn An app. What the first step of a new idea usually costs there, before there is an idea
+	FirstStepIn *string `form:"firstStepIn,omitempty" json:"firstStepIn,omitempty"`
 
 	// Again Only for a ticket. What it will cost when it is sent back to the build now
 	Again *bool `form:"again,omitempty" json:"again,omitempty"`
@@ -8465,6 +8492,9 @@ type RunChecksJSONRequestBody = RunChecksCommand
 
 // SendBackJSONRequestBody defines body for SendBack for application/json ContentType.
 type SendBackJSONRequestBody = SendBackCommand
+
+// SendIdeaJSONRequestBody defines body for SendIdea for application/json ContentType.
+type SendIdeaJSONRequestBody = SendIdeaCommand
 
 // SettleFindingJSONRequestBody defines body for SettleFinding for application/json ContentType.
 type SettleFindingJSONRequestBody = SettleFindingCommand

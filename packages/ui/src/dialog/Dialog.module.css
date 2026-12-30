@@ -37,6 +37,11 @@
   width: 27.5rem;
   max-width: 100%;
   border-width: 0 0 0 1px;
+  overflow: hidden;
+}
+
+.wide {
+  width: 32.5rem;
 }
 
 .close {
@@ -76,6 +81,16 @@
   gap: 0.75rem;
 }
 
+/* What is long scrolls, and the buttons below it stay in sight. The space at the
+   sides is for the rings of fields. */
+.side .body {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -1.125rem;
+  padding: 0.25rem 1.125rem;
+  overflow-y: auto;
+}
+
 .body:empty {
   display: none;
 }
@@ -89,7 +104,10 @@
 }
 
 .side .footer {
-  margin-top: auto;
+  flex: none;
+  margin: auto -1.125rem 0;
+  padding: 0.75rem 1.125rem 0;
+  border-top: 1px solid var(--line);
 }
 
 .footer .confirmDanger {

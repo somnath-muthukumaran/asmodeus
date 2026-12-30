@@ -60,6 +60,16 @@ export function Dialog(props: DialogProps) {
   return <Base {...props} className={cx(styles.box, styles.centre)} />;
 }
 
-export function SidePanel(props: DialogProps) {
-  return <Base {...props} className={cx(styles.box, styles.side)} />;
+export type SidePanelProps = DialogProps & {
+  /** For a long form. */
+  wide?: boolean;
+};
+
+export function SidePanel({ wide = false, ...props }: SidePanelProps) {
+  return (
+    <Base
+      {...props}
+      className={cx(styles.box, styles.side, wide && styles.wide)}
+    />
+  );
 }

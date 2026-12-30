@@ -40,10 +40,28 @@ func (s *Service) CreateIdea(ctx context.Context, person contracts.Person, body 
 				return err
 			}
 		}
-		if err := st.save(&idea); err != nil || body.Note == nil {
+		if err := st.save(&idea); err != nil {
 			return err
 		}
-		_, err = st.writeDocument(contracts.ItemKindIdea, idea.Id, noteDocument(*body.Note))
+		if body.Note != nil {
+			if _, err := st.writeDocument(contracts.ItemKindIdea, idea.Id, noteDocument(*body.Note)); err != nil {
+				return err
+			}
+		}
+		if body.AttachmentIds != nil {
+			for _, id := range *body.AttachmentIds {
+				if _, err := st.give(id, contracts.AttachedToIdea, idea.Id); err != nil {
+					return err
+				}
+			}
+		}
+		if !isTrue(body.Begin) {
+			return nil
+		}
+		if err := st.sendIdea(&idea); err != nil {
+			return err
+		}
+		idea, err = store.Get[contracts.Idea](st, idea.Id)
 		return err
 	}, func() string { return idea.Id })
 	return idea, err

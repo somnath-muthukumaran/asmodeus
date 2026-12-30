@@ -1,8 +1,8 @@
 // The files of a new ticket, and the buttons that add them.
 import { Button, Progress } from "@asmodeus/ui";
 import { useRef } from "react";
+import type { Kept } from "../../../files/useKept.ts";
 import styles from "./NewTicket.module.css";
-import type { Kept } from "./useKept.ts";
 
 export function Attached({ kept, offline }: { kept: Kept; offline: boolean }) {
   const pictures = useRef<HTMLInputElement>(null);
@@ -19,7 +19,7 @@ export function Attached({ kept, offline }: { kept: Kept; offline: boolean }) {
       className={styles.hidden}
       onChange={(event) => {
         const chosen = Array.from(event.target.files ?? []);
-        if (chosen.length) kept.add(chosen);
+        if (chosen.length) kept.onFiles(chosen);
         // The same file can be chosen again.
         event.target.value = "";
       }}
@@ -49,7 +49,7 @@ export function Attached({ kept, offline }: { kept: Kept; offline: boolean }) {
                 <Button
                   disabled={offline}
                   aria-label={`Try again: ${file.name}`}
-                  onClick={() => kept.retry(file.id)}
+                  onClick={() => kept.onRetry(file.id)}
                 >
                   Try again
                 </Button>
@@ -58,7 +58,7 @@ export function Attached({ kept, offline }: { kept: Kept; offline: boolean }) {
                 variant="quiet"
                 aria-label={`${file.progress === undefined ? "Remove" : "Stop"} ${file.name}`}
                 onClick={() => {
-                  kept.remove(file.id);
+                  kept.onRemove(file.id);
                   add.current?.focus();
                 }}
               >

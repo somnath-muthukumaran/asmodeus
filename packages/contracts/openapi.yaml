@@ -1083,6 +1083,16 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+    delete:
+      operationId: deleteDraft
+      summary: Deletes the draft of an idea with its files
+      description: Only for a draft. Nobody but its owner ever saw it
+      responses:
+        "204": { description: Deleted }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/idea-progress":
     get:
       operationId: listIdeaProgress
@@ -2196,6 +2206,32 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/send-idea":
+    post:
+      operationId: sendIdea
+      summary: Sends the draft of an idea on
+      description: |
+        Allowed when: the idea is a draft and has a problem. For its owner.
+        Who may start work starts it. For everybody else it becomes a suggestion:
+        whoever decides about new ideas gets a card, and nothing runs until then.
+        Voids: nothing.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SendIdeaCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/reopen":
     post:
       operationId: reopenIdea
@@ -3069,9 +3105,18 @@ paths:
     get:
       operationId: getCostEstimate
       summary: What an idea or a ticket will probably still cost
+      description: Name the item, or the app for the first step of a new idea
       parameters:
-        - { "$ref": "#/components/parameters/itemKind" }
-        - { "$ref": "#/components/parameters/itemId" }
+        - name: itemKind
+          in: query
+          schema: { "$ref": "#/components/schemas/ItemKind" }
+        - { name: itemId, in: query, schema: { type: string } }
+        - name: firstStepIn
+          in: query
+          description: >-
+            An app. What the first step of a new idea usually costs there, before
+            there is an idea
+          schema: { type: string }
         - name: again
           in: query
           description: >-
@@ -4156,6 +4201,9 @@ components:
               type: array
               items: { type: string }
               description: People who want this too
+            removed:
+              type: boolean
+              description: Its draft was deleted. No answer holds it
             urgent:
               type: boolean
               description: Its work goes before all other work
@@ -7083,6 +7131,13 @@ components:
         reason: { type: string, minLength: 1, maxLength: 1000 }
       required: [commandId, ideaId, reason]
       additionalProperties: false
+    SendIdeaCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+      required: [commandId, ideaId]
+      additionalProperties: false
     ReopenCommand:
       type: object
       properties:
@@ -7322,6 +7377,15 @@ components:
           allOf: [{ "$ref": "#/components/schemas/NoteText" }]
           description: Needed for a clear change
         screensChange: { type: boolean }
+        attachmentIds:
+          type: array
+          items: { type: string }
+          description: Files that were kept for the person. The idea takes them
+        begin:
+          type: boolean
+          description: >-
+            Sends it on at once, as the command send_idea does. Left out, it stays
+            a draft that only its owner sees
       required: [appId, title]
     TicketNew:
       type: object
@@ -7519,6 +7583,7 @@ components:
         - decline
         - reopen
         - bring_document
+        - send_idea
         - resolve_comment
         - suggest_change
         - answer_suggestion
@@ -7564,6 +7629,7 @@ components:
         - decline
         - reopen
         - bring_document
+        - send_idea
         - resolve_comment
         - suggest_change
         - answer_suggestion

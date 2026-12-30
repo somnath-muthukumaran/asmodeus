@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
@@ -30,6 +31,65 @@ func (s *Service) Want(ctx context.Context, person contracts.Person, cmd contrac
 		}
 		return done(contracts.ObjectKindIdea, idea.Id, idea.Revision, effect), err
 	})
+}
+
+// SendIdea sends a draft on: it starts, or becomes a suggestion.
+func (s *Service) SendIdea(ctx context.Context, person contracts.Person, cmd contracts.SendIdeaCommand) (contracts.CommandAnswer, error) {
+	return s.onItem(ctx, person, contracts.CommandNameSendIdea, cmd.CommandId, cmd, contracts.ItemKindIdea, cmd.IdeaId,
+		contracts.CheckSendIdea, func(st *step, it item) ([]string, error) { return nil, st.sendIdea(it.idea) })
+}
+
+func (s *step) sendIdea(idea *contracts.Idea) error {
+	// A clear change has its note instead.
+	clear := idea.Path != nil && *idea.Path == contracts.IdeaPathClearChange
+	if !clear && strings.TrimSpace(text(idea.Problem)) == "" {
+		return invalid("Describe the problem before sending it on.")
+	}
+	_, err := s.begin(item{kind: contracts.ItemKindIdea, idea: idea})
+	return err
+}
+
+// DeleteDraft deletes what was written of an idea that was never sent, and its
+// files. What stays is that there was one.
+func (s *Service) DeleteDraft(ctx context.Context, person contracts.Person, id string) error {
+	var contents []string
+	err := s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
+		idea, err := store.Get[contracts.Idea](st, id)
+		if err != nil {
+			return err
+		}
+		if idea.State != contracts.IdeaStateDraft {
+			return refuse(contracts.ErrorCodeWrongStep, "This idea was sent already. It can be declined or cancelled.")
+		}
+		kept, err := store.List[contracts.Attachment](st, store.Of{Kind: string(contracts.AttachedToIdea), ID: id})
+		if err != nil {
+			return err
+		}
+		for _, a := range kept {
+			if a.Removed {
+				continue
+			}
+			if a.Content != nil {
+				contents = append(contents, *a.Content)
+			}
+			a.Name, a.Address, a.Removed = "", nil, true
+			if err := st.save(&a); err != nil {
+				return err
+			}
+		}
+		idea.Title, idea.Problem, idea.WhoFor, idea.Goal, idea.Removed = "", nil, nil, nil, new(true)
+		return st.save(&idea)
+	})
+	if err != nil {
+		return err
+	}
+	for _, content := range contents {
+		// If this fails, the next start does it.
+		if err := s.files.Remove(content); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Decline says that a new idea is not going ahead.

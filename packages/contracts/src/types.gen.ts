@@ -885,7 +885,11 @@ export interface paths {
     get: operations["getIdea"];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Deletes the draft of an idea with its files
+     * @description Only for a draft. Nobody but its owner ever saw it
+     */
+    delete: operations["deleteDraft"];
     options?: never;
     head?: never;
     /** Changes fields of an idea */
@@ -1811,6 +1815,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/send-idea": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sends the draft of an idea on
+     * @description Allowed when: the idea is a draft and has a problem. For its owner.
+     *     Who may start work starts it. For everybody else it becomes a suggestion:
+     *     whoever decides about new ideas gets a card, and nothing runs until then.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["sendIdea"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/reopen": {
     parameters: {
       query?: never;
@@ -2510,7 +2538,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** What an idea or a ticket will probably still cost */
+    /**
+     * What an idea or a ticket will probably still cost
+     * @description Name the item, or the app for the first step of a new idea
+     */
     get: operations["getCostEstimate"];
     put?: never;
     post?: never;
@@ -3265,6 +3296,8 @@ export interface components {
       ownDocuments?: components["schemas"]["OwnDocument"][];
       /** @description People who want this too */
       wantedByIds: string[];
+      /** @description Its draft was deleted. No answer holds it */
+      removed?: boolean;
       /** @description Its work goes before all other work */
       urgent?: boolean;
       /**
@@ -5125,6 +5158,10 @@ export interface components {
       ideaId: string;
       reason: string;
     };
+    SendIdeaCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+    };
     ReopenCommand: {
       commandId: components["schemas"]["CommandId"];
       ideaId: string;
@@ -5255,6 +5292,10 @@ export interface components {
       /** @description Needed for a clear change */
       note?: components["schemas"]["NoteText"];
       screensChange?: boolean;
+      /** @description Files that were kept for the person. The idea takes them */
+      attachmentIds?: string[];
+      /** @description Sends it on at once, as the command send_idea does. Left out, it stays a draft that only its owner sees */
+      begin?: boolean;
     };
     TicketNew: {
       /** @description Sent again with the same commandId, no second ticket is made and the first one is the answer */
@@ -5397,6 +5438,7 @@ export interface components {
       | "decline"
       | "reopen"
       | "bring_document"
+      | "send_idea"
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
@@ -5442,6 +5484,7 @@ export interface components {
       | "decline"
       | "reopen"
       | "bring_document"
+      | "send_idea"
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
@@ -7877,6 +7920,30 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  deleteDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   changeIdea: {
     parameters: {
       query?: never;
@@ -9223,6 +9290,35 @@ export interface operations {
       409: components["responses"]["Refused"];
     };
   };
+  sendIdea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SendIdeaCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   reopenIdea: {
     parameters: {
       query?: never;
@@ -10234,9 +10330,11 @@ export interface operations {
   };
   getCostEstimate: {
     parameters: {
-      query: {
-        itemKind: components["parameters"]["itemKind"];
-        itemId: components["parameters"]["itemId"];
+      query?: {
+        itemKind?: components["schemas"]["ItemKind"];
+        itemId?: string;
+        /** @description An app. What the first step of a new idea usually costs there, before there is an idea */
+        firstStepIn?: string;
         /** @description Only for a ticket. What it will cost when it is sent back to the build now */
         again?: boolean;
       };

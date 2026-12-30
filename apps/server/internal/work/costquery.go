@@ -106,6 +106,42 @@ func (s *Service) Estimate(ctx context.Context, person contracts.Person, kind co
 	return estimate, err
 }
 
+// FirstStep says what the first step of a new idea in an app usually costs.
+func (s *Service) FirstStep(ctx context.Context, person contracts.Person, appID string) (estimate contracts.CostEstimate, err error) {
+	err = s.do(ctx, person, contracts.EventCommandNextStep, func(st *step) error {
+		estimate = contracts.CostEstimate{From: contracts.CostEstimateFromApp}
+		if _, err := store.Get[contracts.App](st, appID); err != nil {
+			return err
+		}
+		l, err := st.ledger()
+		if err != nil {
+			return err
+		}
+		var first contracts.StageKey
+		return st.ideaToCome(l, contracts.Idea{AppId: appID}, 0, func(stage contracts.StageKey, size contracts.ModelSize) error {
+			if first == "" {
+				first = stage
+			}
+			if stage != first {
+				return nil
+			}
+			e, err := l.expected(appID, stage, size)
+			if err != nil {
+				return err
+			}
+			estimate.Range.Low, estimate.Range.High = costs.Add(estimate.Range.Low, e.Low), costs.Add(estimate.Range.High, e.High)
+			if e.from == contracts.CostEstimateFromComparison {
+				estimate.From = e.from
+			}
+			if e.noPrice != "" {
+				estimate.NoPrice = &[]string{e.noPrice}
+			}
+			return nil
+		})
+	})
+	return estimate, err
+}
+
 func (s *step) estimate(kind contracts.ItemKind, id string, again bool) (contracts.CostEstimate, error) {
 	estimate := contracts.CostEstimate{From: contracts.CostEstimateFromApp}
 	if kind == contracts.ItemKindTask {

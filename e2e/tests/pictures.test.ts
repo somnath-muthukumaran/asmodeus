@@ -86,6 +86,15 @@ const pictures: Record<string, Picture> = {
     open: ideas,
     shows: (page) => page.getByRole("button", { name: "Saved cards redesign" }),
   },
+  "idea-new": {
+    as: "priya",
+    open: async (page) => {
+      await ideas(page);
+      await page.getByRole("radio", { name: "List" }).press("Space");
+      await page.getByRole("button", { name: "New idea" }).press("Enter");
+    },
+    shows: (page) => page.getByRole("dialog", { name: "New idea" }),
+  },
   "ideas-list": {
     as: "priya",
     open: async (page) => {

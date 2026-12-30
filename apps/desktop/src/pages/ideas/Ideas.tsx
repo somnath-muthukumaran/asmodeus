@@ -7,8 +7,8 @@ import {
   type Release,
   type Ticket,
 } from "@asmodeus/contracts";
-import { ViewSwitch } from "@asmodeus/ui";
-import { useMemo, useState } from "react";
+import { Button, Icon, ViewSwitch } from "@asmodeus/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { Asked, type Loaded, useSeen } from "../../parts/Asked.tsx";
 import { useApps } from "../../parts/apps.ts";
@@ -24,6 +24,7 @@ import { useCommands } from "./commands.tsx";
 import styles from "./Ideas.module.css";
 import { List } from "./List.tsx";
 import { NotGoing } from "./NotGoing.tsx";
+import { NewIdea } from "./new/NewIdea.tsx";
 import { Peek } from "./Peek.tsx";
 import {
   type Grouping,
@@ -158,10 +159,28 @@ function Page({
     const text = to.toString();
     go(text ? `${path}?${text}` : path, true);
   };
-  const openIt = ({ idea }: Item) =>
+  const openIt = ({ idea }: { idea: Idea }) =>
     ["draft", "new", "declined"].includes(idea.state)
       ? setPeek(idea.id)
       : go(`/ideas/${idea.number}`);
+  // `?new` in the address is the open form, so that a link can open it.
+  const creating = params.has("new");
+  const create = () =>
+    go(`${path}?${[query, "new"].filter(Boolean).join("&")}`, true);
+  const closeNew = () => {
+    const to = new URLSearchParams(location.search);
+    to.delete("new");
+    const text = to.toString();
+    go(text ? `${path}?${text}` : path, true);
+  };
+  const button = useRef<HTMLButtonElement>(null);
+  const wasCreating = useRef(false);
+  useEffect(() => {
+    const closed = wasCreating.current && !creating;
+    wasCreating.current = creating;
+    // After the form has let go of the focus.
+    if (closed) setTimeout(() => button.current?.focus());
+  }, [creating]);
   const peeked = items.find((item) => item.idea.id === peek);
 
   const shared = {
@@ -192,15 +211,21 @@ function Page({
         view={<ViewOptions view={view} items={left} />}
         scope={{ value: scope, onChange: setScope }}
         actions={
-          <ViewSwitch
-            label="Layout"
-            options={[
-              { value: "board", label: "Board", icon: "board" },
-              { value: "list", label: "List", icon: "tickets" },
-            ]}
-            value={layout}
-            onValueChange={choose}
-          />
+          <>
+            <Button ref={button} variant="main" onClick={create}>
+              <Icon name="plus" />
+              {may(me, "start", "on") ? "New idea" : "Suggest an idea"}
+            </Button>
+            <ViewSwitch
+              label="Layout"
+              options={[
+                { value: "board", label: "Board", icon: "board" },
+                { value: "list", label: "List", icon: "tickets" },
+              ]}
+              value={layout}
+              onValueChange={choose}
+            />
+          </>
         }
       />
       <div className={styles.body}>
@@ -216,7 +241,7 @@ function Page({
           shown={left.length + (search || scope === "mine" ? 0 : hidden)}
           empty={{
             title: app ? `No ideas in ${app.name} yet` : "No ideas yet",
-            text: "Describe one in a chat on Home.",
+            text: "Write one down, or describe it in a chat on Home.",
           }}
           search={view.search}
           onClear={() => {
@@ -249,7 +274,20 @@ function Page({
           onOpen={openIt}
         />
       )}
-      {peeked && (
+      {(creating || peeked?.idea.state === "draft") && (
+        <NewIdea
+          key={creating ? "new" : peeked?.idea.id}
+          saved={creating ? undefined : peeked?.idea}
+          ideas={ideas.data ?? none}
+          onOpen={(idea) => {
+            if (creating) closeNew();
+            openIt({ idea });
+          }}
+          onChanged={reload}
+          onClose={creating ? closeNew : () => setPeek(undefined)}
+        />
+      )}
+      {peeked && !creating && peeked.idea.state !== "draft" && (
         <Peek
           item={peeked}
           commands={commands}

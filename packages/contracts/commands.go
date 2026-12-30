@@ -149,6 +149,14 @@ func CheckDecline(w Work) (Effect, error) {
 	return "", w.refuse("declined")
 }
 
+// CheckSendIdea judges the command send_idea.
+func CheckSendIdea(w Work) (Effect, error) {
+	if w.State != string(IdeaStateDraft) {
+		return "", w.refuse("sent again")
+	}
+	return EffectDone, nil
+}
+
 // CheckBring judges the command bring_document. begun says whether the stage that
 // writes the document has begun.
 func CheckBring(w Work, begun bool) (Effect, error) {

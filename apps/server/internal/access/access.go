@@ -92,6 +92,9 @@ var early = []contracts.IdeaState{
 // SeeIdea asks for one idea. People always see their own, and nobody sees a
 // draft of somebody else.
 func (a Asker) SeeIdea(idea contracts.Idea) error {
+	if idea.Removed != nil && *idea.Removed {
+		return store.ErrNotFound
+	}
 	if err := a.Need(contracts.FeatureIdeas, contracts.LevelView, false); err != nil || idea.OwnerId == a.Person.Id {
 		return err
 	}

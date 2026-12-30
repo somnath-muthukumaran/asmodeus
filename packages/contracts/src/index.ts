@@ -66,6 +66,7 @@ export type AnswerCommentCommand = Schemas["AnswerCommentCommand"];
 export type WantCommand = Schemas["WantCommand"];
 export type DeclineCommand = Schemas["DeclineCommand"];
 export type BringDocumentCommand = Schemas["BringDocumentCommand"];
+export type SendIdeaCommand = Schemas["SendIdeaCommand"];
 export type MapRow = Schemas["MapRow"];
 export type OwnDocument = Schemas["OwnDocument"];
 export type ReopenCommand = Schemas["ReopenCommand"];
