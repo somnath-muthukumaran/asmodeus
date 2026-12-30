@@ -475,7 +475,7 @@ func (a *API) routes() {
 	})
 	handle("PUT /connections/{id}/report", everybody, in(http.StatusOK, anyBody[contracts.ConnectionReport],
 		func(r *http.Request, body contracts.ConnectionReport) (contracts.Connection, error) {
-			return s.ReportConnection(person(r), r.PathValue("id"), body)
+			return s.ReportConnection(r.Context(), person(r), r.PathValue("id"), body)
 		}))
 	handle("POST /apps", need(contracts.FeatureApps, contracts.LevelOn), in(http.StatusOK, anyBody[contracts.NewApp],
 		func(r *http.Request, body contracts.NewApp) (contracts.AppShort, error) {

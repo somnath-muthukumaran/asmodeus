@@ -419,3 +419,34 @@ func TestAPasswordInAnAddress(t *testing.T) {
 	e.nothingToDo()
 	e.connect("ssh://git@example.com/a.git")
 }
+
+// The rules come after the app is made. Work begins with them, unless main has
+// moved on by itself.
+func TestWorkBeginsWithTheNewRules(t *testing.T) {
+	e := newEnv(t)
+	server, web := foundRepository("server", "/work/shop/server"), foundRepository("web", "/work/shop/web")
+	for _, one := range []*contracts.FoundRepository{&server, &web} {
+		one.HasRules, one.Rules = false, ptr("# Rules")
+	}
+	c := e.looked(server, web)
+	body := newApp(c.Id, server, web)
+	body.AddRules = &[]string{"server", "web"}
+	made := want[contracts.AppShort](t, e.send("POST", "/apps", body), 200)
+	if work := e.nextStep(); work.Do != contracts.ConnectionWorkDoAddRules || len(work.Repositories) != 2 {
+		t.Fatalf("%+v", work)
+	}
+	moved := testkit.Get[contracts.Repository](t, e.store, made.Repositories[1].Id)
+	moved.LastGoodCommit = ptr("merged")
+	testkit.Save(t, e.store, &moved)
+	server.HasRules, server.Commit = true, ptr("with-rules")
+	web.HasRules, web.Commit = true, ptr("with-rules")
+	report := contracts.ConnectionReport{Found: &[]contracts.FoundRepository{server, web}}
+	e.reports(c.Id, report)
+	for i, commit := range []string{"with-rules", "merged"} {
+		if got := testkit.Get[contracts.Repository](t, e.store, made.Repositories[i].Id); *got.LastGoodCommit != commit {
+			t.Errorf("%s begins at %s", got.Name, *got.LastGoodCommit)
+		}
+	}
+	// Nobody asked a second time.
+	refused(t, e.send("PUT", "/connections/"+c.Id+"/report", report), 404, contracts.ErrorCodeNotFound)
+}

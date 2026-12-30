@@ -37,6 +37,8 @@ type Service struct {
 	// runner still has to do with code that they no longer look at.
 	connections map[string]*connection
 	orders      map[string][]contracts.ConnectionWork
+	// ruled are the repositories of new apps that wait for their rules.
+	ruled map[string][]contracts.FoundRepository
 }
 
 // New makes a service on a store.
@@ -51,7 +53,8 @@ func New(s store.Store) (*Service, error) {
 	}
 	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{},
 		checks:      map[string]map[string]toolCheck{},
-		connections: map[string]*connection{}, orders: map[string][]contracts.ConnectionWork{}}, nil
+		connections: map[string]*connection{}, orders: map[string][]contracts.ConnectionWork{},
+		ruled: map[string][]contracts.FoundRepository{}}, nil
 }
 
 // Conflict is the answer when somebody else saved first.

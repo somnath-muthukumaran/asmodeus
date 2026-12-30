@@ -233,7 +233,7 @@ func (s *Service) TakeConnection(person contracts.Person) *contracts.ConnectionW
 }
 
 // ReportConnection keeps what the runner found or did for its person.
-func (s *Service) ReportConnection(person contracts.Person, id string, body contracts.ConnectionReport) (contracts.Connection, error) {
+func (s *Service) ReportConnection(ctx context.Context, person contracts.Person, id string, body contracts.ConnectionReport) (contracts.Connection, error) {
 	var none contracts.Connection
 	if body.Found == nil && body.Start == nil && body.Saved == nil && body.Problem == nil {
 		return none, invalid("The report is empty.")
@@ -246,6 +246,11 @@ func (s *Service) ReportConnection(person contracts.Person, id string, body cont
 	if body.Found != nil {
 		if found, err = checkFound(*body.Found, places); err != nil {
 			return none, err
+		}
+	}
+	if body.Found != nil {
+		if with, err := s.rulesAdded(ctx, person, id, found); with || err != nil {
+			return contracts.Connection{Id: id, Repositories: found, State: contracts.ConnectionStateFound}, err
 		}
 	}
 	s.mu.Lock()
@@ -302,6 +307,42 @@ func (s *Service) ReportConnection(person contracts.Person, id string, body cont
 	}
 	c.since = s.Now()
 	return c.Connection, nil
+}
+
+// rulesAdded lets the work in a new app begin with the rules that its person
+// wanted. The connection is gone by then. It says whether the report was about it.
+func (s *Service) rulesAdded(ctx context.Context, person contracts.Person, id string, found []contracts.FoundRepository) (bool, error) {
+	key := appMadeKey(person.Id, id)
+	s.mu.Lock()
+	asked, ok := s.ruled[key]
+	delete(s.ruled, key)
+	s.mu.Unlock()
+	if !ok {
+		return false, nil
+	}
+	return true, s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
+		app := ""
+		if err := st.kept(key, &app); err != nil {
+			return err
+		}
+		all, err := st.repositoriesOf(app)
+		if err != nil {
+			return err
+		}
+		for _, before := range asked {
+			now := slices.IndexFunc(found, func(r contracts.FoundRepository) bool { return r.Key == before.Key && r.HasRules })
+			at := slices.IndexFunc(all, func(r contracts.Repository) bool { return r.Place == before.Place })
+			// Main may have moved on by a merge, which counts more.
+			if now < 0 || at < 0 || text(found[now].Commit) == "" || text(all[at].LastGoodCommit) != text(before.Commit) {
+				continue
+			}
+			all[at].LastGoodCommit = found[now].Commit
+			if err := st.save(&all[at]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // cut covers keys and keeps the start of a text.
@@ -553,6 +594,7 @@ func (s *Service) CreateApp(ctx context.Context, person contracts.Person, body c
 		s.forget(person.Id)
 	}
 	if len(rules) > 0 {
+		s.ruled[appMadeKey(person.Id, body.ConnectionId)] = rules
 		s.order(person.Id, contracts.ConnectionWork{Id: body.ConnectionId, From: from,
 			Do: contracts.ConnectionWorkDoAddRules, Repositories: rules})
 	}
