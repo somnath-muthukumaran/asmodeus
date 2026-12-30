@@ -58,6 +58,8 @@ export interface Change {
 }
 
 export const jobBranch = (jobId: string) => `refs/heads/job/${jobId}`;
+/** What a person changed by hand for an item, as it was saved last. */
+export const handRef = (itemId: string) => `refs/by-hand/${itemId}`;
 export const itemBranch = (itemId: string) => `refs/heads/work/${itemId}`;
 
 export function createGit(options: { data: string; path?: string }) {
@@ -188,6 +190,7 @@ export function createGit(options: { data: string; path?: string }) {
     written: { start: string; commit: string }[],
     place: Extra,
     mayKeep: (path: string) => boolean,
+    byHand?: string,
   ) => {
     // By path: the entry of the commit, or none where the file was deleted.
     const wanted = new Map<string, string | undefined>();
@@ -205,6 +208,12 @@ export function createGit(options: { data: string; path?: string }) {
         if (mayKeep(path)) wanted.set(path, entries.get(path));
     }
     if (wanted.size === 0) return [];
+    // A person may change them. Then theirs count.
+    if (byHand)
+      for (const one of list(await git(id, ["ls-tree", "-r", "-z", byHand]))) {
+        const path = readable(one.slice(one.indexOf("\t") + 1));
+        if (wanted.has(path)) wanted.set(path, one);
+      }
     const now = new Map(
       list(await git(id, ["ls-files", "-z", "-s"], place)).map((one) => {
         const [about, path] = one.split("\t") as [string, string];
@@ -232,6 +241,68 @@ export function createGit(options: { data: string; path?: string }) {
       input: lines(differ.flatMap(([, entry]) => (entry ? [entry] : []))),
     });
     return differ.map(([path]) => path);
+  };
+
+  /**
+   * Puts what is in the folder into the index. Returns the folders that are a
+   * repository of their own, which are left out.
+   */
+  const stage = async (id: string, place: Extra & { folder: string }) => {
+    const { folder } = place;
+    // Only a file that is still there, below folders that are no links.
+    const folders = new Map<string, boolean>([[".", true]]);
+    const real = async (path: string): Promise<boolean> => {
+      const known = folders.get(path);
+      if (known !== undefined) return known;
+      const is =
+        (await real(dirname(path))) &&
+        (await lstat(join(folder, readable(path))).then(
+          (s) => s.isDirectory(),
+          () => false,
+        ));
+      folders.set(path, is);
+      return is;
+    };
+    const isFile = async (path: string) =>
+      (await real(dirname(path))) &&
+      (await lstat(join(folder, readable(path))).then(
+        (s) => s.isFile() || s.isSymbolicLink(),
+        () => false,
+      ));
+
+    const own: string[] = [];
+    const files: string[] = [];
+    const gone: string[] = [];
+    for (const line of list(await git(id, ["ls-files", "-z", "-s"], place))) {
+      const [about, path] = line.split("\t") as [string, string];
+      // A repository inside this one stays as it was.
+      if (about.startsWith("160000")) continue;
+      ((await isFile(path)) ? files : gone).push(path);
+    }
+    for (const path of list(
+      await git(
+        id,
+        ["ls-files", "-z", "--others", "--exclude-standard"],
+        place,
+      ),
+    )) {
+      // The Finder leaves one in every folder it shows.
+      if (/(^|\/)\.DS_Store$/.test(path)) continue;
+      if (path.endsWith("/")) {
+        own.push(readable(path));
+        continue;
+      }
+      files.push(path);
+    }
+    await git(id, ["update-index", "-z", "--force-remove", "--stdin"], {
+      ...place,
+      input: lines(gone),
+    });
+    await git(id, ["update-index", "-z", "--add", "--stdin"], {
+      ...place,
+      input: lines(files),
+    });
+    return own;
   };
 
   return {
@@ -298,65 +369,17 @@ export function createGit(options: { data: string; path?: string }) {
       index: string;
       /** Tests that stay as they were written, whatever is in the folder. */
       written?: { start: string; commit: string }[];
+      itemId?: string;
     }) {
       const { source, jobId, parent, folder, index } = options;
       const { id } = source;
       const place = { index, folder };
       const branch = jobBranch(jobId);
 
-      // Only a file that is still there, below folders that are no links.
-      const folders = new Map<string, boolean>([[".", true]]);
-      const real = async (path: string): Promise<boolean> => {
-        const known = folders.get(path);
-        if (known !== undefined) return known;
-        const is =
-          (await real(dirname(path))) &&
-          (await lstat(join(folder, readable(path))).then(
-            (s) => s.isDirectory(),
-            () => false,
-          ));
-        folders.set(path, is);
-        return is;
-      };
-      const isFile = async (path: string) =>
-        (await real(dirname(path))) &&
-        (await lstat(join(folder, readable(path))).then(
-          (s) => s.isFile() || s.isSymbolicLink(),
-          () => false,
-        ));
-
-      const problems: string[] = [];
-      const files: string[] = [];
-      const gone: string[] = [];
-      for (const line of list(await git(id, ["ls-files", "-z", "-s"], place))) {
-        const [about, path] = line.split("\t") as [string, string];
-        // A repository inside this one stays as it was.
-        if (about.startsWith("160000")) continue;
-        ((await isFile(path)) ? files : gone).push(path);
-      }
-      for (const path of list(
-        await git(
-          id,
-          ["ls-files", "-z", "--others", "--exclude-standard"],
-          place,
-        ),
-      )) {
-        if (path.endsWith("/")) {
-          problems.push(
-            `The agent made a repository of its own in “${readable(path)}”. It was left out.`,
-          );
-          continue;
-        }
-        files.push(path);
-      }
-      await git(id, ["update-index", "-z", "--force-remove", "--stdin"], {
-        ...place,
-        input: lines(gone),
-      });
-      await git(id, ["update-index", "-z", "--add", "--stdin"], {
-        ...place,
-        input: lines(files),
-      });
+      const problems = (await stage(id, place)).map(
+        (path) =>
+          `The agent made a repository of its own in “${path}”. It was left out.`,
+      );
 
       const changed = list(
         (
@@ -399,6 +422,7 @@ export function createGit(options: { data: string; path?: string }) {
         options.written ?? [],
         place,
         (path) => !isProtected(path) && !isRule(path),
+        options.itemId && (await find(id, handRef(options.itemId))),
       );
       const tree = await git(id, ["write-tree"], place);
       if (tree === (await git(id, ["rev-parse", `${parent}^{tree}`])))
@@ -413,6 +437,46 @@ export function createGit(options: { data: string; path?: string }) {
       });
       await git(id, ["update-ref", branch, commit]);
       return { commit, problems, restored, rules: rules.map(readable) };
+    },
+
+    /**
+     * What a person has changed in a folder since a commit. Nothing is left out:
+     * `nested` are folders that cannot be saved, and `limits` the files that need
+     * a yes of somebody else.
+     */
+    async look(options: {
+      source: Source;
+      folder: string;
+      index: string;
+      base: string;
+    }) {
+      const { source, folder, index, base } = options;
+      const nested = await stage(source.id, { folder, index });
+      const tree = await git(source.id, ["write-tree"], { index });
+      const files = await changes(source.id, base, tree);
+      const limited = protects([...source.protectedFiles, ...ruleFiles]);
+      return {
+        tree,
+        nested,
+        files: files.map((one) => ({ ...one, protected: limited(one.path) })),
+      };
+    },
+
+    /** A commit with these files. No branch moves. */
+    async commit(id: string, tree: string, parent: string, message: string) {
+      if (tree === (await git(id, ["rev-parse", `${parent}^{tree}`])))
+        return parent;
+      return git(id, ["commit-tree", tree, "-p", parent], { input: message });
+    },
+
+    /** Moves a branch, but only from where it is expected to be. */
+    async move(id: string, branch: string, commit: string, from?: string) {
+      await git(id, [
+        "update-ref",
+        branch,
+        commit,
+        ...(from === undefined ? [] : [from]),
+      ]);
     },
 
     /**

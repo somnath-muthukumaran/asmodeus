@@ -11,6 +11,7 @@ import {
 } from "../providers/index.ts";
 import { checkedBeforeWork } from "../providers/ready.ts";
 import type { ToolKey } from "../providers/types.ts";
+import { createTakeover } from "../runs/takeover/index.ts";
 import { createSpaces, type Reach } from "../sandbox/launch.ts";
 import { createGit } from "./git.ts";
 import { createMerge } from "./merge.ts";
@@ -141,7 +142,7 @@ export function createToolsHere(
   };
 }
 
-export function createRunner(
+export async function createRunner(
   options: Omit<
     WorkerOptions,
     "server" | "git" | "places" | "tools" | "brief" | "merge" | "prove" | "read"
@@ -175,10 +176,11 @@ export function createRunner(
     ...(toolchains ? { toolchains } : {}),
   };
   const merging = createMerge(testing);
-  return createWorker({
+  const proof = createProof(testing);
+  const running = await createWorker({
     ...worker,
     merge: merging.merge,
-    prove: createProof(testing).prove,
+    prove: proof.prove,
     read,
     data,
     server,
@@ -199,4 +201,19 @@ export function createRunner(
       },
     },
   });
+  const takeover = createTakeover({
+    data,
+    computer: worker.computer,
+    server,
+    git,
+    repository: worker.repository,
+    tryOut: proof.tryOut,
+    ...(worker.log ? { log: worker.log } : {}),
+  });
+  return {
+    ...running,
+    async close() {
+      await Promise.all([running.close(), takeover.close()]);
+    },
+  };
 }

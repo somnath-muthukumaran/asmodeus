@@ -168,7 +168,7 @@ export interface WorkerOptions {
 
 export const usualTimes = {
   /** How often the server is asked if a job is stopped or paused. */
-  ask: 3000,
+  ask: 2000,
   tick: 1000,
   idle: 2000,
   longestIdle: 30_000,
@@ -182,7 +182,9 @@ export const usualTimes = {
   /** The time an agent may work on one delivery, without sleep. */
   longest: 2 * 60 * 60_000,
   /** How long a tool may take to stop by itself. */
-  stop: 10_000,
+  stop: 5000,
+  /** How long a person who takes over waits for the current step. */
+  step: 2 * 60_000,
 };
 
 type Ending =
@@ -209,6 +211,10 @@ interface Live {
   /** How many of them the agent has got, and how many the server knows of. */
   sent: number;
   told: number;
+  /** What the agent does now, for people to see. */
+  doing?: string;
+  /** Set when a person takes over: the working time until it has to end. */
+  yields?: number;
   /** Set at a checkpoint when the agent should get new messages. */
   deliver?: boolean;
   /** Set while a person is asked for. */
@@ -249,6 +255,47 @@ export function together(all: Usage[]): Usage[] {
     });
   }
   return [...found.values()];
+}
+
+/** What a step looks like for a person, if it says anything. */
+export function doingOf(step: Step): string | undefined {
+  const line = (text: string) =>
+    cover(text).replace(/\s+/g, " ").trim().slice(0, 190);
+  if (step.type === "command") return `Runs ${line(step.command)}`;
+  if (step.type === "file") return `Changes ${line(step.path)}`;
+  if (step.type === "thinking") return "Thinks";
+  return step.type === "text" ? "Writes" : undefined;
+}
+const isOver = (step: Step) =>
+  step.type === "command" || step.type === "file"
+    ? step.status !== "running"
+    : step.type === "text" || step.type === "end";
+const takenOver = {
+  why: "taken_over",
+  reason: "A person took this over.",
+} as const;
+
+/** What stands for the result of an agent when a person did the work. */
+export function byPerson({ job, stageRun }: JobDelivery): Result {
+  const reason = job.byHand?.reason;
+  return {
+    kind: "done",
+    documents: [
+      {
+        type: stageRun.stage === "tests" ? "tests" : "handover",
+        content: "A person finished this by hand.",
+        facts: [],
+      },
+    ],
+    handover: {
+      done: ["A person finished this by hand."],
+      open: reason
+        ? [`A test fails, and the person says why it is finished: ${reason}`]
+        : [],
+      needs: [],
+    },
+    checks: [],
+  };
 }
 
 /** How many chats one delivery may fill. */
@@ -357,6 +404,7 @@ export async function createWorker(options: WorkerOptions) {
         .then(() => git.start(source, [one.commit]));
     return git.save({
       ...(written ? { written } : {}),
+      itemId: stageRun.itemId,
       source,
       jobId: job.id,
       delivery: job.delivery,
@@ -501,6 +549,7 @@ export async function createWorker(options: WorkerOptions) {
                         ...(newTests ? { newTests } : {}),
                         ...(made.noTest ? { noTest: made.noTest } : {}),
                         ...(putBack.length ? { putBack } : {}),
+                        ...(given.job.byHand ? { byHand: true } : {}),
                       },
                     }
                   : {}),
@@ -549,7 +598,12 @@ export async function createWorker(options: WorkerOptions) {
     while (!one.ending) {
       try {
         const { sent } = one;
-        const kept = await server.renew(job.id, job.delivery, token, sent);
+        const used = one.run?.usage();
+        const usage = together([...one.used, ...(used ? [used] : [])]);
+        const kept = await server.renew(job.id, job.delivery, token, sent, {
+          ...(one.doing ? { doing: one.doing } : {}),
+          ...(usage.length ? { usage } : {}),
+        });
         one.told = sent;
         one.messages = kept.job.messages ?? one.messages;
         if (one.sealed) {
@@ -557,6 +611,13 @@ export async function createWorker(options: WorkerOptions) {
           one.end({ why: "stopped", reason: "The work was stopped." });
         else if (kept.paused)
           one.end({ why: "paused", reason: "The work was paused." });
+        else if (kept.job.byHand?.state === "stopping") {
+          // Between two steps nothing is cut off, and before the first one there
+          // is nothing to wait for.
+          if (kept.job.byHand.atOnce || !one.run) one.end(takenOver);
+          one.yields ??= one.awake + times.step;
+          if (one.awake > one.yields) one.end(takenOver);
+        }
       } catch (error) {
         if (error instanceof Refused && !one.sealed)
           one.end(
@@ -782,6 +843,13 @@ export async function createWorker(options: WorkerOptions) {
     one.filled = true;
     at("folders made");
     if (one.ending) return;
+    if (job.byHand?.state === "finished") {
+      const result = byPerson(given);
+      await change((s) => {
+        (s.working[job.id] as Working).result = result;
+      });
+      return one.end({ result });
+    }
     const asked = options.brief(given, place, () => !!one.ending);
     asked.catch(() => {});
     const brief = await Promise.race([asked, one.ended.then(() => undefined)]);
@@ -865,7 +933,11 @@ export async function createWorker(options: WorkerOptions) {
         },
         reach,
       );
-      run.onStep((step) => options.heard?.(given, step));
+      run.onStep((step) => {
+        options.heard?.(given, step);
+        one.doing = doingOf(step) ?? one.doing ?? "";
+        if (one.yields !== undefined && isOver(step)) one.end(takenOver);
+      });
       one.run = run;
       // On the disk at once: a tool that was started has cost something.
       await keepUsage(job.id, one);
@@ -1073,6 +1145,8 @@ export async function createWorker(options: WorkerOptions) {
         const kept = await server.renew(jobId, delivery, token);
         if (kept.job.end) end("stopped");
         else if (kept.paused) end("paused");
+        // The work of the agent is saved already.
+        else if (kept.job.byHand?.state === "stopping") end("taken_over");
       } catch (error) {
         if (
           error instanceof Refused &&
@@ -1107,7 +1181,11 @@ export async function createWorker(options: WorkerOptions) {
         brokeOff(
           report,
           why,
-          why === "paused" ? "The work was paused." : "The work was stopped.",
+          why === "taken_over"
+            ? takenOver.reason
+            : why === "paused"
+              ? "The work was paused."
+              : "The work was stopped.",
           usage,
         ),
       ];

@@ -1,10 +1,13 @@
 // The requests of the runner to the server.
 import type {
+  ByHandAnswer,
+  ByHandReport,
   CommandAnswer,
   ErrorCode,
   JobDelivery,
   JobKept,
   JobMaterial,
+  JobsByHand,
   NewBriefing,
   RenewJob,
   RuleVersions,
@@ -113,16 +116,31 @@ export function createServerClient(options: {
         versions,
       } satisfies TakeJob),
     /** `read` is how many messages the agent has read. */
-    renew: (jobId: string, delivery: number, token: string, read?: number) =>
+    renew: (
+      jobId: string,
+      delivery: number,
+      token: string,
+      read?: number,
+      now?: Pick<RenewJob, "doing" | "usage">,
+    ) =>
       post<JobKept>(
         `${job(jobId)}/renew`,
         {
           delivery,
           versions,
           ...(read ? { read } : {}),
+          ...now,
         } satisfies RenewJob,
         token,
       ) as Promise<JobKept>,
+    /** What this person has taken over on this computer. */
+    byHand: async (computer: string) =>
+      (await post<JobsByHand>("/jobs/by-hand", { computer }))?.jobs ?? [],
+    reportByHand: (jobId: string, body: ByHandReport) =>
+      post<ByHandAnswer>(
+        `${job(jobId)}/by-hand`,
+        body,
+      ) as Promise<ByHandAnswer>,
     report: ({ send, body, token }: Report) =>
       post<CommandAnswer>(
         `/commands/${send}`,

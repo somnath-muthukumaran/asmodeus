@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
+  ByHandTests,
   Failure,
   JobMaterial,
   Repository as Known,
@@ -498,16 +499,24 @@ export function createProof(options: {
   });
 
   /** The tests of the repository on its commit, compared with where it began. */
-  const judge = async (asked: Asked): Promise<TestRun> => {
+  const judge = async (asked: Asked): Promise<TestRun> =>
+    (await compare(asked)).run;
+  /** The same, with the names of the tests that count as failed. */
+  const compare = async (
+    asked: Asked,
+  ): Promise<{ run: TestRun; wrong: string[] }> => {
+    const good = (run: TestRun) => ({ run, wrong: [] });
     const commit = testRun(asked, "passed").commit;
     const now = await settle(asked, commit);
     const { unreliable } = now;
     if (now.outcome === "nothing")
-      return testRun(asked, "not_run", { reason: nothing });
+      return good(testRun(asked, "not_run", { reason: nothing }));
     if (now.outcome === "built")
-      return testRun(asked, "not_run", { reason: noTestCommand, unreliable });
+      return good(
+        testRun(asked, "not_run", { reason: noTestCommand, unreliable }),
+      );
     if (now.outcome === "passed")
-      return testRun(asked, "passed", { unreliable });
+      return good(testRun(asked, "passed", { unreliable }));
     const before =
       asked.base === commit ? now : await settle(asked, asked.base);
     const isKnown = (name: string) => before.names.includes(name);
@@ -517,7 +526,7 @@ export function createProof(options: {
     // One run without a failure of its own is needed. That each run failed for
     // something else does not show that the work is right.
     if (now.runs.some((names) => names.every(isKnown)))
-      return testRun(asked, "passed", { known, unreliable: rest });
+      return good(testRun(asked, "passed", { known, unreliable: rest }));
     const always = rest.filter((name) => now.names.includes(name));
     const wrong = always.length ? always : rest;
     let happened = wrong.length
@@ -526,11 +535,12 @@ export function createProof(options: {
     if (!now.runs.length && before.outcome === "failed")
       happened +=
         " The main branch already failed as well, and the output names no tests.";
-    return testRun(asked, "failed", {
+    const run = testRun(asked, "failed", {
       known,
       unreliable: rest.filter((name) => !wrong.includes(name)),
       failure: failure("Tests", "Every test passes.", happened, now.log),
     });
+    return { run, wrong };
   };
 
   const missing = (asked: Asked) =>
@@ -624,13 +634,17 @@ export function createProof(options: {
     });
   };
 
-  /** What the runner saw of the work of a job, on the commit it hands in. */
-  const prove = async (
+  type Work = Pick<Proving, "starts"> & {
+    repositoryId: string;
+    commit: string;
+  };
+  /** All that is needed to test a commit of a job. */
+  const askedFor = async (
     from: { jobId: string; token: string },
-    work: Proving & { repositoryId: string; commit: string },
+    work: Work,
     dir: string,
     signal: AbortSignal,
-  ): Promise<TestRun[]> => {
+  ): Promise<Asked> => {
     const material = await server.material(from.jobId, from.token, {
       tools: [],
     });
@@ -651,7 +665,19 @@ export function createProof(options: {
         commit: one.id === own.id ? work.commit : start,
       });
     }
-    const asked = { dir, material, own, all, base, signal };
+    return { dir, material, own, all, base, signal };
+  };
+
+  /** What the runner saw of the work of a job, on the commit it hands in. */
+  const prove = async (
+    from: { jobId: string; token: string },
+    work: Proving & Work,
+    dir: string,
+    signal: AbortSignal,
+  ): Promise<TestRun[]> => {
+    const asked = await askedFor(from, work, dir, signal);
+    if (work.byHand) return [await judge(asked)];
+    const { material } = asked;
     const written = work.newTests ?? [];
     let result: TestRun;
     if (work.stage === "tests")
@@ -669,9 +695,31 @@ export function createProof(options: {
     judge,
     newTests,
     prove,
+    /** Tests what a person has in their folder, for them to see. */
+    async tryOut(
+      from: { jobId: string; token: string },
+      work: Work,
+      dir: string,
+      signal: AbortSignal,
+    ): Promise<ByHandTests> {
+      const asked = await askedFor(from, work, dir, signal);
+      const { run, wrong } = await compare(asked);
+      if (run.outcome === "not_run")
+        return {
+          outcome: "none",
+          ...(run.reason ? { happened: run.reason } : {}),
+        };
+      if (run.outcome === "passed") return { outcome: "passed" };
+      return {
+        outcome: "failed",
+        failed: wrong.slice(0, 200),
+        ...(run.failure ? { happened: run.failure.happened } : {}),
+      };
+    },
     /** Ends what a killed runner left of its tests. */
     endLeft: () => appsWith([]).endLeft(),
   };
 }
 
 export type Prove = ReturnType<typeof createProof>["prove"];
+export type TryOut = ReturnType<typeof createProof>["tryOut"];

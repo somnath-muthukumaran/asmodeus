@@ -50,6 +50,8 @@ export interface Proving {
   noTest?: string;
   /** Written tests that the agent had changed. */
   putBack?: string[];
+  /** A person finished it. Then only the tests of the repository count. */
+  byHand?: boolean;
 }
 
 interface Sender {

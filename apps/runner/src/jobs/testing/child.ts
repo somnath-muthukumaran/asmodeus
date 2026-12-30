@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Ended, Run } from "../../providers/types.ts";
+import { createTakeover } from "../../runs/takeover/index.ts";
 import { createGit } from "../git.ts";
 import { createMerge } from "../merge.ts";
 import { createPlaces } from "../places.ts";
@@ -42,6 +43,8 @@ export interface Told {
     | "protected"
     /** Weakens a test that was written before the code. */
     | "cheats"
+    /** Works for long, one step after the other. */
+    | "steps"
     /** Works on every stage, each ticket in a file of its own. */
     | "all"
     /** No tool is signed in. */
@@ -174,6 +177,7 @@ function agent(folder: string, made: string): Run {
   left.unref();
   appendFileSync(sleepers, `${left.pid}\n`);
   let timer: NodeJS.Timeout | undefined;
+  let stepping: NodeJS.Timeout | undefined;
   const fail = (reason: string) => resolve({ outcome: "failed", reason });
   if (told.agent === "crashes") fail("It broke.");
   else if (told.agent === "refused" && !starts) fail("429 Too Many Requests");
@@ -183,7 +187,7 @@ function agent(folder: string, made: string): Run {
       if (Date.now() - last > 600) fail("The connection was lost.");
       last = Date.now();
     }, 20);
-  } else if (told.agent !== "long")
+  } else if (!["long", "steps"].includes(told.agent))
     timer = setTimeout(() => resolve({ outcome: "done" }), told.turn ?? 30);
   return {
     id: "made-up",
@@ -194,6 +198,7 @@ function agent(folder: string, made: string): Run {
     stop: async () => resolve({ outcome: "stopped" }),
     async close() {
       clearInterval(timer);
+      clearInterval(stepping);
       left.kill("SIGKILL");
     },
     // What a person wrote starts one more turn, a short one.
@@ -203,7 +208,23 @@ function agent(folder: string, made: string): Run {
       timer = setTimeout(() => resolve({ outcome: "done" }), 30);
     },
     steps: async () => [],
-    onStep: () => () => {},
+    onStep(hear) {
+      if (told.agent !== "steps") return () => {};
+      let cursor = 0;
+      stepping = setInterval(() => {
+        const n = Math.ceil(++cursor / 2);
+        const done = cursor % 2 === 0;
+        if (done) note(`did ${n}`);
+        hear({
+          type: "command",
+          id: `${n}`,
+          command: `step ${n}`,
+          status: done ? "done" : "running",
+          cursor,
+        });
+      }, 200);
+      return () => clearInterval(stepping);
+    },
     reconnect: async () => {},
   };
 }
@@ -239,6 +260,7 @@ const testing = {
 };
 const merging = createMerge(testing);
 
+const proof = createProof(testing);
 const worker = await createWorker({
   data: told.data,
   computer: "test",
@@ -246,7 +268,7 @@ const worker = await createWorker({
   git,
   repository,
   merge: merging.merge,
-  prove: createProof(testing).prove,
+  prove: proof.prove,
   // Only the build is played, and what follows it waits, unless all is.
   brief: (given) => {
     const { stage, itemId } = given.stageRun;
@@ -313,11 +335,26 @@ const worker = await createWorker({
   },
   at,
 });
+const takeover = createTakeover({
+  data: told.data,
+  computer: "test",
+  server,
+  git,
+  repository,
+  tryOut: proof.tryOut,
+  open: async (where, folder) => {
+    note(`opened ${where} ${folder}`);
+    if (where === "editor") throw new Error("VS Code could not be opened.");
+  },
+  log: (text) => note(`log ${text}`),
+  every: 50,
+  at,
+});
 note("ready");
 process.on("SIGTERM", async () => {
   // What only comes with this is no step of the work.
   told.list = false;
-  await worker.close();
+  await Promise.all([worker.close(), takeover.close()]);
   note("closed");
   process.exit(0);
 });

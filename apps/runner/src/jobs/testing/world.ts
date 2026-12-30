@@ -258,6 +258,14 @@ export async function createWorld(programs: string) {
     get serverPid() {
       return serverPid;
     },
+    /** What a person does with the job of the build. */
+    onJob: (name: string, more: Record<string, unknown> = {}) =>
+      post(`/commands/${name}`, {
+        commandId: randomUUID(),
+        jobId: (objects<Job>("job")[0] as Job).id,
+        ...more,
+      }),
+    post,
     async restartServer() {
       serverPid = await startServer();
     },
