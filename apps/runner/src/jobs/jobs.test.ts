@@ -158,7 +158,9 @@ describe("a job", () => {
       await runner.close();
       expect(w.starts()).toBe(4);
       expect(w.job()).toMatchObject({ crashes: 4, brokeOff: "crashed" });
-      expect(w.cards()[0]?.facts).toHaveLength(4);
+      expect(w.cards()[0]?.tried?.map((one) => one.why)).toEqual(
+        Array(4).fill("crashed"),
+      );
     },
     30_000 * slow,
   );

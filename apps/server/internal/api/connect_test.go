@@ -282,8 +282,8 @@ func TestTooMuchIsFound(t *testing.T) {
 	for _, found := range [][]contracts.FoundRepository{many, {many[0], many[0]}} {
 		refused(t, e.send("PUT", "/connections/"+c.Id+"/report", contracts.ConnectionReport{Found: &found}), 400, contracts.ErrorCodeInvalid)
 	}
-	got := e.reports(c.Id, contracts.ConnectionReport{Problem: ptr("token=abcdefgh12345678 " + strings.Repeat("x", 900))})
-	if got.State != "failed" || len(*got.Reason) > 300 || strings.Contains(*got.Reason, "abcdefgh") {
+	got := e.reports(c.Id, contracts.ConnectionReport{Problem: ptr("password=hunter2hunter2 " + strings.Repeat("x", 900))})
+	if got.State != "failed" || len(*got.Reason) > 300 || strings.Contains(*got.Reason, "hunter2") {
 		t.Fatalf("%+v", got)
 	}
 }
