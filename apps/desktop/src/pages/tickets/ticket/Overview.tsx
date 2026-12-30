@@ -13,6 +13,7 @@ import { Button, Flag, PartProgress } from "@asmodeus/ui";
 import { useParts } from "../../../parts/context.ts";
 import { TakeOver } from "../../../parts/takeover/TakeOver.tsx";
 import { useTechnical } from "../../../parts/technical.tsx";
+import { doingText } from "../../running/rows.ts";
 import { dayOf, partName } from "../words.ts";
 import {
   nextOf,
@@ -167,7 +168,7 @@ function Run({ run, names, cards, entries, onFlag }: Props & { run: RunRow }) {
   const name = runName(run, technical);
   const text =
     run.state === "working"
-      ? (run.doing ?? "Working")
+      ? doingText(run.doing ?? "Working", technical)
       : [
           runState(run.state),
           run.because !== runState(run.state) && run.because,

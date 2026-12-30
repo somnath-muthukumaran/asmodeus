@@ -9,6 +9,7 @@ import type {
   RunRow,
   Task,
   Ticket,
+  TicketChanges,
   TicketEntry,
   TicketProgress,
 } from "@asmodeus/contracts";
@@ -129,6 +130,14 @@ export function world(connection: Connection["state"] = "online") {
       },
     ] as TicketProgress[],
     tasks: [] as Task[],
+    changes: {
+      state: "none",
+      findings: [],
+      jobs: [],
+      protected: [],
+    } as TicketChanges,
+    /** The answer for one changed file. */
+    file: (_: URLSearchParams): unknown => ({}),
     /** Set when the app still asks before the first work. */
     firstWork: undefined as unknown,
     cards: [] as InboxCard[],
@@ -150,6 +159,10 @@ export function world(connection: Connection["state"] = "online") {
     const [name = "", query = ""] = path.split("?", 2);
     if (name === "/tickets") return [...server.tickets];
     if (name === "/ticket-progress") return server.progress;
+    if (name.endsWith("/changes")) return server.changes;
+    if (name.endsWith("/changes/file")) {
+      return server.file(new URLSearchParams(query));
+    }
     if (name === "/tasks") return server.tasks;
     if (name.endsWith("/first-work")) return server.firstWork ?? [];
     if (name === "/inbox") return { cards: server.cards, news: [] };
@@ -221,5 +234,9 @@ export function world(connection: Connection["state"] = "online") {
     },
     last: new Map(),
   };
-  return { server, session };
+  /** The server says that something of this kind has changed. */
+  const changed = (object: Event["object"]) => {
+    for (const hear of hearing) hear({ object } as Event);
+  };
+  return { server, session, changed };
 }

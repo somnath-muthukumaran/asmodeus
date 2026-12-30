@@ -1,0 +1,210 @@
+// What the tab "Changes" works out from what the server sends.
+import type {
+  ChangedFile,
+  ChangesOfJob,
+  Checkpoint,
+  ReviewFinding,
+  Role,
+  TicketChanges,
+} from "@asmodeus/contracts";
+import { type ChangeLine, type ChangeLinesProps, visible } from "@asmodeus/ui";
+import { roleNames } from "../../../../app/words.ts";
+import { partName } from "../../words.ts";
+import { runState, taskName } from "../words.ts";
+
+export type Entry = ChangeLinesProps["lines"][number];
+
+export type FileOfJob = {
+  key: string;
+  file: ChangedFile;
+  job: ChangesOfJob;
+  /** The last one of the job. */
+  checkpoint: Checkpoint;
+  /** The one before it, the only one to compare with. */
+  earlier: Checkpoint | undefined;
+  /** Set for a protected file: who may say yes. */
+  approvers: Role[] | undefined;
+  findings: ReviewFinding[];
+};
+
+export const lastOf = (job: ChangesOfJob) =>
+  job.checkpoints.at(-1) as Checkpoint;
+
+export function filesOf({ jobs, findings, protected: kept }: TicketChanges) {
+  return jobs.flatMap((job) => {
+    const checkpoint = lastOf(job);
+    return checkpoint.files.map(
+      (file): FileOfJob => ({
+        key: `${job.jobId}:${file.path}`,
+        file,
+        job,
+        checkpoint,
+        earlier: job.checkpoints.at(-2),
+        approvers: kept.find(
+          (one) =>
+            one.repositoryId === job.repositoryId && one.path === file.path,
+        )?.mayApprove,
+        findings: findings.filter((one) => one.path === file.path),
+      }),
+    );
+  });
+}
+
+/** The jobs of each repository together, in the order they first come. */
+export function byRepository(jobs: ChangesOfJob[]) {
+  const ids = [...new Set(jobs.map((job) => job.repositoryId))];
+  return ids.map((id) => ({
+    id,
+    jobs: jobs.filter((job) => job.repositoryId === id),
+  }));
+}
+
+export const jobName = (
+  { taskNumber, part }: ChangesOfJob,
+  technical: boolean,
+) => {
+  if (taskNumber) return taskName(taskNumber, part, technical);
+  return part ? partName(part, technical) : "The change";
+};
+
+export function jobState(job: ChangesOfJob) {
+  if (job.state === "working") {
+    return `Still writing · checkpoint ${lastOf(job).number}`;
+  }
+  return job.state === "finished" ? "Done" : runState(job.state);
+}
+
+export const total = (files: FileOfJob[]) =>
+  files.reduce(
+    (sum, { file }) => ({
+      added: sum.added + file.added,
+      deleted: sum.deleted + file.deleted,
+    }),
+    { added: 0, deleted: 0 },
+  );
+
+export const count = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
+
+export function protectedWords(roles: Role[], alone: boolean) {
+  if (alone) return "Protected · needs your yes";
+  const names = roles.map((role) => roleNames[role]);
+  const last = names.pop();
+  if (!last) return "Protected";
+  const who = names.length ? `${names.join(", ")} or ${last}` : last;
+  return `Protected · needs a yes from ${who}`;
+}
+
+/**
+ * Takes file names and code out of what an agent wrote, for a person without
+ * technical details.
+ */
+export function plainly(changes: TicketChanges) {
+  const paths = [
+    ...changes.jobs.flatMap((job) =>
+      job.checkpoints.flatMap((point) => point.files.map((f) => f.path)),
+    ),
+    ...changes.protected.map((one) => one.path),
+    ...changes.findings.flatMap((one) => (one.path ? [one.path] : [])),
+  ];
+  const names = [
+    ...new Set(paths.flatMap((path) => [path, path.split("/").at(-1) ?? ""])),
+  ]
+    .filter((name) => name.length > 2)
+    // The whole path before its last part.
+    .sort((a, b) => b.length - a.length);
+  return (text: string) => {
+    let out = text.replace(/`[^`]*`/g, "some code");
+    for (const name of names) out = out.split(name).join("a file");
+    return visible(
+      out
+        // Any other path or file name, with the line it may carry.
+        .replace(
+          /(?:[\w.@-]+\/)+[\w.@-]*\.\w+(?::\d+)?|[\w-]+(?:\.[\w-]+)*\.(?:ts|tsx|js|jsx|mjs|go|rs|py|rb|java|kt|swift|php|c|h|cpp|cs|sql|css|html|json|yaml|yml|toml|xml|md|sh|lock)\b(?::\d+)?/g,
+          "a file",
+        )
+        .replace(/a file:\d+/g, "a file"),
+    );
+  };
+}
+
+/** Unchanged lines that stay on each side of a change. */
+const around = 3;
+
+/** Folds the long runs of unchanged lines. */
+function folded(lines: ChangeLine[]): Entry[] {
+  const out: Entry[] = [];
+  for (let from = 0; from < lines.length; ) {
+    let to = from;
+    while (lines[to]?.kind === "same") to++;
+    if (to === from) {
+      out.push(lines[from++] as ChangeLine);
+      continue;
+    }
+    const run = lines.slice(from, to);
+    const head = from === 0 ? 0 : around;
+    const tail = to === lines.length ? 0 : around;
+    // A fold of one or two lines saves nothing.
+    if (run.length - head - tail > 2) {
+      out.push(...run.slice(0, head), {
+        kind: "fold",
+        lines: run.slice(head, run.length - tail),
+      });
+      out.push(...run.slice(run.length - tail));
+    } else out.push(...run);
+    from = to;
+  }
+  return out;
+}
+
+const hunk = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+
+/** The hunks of a unified diff as numbered lines. */
+export function linesOf(patch: string): Entry[] {
+  const out: Entry[] = [];
+  let lines: ChangeLine[] = [];
+  let before = 0;
+  let after = 0;
+  // What the hunk still has to give. Outside a hunk, lines are headers.
+  let olds = 0;
+  let news = 0;
+  let next = 1;
+  const end = () => {
+    out.push(...folded(lines));
+    lines = [];
+  };
+  for (const raw of patch.split("\n")) {
+    const found = hunk.exec(raw);
+    if (found) {
+      end();
+      olds = Number(found[2] ?? 1);
+      news = Number(found[4] ?? 1);
+      // A side without lines names the line before the place.
+      before = Number(found[1]) + (olds ? 0 : 1);
+      after = Number(found[3]) + (news ? 0 : 1);
+      if (after > next) out.push({ kind: "gap", count: after - next });
+      next = after + news;
+      continue;
+    }
+    const sign = raw[0];
+    const text = raw.slice(1).replace(/\r$/, "");
+    if (sign === "+" && news > 0) {
+      news--;
+      lines.push({ kind: "added", after: after++, text });
+    } else if (sign === "-" && olds > 0) {
+      olds--;
+      lines.push({ kind: "removed", before: before++, text });
+    } else if ((sign === " " || raw === "") && olds > 0 && news > 0) {
+      olds--;
+      news--;
+      lines.push({
+        kind: "same",
+        before: before++,
+        after: after++,
+        text,
+      });
+    }
+  }
+  end();
+  return out;
+}

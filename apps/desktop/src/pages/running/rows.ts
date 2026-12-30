@@ -202,15 +202,28 @@ export type Status = {
   busy?: boolean;
 };
 
+/**
+ * What an agent says that it does. Without technical details no command and no
+ * path is seen.
+ */
+export function doingText(doing: string, technical: boolean) {
+  if (technical) return doing;
+  if (/^Runs /.test(doing)) return "Running a command";
+  if (/^Changes /.test(doing)) return "Changing a file";
+  return doing;
+}
+
 export function statusOf(
   run: RunRow,
   me: string,
   people: PersonShort[],
   now: Date,
+  technical: boolean,
 ): Status {
   const word = run.because ?? runState(run.state);
   if (run.state === "working") {
-    return { word: run.doing ?? "Working", tone: "quiet", busy: true };
+    const word = doingText(run.doing ?? "Working", technical);
+    return { word, tone: "quiet", busy: true };
   }
   if (run.state === "stuck") {
     const why = run.because ? `Stuck: ${inLine(run.because)}` : word;

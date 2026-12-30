@@ -26,6 +26,8 @@ import { BackButton } from "../../home/BackButton.tsx";
 import { Actions, useCommands } from "./Actions.tsx";
 import { Asked, type Loaded } from "./Asked.tsx";
 import { Conversation } from "./Conversation.tsx";
+import { Changes, useChanges } from "./changes/Changes.tsx";
+import { filesOf } from "./changes/facts.ts";
 import { Documents } from "./Documents.tsx";
 import {
   flagsOf,
@@ -194,6 +196,7 @@ function Full({
     `/documents?itemKind=ticket&itemId=${ticket.id}`,
     ["decision", "ticket", "document", "stage_run"],
   );
+  const changes = useChanges(ticket.id);
   const view = useView({});
   const [panel, setPanel] = useState(true);
   /** The decision to bring into view. A new object each time. */
@@ -385,7 +388,15 @@ function Full({
             {
               value: "changes",
               label: "Changes",
-              content: later("Changes are not built yet."),
+              count: changes.data && filesOf(changes.data).length,
+              content: (
+                <Changes
+                  ticket={ticket}
+                  changes={changes}
+                  tasks={tasks.data ?? []}
+                  repositories={appOf(ticket.appId)?.repositories ?? []}
+                />
+              ),
             },
             {
               value: "checks",

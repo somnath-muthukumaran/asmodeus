@@ -5,6 +5,7 @@ import {
   agentOf,
   clock,
   countLine,
+  doingText,
   duration,
   elsewhereText,
   groupsOf,
@@ -131,7 +132,7 @@ describe("words", () => {
 
   it("says what goes on or why not", () => {
     const of = (part: Parameters<typeof run>[1]) =>
-      statusOf(run("a", part), "p1", people, now);
+      statusOf(run("a", part), "p1", people, now, false);
     expect(of({ doing: "Writing" })).toEqual({
       word: "Writing",
       tone: "quiet",
@@ -188,5 +189,22 @@ describe("words", () => {
   it("says where else agents are", () => {
     expect(elsewhereText(1)).toMatch(/^1 agent is in your other apps/);
     expect(elsewhereText(2)).toMatch(/^2 agents are in your other apps/);
+  });
+});
+
+describe("what a run does", () => {
+  it.each([
+    ["Runs npm ci", "Running a command"],
+    ["Changes src/a.ts", "Changing a file"],
+    ["Writing the change", "Writing the change"],
+    ["Thinks", "Thinks"],
+  ])("says %s in plain words", (doing, plain) => {
+    expect(doingText(doing, false)).toBe(plain);
+    expect(doingText(doing, true)).toBe(doing);
+  });
+
+  it("is not found by a path or a command that is not shown", () => {
+    const one = run("a", { doing: "Changes src/secret-name.ts" });
+    expect(matches(one, "secret-name")).toBe(false);
   });
 });

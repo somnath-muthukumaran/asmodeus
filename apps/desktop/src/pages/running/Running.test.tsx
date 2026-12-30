@@ -9,7 +9,7 @@ import { type Connection, connectionOf } from "../../lib/connection.ts";
 import { Outbox } from "../../lib/outbox.ts";
 import { type Session, SessionContext } from "../../lib/session.ts";
 import { frame, show, wait } from "../../parts/harness.tsx";
-import { card, people } from "../tickets/testing.ts";
+import { people } from "../tickets/testing.ts";
 import { run } from "../tickets/ticket/testing.ts";
 import { Running } from "./Running.tsx";
 
@@ -36,7 +36,18 @@ function made(state: Connection["state"] = "online") {
     no: undefined as ApiError | undefined,
   };
   const read = (path: string): unknown => {
+    if (path.startsWith("/runs/")) {
+      const found = server.runs.find((r) => path === `/runs/${r.jobId}`);
+      return {
+        run: found,
+        checkpoints: [],
+        moments: [],
+        told: [],
+        earlier: [],
+      };
+    }
     if (path === "/people") return people;
+    if (/^\/(tasks|tickets|ideas)\b/.test(path)) return [];
     if (path === "/apps") return apps;
     if (path === "/apps/a1/first-work") return server.firstWork;
     if (path === "/inbox") return { cards: server.cards, news: [] };
@@ -210,24 +221,20 @@ describe("the list", () => {
     expect(row("Planner").textContent).not.toContain("price");
   });
 
-  it("offers to take over only the own run", async () => {
+  it("has no buttons in its rows", async () => {
     await open();
-    expect(screen.getAllByRole("button", { name: "Take over" })).toHaveLength(
-      1,
-    );
-    expect(row("Backend 3").textContent).toContain("Take over");
+    expect(button("Take over")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Ask/ })).toBeNull();
   });
 
-  it("lets who may not steer a run ask its owner, once", async () => {
+  it("marks the row of the open run", async () => {
     await open();
-    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
-    await press("Ask Kim");
-    await wait();
-    expect(world.server.sent).toMatchObject([
-      { path: "/commands/ask-owner", body: { jobId: "o" } },
-    ]);
-    expect(button("Asked Kim")).toHaveProperty("disabled", true);
-    screen.getByText("Kim has your question in Inbox.");
+    await press("Backend 3");
+    expect(
+      screen
+        .getByRole("button", { name: "Backend 3" })
+        .getAttribute("aria-current"),
+    ).toBe("true");
   });
 
   it("groups by ticket and by agent", async () => {
@@ -250,21 +257,11 @@ describe("the list", () => {
     ).toEqual(["Frontend builder", "Backend builder", "Planner"]);
   });
 
-  it("opens the card in the inbox, else the page of the item", async () => {
-    world.server.cards = [card("c", "t2")];
+  it("opens the run beside the list", async () => {
     await open();
-    await press(/^Frontend 1/);
-    expect(frame.address).toBe("/inbox?item=t2");
-    await press(/^Planner/);
-    expect(frame.address).toBe("/tickets/GA-1");
     await press("Backend 3");
-    expect(frame.address).toBe("/tickets/GA-1");
-  });
-
-  it("opens the ticket when the person does not see the card", async () => {
-    await open();
-    await press(/^Frontend 1/);
-    expect(frame.address).toBe("/tickets/GA-2");
+    expect(frame.address).toBe("/running?run=w");
+    screen.getByRole("complementary", { name: "Live run" });
   });
 
   it("shows only the own runs on Mine", async () => {

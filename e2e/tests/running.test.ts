@@ -25,11 +25,17 @@ test("Pause all stops every agent until somebody continues", async ({ as }) => {
 test("a person who may not steer a run asks its owner", async ({ as }) => {
   const { page } = await as("sana");
   await page.getByRole("link", { name: /^Running/ }).press("Enter");
-  await page.getByRole("button", { name: "Ask Rahul" }).first().press("Enter");
+  // The one that belongs to Rahul.
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "PAY-129" })
+    .filter({ hasText: "Rahul's computer" })
+    .getByRole("button", { name: "Tester" })
+    .press("Enter");
+  const run = page.getByRole("complementary", { name: "Live run" });
+  await run.getByRole("button", { name: "Ask Rahul" }).press("Enter");
   await expect(
     page.getByText("Rahul has your question in Inbox.", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Asked Rahul" }).first(),
-  ).toBeDisabled();
+  await expect(run.getByRole("button", { name: "Asked Rahul" })).toBeDisabled();
 });

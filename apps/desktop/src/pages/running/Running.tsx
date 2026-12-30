@@ -1,7 +1,6 @@
 // Everything that agents do now.
 import {
   type CommandAnswer,
-  type Inbox,
   may,
   type PersonShort,
   type RunList,
@@ -15,7 +14,7 @@ import {
   type RowListColumn,
   type RowListRow,
 } from "@asmodeus/ui";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { pageAt, sees } from "../../app/pages.ts";
 import { whoCan } from "../../app/words.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
@@ -25,7 +24,6 @@ import { WaitsForYes } from "../../parts/first-work/FirstWork.tsx";
 import { ListHead } from "../../parts/ListHead.tsx";
 import { ListState } from "../../parts/ListState.tsx";
 import { useScope } from "../../parts/scope.ts";
-import { TakeOver } from "../../parts/takeover/TakeOver.tsx";
 import { useTechnical } from "../../parts/technical.tsx";
 import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { useView } from "../../parts/view.ts";
@@ -39,7 +37,6 @@ import {
   clock,
   countLine,
   elsewhereText,
-  firstName,
   type Grouping,
   groupsOf,
   isEnded,
@@ -52,6 +49,8 @@ import {
   timeOf,
   whose,
 } from "./rows.ts";
+import { RunPanel } from "./run/RunPanel.tsx";
+import { useFresh } from "./run/useFresh.ts";
 
 const groupings = [
   { value: "status", label: "By status" },
@@ -64,29 +63,14 @@ const columns: RowListColumn[] = [
   { header: "Time and cost", width: "minmax(6rem, 7.5rem)", align: "end" },
 ];
 
-/**
- * What an agent does now and its tokens come with no event. While something
- * works it is asked for again, and the times move on in any case.
- */
-function useFresh(working: boolean, reload: () => void) {
-  const latest = useRef(reload);
-  latest.current = reload;
-  const [, redraw] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(
-      () => {
-        if (document.visibilityState === "hidden") return;
-        if (working) latest.current();
-        else redraw((n) => n + 1);
-      },
-      working ? 5000 : 30_000,
-    );
-    return () => clearInterval(timer);
-  }, [working]);
-}
+/** Beside an open run they take a share, so that the names keep their room. */
+const narrow: RowListColumn[] = columns.map((column, at) => ({
+  ...column,
+  width: at === 0 ? "minmax(0, 24%)" : "minmax(0, 18%)",
+}));
 
 export function Running() {
-  const { me, go, ask, done } = useParts();
+  const { me, address, go, ask, done } = useParts();
   const { connection, outbox } = useSession();
   const list = useLoaded<RunList>("/runs", [
     "job",
@@ -99,7 +83,6 @@ export function Running() {
     "cost_line",
   ]);
   const people = useLoaded<PersonShort[]>("/people", ["person"]);
-  const inbox = useLoaded<Inbox>("/inbox", ["decision", "ticket"]);
   const { app, apps } = useApps();
   const [technical] = useTechnical();
   const [scope, setScope] = useScope("team");
@@ -155,14 +138,23 @@ export function Running() {
     });
   };
 
-  const toRun = (jobId: string) => {
-    const run = runs.find((r) => r.jobId === jobId);
-    if (!run) return;
-    const card = inbox.data?.cards.find(
-      (c) => c.decision.id === run.decisionId,
-    );
-    if (card) return go(`/inbox?item=${encodeURIComponent(card.item.id)}`);
-    go(`/${run.itemKind === "idea" ? "ideas" : "tickets"}/${run.number}`);
+  const open = new URLSearchParams(address.split("?", 2)[1] ?? "").get("run");
+  const opener = useRef<HTMLElement | null>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const choose = (jobId: string | undefined) => {
+    const next = new URLSearchParams(location.search);
+    if (jobId) next.set("run", jobId);
+    else next.delete("run");
+    const text = next.toString();
+    // Back leaves the page, and does not step through the runs.
+    go(`${location.pathname}${text && `?${text}`}`, true);
+  };
+  const close = () => {
+    const before = opener.current?.isConnected
+      ? opener.current
+      : rows.current?.querySelector<HTMLElement>('[data-row][tabindex="0"]');
+    before?.focus();
+    choose(undefined);
   };
 
   const rowOf = (run: RunRow): RowListRow => {
@@ -173,7 +165,6 @@ export function Running() {
       providerName(run.provider),
       run.model && modelName(run.model, technical),
     ];
-    const holder = run.byHand?.personId ?? run.personId;
     const costs = may(me, "costs", "view") && run.state !== "waiting_to_start";
     return {
       id: run.jobId,
@@ -193,7 +184,7 @@ export function Running() {
       aside: [`${run.number} · ${run.title}`, scope === "team" && computer]
         .filter(Boolean)
         .join(" · "),
-      status: statusOf(run, id, persons, now),
+      status: statusOf(run, id, persons, now, technical),
       marked: needsAttention(run),
       cells: [
         <span key="where">
@@ -203,14 +194,6 @@ export function Running() {
             </span>
           )}
           {computer && <span className={styles.below}>{computer}</span>}
-          {isMine(run, id) && (run.byHand || run.mayTakeOver) && (
-            <span className={styles.take}>
-              <TakeOver run={run} name={name} />
-            </span>
-          )}
-          {!run.maySteer && holder && holder !== id && !isEnded(run) && (
-            <AskOwner run={run} name={name} who={firstName(persons, holder)} />
-          )}
         </span>,
         <span key="time" className={styles.mono}>
           <span className={styles.line}>{timeOf(run, now)}</span>
@@ -225,7 +208,6 @@ export function Running() {
   const reload = () => {
     list.reload();
     people.reload();
-    inbox.reload();
   };
 
   return (
@@ -269,126 +251,109 @@ export function Running() {
           </>
         }
       />
-      <div className={styles.body}>
-        {paused && (
-          <p className={styles.paused}>
-            {paused.personId === id
-              ? "You"
-              : (persons.find((p) => p.id === paused.personId)?.name ??
-                "Someone")}{" "}
-            paused all agents at {clock(paused.at, now)}. Nothing new starts
-            until they are continued.
-          </p>
-        )}
-        {[...new Set(ofApp.filter(toStart).map((run) => run.appId))].map(
-          (appId) => (
-            <WaitsForYes
-              key={appId}
-              appId={appId}
-              {...(!app && {
-                name: apps.find((one) => one.id === appId)?.name,
-              })}
-              onYes={list.reload}
-            />
-          ),
-        )}
-        {continuing.refused && (
-          <p role="alert" className={styles.refused}>
-            {continuing.refused}
-          </p>
-        )}
-        <ListState
-          loading={loading}
-          error={
-            list.error ?? (list.old ? "The newest did not come." : undefined)
-          }
-          onRetry={reload}
-          total={data && !loading ? ofApp.length : undefined}
-          empty={{
-            title:
-              app && elsewhere > 0
-                ? `Nothing runs in ${app.name}.`
-                : "Nothing is running right now.",
-            text:
-              app && elsewhere > 0
-                ? elsewhereText(elsewhere)
-                : "Tickets that are ready can be started from Tickets.",
-            action: !elsewhere && tickets && sees(me, tickets) && (
-              <Button onClick={() => go("/tickets")}>Open Tickets</Button>
+      <div className={styles.split}>
+        <div className={styles.body}>
+          {paused && (
+            <p className={styles.paused}>
+              {paused.personId === id
+                ? "You"
+                : (persons.find((p) => p.id === paused.personId)?.name ??
+                  "Someone")}{" "}
+              paused all agents at {clock(paused.at, now)}. Nothing new starts
+              until they are continued.
+            </p>
+          )}
+          {[...new Set(ofApp.filter(toStart).map((run) => run.appId))].map(
+            (appId) => (
+              <WaitsForYes
+                key={appId}
+                appId={appId}
+                {...(!app && {
+                  name: apps.find((one) => one.id === appId)?.name,
+                })}
+                onYes={list.reload}
+              />
             ),
-          }}
-          offline={!online}
-        >
-          <div className={styles.list}>
-            {view.search && !searched.length ? (
-              <PageState
-                kind="no_match"
-                title={`No run matches “${view.search}”`}
-                text="Search looks at tasks, tickets and agents that run now or ran in the last hour."
-                action={
-                  <Button onClick={() => view.setSearch("")}>
-                    Clear search
-                  </Button>
-                }
-              />
-            ) : (
-              <RowList
-                label="Runs"
-                columns={columns}
-                empty="None of these runs is yours."
-                onOpen={toRun}
-                groups={groups.map(({ runs, ...group }) => ({
-                  ...group,
-                  rows: runs.map(rowOf),
-                }))}
-              />
-            )}
-          </div>
-        </ListState>
+          )}
+          {continuing.refused && (
+            <p role="alert" className={styles.refused}>
+              {continuing.refused}
+            </p>
+          )}
+          <ListState
+            loading={loading}
+            error={
+              list.error ?? (list.old ? "The newest did not come." : undefined)
+            }
+            onRetry={reload}
+            total={data && !loading ? ofApp.length : undefined}
+            empty={{
+              title:
+                app && elsewhere > 0
+                  ? `Nothing runs in ${app.name}.`
+                  : "Nothing is running right now.",
+              text:
+                app && elsewhere > 0
+                  ? elsewhereText(elsewhere)
+                  : "Tickets that are ready can be started from Tickets.",
+              action: !elsewhere && tickets && sees(me, tickets) && (
+                <Button onClick={() => go("/tickets")}>Open Tickets</Button>
+              ),
+            }}
+            offline={!online}
+          >
+            {/* Notes which row was pressed, so that closing goes back to it. */}
+            <div
+              ref={rows}
+              className={styles.list}
+              onClickCapture={(event) => {
+                const row = (event.target as Element).closest("[data-row]");
+                if (row) opener.current = row as HTMLElement;
+              }}
+            >
+              {view.search && !searched.length ? (
+                <PageState
+                  kind="no_match"
+                  title={`No run matches “${view.search}”`}
+                  text="Search looks at tasks, tickets and agents that run now or ran in the last hour."
+                  action={
+                    <Button onClick={() => view.setSearch("")}>
+                      Clear search
+                    </Button>
+                  }
+                />
+              ) : (
+                <RowList
+                  label="Runs"
+                  columns={open ? narrow : columns}
+                  current={open ?? undefined}
+                  empty="None of these runs is yours."
+                  onOpen={choose}
+                  groups={groups.map(({ runs, ...group }) => ({
+                    ...group,
+                    rows: runs.map(rowOf),
+                  }))}
+                />
+              )}
+            </div>
+          </ListState>
+        </div>
+        {open && (
+          <RunPanel
+            key={open}
+            jobId={open}
+            people={persons}
+            allPaused={paused}
+            onClose={close}
+            onChanged={list.reload}
+          />
+        )}
       </div>
     </div>
   );
 }
 
 const toStart = (run: RunRow) => run.state === "waiting_to_start";
-
-/** Who may not steer a run can ask the person who has it. */
-function AskOwner({
-  run,
-  name,
-  who,
-}: {
-  run: RunRow;
-  name: string;
-  who: string;
-}) {
-  const { done } = useParts();
-  const { outbox } = useSession();
-  const { busy, refused, run: once } = useRun();
-  const [sent, setSent] = useState(false);
-  const ask = () =>
-    once(async () => {
-      await outbox.command<CommandAnswer>(
-        "/commands/ask-owner",
-        { jobId: run.jobId },
-        `Asking ${who} about ${name}`,
-      );
-      setSent(true);
-      done(`${who} has your question in Inbox.`);
-    });
-  return (
-    <span className={styles.take}>
-      <Button disabled={sent || !!run.asked} busy={busy} onClick={ask}>
-        {sent || run.asked ? `Asked ${who}` : `Ask ${who}`}
-      </Button>
-      {refused && (
-        <span role="alert" className={styles.bad}>
-          {refused}
-        </span>
-      )}
-    </span>
-  );
-}
 
 function Cost({ run }: { run: RunRow }) {
   if (run.usd !== undefined) {
