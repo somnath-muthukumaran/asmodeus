@@ -1,0 +1,87 @@
+// Every page that has a wanted picture, opened as the same person, in the same
+// app and at the same thing as that picture.
+import type { Locator, Page } from "playwright/test";
+import { compare } from "../compare.ts";
+import { expect, type Name, test } from "../fixtures.ts";
+
+type Picture = {
+  /** Without a name the person works alone. */
+  as?: Name;
+  /** From Home to what the picture shows. */
+  open?: (page: Page) => Promise<unknown>;
+  /** What is there when the page is. */
+  shows: (page: Page) => Locator;
+};
+
+const menu = (name: RegExp) => (page: Page) =>
+  page.getByRole("link", { name }).press("Enter");
+const inbox = menu(/^Inbox/);
+const tickets = menu(/^Tickets/);
+const card = (question: RegExp) => async (page: Page) => {
+  await inbox(page);
+  await page.getByRole("button", { name: question }).first().press("Enter");
+};
+/** The card that was chosen is the first one of the pane. */
+const first = (page: Page) => page.getByRole("article").first();
+
+const pictures: Record<string, Picture> = {
+  home: {
+    as: "niklaus",
+    shows: (page) => page.getByRole("list", { name: "Your chats" }),
+  },
+  inbox: {
+    as: "niklaus",
+    open: inbox,
+    shows: (page) => page.getByRole("button", { name: /Chargeback alerts/ }),
+  },
+  "alone-inbox": {
+    open: inbox,
+    shows: (page) => page.getByRole("group", { name: "Inbox" }),
+  },
+  "inbox-stuck": {
+    as: "sana",
+    open: card(/bank's test system/),
+    shows: (page) => first(page).getByText("Try again"),
+  },
+  "gate-what": {
+    as: "priya",
+    open: card(/want for Refunds overhaul/),
+    shows: (page) => first(page).getByText(/^Tax is rounded/),
+  },
+  "gate-plan-and-price": {
+    as: "kavya",
+    open: card(/Merchant payouts worth/),
+    shows: (page) => first(page).getByText("Payout ledger API"),
+  },
+  "tickets-list": {
+    as: "kavya",
+    open: tickets,
+    shows: (page) => page.getByRole("button", { name: "Partial refunds" }),
+  },
+  "tickets-board": {
+    as: "kavya",
+    open: async (page) => {
+      await tickets(page);
+      await page.getByRole("radio", { name: "Board" }).press("Space");
+    },
+    shows: (page) =>
+      page
+        .getByRole("group", { name: "Tickets", exact: true })
+        .getByText("Partial refunds"),
+  },
+};
+
+for (const [name, picture] of Object.entries(pictures))
+  test(`looks like the picture ${name}`, async ({ as, alone }) => {
+    const { page } = picture.as ? await as(picture.as) : await alone();
+    await page.getByRole("button", { name: /Switch app/ }).press("Enter");
+    await page
+      .getByRole("menuitemradio", { name: /Payments Platform/ })
+      .press("Enter");
+    // What was just said would lie on the picture.
+    await expect(page.getByText(/^Switched to/)).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await picture.open?.(page);
+    await compare(page, name, picture.shows(page));
+  });

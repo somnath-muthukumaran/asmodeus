@@ -4,6 +4,7 @@ import {
   type BoardCardData,
   Button,
   Flag,
+  Icon,
   lettersOf,
 } from "@asmodeus/ui";
 import type { LayoutProps } from "./List.tsx";
@@ -24,6 +25,9 @@ function cardOf(
   return {
     id: ticket.number,
     number: ticket.number,
+    ...(ticket.kind === "bug" && {
+      mark: <Icon name="bug" label="Bug" className={styles.bug} />,
+    }),
     ...(app && { tag: lettersOf(app.name), tagName: app.name }),
     title: ticket.title,
     line,

@@ -11,6 +11,8 @@ import {
   startServer,
 } from "./programs.ts";
 
+export type { Name };
+
 export interface App {
   page: Page;
   url: string;

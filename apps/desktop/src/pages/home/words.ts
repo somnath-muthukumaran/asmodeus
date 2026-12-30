@@ -19,7 +19,7 @@ export const waiting = (count: number) =>
 /** Each puts the start of a sentence into the box. */
 export const shortcuts: { label: string; icon: IconName; start: string }[] = [
   { label: "Start an idea", icon: "shaping", start: "I have an idea: " },
-  { label: "Report a bug", icon: "req", start: "I found a bug: " },
+  { label: "Report a bug", icon: "bug", start: "I found a bug: " },
   { label: "Change a screen", icon: "designs", start: "Change the screen " },
   { label: "Ask about the code", icon: "search", start: "In the code, how " },
 ];

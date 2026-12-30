@@ -20,6 +20,8 @@ import type { Ctx, Read } from "./types.ts";
 export type DecisionProps = {
   card: InboxCard;
   now: number;
+  /** The one a person opened: its answers stay in reach while it is in view. */
+  chosen?: boolean;
   /** Without it, asking a question first is not offered. */
   onAskFirst?: (() => void) | undefined;
   /** The button that opens the running result. */
@@ -59,6 +61,7 @@ function OfItem(props: DecisionProps & { coders?: string[] | undefined }) {
 function Shown({
   card,
   now,
+  chosen = false,
   onAskFirst,
   openIt,
   decisions,
@@ -103,6 +106,7 @@ function Shown({
     answering:
       isOpen(decision) && (may || !!standAs) && connection.state === "online",
     now,
+    chosen,
     openIt,
     onAskFirst,
     answered: setSaid,

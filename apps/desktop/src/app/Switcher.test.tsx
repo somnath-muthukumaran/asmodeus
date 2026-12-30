@@ -81,7 +81,7 @@ describe("the app switcher", () => {
     await title("Tickets");
     await pick(/Shop Front/);
     const button = await switcher();
-    expect(button.textContent).toContain("Acme · Production");
+    expect(button.textContent).toContain("Acme Works · Production");
     expect(button.textContent).toContain("Shop Front");
     expect(at()).toBe("/tickets?q=pay");
     screen.getByText("Switched to Shop Front.");

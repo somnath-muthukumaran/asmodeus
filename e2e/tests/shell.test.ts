@@ -1,4 +1,3 @@
-import { compare } from "../compare.ts";
 import { expect, test } from "../fixtures.ts";
 
 test("another app keeps the page, and usage shows only what tools said", async ({
@@ -27,7 +26,6 @@ test("another app keeps the page, and usage shows only what tools said", async (
 test("the menu looks as it should with one person", async ({ alone }) => {
   const { page } = await alone();
   await page.getByRole("link", { name: /^Inbox/ }).press("Enter");
-  const list = page.getByRole("group", { name: "Inbox" });
-  await compare(page, "alone-inbox", list);
+  await expect(page.getByRole("group", { name: "Inbox" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Team" })).toHaveCount(0);
 });

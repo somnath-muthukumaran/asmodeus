@@ -87,9 +87,14 @@ export function signersOf(
   people: PersonShort[],
   me: string,
 ): Signer[] {
+  // "You" keeps the initials and the colour of the person.
+  const named = (id: string) => {
+    const person = people.find((p) => p.id === id)?.name;
+    return { name: nameOf(id, people, me), ...(person && { person }) };
+  };
   const signed = d.signatures.map((s) => ({
     id: `${s.personId}:${s.role}`,
-    name: nameOf(s.personId, people, me),
+    ...named(s.personId),
     role: roleNames[s.role],
     state: s.standingInFor ? ("stoodIn" as const) : ("signed" as const),
     word: s.standingInFor ? "signed, standing in" : "signed",
@@ -102,7 +107,7 @@ export function signersOf(
     return [
       {
         id,
-        name: nameOf(id, people, me),
+        ...named(id),
         ...(role && { role: roleNames[role] }),
         state: "waits" as const,
         word: "has not signed yet",

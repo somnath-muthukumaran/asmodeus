@@ -326,6 +326,32 @@ describe("the reading pane", () => {
     expect(frame.address).toBe("/tickets/GA-2");
   });
 
+  it("begins with what was chosen, then what the person may decide", async () => {
+    await open();
+    const order = () =>
+      within(pane() as HTMLElement)
+        .getAllByRole("article")
+        .map((one) => within(one).getAllByRole("heading")[0]?.textContent);
+    await team();
+    await userEvent.click(entry("Question theirs?"));
+    expect(order()).toEqual([
+      "Question theirs?",
+      "Question first?",
+      "Question back?",
+    ]);
+    await userEvent.click(entry("Question first?"));
+    expect(order()[0]).toBe("Question first?");
+    // An answer leaves the card where it is.
+    const cards = full().cards.map((one) =>
+      one.decision.id === "first"
+        ? card("first", "what", two, { state: "done", waits: [] })
+        : one,
+    );
+    world.server.inbox = { ...full(), cards };
+    await run(() => world.happened("decision"));
+    expect(order()[0]).toBe("Question first?");
+  });
+
   it("offers no page that the role may not see", async () => {
     const access = table();
     access.tickets = { developer: "off" };

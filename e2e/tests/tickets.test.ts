@@ -1,18 +1,14 @@
 import type { Ticket } from "@asmodeus/contracts";
-import { compare } from "../compare.ts";
 import { expect, test } from "../fixtures.ts";
 
 test("the tickets are the same as a list and as a board", async ({ as }) => {
   const { page } = await as("kavya");
   await page.getByRole("link", { name: "Tickets" }).press("Enter");
-  const row = page.getByRole("button", { name: "Partial refunds" });
-  await compare(page, "tickets-list", row);
   const count = page.getByText(/\d+ tickets · \d+ needs? you/);
   const words = await count.first().textContent();
 
   await page.getByRole("radio", { name: "Board" }).press("Space");
   const board = page.getByRole("group", { name: "Tickets", exact: true });
-  await compare(page, "tickets-board", board.getByText("Partial refunds"));
   await expect(count.first()).toHaveText(words ?? "");
   await expect(board.getByRole("article")).toHaveCount(
     Number(words?.match(/(\d+) tickets/)?.[1]),

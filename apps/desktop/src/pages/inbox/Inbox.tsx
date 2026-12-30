@@ -14,7 +14,7 @@ import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { type Filter, useView } from "../../parts/view.ts";
 import { appIdOf, cardOf, type Shown } from "./cards.ts";
 import styles from "./Inbox.module.css";
-import { Pane } from "./Pane.tsx";
+import { Pane, rowId } from "./Pane.tsx";
 import { useRerender } from "./rerender.ts";
 import {
   groupNames,
@@ -271,8 +271,9 @@ export function Inbox() {
         </div>
         {first && (
           <Pane
-            key={selected}
+            key={`${selected} ${clicked}`}
             rows={[first, ...more]}
+            chosen={(current?.rows ?? []).map(rowId)}
             who={who}
             technical={technical}
             now={now}

@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { Inbox } from "@asmodeus/contracts";
-import { compare } from "../compare.ts";
 import { type App, expect, test } from "../fixtures.ts";
 
 const ask = async <T>(app: App, path: string, body?: unknown) => {
@@ -22,11 +21,9 @@ test("the inbox lists what is urgent and opens it beside the list", async ({
   await page.getByRole("link", { name: /^Inbox/ }).press("Enter");
   const stopped = page.getByRole("region", { name: "Work is stopped" });
   const card = stopped.getByRole("button", { name: /Chargeback alerts/ });
-  await compare(page, "inbox", card);
   await card.press("Enter");
   const pane = page.getByRole("region", { name: "Reading pane" });
   await expect(pane.getByRole("button", { name: /Open the/ })).toBeVisible();
-  await compare(page, "inbox-stuck", pane);
   await page.keyboard.press("Escape");
   await expect(pane).toHaveCount(0);
   await expect(card).toBeFocused();

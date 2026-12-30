@@ -269,6 +269,7 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
         question={d.question}
         reason={d.reason}
         state={state}
+        pinned={ctx.chosen}
         {...(open && { ready })}
         {...(!me.alone &&
           signers.length > 0 && {

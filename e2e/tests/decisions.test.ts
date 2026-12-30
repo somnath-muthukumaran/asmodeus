@@ -1,5 +1,4 @@
 import type { Inbox } from "@asmodeus/contracts";
-import { compare } from "../compare.ts";
 import { type App, expect, test } from "../fixtures.ts";
 
 const read = async <T>(app: App, path: string) => {
@@ -34,7 +33,6 @@ test("a price is signed with its limit, and others still have to", async ({
   const app = await as("kavya");
   const { card, now } = await open(app, /Merchant payouts worth/);
   await expect(card.getByText("Payout ledger API")).toBeVisible();
-  await compare(app.page, "gate-plan-and-price", card);
   await card.getByRole("radio", { name: "Only the risky ones" }).press("Space");
   await card
     .getByRole("button", { name: /^Start the work for up to/ })
@@ -51,7 +49,6 @@ test("a wrong assumption goes back with a note", async ({ as }) => {
   const app = await as("priya");
   const { card, now } = await open(app, /want for Refunds overhaul/);
   const row = card.getByRole("group", { name: /^Tax is rounded/ });
-  await compare(app.page, "gate-what", row);
   await row.getByRole("button", { name: "Not right" }).press("Enter");
   await card.getByRole("button", { name: "Ask for changes" }).press("Enter");
   await expect(card.getByRole("textbox")).toHaveValue(/^Not right: Tax is/);
@@ -69,7 +66,6 @@ test("a stuck agent gets one of four answers", async ({ as }) => {
   const app = await as("sana");
   const { card, now } = await open(app, /bank's test system/);
   const again = card.getByRole("button", { name: "Try again", exact: true });
-  await compare(app.page, "inbox-stuck", again);
   await again.press("Enter");
   await app.page.keyboard.type("Use the new test account.");
   await card.getByRole("button", { name: "Yes, try again" }).press("Enter");

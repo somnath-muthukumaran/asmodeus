@@ -129,7 +129,7 @@ export const icons: Record<DecisionRow["card"]["decision"]["kind"], IconName> =
     questions: "req",
     stuck: "req",
     idea: "shaping",
-    bug: "tickets",
+    bug: "bug",
     app: "plus",
     page: "knowledge",
     file: "knowledge",

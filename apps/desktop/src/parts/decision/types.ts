@@ -29,6 +29,8 @@ export type Ctx = {
   /** An answer can be given now, so choices can be made. */
   answering: boolean;
   now: number;
+  /** The answers stay in reach while this card is in view. */
+  chosen: boolean;
   openIt?: ReactNode;
   onAskFirst?: (() => void) | undefined;
   answered: (decision: Decision) => void;

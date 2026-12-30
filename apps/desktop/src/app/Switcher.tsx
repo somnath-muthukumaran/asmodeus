@@ -132,7 +132,7 @@ export function Switcher({
     <SidebarSwitch
       action="Switch app"
       name={app?.name ?? "All apps"}
-      note={[organisation.shortName, strategy].filter(Boolean).join(" · ")}
+      note={[organisation.name, strategy].filter(Boolean).join(" · ")}
       mark={app ? lettersOf(app.name) : "All"}
       collapsed={collapsed}
       groups={groups}

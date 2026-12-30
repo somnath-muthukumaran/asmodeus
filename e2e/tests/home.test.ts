@@ -1,4 +1,3 @@
-import { compare } from "../compare.ts";
 import { expect, test } from "../fixtures.ts";
 
 test("Home counts like the menu and the inbox, and a chat begins there", async ({
@@ -8,7 +7,6 @@ test("Home counts like the menu and the inbox, and a chat begins there", async (
   const waits = page.getByRole("button", { name: /waits? in Inbox/ });
   const chats = page.getByRole("list", { name: "Your chats" });
   await expect(chats.getByRole("listitem")).toHaveCount(5);
-  await compare(page, "home", waits);
   const count = (await waits.textContent())?.match(/\d+/)?.[0];
   await expect(page.getByRole("link", { name: /^Inbox/ })).toContainText(
     count ?? "none",

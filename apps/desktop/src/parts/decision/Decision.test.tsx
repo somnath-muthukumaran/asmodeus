@@ -180,6 +180,8 @@ describe("who may decide", () => {
     });
     screen.getByText("Waiting for others");
     screen.getAllByText("You signed. Still needed: Kim");
+    // "You" keeps the initials of the person.
+    screen.getByRole("img", { name: "Robin" });
     no("Accept");
   });
 

@@ -2,7 +2,7 @@ import type { Ticket } from "@asmodeus/contracts";
 import {
   Avatar,
   Button,
-  Mark,
+  Icon,
   PartPill,
   RowList,
   type RowListColumn,
@@ -113,7 +113,7 @@ function rowOf(
     number: ticket.number,
     title: ticket.title,
     ...(ticket.kind === "bug" && {
-      mark: <Mark text="B" name="Bug" size="small" />,
+      mark: <Icon name="bug" label="Bug" className={styles.bug} />,
     }),
     flags: rest.length
       ? [
