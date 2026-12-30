@@ -2572,6 +2572,27 @@ func (e TriesValue) Valid() bool {
 	}
 }
 
+// Defines values for TryWhy.
+const (
+	TryWhyBlocked TryWhy = "blocked"
+	TryWhyCrashed TryWhy = "crashed"
+	TryWhyFailed  TryWhy = "failed"
+)
+
+// Valid indicates whether the value is a known member of the TryWhy enum.
+func (e TryWhy) Valid() bool {
+	switch e {
+	case TryWhyBlocked:
+		return true
+	case TryWhyCrashed:
+		return true
+	case TryWhyFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WalkScope.
 const (
 	WalkScopeEvery WalkScope = "every"
@@ -3628,6 +3649,9 @@ type Decision struct {
 	Rule       DecisionRule  `json:"rule"`
 	Signatures []Signature   `json:"signatures"`
 	State      DecisionState `json:"state"`
+
+	// Tried What the agents tried before a person was asked, the oldest first. Only on a card about something stuck
+	Tried *[]Try `json:"tried,omitempty"`
 
 	// Tries Which tickets a person tries, set with the answer
 	Tries     *TriesChoice `json:"tries,omitempty"`
@@ -6124,6 +6148,19 @@ type TriesChoice string
 
 // TriesValue defines model for TriesValue.
 type TriesValue string
+
+// Try One try of an agent, from its run
+type Try struct {
+	// Result What came of it. Left out when nothing was checked
+	Result *string `json:"result,omitempty"`
+
+	// What What the agent says it did
+	What string `json:"what"`
+	Why  TryWhy `json:"why"`
+}
+
+// TryWhy defines model for Try.Why.
+type TryWhy string
 
 // Usage What one model used in a run
 type Usage struct {

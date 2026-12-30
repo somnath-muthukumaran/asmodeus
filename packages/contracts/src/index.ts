@@ -77,6 +77,7 @@ export type EventList = Schemas["EventList"];
 export type Fact = Schemas["Fact"];
 export type FactTrust = Schemas["FactTrust"];
 export type Failure = Schemas["Failure"];
+export type Try = Schemas["Try"];
 export type Feature = Schemas["Feature"];
 export type Finding = Schemas["Finding"];
 export type FirstQuestion = Schemas["FirstQuestion"];

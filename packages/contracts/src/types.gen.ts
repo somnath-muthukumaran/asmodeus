@@ -2619,6 +2619,15 @@ export interface components {
       note?: string;
       flags: components["schemas"]["Flag"][];
     };
+    /** @description One try of an agent, from its run */
+    Try: {
+      /** @description What the agent says it did */
+      what: string;
+      /** @description What came of it. Left out when nothing was checked */
+      result?: string;
+      /** @enum {string} */
+      why: "failed" | "crashed" | "blocked";
+    };
     Decision: components["schemas"]["Stored"] & {
       kind: components["schemas"]["DecisionKind"];
       appId?: string;
@@ -2627,6 +2636,8 @@ export interface components {
       question: string;
       reason: string;
       facts: string[];
+      /** @description What the agents tried before a person was asked, the oldest first. Only on a card about something stuck */
+      tried?: components["schemas"]["Try"][];
       notReadyBecause?: string;
       /** @description The document versions the answer covers */
       versions: components["schemas"]["DocumentRef"][];

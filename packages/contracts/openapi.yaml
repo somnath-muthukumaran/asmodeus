@@ -3524,6 +3524,18 @@ components:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
           required:
             [number, appId, name, ownerId, ticketIds, commits, state, flags]
+    Try:
+      type: object
+      description: One try of an agent, from its run
+      properties:
+        what: { type: string, description: What the agent says it did }
+        result:
+          type: string
+          description: What came of it. Left out when nothing was checked
+        why:
+          type: string
+          enum: [failed, crashed, blocked]
+      required: [what, why]
     Decision:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -3536,6 +3548,12 @@ components:
             question: { type: string }
             reason: { type: string }
             facts: { type: array, items: { type: string } }
+            tried:
+              type: array
+              items: { "$ref": "#/components/schemas/Try" }
+              description: >-
+                What the agents tried before a person was asked, the oldest
+                first. Only on a card about something stuck
             notReadyBecause: { type: string }
             versions:
               type: array
