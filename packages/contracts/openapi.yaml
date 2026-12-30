@@ -1094,6 +1094,36 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/checks":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getChecks
+      summary: The checks of a ticket, each with its proof
+      responses:
+        "200":
+          description: The checks in their order, and what this person may do
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/TicketChecks" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/checks/pictures/{picture}":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+      - { name: picture, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getCheckPicture
+      summary: A picture that the tests of this ticket made
+      responses:
+        "200":
+          description: The picture, always to be saved and never shown as a page
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/tickets/{id}/changes":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -1390,13 +1420,67 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/run-checks":
+    post:
+      operationId: runChecks
+      summary: Runs the tests of a ticket again
+      description: |
+        Allowed when: its code is built and reviewed, it is not in main, and nothing
+        works on it. Its repositories have tests.
+        Voids: an open card for Try and accept. It comes back when the tests ended.
+        No model works, so it costs nothing. If a test fails, the ticket goes back
+        to the build like after any other failed test.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/RunChecksCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/check-by-hand":
+    post:
+      operationId: checkByHand
+      summary: Says that a person tried a check, and it is right
+      description: |
+        Allowed when: the code that the person tried is still the code of the
+        ticket, and it is not in main. Only for the owner of the ticket and the
+        roles that decide Try and accept.
+        Voids: nothing. New code takes it back.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CheckByHandCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/take-back":
     post:
       operationId: takeBack
-      summary: Takes back a decision or a merged ticket
+      summary: Takes back a decision, a merged ticket or a check by hand
       description: |
         Allowed when: a decision was signed by this person less than 10 seconds ago
-        and has not taken effect, or a ticket is in main and not released.
+        and has not taken effect, or a ticket is in main and not released, or a
+        check was passed by hand and its ticket is not in main.
         Voids: nothing. For a ticket, the opposite change is made, tested and tried.
         Sent twice: nothing happens.
       requestBody:
@@ -2204,6 +2288,41 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/pictures":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: keepPicture
+      summary: Keeps a picture that the tests made
+      description: |
+        The body is the file itself: PNG, JPEG or WebP, at most 5 MB. At most 20
+        for a delivery. The same picture sent twice is kept once.
+      security: [{ bearer: [], jobToken: [] }]
+      parameters:
+        - name: delivery
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: name
+          in: query
+          required: true
+          description: The path that the tests gave it
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The picture that is kept
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/TestPicture" }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
@@ -3829,16 +3948,114 @@ components:
             number: { "$ref": "#/components/schemas/CheckNumber" }
             ticketId: { type: string }
             text: { type: string }
-            source:
-              {
-                type: string,
-                description: Where in the requirements it comes from,
-              }
-            test: { type: string }
-            evidence: { type: string }
-            codeVersion: { type: string }
-            state: { "$ref": "#/components/schemas/CheckState" }
+            point:
+              type: integer
+              minimum: 1
+              description: >-
+                The point of the requirements that it comes from. Left out for the
+                check of a note
+            byHand: { "$ref": "#/components/schemas/CheckedByHand" }
+            state:
+              allOf: [{ "$ref": "#/components/schemas/CheckState" }]
+              description: >-
+                The engine works it out from what is known of the code that the
+                ticket has now
           required: [number, ticketId, text, state]
+    CheckedByHand:
+      type: object
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        note: { type: string }
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The code that the person tried. It counts for this code only
+      required: [personId, at, note, commits]
+    TestPicture:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, description: The path that the tests gave it }
+      required: [id, name]
+    TicketChecks:
+      type: object
+      properties:
+        checks:
+          type: array
+          items: { "$ref": "#/components/schemas/CheckWithProof" }
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The code that the states are about. The commands name it
+        running:
+          type: boolean
+          description: The tests run again now
+        mayRunAgain: { type: boolean }
+        whyNotAgain:
+          type: string
+          description: Why the tests cannot run again now, in plain words
+        mayCheckByHand: { type: boolean }
+        whyNotByHand:
+          type: string
+          description: Why nobody can check by hand now, in plain words
+        byHandRoles:
+          type: array
+          items: { "$ref": "#/components/schemas/Role" }
+          description: Who may check by hand, besides the owner of the ticket
+      required:
+        [checks, commits, running, mayRunAgain, mayCheckByHand, byHandRoles]
+    CheckWithProof:
+      type: object
+      properties:
+        check: { "$ref": "#/components/schemas/Check" }
+        from:
+          type: object
+          description: The document that it comes from
+          properties:
+            type: { "$ref": "#/components/schemas/DocumentType" }
+            documentId: { type: string }
+            version: { type: integer }
+            itemKind: { "$ref": "#/components/schemas/ItemKind" }
+            itemId: { type: string }
+          required: [type, documentId, version, itemKind, itemId]
+        tests:
+          type: array
+          items: { type: string }
+          description: The files with its tests
+        whyNoTest:
+          type: string
+          description: Why it has no test, in plain words
+        proof:
+          type: array
+          items: { "$ref": "#/components/schemas/CheckProof" }
+          description: >-
+            What is known about it for the code of the ticket now, the newest first
+      required: [check, tests, proof]
+    CheckProof:
+      type: object
+      properties:
+        from:
+          type: string
+          enum: [tests, agent, person]
+          description: |
+            tests: the app ran the tests.
+            agent: the Tester tried it in the running app.
+            person: somebody tried it by hand.
+        outcome: { "$ref": "#/components/schemas/CheckOutcome" }
+        at: { type: string, format: date-time }
+        jobId: { type: string, description: The run that it comes from }
+        personId: { type: string }
+        note:
+          type: string
+          description: What the person or the agent says, or why it was not run
+        log:
+          type: string
+          description: The end of what the tests wrote, or the place that failed
+        pictures:
+          type: array
+          items: { "$ref": "#/components/schemas/TestPicture" }
+      required: [from, outcome, at, pictures]
     Release:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -4492,6 +4709,11 @@ components:
           items: { "$ref": "#/components/schemas/Attachment" }
           description: Only those that the agent may read
         merge: { "$ref": "#/components/schemas/MergeWork" }
+        testsOnly:
+          type: boolean
+          description: >-
+            Nothing is written. The tests run again on the start commit of the
+            job, without an agent and without a model
         needsTest:
           type: boolean
           description: >-
@@ -4642,7 +4864,8 @@ components:
       properties:
         delivery: { type: integer, minimum: 1 }
         repositoryId: { type: string }
-        from: { type: string, description: Where the work of the ticket left main }
+        from:
+          { type: string, description: Where the work of the ticket left main }
         commit: { type: string }
         files:
           type: array
@@ -4778,7 +5001,8 @@ components:
       type: object
       properties:
         finding: { "$ref": "#/components/schemas/Finding" }
-        path: { type: string, description: Set when its place is a changed file }
+        path:
+          { type: string, description: Set when its place is a changed file }
         line: { type: integer, minimum: 1 }
       required: [finding]
     ProtectedChange:
@@ -4868,6 +5092,9 @@ components:
               type: string
               description: The person whose computer that is
             byHand: { "$ref": "#/components/schemas/ByHand" }
+            testsOnly:
+              type: boolean
+              description: The tests run again. No agent works, and it costs nothing
             asked:
               type: array
               items: { "$ref": "#/components/schemas/OwnerQuestion" }
@@ -5361,6 +5588,15 @@ components:
           items: { type: string }
           description: >-
             Tests that failed and passed on the same commit. They do not count
+        log:
+          type: string
+          maxLength: 4000
+          description: The end of what the tests wrote, when they passed
+        pictures:
+          type: array
+          maxItems: 20
+          items: { "$ref": "#/components/schemas/TestPicture" }
+          description: Those that the tests made. They were kept before
       required: [repositoryId, commit, outcome, known, unreliable]
       additionalProperties: false
     NewTest:
@@ -5624,13 +5860,40 @@ components:
       additionalProperties: false
     TakeBackCommand:
       type: object
-      description: Names either a decision or a ticket
+      description: Names either a decision, a ticket or a check
       properties:
         commandId: { "$ref": "#/components/schemas/CommandId" }
         decisionId: { type: string }
         ticketId: { type: string }
+        checkId: { type: string }
         reason: { type: string }
       required: [commandId]
+      additionalProperties: false
+    RunChecksCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ticketId: { type: string }
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The commits the person has seen
+      required: [commandId, ticketId, commits]
+      additionalProperties: false
+    CheckByHandCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        checkId: { type: string }
+        note:
+          type: string
+          minLength: 1
+          description: What the person did and saw
+        commits:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: The commits the person has tried
+      required: [commandId, checkId, note, commits]
       additionalProperties: false
     CancelCommand:
       type: object
@@ -5726,7 +5989,7 @@ components:
         newTests:
           type: array
           items: { "$ref": "#/components/schemas/NewTest" }
-          description: Only for the job that writes the tests
+          description: Only for the job that writes the tests, and for a build
         noTest:
           type: string
           minLength: 1
@@ -6023,6 +6286,8 @@ components:
         - decide
         - send_back
         - take_back
+        - run_checks
+        - check_by_hand
         - start_now
         - pass_on
         - remind
@@ -6054,6 +6319,8 @@ components:
         - decide
         - send_back
         - take_back
+        - run_checks
+        - check_by_hand
         - start_now
         - pass_on
         - remind

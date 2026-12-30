@@ -448,6 +448,27 @@ func (e CheckOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CheckProofFrom.
+const (
+	CheckProofFromAgent  CheckProofFrom = "agent"
+	CheckProofFromPerson CheckProofFrom = "person"
+	CheckProofFromTests  CheckProofFrom = "tests"
+)
+
+// Valid indicates whether the value is a known member of the CheckProofFrom enum.
+func (e CheckProofFrom) Valid() bool {
+	switch e {
+	case CheckProofFromAgent:
+		return true
+	case CheckProofFromPerson:
+		return true
+	case CheckProofFromTests:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckState.
 const (
 	CheckStateFailing      CheckState = "failing"
@@ -483,6 +504,7 @@ const (
 	CommandNameBrokeOff       CommandName = "broke_off"
 	CommandNameCancel         CommandName = "cancel"
 	CommandNameChangeDocument CommandName = "change_document"
+	CommandNameCheckByHand    CommandName = "check_by_hand"
 	CommandNameContinue       CommandName = "continue"
 	CommandNameContinueAll    CommandName = "continue_all"
 	CommandNameDecide         CommandName = "decide"
@@ -492,6 +514,7 @@ const (
 	CommandNamePause          CommandName = "pause"
 	CommandNamePauseAll       CommandName = "pause_all"
 	CommandNameRemind         CommandName = "remind"
+	CommandNameRunChecks      CommandName = "run_checks"
 	CommandNameSendBack       CommandName = "send_back"
 	CommandNameStart          CommandName = "start"
 	CommandNameStartNow       CommandName = "start_now"
@@ -515,6 +538,8 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameChangeDocument:
 		return true
+	case CommandNameCheckByHand:
+		return true
 	case CommandNameContinue:
 		return true
 	case CommandNameContinueAll:
@@ -532,6 +557,8 @@ func (e CommandName) Valid() bool {
 	case CommandNamePauseAll:
 		return true
 	case CommandNameRemind:
+		return true
+	case CommandNameRunChecks:
 		return true
 	case CommandNameSendBack:
 		return true
@@ -980,6 +1007,7 @@ const (
 	EventCommandCancel         EventCommand = "cancel"
 	EventCommandChange         EventCommand = "change"
 	EventCommandChangeDocument EventCommand = "change_document"
+	EventCommandCheckByHand    EventCommand = "check_by_hand"
 	EventCommandContinue       EventCommand = "continue"
 	EventCommandContinueAll    EventCommand = "continue_all"
 	EventCommandCreate         EventCommand = "create"
@@ -991,6 +1019,7 @@ const (
 	EventCommandPause          EventCommand = "pause"
 	EventCommandPauseAll       EventCommand = "pause_all"
 	EventCommandRemind         EventCommand = "remind"
+	EventCommandRunChecks      EventCommand = "run_checks"
 	EventCommandSendBack       EventCommand = "send_back"
 	EventCommandStart          EventCommand = "start"
 	EventCommandStartNow       EventCommand = "start_now"
@@ -1019,6 +1048,8 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandChangeDocument:
 		return true
+	case EventCommandCheckByHand:
+		return true
 	case EventCommandContinue:
 		return true
 	case EventCommandContinueAll:
@@ -1040,6 +1071,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandPauseAll:
 		return true
 	case EventCommandRemind:
+		return true
+	case EventCommandRunChecks:
 		return true
 	case EventCommandSendBack:
 		return true
@@ -3639,24 +3672,40 @@ type ChatChange struct {
 
 // Check defines model for Check.
 type Check struct {
-	CodeVersion *string   `json:"codeVersion,omitempty"`
-	CreatedAt   time.Time `json:"createdAt"`
-	Evidence    *string   `json:"evidence,omitempty"`
-	Id          string    `json:"id"`
+	ByHand    *CheckedByHand `json:"byHand,omitempty"`
+	CreatedAt time.Time      `json:"createdAt"`
+	Id        string         `json:"id"`
 
 	// Number Example: AC3
 	Number CheckNumber `json:"number"`
 
+	// Point The point of the requirements that it comes from. Left out for the check of a note
+	Point *int `json:"point,omitempty"`
+
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
 
-	// Source Where in the requirements it comes from
-	Source    *string    `json:"source,omitempty"`
+	// State The engine works it out from what is known of the code that the ticket has now
 	State     CheckState `json:"state"`
-	Test      *string    `json:"test,omitempty"`
 	Text      string     `json:"text"`
 	TicketId  string     `json:"ticketId"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+// CheckByHandCommand defines model for CheckByHandCommand.
+type CheckByHandCommand struct {
+	CheckId string `json:"checkId"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commits The commits the person has tried
+	Commits []RepositoryCommit `json:"commits"`
+
+	// Note What the person did and saw
+	Note string `json:"note"`
 }
 
 // CheckCount defines model for CheckCount.
@@ -3671,6 +3720,33 @@ type CheckNumber = string
 
 // CheckOutcome defines model for CheckOutcome.
 type CheckOutcome string
+
+// CheckProof defines model for CheckProof.
+type CheckProof struct {
+	At time.Time `json:"at"`
+
+	// From tests: the app ran the tests.
+	// agent: the Tester tried it in the running app.
+	// person: somebody tried it by hand.
+	From CheckProofFrom `json:"from"`
+
+	// JobId The run that it comes from
+	JobId *string `json:"jobId,omitempty"`
+
+	// Log The end of what the tests wrote, or the place that failed
+	Log *string `json:"log,omitempty"`
+
+	// Note What the person or the agent says, or why it was not run
+	Note     *string       `json:"note,omitempty"`
+	Outcome  CheckOutcome  `json:"outcome"`
+	PersonId *string       `json:"personId,omitempty"`
+	Pictures []TestPicture `json:"pictures"`
+}
+
+// CheckProofFrom tests: the app ran the tests.
+// agent: the Tester tried it in the running app.
+// person: somebody tried it by hand.
+type CheckProofFrom string
 
 // CheckResult defines model for CheckResult.
 type CheckResult struct {
@@ -3692,6 +3768,39 @@ type CheckState string
 type CheckTools struct {
 	// Tools Left out for all
 	Tools *[]string `json:"tools,omitempty"`
+}
+
+// CheckWithProof defines model for CheckWithProof.
+type CheckWithProof struct {
+	Check Check `json:"check"`
+
+	// From The document that it comes from
+	From *struct {
+		DocumentId string       `json:"documentId"`
+		ItemId     string       `json:"itemId"`
+		ItemKind   ItemKind     `json:"itemKind"`
+		Type       DocumentType `json:"type"`
+		Version    int          `json:"version"`
+	} `json:"from,omitempty"`
+
+	// Proof What is known about it for the code of the ticket now, the newest first
+	Proof []CheckProof `json:"proof"`
+
+	// Tests The files with its tests
+	Tests []string `json:"tests"`
+
+	// WhyNoTest Why it has no test, in plain words
+	WhyNoTest *string `json:"whyNoTest,omitempty"`
+}
+
+// CheckedByHand defines model for CheckedByHand.
+type CheckedByHand struct {
+	At time.Time `json:"at"`
+
+	// Commits The code that the person tried. It counts for this code only
+	Commits  []RepositoryCommit `json:"commits"`
+	Note     string             `json:"note"`
+	PersonId string             `json:"personId"`
 }
 
 // Checkpoint defines model for Checkpoint.
@@ -4476,7 +4585,7 @@ type HandInCommand struct {
 	// LooksTheSameConfirmed Only for a review of work where the builder says that nothing can be seen
 	LooksTheSameConfirmed *bool `json:"looksTheSameConfirmed,omitempty"`
 
-	// NewTests Only for the job that writes the tests
+	// NewTests Only for the job that writes the tests, and for a build
 	NewTests *[]NewTest `json:"newTests,omitempty"`
 
 	// NoTest Only for a build. Why no new test makes sense. A reviewer has to confirm it
@@ -4824,7 +4933,10 @@ type Job struct {
 	StartCommits []RepositoryCommit `json:"startCommits"`
 
 	// TaskId Left out when the job is not about a task
-	TaskId    *string   `json:"taskId,omitempty"`
+	TaskId *string `json:"taskId,omitempty"`
+
+	// TestsOnly The tests run again. No agent works, and it costs nothing
+	TestsOnly *bool     `json:"testsOnly,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
 	// Versions The versions of the texts and rules a run works with
@@ -4911,8 +5023,11 @@ type JobMaterial struct {
 	// StagesOff Stages before this one that the strategy turned off
 	StagesOff []StageKey `json:"stagesOff"`
 	Task      *Task      `json:"task,omitempty"`
-	Ticket    *Ticket    `json:"ticket,omitempty"`
-	Tool      string     `json:"tool"`
+
+	// TestsOnly Nothing is written. The tests run again on the start commit of the job, without an agent and without a model
+	TestsOnly *bool   `json:"testsOnly,omitempty"`
+	Ticket    *Ticket `json:"ticket,omitempty"`
+	Tool      string  `json:"tool"`
 
 	// ToolRules What agents may reach. Never wins over ask, ask over run
 	ToolRules ToolRules `json:"toolRules"`
@@ -5849,6 +5964,18 @@ type Run struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// RunChecksCommand defines model for RunChecksCommand.
+type RunChecksCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+
+	// Commits The commits the person has seen
+	Commits  []RepositoryCommit `json:"commits"`
+	TicketId string             `json:"ticketId"`
+}
+
 // RunDatabase A database that is made for one run and thrown away with it. Its address takes the place of whatever the setting holds
 type RunDatabase struct {
 	Kind RunDatabaseKind `json:"kind"`
@@ -6398,8 +6525,10 @@ type StrategyStages struct {
 	Ux        StageDepth `json:"ux"`
 }
 
-// TakeBackCommand Names either a decision or a ticket
+// TakeBackCommand Names either a decision, a ticket or a check
 type TakeBackCommand struct {
+	CheckId *string `json:"checkId,omitempty"`
+
 	// CommandId A UUID that the sender makes up, once for each command
 	//
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
@@ -6482,6 +6611,14 @@ type TaskNumber = string
 // TaskState defines model for TaskState.
 type TaskState string
 
+// TestPicture defines model for TestPicture.
+type TestPicture struct {
+	Id string `json:"id"`
+
+	// Name The path that the tests gave it
+	Name string `json:"name"`
+}
+
 // TestRun The tests of a repository on one commit, run by the runner in a new closed space
 type TestRun struct {
 	Commit string `json:"commit"`
@@ -6490,8 +6627,14 @@ type TestRun struct {
 	Failure *Failure `json:"failure,omitempty"`
 
 	// Known Tests that already failed before the ticket. They do not count
-	Known   []string     `json:"known"`
+	Known []string `json:"known"`
+
+	// Log The end of what the tests wrote, when they passed
+	Log     *string      `json:"log,omitempty"`
 	Outcome CheckOutcome `json:"outcome"`
+
+	// Pictures Those that the tests made. They were kept before
+	Pictures *[]TestPicture `json:"pictures,omitempty"`
 
 	// Reason Set when nothing was run
 	Reason       *string `json:"reason,omitempty"`
@@ -6599,6 +6742,27 @@ type TicketChanges struct {
 
 // TicketChangesState defines model for TicketChanges.State.
 type TicketChangesState string
+
+// TicketChecks defines model for TicketChecks.
+type TicketChecks struct {
+	// ByHandRoles Who may check by hand, besides the owner of the ticket
+	ByHandRoles []Role           `json:"byHandRoles"`
+	Checks      []CheckWithProof `json:"checks"`
+
+	// Commits The code that the states are about. The commands name it
+	Commits        []RepositoryCommit `json:"commits"`
+	MayCheckByHand bool               `json:"mayCheckByHand"`
+	MayRunAgain    bool               `json:"mayRunAgain"`
+
+	// Running The tests run again now
+	Running bool `json:"running"`
+
+	// WhyNotAgain Why the tests cannot run again now, in plain words
+	WhyNotAgain *string `json:"whyNotAgain,omitempty"`
+
+	// WhyNotByHand Why nobody can check by hand now, in plain words
+	WhyNotByHand *string `json:"whyNotByHand,omitempty"`
+}
 
 // TicketConversation defines model for TicketConversation.
 type TicketConversation struct {
@@ -7142,6 +7306,14 @@ type GetJobFileParams struct {
 	AttachmentId string `form:"attachmentId" json:"attachmentId"`
 }
 
+// KeepPictureParams defines parameters for KeepPicture.
+type KeepPictureParams struct {
+	Delivery int `form:"delivery" json:"delivery"`
+
+	// Name The path that the tests gave it
+	Name string `form:"name" json:"name"`
+}
+
 // ListRunStepsParams defines parameters for ListRunSteps.
 type ListRunStepsParams struct {
 	// After Only steps with a higher number
@@ -7235,6 +7407,9 @@ type CancelJSONRequestBody = CancelCommand
 // ChangeDocumentJSONRequestBody defines body for ChangeDocument for application/json ContentType.
 type ChangeDocumentJSONRequestBody = ChangeDocumentCommand
 
+// CheckByHandJSONRequestBody defines body for CheckByHand for application/json ContentType.
+type CheckByHandJSONRequestBody = CheckByHandCommand
+
 // ContinueWorkJSONRequestBody defines body for ContinueWork for application/json ContentType.
 type ContinueWorkJSONRequestBody = ContinueCommand
 
@@ -7261,6 +7436,9 @@ type PauseAllJSONRequestBody = PauseAllCommand
 
 // RemindJSONRequestBody defines body for Remind for application/json ContentType.
 type RemindJSONRequestBody = RemindCommand
+
+// RunChecksJSONRequestBody defines body for RunChecks for application/json ContentType.
+type RunChecksJSONRequestBody = RunChecksCommand
 
 // SendBackJSONRequestBody defines body for SendBack for application/json ContentType.
 type SendBackJSONRequestBody = SendBackCommand

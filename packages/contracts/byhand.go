@@ -9,7 +9,7 @@ func CheckTakeOver(job Job, run StageRun, personID string) error {
 		return err
 	}
 	switch {
-	case job.RepositoryId == nil || run.Stage == StageKeyRelease:
+	case job.RepositoryId == nil || run.Stage == StageKeyRelease || job.TestsOnly != nil && *job.TestsOnly:
 		return refuse(ErrorCodeWrongStep, "Only work on code can be taken over.")
 	case job.Delivery == 0 || job.PersonId == nil:
 		return refuse(ErrorCodeWrongStep, "No agent has begun this yet.")

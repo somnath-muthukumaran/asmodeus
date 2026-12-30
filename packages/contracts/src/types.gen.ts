@@ -885,6 +885,45 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tickets/{id}/checks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** The checks of a ticket, each with its proof */
+    get: operations["getChecks"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tickets/{id}/checks/pictures/{picture}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        picture: string;
+      };
+      cookie?: never;
+    };
+    /** A picture that the tests of this ticket made */
+    get: operations["getCheckPicture"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tickets/{id}/changes": {
     parameters: {
       query?: never;
@@ -1091,6 +1130,55 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/run-checks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Runs the tests of a ticket again
+     * @description Allowed when: its code is built and reviewed, it is not in main, and nothing
+     *     works on it. Its repositories have tests.
+     *     Voids: an open card for Try and accept. It comes back when the tests ended.
+     *     No model works, so it costs nothing. If a test fails, the ticket goes back
+     *     to the build like after any other failed test.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["runChecks"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/check-by-hand": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says that a person tried a check, and it is right
+     * @description Allowed when: the code that the person tried is still the code of the
+     *     ticket, and it is not in main. Only for the owner of the ticket and the
+     *     roles that decide Try and accept.
+     *     Voids: nothing. New code takes it back.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["checkByHand"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/take-back": {
     parameters: {
       query?: never;
@@ -1101,9 +1189,10 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Takes back a decision or a merged ticket
+     * Takes back a decision, a merged ticket or a check by hand
      * @description Allowed when: a decision was signed by this person less than 10 seconds ago
-     *     and has not taken effect, or a ticket is in main and not released.
+     *     and has not taken effect, or a ticket is in main and not released, or a
+     *     check was passed by hand and its ticket is not in main.
      *     Voids: nothing. For a ticket, the opposite change is made, tested and tried.
      *     Sent twice: nothing happens.
      */
@@ -1772,6 +1861,29 @@ export interface paths {
     get: operations["getJobFile"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/{id}/pictures": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Keeps a picture that the tests made
+     * @description The body is the file itself: PNG, JPEG or WebP, at most 5 MB. At most 20
+     *     for a delivery. The same picture sent twice is kept once.
+     */
+    post: operations["keepPicture"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2851,12 +2963,76 @@ export interface components {
       number: components["schemas"]["CheckNumber"];
       ticketId: string;
       text: string;
-      /** @description Where in the requirements it comes from */
-      source?: string;
-      test?: string;
-      evidence?: string;
-      codeVersion?: string;
+      /** @description The point of the requirements that it comes from. Left out for the check of a note */
+      point?: number;
+      byHand?: components["schemas"]["CheckedByHand"];
+      /** @description The engine works it out from what is known of the code that the ticket has now */
       state: components["schemas"]["CheckState"];
+    };
+    CheckedByHand: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      note: string;
+      /** @description The code that the person tried. It counts for this code only */
+      commits: components["schemas"]["RepositoryCommit"][];
+    };
+    TestPicture: {
+      id: string;
+      /** @description The path that the tests gave it */
+      name: string;
+    };
+    TicketChecks: {
+      checks: components["schemas"]["CheckWithProof"][];
+      /** @description The code that the states are about. The commands name it */
+      commits: components["schemas"]["RepositoryCommit"][];
+      /** @description The tests run again now */
+      running: boolean;
+      mayRunAgain: boolean;
+      /** @description Why the tests cannot run again now, in plain words */
+      whyNotAgain?: string;
+      mayCheckByHand: boolean;
+      /** @description Why nobody can check by hand now, in plain words */
+      whyNotByHand?: string;
+      /** @description Who may check by hand, besides the owner of the ticket */
+      byHandRoles: components["schemas"]["Role"][];
+    };
+    CheckWithProof: {
+      check: components["schemas"]["Check"];
+      /** @description The document that it comes from */
+      from?: {
+        type: components["schemas"]["DocumentType"];
+        documentId: string;
+        version: number;
+        itemKind: components["schemas"]["ItemKind"];
+        itemId: string;
+      };
+      /** @description The files with its tests */
+      tests: string[];
+      /** @description Why it has no test, in plain words */
+      whyNoTest?: string;
+      /** @description What is known about it for the code of the ticket now, the newest first */
+      proof: components["schemas"]["CheckProof"][];
+    };
+    CheckProof: {
+      /**
+       * @description tests: the app ran the tests.
+       *     agent: the Tester tried it in the running app.
+       *     person: somebody tried it by hand.
+       * @enum {string}
+       */
+      from: "tests" | "agent" | "person";
+      outcome: components["schemas"]["CheckOutcome"];
+      /** Format: date-time */
+      at: string;
+      /** @description The run that it comes from */
+      jobId?: string;
+      personId?: string;
+      /** @description What the person or the agent says, or why it was not run */
+      note?: string;
+      /** @description The end of what the tests wrote, or the place that failed */
+      log?: string;
+      pictures: components["schemas"]["TestPicture"][];
     };
     Release: components["schemas"]["Stored"] & {
       number: components["schemas"]["ReleaseNumber"];
@@ -3275,6 +3451,8 @@ export interface components {
       /** @description Only those that the agent may read */
       attachments?: components["schemas"]["Attachment"][];
       merge?: components["schemas"]["MergeWork"];
+      /** @description Nothing is written. The tests run again on the start commit of the job, without an agent and without a model */
+      testsOnly?: boolean;
       /** @description The builder writes a new test itself, or says why none makes sense */
       needsTest?: boolean;
       /** @description The tests that were written before the code. The builder may not change them */
@@ -3522,6 +3700,8 @@ export interface components {
       /** @description The person whose computer that is */
       personId?: string;
       byHand?: components["schemas"]["ByHand"];
+      /** @description The tests run again. No agent works, and it costs nothing */
+      testsOnly?: boolean;
       asked?: components["schemas"]["OwnerQuestion"][];
       /**
        * Format: date-time
@@ -3861,6 +4041,10 @@ export interface components {
       known: string[];
       /** @description Tests that failed and passed on the same commit. They do not count */
       unreliable: string[];
+      /** @description The end of what the tests wrote, when they passed */
+      log?: string;
+      /** @description Those that the tests made. They were kept before */
+      pictures?: components["schemas"]["TestPicture"][];
     };
     /** @description A test that failed before the change, for the reason it names */
     NewTest: {
@@ -4034,12 +4218,27 @@ export interface components {
       /** @description The commits the person has seen */
       commits: components["schemas"]["RepositoryCommit"][];
     };
-    /** @description Names either a decision or a ticket */
+    /** @description Names either a decision, a ticket or a check */
     TakeBackCommand: {
       commandId: components["schemas"]["CommandId"];
       decisionId?: string;
       ticketId?: string;
+      checkId?: string;
       reason?: string;
+    };
+    RunChecksCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ticketId: string;
+      /** @description The commits the person has seen */
+      commits: components["schemas"]["RepositoryCommit"][];
+    };
+    CheckByHandCommand: {
+      commandId: components["schemas"]["CommandId"];
+      checkId: string;
+      /** @description What the person did and saw */
+      note: string;
+      /** @description The commits the person has tried */
+      commits: components["schemas"]["RepositoryCommit"][];
     };
     CancelCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -4093,7 +4292,7 @@ export interface components {
       risks?: components["schemas"]["RiskKind"][];
       /** @description What the runner saw. An agent never writes this */
       testRuns?: components["schemas"]["TestRun"][];
-      /** @description Only for the job that writes the tests */
+      /** @description Only for the job that writes the tests, and for a build */
       newTests?: components["schemas"]["NewTest"][];
       /** @description Only for a build. Why no new test makes sense. A reviewer has to confirm it */
       noTest?: string;
@@ -4280,6 +4479,8 @@ export interface components {
       | "decide"
       | "send_back"
       | "take_back"
+      | "run_checks"
+      | "check_by_hand"
       | "start_now"
       | "pass_on"
       | "remind"
@@ -4311,6 +4512,8 @@ export interface components {
       | "decide"
       | "send_back"
       | "take_back"
+      | "run_checks"
+      | "check_by_hand"
       | "start_now"
       | "pass_on"
       | "remind"
@@ -6754,6 +6957,57 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  getChecks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The checks in their order, and what this person may do */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TicketChecks"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getCheckPicture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        picture: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The picture, always to be saved and never shown as a page */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   getChanges: {
     parameters: {
       query?: never;
@@ -7099,6 +7353,64 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["SendBackCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  runChecks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RunChecksCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  checkByHand: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckByHandCommand"];
       };
     };
     responses: {
@@ -8010,6 +8322,41 @@ export interface operations {
         };
         content: {
           "application/octet-stream": string;
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  keepPicture: {
+    parameters: {
+      query: {
+        delivery: number;
+        /** @description The path that the tests gave it */
+        name: string;
+      };
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": string;
+      };
+    };
+    responses: {
+      /** @description The picture that is kept */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TestPicture"];
         };
       };
       400: components["responses"]["Invalid"];
