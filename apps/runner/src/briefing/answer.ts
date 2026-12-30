@@ -141,10 +141,18 @@ function fields({ stage, second, confirms, failures }: Wanted): string[] {
   return by[stage] ?? [];
 }
 
+/** Read by people as well, who may never have seen code. */
+const doneOf: Partial<Record<StageKey, string>> = {
+  build:
+    "what is different now for a person who uses it, in plain words: no file names, no commands",
+  review:
+    "first one sentence for a person who does not read code: what is different now when they use it. Then what you looked at. No file names, no commands",
+};
+
 export function shape(asked: Wanted): string {
   const all = [
     ...fields(asked),
-    `"done": ["..."]`,
+    `"done": ["${doneOf[asked.stage] ?? "..."}"]`,
     `"open": ["what is not done or not tested"]`,
     `"needs": ["what the next agent needs to know"]`,
   ];

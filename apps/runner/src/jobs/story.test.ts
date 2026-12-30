@@ -708,7 +708,8 @@ describe("while an agent works", { timeout: 30_000 }, () => {
       expect(w.steps.map((s) => s.kind)).toEqual(["text", "checkpoint", "end"]);
       const file = join(w.data, "runs-of-jobs", "j.json");
       // A job that goes on keeps its last number.
-      await sleep(50);
+      if (stop === "cancel") await until(() => !existsSync(file));
+      else await sleep(50);
       expect(existsSync(file)).toBe(stop !== "cancel");
       if (stop !== "cancel")
         expect(JSON.parse(readFileSync(file, "utf8")).last).toBe(3);

@@ -265,6 +265,9 @@ describe("the number of a check", () => {
   };
 
   it("is asked of a build, filled in when there is one, and dropped when unknown", () => {
+    expect(shape(wanted(job(), "review"))).toContain(
+      "for a person who does not read code",
+    );
     expect(shape(wanted(job(), "build", { checks: ["AC7"] }))).toContain(
       `"check": "AC7"`,
     );

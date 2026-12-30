@@ -56,6 +56,9 @@ describe("plain words", () => {
     expect(plain("See lib/money/round.ts and Cargo.lock.")).toBe(
       "See a file and a file.",
     );
+    expect(plain("Read change-1-app.patch and App.js for Node.js 22.")).toBe(
+      "Read a file and a file for Node.js 22.",
+    );
     expect(plain("Refunds work, e.g. in part.")).toBe(
       "Refunds work, e.g. in part.",
     );

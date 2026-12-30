@@ -95,6 +95,15 @@ export function protectedWords(roles: Role[], alone: boolean) {
   return `Protected · needs a yes from ${who}`;
 }
 
+/** They look like files and are none. */
+const products = new Set([
+  "Node.js",
+  "Next.js",
+  "Vue.js",
+  "Nuxt.js",
+  "Three.js",
+]);
+
 /**
  * Takes file names and code out of what an agent wrote, for a person without
  * technical details. `paths` are the files that are known to be meant.
@@ -113,8 +122,8 @@ export function masking(paths: string[]) {
       out
         // Any other path or file name, with the line it may carry.
         .replace(
-          /(?:[\w.@-]+\/)+[\w.@-]*\.\w+(?::\d+)?|[\w-]+(?:\.[\w-]+)*\.(?:ts|tsx|js|jsx|mjs|go|rs|py|rb|java|kt|swift|php|c|h|cpp|cs|sql|css|html|json|yaml|yml|toml|xml|md|sh|lock)\b(?::\d+)?/g,
-          "a file",
+          /(?:[\w.@-]+\/)+[\w.@-]*\.\w+(?::\d+)?|[\w-]+(?:\.[\w-]+)*\.(?:ts|tsx|js|jsx|mjs|go|rs|py|rb|java|kt|swift|php|c|h|cpp|cs|sql|css|html|json|yaml|yml|toml|xml|md|sh|lock|patch|diff|txt|csv|env|vue|svelte|scss|dart|ex|exs|gradle|ini|conf|svg|png|jpe?g|webp)\b(?::\d+)?/g,
+          (name) => (products.has(name) ? name : "a file"),
         )
         .replace(/a file:\d+/g, "a file"),
     );

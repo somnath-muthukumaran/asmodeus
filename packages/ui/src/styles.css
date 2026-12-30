@@ -19,7 +19,7 @@ body {
   outline-offset: 2px;
 }
 
-/* A title that takes the focus by itself; Tab never stops at it. */
-:where(h1, h2, h3, h4)[tabindex="-1"]:focus-visible {
+/* A title or a panel that takes the focus by itself; Tab never stops at it. */
+:where(h1, h2, h3, h4, aside)[tabindex="-1"]:focus-visible {
   outline: 0;
 }

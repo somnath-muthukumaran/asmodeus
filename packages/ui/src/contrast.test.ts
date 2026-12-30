@@ -26,6 +26,7 @@ const textRules: Record<string, string[]> = {
   "button/Button.module.css .normal": ["input"],
   "button/Button.module.css .main": ["ctaBg"],
   "button/Button.module.css .quiet": page,
+  'button/Button.module.css .normal[aria-pressed="true"]': ["ink"],
   "button/Button.module.css .quiet:hover": ["hover"],
   "button/Button.module.css .danger": ["input"],
   "button/Button.module.css .button:disabled": ["chip"],

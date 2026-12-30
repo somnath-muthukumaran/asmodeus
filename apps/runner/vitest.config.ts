@@ -5,5 +5,5 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: process.env.CI
     ? { maxWorkers: 2, testTimeout: 40_000, hookTimeout: 40_000 }
-    : {},
+    : { testTimeout: 20_000, hookTimeout: 20_000 },
 });

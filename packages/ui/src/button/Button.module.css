@@ -28,6 +28,13 @@
   border-color: var(--ink3);
 }
 
+/* Something that is on until it is pressed again. */
+.normal[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
 .main {
   border-color: var(--ctaBg);
   background: var(--ctaBg);
