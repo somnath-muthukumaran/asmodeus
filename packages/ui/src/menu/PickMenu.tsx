@@ -118,10 +118,12 @@ export function PickMenu({
               >
                 {/* The name is beside it, so it is not read twice. */}
                 {option.start && <span aria-hidden="true">{option.start}</span>}
-                <span className={styles.name}>{option.label}</span>{" "}
-                {option.note && (
-                  <span className={styles.note}>{option.note}</span>
-                )}
+                <span className={styles.words}>
+                  <span className={styles.name}>{option.label}</span>{" "}
+                  {option.note && (
+                    <span className={styles.note}>{option.note}</span>
+                  )}
+                </span>
                 <span className={styles.mark}>
                   {option.value === value && <Icon name="approve" />}
                 </span>

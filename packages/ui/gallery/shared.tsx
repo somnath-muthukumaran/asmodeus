@@ -113,6 +113,24 @@ export function Shared() {
             onPick={setOwner}
             options={options.slice(0, 3)}
           />
+          <PickMenu
+            trigger={<Button variant="quiet">With long notes</Button>}
+            title="Watering"
+            value="can"
+            onPick={() => {}}
+            options={[
+              {
+                value: "can",
+                label: "Can",
+                note: "You walk along the beds. Nothing runs by itself",
+              },
+              {
+                value: "hose",
+                label: "Sprinkler",
+                note: "Runs every morning. It stops when it rains",
+              },
+            ]}
+          />
         </Row>
       </Section>
       <Section title="A change that did not arrive">

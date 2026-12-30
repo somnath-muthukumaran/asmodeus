@@ -79,7 +79,7 @@ function Box(props: { offline?: boolean; name: string; error?: string }) {
           setFiles([]);
           setBusy(true);
         }}
-        onStop={() => setBusy(false)}
+        {...(busy && { onStop: () => setBusy(false) })}
         onFiles={(chosen) =>
           setFiles((all) => [
             ...all,

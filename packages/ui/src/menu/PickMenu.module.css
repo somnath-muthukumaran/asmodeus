@@ -56,9 +56,19 @@
   outline-offset: -2px;
 }
 
-.name {
+/* A short note stands beside the name, a long one below it. */
+.words {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
   min-width: 0;
+}
+
+.name {
+  flex: 1 0 auto;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 
