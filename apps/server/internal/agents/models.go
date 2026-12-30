@@ -157,6 +157,13 @@ func (c Catalog) Choice(size contracts.ModelSize, person, app contracts.ModelCho
 	return chosen.model.Value, chosen.wait == ""
 }
 
+// Reader is the strong model of another tool that reads the strong work of this
+// one, or nothing when there is none.
+func (c Catalog) Reader(writer string, tools []Tool) (contracts.ModelChoice, bool) {
+	chosen, ok := c.secondOpinion(contracts.ModelChoice{Provider: writer}, choices{}, tools)
+	return chosen.model.Value, ok && chosen.model.Value.Provider != writer
+}
+
 // secondOpinion picks the model that reads work of the strong size: the strong
 // model of another tool, otherwise the one of the writer.
 func (c Catalog) secondOpinion(writer contracts.ModelChoice, set choices, tools []Tool) (picked, bool) {

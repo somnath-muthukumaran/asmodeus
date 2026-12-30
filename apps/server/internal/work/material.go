@@ -143,8 +143,31 @@ func toolsOf(here []contracts.ToolHere) (tools []agents.Tool) {
 }
 
 // keepTools remembers the ready tools of the person, for what work will cost.
-// Whether a plan is used up at the moment does not matter for that.
+// A job that finds none ready leaves what was known.
 func (s *step) keepTools(here []contracts.ToolHere) error {
+	ready := readyTools(here)
+	if len(ready) == 0 {
+		return nil
+	}
+	person, err := store.Get[contracts.Person](s, s.person.Id)
+	if err != nil {
+		return err
+	}
+	// A job does not name every model of a tool. What was said stays.
+	if person.Tools != nil {
+		for i, one := range ready {
+			j := slices.IndexFunc(*person.Tools, func(t contracts.ToolHere) bool { return t.Tool == one.Tool })
+			if one.Listed == nil && j >= 0 {
+				ready[i].Listed = (*person.Tools)[j].Listed
+			}
+		}
+	}
+	return s.saveTools(person, ready)
+}
+
+// readyTools are those that can take work. Whether a plan is used up at the
+// moment does not matter for what is kept.
+func readyTools(here []contracts.ToolHere) []contracts.ToolHere {
 	ready := []contracts.ToolHere{}
 	for _, t := range here {
 		if t.Ready && t.Models != nil {
@@ -152,15 +175,39 @@ func (s *step) keepTools(here []contracts.ToolHere) error {
 			ready = append(ready, t)
 		}
 	}
-	if len(ready) == 0 {
-		return nil
+	return ready
+}
+
+func (s *step) saveTools(person contracts.Person, ready []contracts.ToolHere) error {
+	var before []contracts.ToolHere
+	if person.Tools != nil {
+		before = *person.Tools
 	}
-	person, err := store.Get[contracts.Person](s, s.person.Id)
-	if err != nil || person.Tools != nil && reflect.DeepEqual(*person.Tools, ready) {
-		return err
+	if len(before) == 0 && len(ready) == 0 || reflect.DeepEqual(before, ready) {
+		return nil
 	}
 	person.Tools = &ready
 	return s.save(&person)
+}
+
+// ReportTools keeps what the runner says about the tools of its person. A tool
+// that is no longer ready is gone.
+func (s *Service) ReportTools(ctx context.Context, person contracts.Person, body contracts.ToolsReport) error {
+	known, seen := s.toolKeys(), map[string]bool{}
+	for _, t := range body.Tools {
+		if !slices.Contains(known, t.Tool) || seen[t.Tool] || t.Listed != nil && len(*t.Listed) > 5000 ||
+			t.Prices != nil && len(*t.Prices) > 5000 {
+			return invalid("This is not a list of coding tools.")
+		}
+		seen[t.Tool] = true
+	}
+	return s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
+		now, err := store.Get[contracts.Person](st, person.Id)
+		if err != nil {
+			return err
+		}
+		return st.saveTools(now, readyTools(body.Tools))
+	})
 }
 
 // setup chooses the agent, its tool and model, and its instructions.

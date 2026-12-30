@@ -33,6 +33,10 @@ type Service struct {
 	now map[string]now
 	// checks are the coding tools of each person, by their key.
 	checks map[string]map[string]toolCheck
+	// connections is the code that each person looks at, and orders what their
+	// runner still has to do with code that they no longer look at.
+	connections map[string]*connection
+	orders      map[string][]contracts.ConnectionWork
 }
 
 // New makes a service on a store.
@@ -46,7 +50,8 @@ func New(s store.Store) (*Service, error) {
 		return nil, err
 	}
 	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{},
-		checks: map[string]map[string]toolCheck{}}, nil
+		checks:      map[string]map[string]toolCheck{},
+		connections: map[string]*connection{}, orders: map[string][]contracts.ConnectionWork{}}, nil
 }
 
 // Conflict is the answer when somebody else saved first.

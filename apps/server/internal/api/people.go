@@ -56,6 +56,12 @@ func (a *API) apps(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, all, err)
 		return
 	}
+	short, err := a.short(all...)
+	answer(w, http.StatusOK, short, err)
+}
+
+// short is what everybody may know of apps: names, and no places.
+func (a *API) short(all ...contracts.App) ([]contracts.AppShort, error) {
 	repositories, err := store.List[contracts.Repository](a.work.Store, store.Of{})
 	short := make([]contracts.AppShort, len(all))
 	for i, app := range all {
@@ -72,7 +78,7 @@ func (a *API) apps(w http.ResponseWriter, _ *http.Request) {
 			}
 		}
 	}
-	answer(w, http.StatusOK, short, err)
+	return short, err
 }
 
 // everyOne is for lists whose feature was asked for and that hide nothing more.

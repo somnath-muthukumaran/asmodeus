@@ -140,6 +140,10 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		if app, err = store.Get[contracts.App](s, *in.AppId); err != nil {
 			return nil, err
 		}
+		// An answer reads the code. Until somebody has said yes, no model does.
+		if isTrue(app.AskBeforeWork) && to == contracts.MessageStepAnswering {
+			return nil, s.setStep(m, contracts.MessageStepFailed, yesFirstText)
+		}
 	}
 	person, err := store.Get[contracts.Person](s, s.person.Id)
 	if err != nil {

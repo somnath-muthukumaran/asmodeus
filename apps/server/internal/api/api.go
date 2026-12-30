@@ -444,6 +444,68 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.ToolCheckResult) (contracts.ToolChecks, error) {
 			return s.ReportToolCheck(person(r), r.PathValue("tool"), body)
 		}))
+	// Looking at code is between a person and their own runner. The service answers
+	// only about what that person asked for.
+	handle("POST /connections", need(contracts.FeatureApps, contracts.LevelOn), in(http.StatusOK, anyBody[contracts.ConnectCode],
+		func(r *http.Request, body contracts.ConnectCode) (contracts.Connection, error) {
+			return s.Connect(person(r), body)
+		}))
+	handle("POST /connections/take", everybody, func(w http.ResponseWriter, r *http.Request) {
+		work := s.TakeConnection(person(r))
+		if work == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		reply(w, http.StatusOK, work)
+	})
+	handle("GET /connections/{id}", everybody, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Connection(person(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /connections/{id}", need(contracts.FeatureApps, contracts.LevelOn), in(http.StatusOK, anyBody[contracts.ConnectionStep],
+		func(r *http.Request, body contracts.ConnectionStep) (contracts.Connection, error) {
+			return s.GoOnConnecting(person(r), r.PathValue("id"), body)
+		}))
+	handle("DELETE /connections/{id}", everybody, func(w http.ResponseWriter, r *http.Request) {
+		if err := s.ForgetConnection(person(r), r.PathValue("id")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handle("PUT /connections/{id}/report", everybody, in(http.StatusOK, anyBody[contracts.ConnectionReport],
+		func(r *http.Request, body contracts.ConnectionReport) (contracts.Connection, error) {
+			return s.ReportConnection(person(r), r.PathValue("id"), body)
+		}))
+	handle("POST /apps", need(contracts.FeatureApps, contracts.LevelOn), in(http.StatusOK, anyBody[contracts.NewApp],
+		func(r *http.Request, body contracts.NewApp) (contracts.AppShort, error) {
+			app, err := s.CreateApp(r.Context(), person(r), body)
+			if err != nil {
+				return contracts.AppShort{}, err
+			}
+			short, err := a.short(app)
+			return short[0], err
+		}))
+	handle("PUT /tools-here", everybody, func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.ToolsReport
+		err := decode(w, r, &body)
+		if err == nil {
+			err = s.ReportTools(r.Context(), person(r), body)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handle("GET /apps/{id}/first-work", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.FirstWork(person(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	// It is what lets work start, so it asks for the same right.
+	handle("POST /apps/{id}/first-work", need(contracts.FeatureStart, contracts.LevelOn), change(anyBody[contracts.AgreeFirstWork], s.AgreeFirstWork))
+	// The place is a folder of somebody, so only those who see apps read it.
+	handle("GET /repositories/{id}", need(contracts.FeatureTickets, view), one[contracts.Repository](a))
 	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
 		func(r *http.Request, body contracts.AccessChange) (contracts.AccessTable, error) {
 			return s.ChangeAccess(r.Context(), person(r), contracts.Feature(r.PathValue("feature")), body)

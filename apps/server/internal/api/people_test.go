@@ -171,6 +171,17 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"GET", "/costs/estimate?itemKind=ticket&itemId=" + ticket.Id, nil, []question{{"costs", "view"}}},
 		{"PUT", "/apps/" + e.app.Id + "/decision-rules/what", contracts.DecisionRuleChange{Revision: 99, Roles: []contracts.Role{"lead"}, Rule: "one is enough"},
 			[]question{{"people", "others"}}},
+		{"POST", "/connections", contracts.ConnectCode{From: "/work"}, []question{{"apps", "do"}}},
+		{"POST", "/connections/take", nil, nil},
+		{"GET", "/connections/none", nil, nil},
+		{"POST", "/connections/none", contracts.ConnectionStep{Do: "look"}, []question{{"apps", "do"}}},
+		{"DELETE", "/connections/none", nil, nil},
+		{"PUT", "/connections/none/report", contracts.ConnectionReport{Problem: ptr("no")}, nil},
+		{"POST", "/apps", contracts.NewApp{Name: "New", Key: "NEW", Strategy: "mvp", ConnectionId: "none", Repositories: []contracts.ChosenRepository{}}, []question{{"apps", "do"}}},
+		{"PUT", "/tools-here", contracts.ToolsReport{Tools: []contracts.ToolHere{}}, nil},
+		{"GET", "/apps/" + e.app.Id + "/first-work", nil, []question{{"tickets", "view"}}},
+		{"POST", "/apps/" + e.app.Id + "/first-work", choices("claude", "x"), []question{{"start", "do"}}},
+		{"GET", "/repositories/" + e.repo.Id, nil, []question{{"tickets", "view"}}},
 		{"PUT", "/access/costs", contracts.AccessChange{Role: "owner", Level: "off"}, []question{{"people", "others"}}},
 	} {
 		for _, role := range sevenRoles {

@@ -127,6 +127,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 	places := map[string]int{}
 	given := map[string]contracts.Job{}
 	var queue []waiting
+	apps := map[string]contracts.App{}
 	for _, job := range jobs {
 		if job.End != nil {
 			continue
@@ -142,6 +143,16 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		app, err := it.appID(s)
 		if err != nil {
 			return nil, err
+		}
+		if _, known := apps[app]; !known {
+			if apps[app], err = store.Get[contracts.App](s, app); err != nil {
+				return nil, err
+			}
+		}
+		// Nobody has said yes to the first work: nothing of the app is given out,
+		// also not what a computer had before, and it holds no place.
+		if isTrue(apps[app].AskBeforeWork) {
+			continue
 		}
 		held, err := s.held(it, job)
 		if err != nil {
@@ -217,10 +228,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if w.job.Computer != nil || w.paused {
 			continue
 		}
-		app, err := store.Get[contracts.App](s, w.app)
-		if err != nil {
-			return nil, err
-		}
+		app := apps[w.app]
 		copies := w.run.Strategy.CopiesAtOnce
 		copies = lower(copies, app.Limits, func(l contracts.Limits) *int { return l.CopiesAtOnce })
 		ofPerson := func(l contracts.Limits) *int { return l.AgentsPerPerson }

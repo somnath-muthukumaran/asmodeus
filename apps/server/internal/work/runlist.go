@@ -276,6 +276,13 @@ func (s *step) stateOfRun(row *rowWith, job contracts.Job, run contracts.StageRu
 	}
 	switch {
 	case job.Computer == nil:
+		asks, err := s.asksFirst(it)
+		if err != nil {
+			return err
+		}
+		if asks {
+			return say(contracts.RunStateWaitingToStart, askFirstText)
+		}
 		return say(contracts.RunStateWaitingToStart, "")
 	case working:
 		row.Doing = optionalText(s.heard(job).doing)
