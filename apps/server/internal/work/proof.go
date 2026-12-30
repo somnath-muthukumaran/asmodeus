@@ -243,6 +243,9 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 	if run.ItemKind != contracts.ItemKindTicket {
 		return nil
 	}
+	if err := s.checkRuleChanges(run, job, cmd); err != nil {
+		return err
+	}
 	if isTrue(job.TestsOnly) {
 		switch {
 		case cmd.TestRuns == nil || len(*cmd.TestRuns) == 0:
@@ -358,13 +361,14 @@ func (s *step) proposeTickets(it item, cmd contracts.HandInCommand) error {
 	return nil
 }
 
-// buildReports are the results of the latest build of a ticket.
+// buildReports are the results of the latest build of a ticket by an agent. New
+// rules that a person let in say nothing about what was built.
 func (s *step) buildReports(ticketID string) ([]report, error) {
 	runs, err := runsOf(s, contracts.ItemKindTicket, ticketID)
 	if err != nil {
 		return nil, err
 	}
-	run, ok := latestRun(runs, contracts.StageKeyBuild)
+	run, ok := latestRun(slices.DeleteFunc(runs, func(r contracts.StageRun) bool { return text(r.Reason) == rulesAccepted }), contracts.StageKeyBuild)
 	if !ok {
 		return nil, nil
 	}
@@ -490,6 +494,11 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 	}
 	switch run.Stage {
 	case contracts.StageKeyBuild:
+		if isTrue(job.RulesOnly) {
+			texts := []contracts.RuleChange{}
+			m.RuleChanges = &texts
+			return s.kept(ruleTextsKey(run.Id, text(job.RepositoryId)), &texts)
+		}
 		needs, err := s.needsTest(it, run, job, app)
 		if err != nil {
 			return err
@@ -599,6 +608,11 @@ func (s *step) settled(it item) ([]string, error) {
 		return nil, err
 	}
 	settled := []string{}
+	if it.ticket != nil {
+		if settled, err = s.dismissed(it.id()); err != nil {
+			return nil, err
+		}
+	}
 	for _, card := range cards {
 		if card.Kind != contracts.DecisionKindConflict || card.State != contracts.DecisionStateDone || text(card.Answer) != optionLeave {
 			continue
@@ -769,7 +783,17 @@ func (s *step) proofFacts(w ticketWork) (facts []string, same bool, err error) {
 			facts = append(facts, "The builder says that nothing can be seen. The review does not confirm it.")
 		}
 	}
-	for _, r := range reports {
+	ran := reports
+	if last, ok := latestRun(w.runs, contracts.StageKeyBuild); ok && text(last.Reason) == rulesAccepted {
+		jobs, err := jobsOf(s, last.Id)
+		if err != nil {
+			return nil, false, err
+		}
+		if ran, err = s.reports(jobs); err != nil {
+			return nil, false, err
+		}
+	}
+	for _, r := range ran {
 		if r.TestRuns != nil {
 			passed = passed || slices.ContainsFunc(*r.TestRuns, func(t contracts.TestRun) bool {
 				return t.Outcome == contracts.CheckOutcomePassed &&

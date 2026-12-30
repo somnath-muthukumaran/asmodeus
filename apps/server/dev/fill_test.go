@@ -276,7 +276,7 @@ func TestPrices(t *testing.T) {
 		if card.ItemKind != contracts.ObjectKindIdea && card.ItemKind != contracts.ObjectKindTicket {
 			continue
 		}
-		estimate, err := service.Estimate(context.Background(), niklaus, contracts.ItemKind(card.ItemKind), card.ItemId)
+		estimate, err := service.Estimate(context.Background(), niklaus, contracts.ItemKind(card.ItemKind), card.ItemId, false)
 		if err != nil {
 			t.Fatal(err)
 		}

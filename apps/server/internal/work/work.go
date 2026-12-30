@@ -39,6 +39,10 @@ type Service struct {
 	orders      map[string][]contracts.ConnectionWork
 	// ruled are the repositories of new apps that wait for their rules.
 	ruled map[string][]contracts.FoundRepository
+	// openings are the results that people try, and closings what their runners
+	// still have to end.
+	openings map[string]*opening
+	closings map[string][]contracts.OpeningWork
 }
 
 // New makes a service on a store.
@@ -54,7 +58,8 @@ func New(s store.Store) (*Service, error) {
 	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{},
 		checks:      map[string]map[string]toolCheck{},
 		connections: map[string]*connection{}, orders: map[string][]contracts.ConnectionWork{},
-		ruled: map[string][]contracts.FoundRepository{}}, nil
+		ruled:    map[string][]contracts.FoundRepository{},
+		openings: map[string]*opening{}, closings: map[string][]contracts.OpeningWork{}}, nil
 }
 
 // Conflict is the answer when somebody else saved first.

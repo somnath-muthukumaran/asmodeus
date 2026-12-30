@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/testkit"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
@@ -26,6 +27,10 @@ func init() {
 	// The cost lines and the warning about the month are part of the result.
 	scenarios["result_with_cost"] = scenario{prepare: costAboutToCome, do: handIn, shows: `"countsAs":9`}
 	scenarios["broke_off_with_cost"] = scenario{prepare: stoppedCostAboutToCome, do: brokeOff, shows: `"stopped":true`}
+	// The yes, the card that it voids and the job that puts the text in.
+	scenarios["new_rules"] = scenario{prepare: newRulesToAccept, do: acceptRules, shows: `"rulesOnly":true`}
+	// The note with the wish, and the build that it goes back to.
+	scenarios["new_wish"] = scenario{prepare: aWishCountsDown, do: due, shows: `Also wanted: More of it`}
 	// The card about money, with what it asks for.
 	scenarios["budget_card"] = scenario{prepare: noMoneyLeft, do: takeNothing, shows: `budget/`}
 }
@@ -266,4 +271,70 @@ func secondMergeAboutToCome(t *testing.T, s store.Store, service *work.Service, 
 	}
 	d = take(t, service, in.Person)
 	in.Token, in.HandIn = d.Token, result(d, "")
+}
+
+// aFixToTry is a quick fix that waits for Try and accept, with new rules proposed.
+func aFixToTry(t *testing.T, s store.Store, service *work.Service, in *input) contracts.Decision {
+	t.Helper()
+	failedTestsAboutToCome(t, s, service, in)
+	run := &(*in.HandIn.TestRuns)[0]
+	run.Outcome, run.Unreliable, run.Failure = contracts.CheckOutcomePassed, []string{}, nil
+	in.HandIn.RuleChanges = &[]contracts.RuleChange{{Path: "AGENTS.md", Text: "New", Why: "It helps"}}
+	if err := handIn(context.Background(), service, *in); err != nil {
+		t.Fatal(err)
+	}
+	d := take(t, service, in.Person)
+	if _, err := service.HandIn(context.Background(), in.Person, d.Token, result(d, "")); err != nil {
+		t.Fatal(err)
+	}
+	for _, card := range testkit.List[contracts.Decision](t, s) {
+		if card.Kind == contracts.DecisionKindAccept && card.State == contracts.DecisionStateWaiting {
+			return card
+		}
+	}
+	t.Fatal("nothing to try")
+	return contracts.Decision{}
+}
+
+func newRulesToAccept(t *testing.T, s store.Store, service *work.Service, in *input) {
+	in.ItemID = aFixToTry(t, s, service, in).ItemId
+}
+
+func acceptRules(ctx context.Context, service *work.Service, in input) error {
+	defaults, err := contracts.LoadDefaults()
+	if err != nil {
+		return err
+	}
+	who, err := access.Of(service.Store, in.Person, defaults.Access)
+	if err != nil {
+		return err
+	}
+	changes, err := service.Changes(who, in.ItemID)
+	if err != nil {
+		return err
+	}
+	ticket, err := store.Get[contracts.Ticket](service.Store, in.ItemID)
+	if err != nil {
+		return err
+	}
+	cmd := contracts.ChangeRulesCommand{CommandId: commandID, TicketId: in.ItemID}
+	for _, r := range ticket.Repositories {
+		cmd.Commits = append(cmd.Commits, contracts.RepositoryCommit{RepositoryId: r.RepositoryId, Commit: *r.Commit})
+	}
+	for _, one := range changes.RuleChanges {
+		cmd.ChangeIds = append(cmd.ChangeIds, one.Id)
+	}
+	_, err = service.ChangeRules(ctx, in.Person, cmd)
+	return err
+}
+
+func aWishCountsDown(t *testing.T, s store.Store, service *work.Service, in *input) {
+	card := aFixToTry(t, s, service, in)
+	why := contracts.SentBackWhyNewWish
+	if _, err := service.SendBack(context.Background(), in.Person, contracts.SendBackCommand{
+		CommandId: "wish", DecisionId: card.Id, Note: "More of it", Versions: card.Versions, Commits: card.Commits, Why: &why,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in.At = time.Now().Add(time.Minute)
 }

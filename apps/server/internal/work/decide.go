@@ -182,6 +182,45 @@ func (s *step) sendBackTo(card contracts.Decision, stage *contracts.StageKey) (*
 	return &answer, nil
 }
 
+// setWhy keeps whether something was missed or is wished for. A new wish is built
+// from the start of the code: its tests first, when somebody else writes them.
+func (s *step) setWhy(card *contracts.Decision, cmd *contracts.SendBackCommand) error {
+	if card.Kind != contracts.DecisionKindAccept || card.ItemKind != contracts.ObjectKindTicket {
+		if cmd.Why != nil {
+			return invalid("Only the result of a ticket is missing something, or gets a new wish.")
+		}
+		return nil
+	}
+	why := contracts.SentBackWhyMissed
+	if cmd.Why != nil {
+		why = *cmd.Why
+	}
+	if !why.Valid() {
+		return invalid("Say if something was missed or if it is a new wish.")
+	}
+	card.SentBackWhy = &why
+	if why != contracts.SentBackWhyNewWish {
+		return nil
+	}
+	it, err := load(s, contracts.ItemKindTicket, card.ItemId)
+	if err != nil {
+		return err
+	}
+	if beyondTests(*it.ticket) {
+		return refuse(contracts.ErrorCodeWrongStep, "This ticket is in main. A new wish needs a new ticket.")
+	}
+	runs, err := runsOf(s, it.kind, it.id())
+	if err != nil {
+		return err
+	}
+	stage := contracts.StageKeyBuild
+	if mayGoBackTo(runs, contracts.StageKeyTests) {
+		stage = contracts.StageKeyTests
+	}
+	cmd.Stage = &stage
+	return nil
+}
+
 // SendBack sends the work of a card back.
 func (s *Service) SendBack(ctx context.Context, person contracts.Person, cmd contracts.SendBackCommand) (contracts.CommandAnswer, error) {
 	return s.run(ctx, person, contracts.CommandNameSendBack, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
@@ -193,6 +232,9 @@ func (s *Service) SendBack(ctx context.Context, person contracts.Person, cmd con
 		decided, err := st.judge(card, contracts.Seen{Versions: cmd.Versions, Commits: cmd.Commits}, cmd.Note)
 		if err != nil || decided.Effect != contracts.EffectDone {
 			return cardAnswer(decided.Effect, card), err
+		}
+		if err := st.setWhy(&card, &cmd); err != nil {
+			return none, err
 		}
 		if card.Answer, err = st.sendBackTo(card, cmd.Stage); err != nil {
 			return none, err
@@ -238,16 +280,16 @@ func (s *Service) StartNow(ctx context.Context, person contracts.Person, cmd con
 	})
 }
 
-// TakeBack takes back a decision or a merged ticket.
+// TakeBack takes back a decision, a merged ticket, a check by hand or a remark.
 func (s *Service) TakeBack(ctx context.Context, person contracts.Person, cmd contracts.TakeBackCommand) (contracts.CommandAnswer, error) {
 	named := 0
-	for _, id := range []*string{cmd.DecisionId, cmd.TicketId, cmd.CheckId} {
+	for _, id := range []*string{cmd.DecisionId, cmd.TicketId, cmd.CheckId, cmd.RemarkId} {
 		if id != nil {
 			named++
 		}
 	}
 	if named != 1 {
-		return contracts.CommandAnswer{}, invalid("Name either a decision, a ticket or a check.")
+		return contracts.CommandAnswer{}, invalid("Name either a decision, a ticket, a check or a remark.")
 	}
 	reason := text(cmd.Reason)
 	return s.run(ctx, person, contracts.CommandNameTakeBack, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
@@ -256,6 +298,9 @@ func (s *Service) TakeBack(ctx context.Context, person contracts.Person, cmd con
 		}
 		if cmd.CheckId != nil {
 			return st.takeBackCheck(*cmd.CheckId, reason)
+		}
+		if cmd.RemarkId != nil {
+			return st.takeBackRemark(*cmd.RemarkId)
 		}
 		return st.takeBackTicket(*cmd.TicketId, reason)
 	})
@@ -327,7 +372,7 @@ func (s *step) takeBackDecision(id, reason string) (contracts.CommandAnswer, err
 		return none, err
 	}
 	// The card is open again, with what others had signed.
-	card.State, card.Answer, card.EffectiveAt = contracts.DecisionStateWaiting, nil, nil
+	card.State, card.Answer, card.EffectiveAt, card.SentBackWhy = contracts.DecisionStateWaiting, nil, nil, nil
 	card.Signatures = slices.DeleteFunc(card.Signatures, func(g contracts.Signature) bool { return g.PersonId == s.person.Id })
 	if err := s.save(&card); err != nil {
 		return none, err

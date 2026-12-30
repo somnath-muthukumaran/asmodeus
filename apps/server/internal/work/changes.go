@@ -21,6 +21,8 @@ func (s *Service) Changes(who access.Asker, ticketID string) (contracts.TicketCh
 	changes := contracts.TicketChanges{
 		State: contracts.TicketChangesStateNone, Jobs: []contracts.ChangesOfJob{},
 		Findings: []contracts.ReviewFinding{}, Protected: []contracts.ProtectedChange{},
+		Comments: []contracts.Remark{}, RuleChanges: []contracts.ProposedRuleChange{},
+		NewPackages: []contracts.NewPackage{}, NotChecked: []string{},
 	}
 	st := &step{Tx: onlyReads{s.Store}, Service: s, person: who.Person}
 	it, err := load(st, contracts.ItemKindTicket, ticketID)
@@ -42,6 +44,9 @@ func (s *Service) Changes(who access.Asker, ticketID string) (contracts.TicketCh
 		return changes, err
 	}
 	if err := st.reviewOf(&changes, it, runs); err != nil {
+		return changes, err
+	}
+	if err := st.said(&changes, who, it, runs); err != nil {
 		return changes, err
 	}
 	return changes, st.stateOfChanges(&changes, it, runs)
@@ -139,17 +144,9 @@ func (s *step) protectedChanges(changes *contracts.TicketChanges, it item) error
 	if len(changes.Jobs) == 0 {
 		return nil
 	}
-	app, err := store.Get[contracts.App](s, it.ticket.AppId)
+	rule, err := s.ruleFor(it.ticket.AppId, contracts.DecisionKindFile)
 	if err != nil {
 		return err
-	}
-	rule, err := s.ruleFor(app.Id, contracts.DecisionKindFile)
-	if err != nil {
-		return err
-	}
-	patterns := s.defaults.Tools.ProtectedFiles
-	if app.ToolRules != nil {
-		patterns = app.ToolRules.ProtectedFiles
 	}
 	seen := map[[2]string]bool{}
 	for _, one := range changes.Jobs {
@@ -157,7 +154,11 @@ func (s *step) protectedChanges(changes *contracts.TicketChanges, it item) error
 		if err != nil {
 			return err
 		}
-		is := protects(slices.Concat(ruleFiles, patterns, repository.ProtectedFiles))
+		patterns, err := s.protectedPatterns(repository)
+		if err != nil {
+			return err
+		}
+		is := protects(slices.Concat(ruleFiles, patterns))
 		for _, file := range lastFiles(one) {
 			key := [2]string{one.RepositoryId, file.Path}
 			if !seen[key] && is(file.Path) {
@@ -175,65 +176,53 @@ var placeLine = regexp.MustCompile(`^\s*(.*?)(?:(?::|,? line )(\d+)(?:[:-]\d+)*)
 
 // reviewOf adds what the latest review that has a result says.
 func (s *step) reviewOf(changes *contracts.TicketChanges, it item, runs []contracts.StageRun) error {
-	reviews := slices.DeleteFunc(slices.Clone(runs), func(r contracts.StageRun) bool { return r.Stage != contracts.StageKeyReview })
-	slices.SortStableFunc(reviews, func(a, b contracts.StageRun) int { return b.Attempt - a.Attempt })
+	run, reports, err := s.latestReview(runs)
+	if err != nil || len(reports) == 0 {
+		return err
+	}
 	changed := map[string]bool{}
 	for _, one := range changes.Jobs {
 		for _, file := range lastFiles(one) {
 			changed[file.Path] = true
 		}
 	}
-	for _, run := range reviews {
-		jobs, err := jobsOf(s, run.Id)
-		if err != nil {
-			return err
+	var reviewed []contracts.RepositoryCommit
+	if err := s.kept(reviewedKey(run.Id), &reviewed); err != nil {
+		return err
+	}
+	lines := []string{}
+	at := reports[0].job.UpdatedAt
+	for _, r := range reports {
+		if r.job.UpdatedAt.After(at) {
+			at = r.job.UpdatedAt
 		}
-		reports, err := s.reports(slices.DeleteFunc(jobs, contests))
-		if err != nil {
-			return err
+		for _, done := range r.Handover.Done {
+			lines = append(lines, cover(done))
 		}
-		if len(reports) == 0 {
+		if r.Findings == nil {
 			continue
 		}
-		var reviewed []contracts.RepositoryCommit
-		if err := s.kept(reviewedKey(run.Id), &reviewed); err != nil {
-			return err
-		}
-		lines := []string{}
-		at := reports[0].job.UpdatedAt
-		for _, r := range reports {
-			if r.job.UpdatedAt.After(at) {
-				at = r.job.UpdatedAt
+		for i, f := range *r.Findings {
+			f.Text = cover(f.Text)
+			if f.HowToSee != nil {
+				how := cover(*f.HowToSee)
+				f.HowToSee = &how
 			}
-			for _, done := range r.Handover.Done {
-				lines = append(lines, cover(done))
-			}
-			if r.Findings == nil {
-				continue
-			}
-			for _, f := range *r.Findings {
-				f.Text = cover(f.Text)
-				if f.HowToSee != nil {
-					how := cover(*f.HowToSee)
-					f.HowToSee = &how
+			one := contracts.ReviewFinding{Id: findingID(r.job.Id, i), Finding: f}
+			if parts := placeLine.FindStringSubmatch(text(f.Place)); parts != nil && changed[parts[1]] {
+				one.Path = &parts[1]
+				if line, err := strconv.Atoi(parts[2]); err == nil && line > 0 {
+					one.Line = &line
 				}
-				one := contracts.ReviewFinding{Finding: f}
-				if parts := placeLine.FindStringSubmatch(text(f.Place)); parts != nil && changed[parts[1]] {
-					one.Path = &parts[1]
-					if line, err := strconv.Atoi(parts[2]); err == nil && line > 0 {
-						one.Line = &line
-					}
-				}
-				changes.Findings = append(changes.Findings, one)
 			}
+			changes.Findings = append(changes.Findings, one)
 		}
-		changes.Summary = &struct {
-			At        time.Time `json:"at"`
-			Lines     []string  `json:"lines"`
-			OutOfDate bool      `json:"outOfDate"`
-		}{at, lines, reviewed != nil && !sameCommits(reviewed, commitsOf(*it.ticket))}
-		return nil
 	}
+	changes.Summary = &struct {
+		At        time.Time `json:"at"`
+		Lines     []string  `json:"lines"`
+		OutOfDate bool      `json:"outOfDate"`
+	}{at, lines, reviewed != nil && !sameCommits(reviewed, commitsOf(*it.ticket))}
 	return nil
 }
 
@@ -332,4 +321,80 @@ func (s *Service) ChangedFile(ticketID, id, name, since string) (contracts.FileC
 		found.Patch = lines.SinceLast
 	}
 	return found, err
+}
+
+// said adds what people said about the code, what they can do now, and what is
+// worth seeing apart: proposed rules, new packages, and what nobody checked.
+func (s *step) said(changes *contracts.TicketChanges, who access.Asker, it item, runs []contracts.StageRun) error {
+	remarks, _, err := remarksOf(s, it.id())
+	if err != nil {
+		return err
+	}
+	for _, one := range remarks {
+		if one.Kind == contracts.RemarkKindComment {
+			changes.Comments = append(changes.Comments, one.Remark)
+		}
+		for i, f := range changes.Findings {
+			if f.Id == text(one.FindingId) {
+				changes.Findings[i].Remark = &one.Remark
+			}
+		}
+	}
+	changes.MayRemark = mayRemark(*it.ticket) == nil && len(changes.Jobs) > 0 && who.Change(contracts.ObjectKindTicket, it.id()) == nil
+	if changes.RuleChanges, err = s.ruleChanges(it, runs); err != nil {
+		return err
+	}
+	if len(changes.RuleChanges) > 0 {
+		_, refused := s.mayAcceptRules(*it.ticket)
+		changes.MayChangeRules = refused == nil
+	}
+	if err := s.packagesOf(changes); err != nil {
+		return err
+	}
+	if len(runs) > 0 {
+		w, err := s.ticketWork(it.id())
+		if err != nil {
+			return err
+		}
+		if !w.stageOn(contracts.StageKeyReview) {
+			changes.NotChecked = append(changes.NotChecked, "Nobody reviewed the code.")
+		}
+		if !w.stageOn(contracts.StageKeyTesting) {
+			changes.NotChecked = append(changes.NotChecked, "No agent used the result. You are the first.")
+		}
+		if w.rules.Tests == contracts.TestScopeNone {
+			changes.NotChecked = append(changes.NotChecked, "No new tests were asked for.")
+		}
+	}
+	return nil
+}
+
+// packagesOf names the packages that the ticket adds.
+func (s *step) packagesOf(changes *contracts.TicketChanges) error {
+	for _, one := range changes.Jobs {
+		last := one.Checkpoints[len(one.Checkpoints)-1]
+		whole, found, err := keptAs[checkpoint](s, checkpointsKey(one.JobId), last.Number)
+		if err != nil {
+			return err
+		}
+		if !found {
+			continue
+		}
+		for i, file := range whole.Files {
+			if packageLines(file.Path) == nil || !slices.ContainsFunc(last.Files, func(f contracts.ChangedFile) bool { return f.Path == file.Path }) {
+				continue
+			}
+			lines, _, err := keptAs[patch](s, patchKey(one.JobId, last.Number), fileNumber(i))
+			if err != nil {
+				return err
+			}
+			for _, name := range newPackages(file.Path, text(lines.Patch)) {
+				added := contracts.NewPackage{RepositoryId: one.RepositoryId, Path: file.Path, Name: name}
+				if !slices.Contains(changes.NewPackages, added) {
+					changes.NewPackages = append(changes.NewPackages, added)
+				}
+			}
+		}
+	}
+	return nil
 }

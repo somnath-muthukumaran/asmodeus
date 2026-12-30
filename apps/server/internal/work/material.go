@@ -87,9 +87,9 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 	if m.Merge, err = s.mergeWork(it, run, job); err != nil {
 		return m, err
 	}
-	// A merge and running the tests are code. They need no tool, and never wait
+	// A merge, running the tests and accepted rules are code. They need no tool, and never wait
 	// for one.
-	code := m.Merge != nil || isTrue(job.TestsOnly)
+	code := m.Merge != nil || withoutAgent(job)
 	if code {
 		here.Tools = nil
 	}

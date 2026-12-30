@@ -208,6 +208,10 @@ func (s *step) scheduleTasks(it item, run contracts.StageRun) error {
 
 // buildComplete schedules what can be built and says whether nothing is missing.
 func (s *step) buildComplete(it item, run contracts.StageRun) (bool, error) {
+	if text(run.Reason) == rulesAccepted {
+		// Every task was built before.
+		return true, nil
+	}
 	tasks, err := s.tasksOf(it.ticket.Id)
 	if err != nil || len(tasks) == 0 {
 		return err == nil, err

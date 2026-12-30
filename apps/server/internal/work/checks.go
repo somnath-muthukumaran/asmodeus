@@ -23,11 +23,28 @@ const (
 type wantedCheck struct {
 	point *int
 	text  string
+	// wish is set for a point that came up while the result was tried.
+	wish bool
 }
 
 // wantedChecks are one for each point that a ticket covers, and for a ticket with
 // a note the way to check it. from is the document that says so.
 func (s *step) wantedChecks(ticket contracts.Ticket) (wanted []wantedCheck, from *contracts.Document, err error) {
+	own, err := store.List[contracts.Document](s, of(contracts.ItemKindTicket, ticket.Id))
+	if err != nil {
+		return nil, nil, err
+	}
+	if wanted, from, err = s.firstChecks(ticket, own); err != nil {
+		return nil, nil, err
+	}
+	for _, d := range own {
+		wanted = append(wanted, wishesOf(d)...)
+	}
+	return wanted, from, nil
+}
+
+// firstChecks are what the ticket was made for, without later wishes.
+func (s *step) firstChecks(ticket contracts.Ticket, own []contracts.Document) (wanted []wantedCheck, from *contracts.Document, err error) {
 	if ticket.IdeaId != nil && len(ticket.Covers.Points) > 0 {
 		documents, err := store.List[contracts.Document](s, of(contracts.ItemKindIdea, *ticket.IdeaId))
 		if err != nil {
@@ -41,18 +58,14 @@ func (s *step) wantedChecks(ticket contracts.Ticket) (wanted []wantedCheck, from
 				from = &d
 				for _, p := range *d.Points {
 					if slices.Contains(ticket.Covers.Points, p.Number) {
-						wanted = append(wanted, wantedCheck{&p.Number, p.Text})
+						wanted = append(wanted, wantedCheck{point: &p.Number, text: p.Text})
 					}
 				}
 			}
 		}
 		return wanted, from, nil
 	}
-	documents, err := store.List[contracts.Document](s, of(contracts.ItemKindTicket, ticket.Id))
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, d := range documents {
+	for _, d := range own {
 		if d.Type != contracts.DocumentTypeNote {
 			continue
 		}
@@ -62,8 +75,11 @@ func (s *step) wantedChecks(ticket contracts.Ticket) (wanted []wantedCheck, from
 		}
 		if said == "" && d.Points != nil {
 			var points []string
+			later := wishesOf(d)
 			for _, p := range *d.Points {
-				points = append(points, p.Text)
+				if !slices.ContainsFunc(later, func(w wantedCheck) bool { return *w.point == p.Number }) {
+					points = append(points, p.Text)
+				}
 			}
 			said = strings.Join(points, "\n")
 		}
@@ -75,6 +91,9 @@ func (s *step) wantedChecks(ticket contracts.Ticket) (wanted []wantedCheck, from
 }
 
 func (w wantedCheck) is(c contracts.Check) bool {
+	if w.wish != isTrue(c.Wish) {
+		return false
+	}
 	if w.point == nil || c.Point == nil {
 		return w.point == nil && c.Point == nil
 	}
@@ -261,6 +280,9 @@ func (s *step) syncChecks(it item) error {
 		if i < 0 {
 			last++
 			c := contracts.Check{Number: "AC" + strconv.Itoa(last), TicketId: it.id(), Text: w.text, Point: w.point, State: contracts.CheckStateNotWritten}
+			if w.wish {
+				c.Wish = &w.wish
+			}
 			if err := s.save(&c); err != nil {
 				return err
 			}
@@ -343,6 +365,14 @@ func (s *step) notReady(it item) (string, error) {
 		found, err := s.reports(jobs)
 		if err != nil {
 			return "", err
+		}
+		if text(run.Reason) == rulesAccepted {
+			// What the builder could not check is still not checked.
+			built, err := s.buildReports(it.id())
+			if err != nil {
+				return "", err
+			}
+			found = append(found, built...)
 		}
 		reports = append(reports, found...)
 	}

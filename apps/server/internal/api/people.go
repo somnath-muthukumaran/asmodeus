@@ -5,6 +5,7 @@ import (
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
@@ -133,6 +134,9 @@ func mayTakeBack(who access.Asker, body contracts.TakeBackCommand) error {
 	case body.CheckId != nil && body.TicketId == nil && body.DecisionId == nil:
 		// The service asks who may.
 		return who.See(contracts.ObjectKindCheck, *body.CheckId)
+	case body.RemarkId != nil && body.TicketId == nil && body.DecisionId == nil && body.CheckId == nil:
+		// The service lets only the person who said it.
+		return who.Change(contracts.ObjectKindTicket, work.RemarkTicket(*body.RemarkId))
 	}
 	// Refused as wrong right after this: exactly one is named.
 	return nil

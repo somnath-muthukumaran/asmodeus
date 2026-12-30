@@ -152,6 +152,12 @@ func (s *step) sendBackFrom(it item, card contracts.Decision) error {
 	if len(card.Signatures) > 0 {
 		note = text(card.Signatures[len(card.Signatures)-1].Note)
 	}
+	if card.SentBackWhy != nil && *card.SentBackWhy == contracts.SentBackWhyNewWish && it.ticket != nil {
+		// What is wanted is written down before anybody builds it.
+		if err := s.addWish(it, note); err != nil {
+			return err
+		}
+	}
 	runs, err := runsOf(s, it.kind, it.id())
 	if err != nil {
 		return err

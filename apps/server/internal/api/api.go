@@ -705,6 +705,49 @@ func (a *API) routes() {
 	handle("POST /commands/check-by-hand", byBody, command(func(who access.Asker, c contracts.CheckByHandCommand) error {
 		return who.See(contracts.ObjectKindCheck, c.CheckId)
 	}, s.CheckByHand))
+	// The service asks for more where not everybody who may change a ticket may.
+	handle("POST /commands/comment", byBody, command(func(who access.Asker, c contracts.CommentCommand) error {
+		return who.Change(ticket, c.TicketId)
+	}, s.Comment))
+	handle("POST /commands/settle-finding", byBody, command(func(who access.Asker, c contracts.SettleFindingCommand) error {
+		return who.Change(ticket, c.TicketId)
+	}, s.SettleFinding))
+	handle("POST /commands/change-rules", byBody, command(func(who access.Asker, c contracts.ChangeRulesCommand) error {
+		return who.See(ticket, c.TicketId)
+	}, s.ChangeRules))
+	// What a person tries runs on their own computer, and only they see it.
+	handle("GET /tickets/{id}/open", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Opening(person(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /tickets/{id}/open", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.OpenResult(person(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("DELETE /tickets/{id}/open", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		s.CloseResult(person(r), r.PathValue("id"))
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handle("POST /openings/take", everybody, func(w http.ResponseWriter, r *http.Request) {
+		work := s.TakeOpening(person(r))
+		if work == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		reply(w, http.StatusOK, work)
+	})
+	handle("PUT /openings/{id}/report", everybody, func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.OpeningReport
+		if err := decode(w, r, &body); err != nil {
+			fail(w, err)
+			return
+		}
+		if err := s.ReportOpening(person(r), r.PathValue("id"), body); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	handle("GET /tickets/{id}/changes", see(ticket), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Changes(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)

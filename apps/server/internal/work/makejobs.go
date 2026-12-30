@@ -33,8 +33,15 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 	if job.StartCommits, err = s.startCommits(run, appID); err != nil {
 		return err
 	}
-	if isTrue(job.TestsOnly) {
-		// It tests what the ticket has now, and brings nothing back to an agent.
+	if run.Stage == contracts.StageKeyBuild && job.RepositoryId != nil && !withoutAgent(job) {
+		waiting, err := s.waitingRemarks(it.id(), *job.RepositoryId)
+		if err != nil {
+			return err
+		}
+		job.Failures = append(job.Failures, waiting...)
+	}
+	if withoutAgent(job) {
+		// It works on what the ticket has now, and brings nothing back to an agent.
 		job.Failures = []contracts.Failure{}
 		for _, own := range commitsOf(*it.ticket) {
 			for i := range job.StartCommits {
@@ -46,6 +53,10 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 	}
 	return s.save(&job)
 }
+
+// withoutAgent says whether only the runner works on a job: it runs the tests, or
+// puts in texts that a person accepted. That needs no tool and costs nothing.
+func withoutAgent(job contracts.Job) bool { return isTrue(job.TestsOnly) || isTrue(job.RulesOnly) }
 
 // startCommits are the last commits of the repositories that worked together. A
 // merge over several repositories is tested with what it has merged so far.

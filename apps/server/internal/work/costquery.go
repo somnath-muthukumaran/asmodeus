@@ -97,16 +97,16 @@ func (s *Service) Spent(ideas []*contracts.Idea, tickets []*contracts.Ticket) er
 
 // Estimate says what an idea or a ticket will probably still cost, and what its
 // limits leave.
-func (s *Service) Estimate(ctx context.Context, person contracts.Person, kind contracts.ItemKind, id string) (
+func (s *Service) Estimate(ctx context.Context, person contracts.Person, kind contracts.ItemKind, id string, again bool) (
 	estimate contracts.CostEstimate, err error) {
 	err = s.do(ctx, person, contracts.EventCommandNextStep, func(st *step) error {
-		estimate, err = st.estimate(kind, id)
+		estimate, err = st.estimate(kind, id, again)
 		return err
 	})
 	return estimate, err
 }
 
-func (s *step) estimate(kind contracts.ItemKind, id string) (contracts.CostEstimate, error) {
+func (s *step) estimate(kind contracts.ItemKind, id string, again bool) (contracts.CostEstimate, error) {
 	estimate := contracts.CostEstimate{From: contracts.CostEstimateFromApp}
 	if kind == contracts.ItemKindTask {
 		return estimate, invalid("Ask for an idea or a ticket.")
@@ -173,6 +173,12 @@ func (s *step) estimate(kind contracts.ItemKind, id string) (contracts.CostEstim
 					return estimate, err
 				}
 			}
+		}
+		if again && it.ticket != nil {
+			// As if it went back to the build now.
+			w.runs = slices.DeleteFunc(slices.Clone(w.runs), func(r contracts.StageRun) bool {
+				return slices.Contains(downstream[contracts.StageKeyBuild], r.Stage) || r.Stage == contracts.StageKeyTests
+			})
 		}
 		for _, next := range s.toCome(w, ticketStages) {
 			if err := add(next.stage, next.size); err != nil {

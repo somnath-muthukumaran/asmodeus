@@ -89,7 +89,7 @@ func (a *API) estimate(w http.ResponseWriter, r *http.Request) {
 		fail(w, invalid("Name the item with itemKind and itemId."))
 		return
 	}
-	found, err := a.work.Estimate(r.Context(), person(r), kind, id)
+	found, err := a.work.Estimate(r.Context(), person(r), kind, id, r.URL.Query().Get("again") == "true")
 	answer(w, http.StatusOK, found, err)
 }
 
