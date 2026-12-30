@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
@@ -26,6 +27,10 @@ type Service struct {
 	defaults contracts.Defaults
 	agents   agents.Catalog
 	files    *files.Folder
+
+	mu sync.Mutex
+	// now is what the runners said last about each job.
+	now map[string]now
 }
 
 // New makes a service on a store.
@@ -38,7 +43,7 @@ func New(s store.Store) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog}, nil
+	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{}}, nil
 }
 
 // Conflict is the answer when somebody else saved first.
@@ -67,6 +72,20 @@ type step struct {
 	actor   contracts.Actor
 	command contracts.EventCommand
 }
+
+// onlyReads is a step for an answer that changes nothing.
+type onlyReads struct{ store.Reader }
+
+var errOnlyReads = errors.New("this only reads")
+
+func (onlyReads) Save(store.Change) error                      { return errOnlyReads }
+func (onlyReads) NextNumber(string) (int, error)               { return 0, errOnlyReads }
+func (onlyReads) KeepCommand(string, contracts.Received) error { return errOnlyReads }
+func (onlyReads) SetSession([]byte, string) error              { return errOnlyReads }
+func (onlyReads) SetJobToken(string, []byte) error             { return errOnlyReads }
+func (onlyReads) KeepReport(string, int, []byte) error         { return errOnlyReads }
+func (onlyReads) AddTimer(store.Timer) error                   { return errOnlyReads }
+func (onlyReads) RemoveTimer(string, string) error             { return errOnlyReads }
 
 func (s *step) save(object any) error {
 	return s.change(store.Change{Object: object})

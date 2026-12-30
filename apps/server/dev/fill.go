@@ -239,7 +239,7 @@ func (f *filler) job(w holding, at time.Time) *contracts.Job {
 	if computer == "" {
 		computer = person.Name + "’s computer"
 	}
-	job.Delivery, job.Computer = 1, &computer
+	job.Delivery, job.Computer, job.PersonId = 1, &computer, &person.Id
 	if !w.ended && !w.held {
 		job.LeaseUntil = &leased
 	}

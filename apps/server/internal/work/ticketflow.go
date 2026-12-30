@@ -297,6 +297,7 @@ func (s *step) ticketRun(w ticketWork, run contracts.StageRun) error {
 			return s.retry(w.item, run.Stage, sentBackWith(found))
 		}
 	case contracts.StageKeyTests, contracts.StageKeyBuild:
+		reports = withoutReason(reports)
 		tests, err := s.testFailures(w.item, reports)
 		if err != nil {
 			return err

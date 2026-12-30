@@ -29,7 +29,7 @@ func short(text string, signs int) string {
 // Chats lists those of a person that are on the list, the newest first.
 func (s *Service) Chats(person contracts.Person) ([]contracts.Chat, error) {
 	all, err := store.List[contracts.Chat](s.Store, store.Of{Kind: string(contracts.ObjectKindPerson), ID: person.Id})
-	all = slices.DeleteFunc(all, func(c contracts.Chat) bool { return isTrue(c.Removed) || isTrue(c.Hidden) })
+	all = slices.DeleteFunc(all, func(c contracts.Chat) bool { return isTrue(c.Removed) || isTrue(c.Hidden) || c.TicketId != nil })
 	slices.SortStableFunc(all, func(a, b contracts.Chat) int { return b.LastAt.Compare(a.LastAt) })
 	return all, err
 }

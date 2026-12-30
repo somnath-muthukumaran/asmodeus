@@ -57,7 +57,7 @@ func (s *Service) TakeMessage(ctx context.Context, person contracts.Person, body
 		return nil, err
 	}
 	// Nearly every question finds nothing, and then nothing is locked.
-	if one, _, err := nextMessage(s.Store, person, s.Now()); err != nil || one == nil {
+	if one, _, err := s.waitingMessage(person); err != nil || one == nil {
 		return nil, err
 	}
 	err = s.do(ctx, person, contracts.EventCommandTakeJob, func(st *step) error {
@@ -79,8 +79,16 @@ func (s *Service) TakeMessage(ctx context.Context, person contracts.Person, body
 
 // MessageWaits says whether there is something to take.
 func (s *Service) MessageWaits(person contracts.Person) (bool, error) {
-	one, _, err := nextMessage(s.Store, person, s.Now())
+	one, _, err := s.waitingMessage(person)
 	return one != nil, err
+}
+
+// waitingMessage is the next one, or none while all agents are paused.
+func (s *Service) waitingMessage(person contracts.Person) (*contracts.Message, contracts.Chat, error) {
+	if org, _, err := organisation(s.Store); err != nil || org.AgentsPaused != nil {
+		return nil, contracts.Chat{}, err
+	}
+	return nextMessage(s.Store, person, s.Now())
 }
 
 // nextMessage is the oldest one that waits, or that an agent has lost.
@@ -169,6 +177,13 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	}
 	if m.Files != nil {
 		work.Files = *m.Files
+	}
+	if in.TicketId != nil {
+		about, err := s.aboutTicket(*in.TicketId)
+		if err != nil {
+			return nil, err
+		}
+		work.Text = about + "\n\nThe question:\n" + m.Text
 	}
 	all, err := messagesOf(s, m.ChatId)
 	if err != nil {

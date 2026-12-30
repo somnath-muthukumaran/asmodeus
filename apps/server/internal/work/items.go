@@ -376,6 +376,11 @@ func (s *Service) ChangeTicket(ctx context.Context, person contracts.Person, id 
 		}
 		set(&ticket.Title, c.Title)
 		set(&ticket.Kind, c.Kind)
+		if c.Limit != nil {
+			if err := st.setLimit(&ticket, *c.Limit); err != nil {
+				return err
+			}
+		}
 		owner := ticket.OwnerId
 		if err := st.setOwner(&ticket.OwnerId, c.OwnerId); err != nil {
 			return err

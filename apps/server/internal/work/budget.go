@@ -120,6 +120,41 @@ func money(usd float64) string {
 	return fmt.Sprintf("$%.2f", usd)
 }
 
+// setLimit changes what a ticket may cost. Only who may decide about more money
+// may do so, or else the card for it could be avoided.
+func (s *step) setLimit(ticket *contracts.Ticket, usd float64) error {
+	rule, err := s.ruleFor(ticket.AppId, contracts.DecisionKindBudget)
+	if err != nil {
+		return err
+	}
+	people, err := store.List[contracts.Person](s, store.Of{})
+	if err != nil {
+		return err
+	}
+	if _, err := contracts.MayDecide(rule.Roles, s.person, people, nil); err != nil {
+		return err
+	}
+	ticket.Limit = &usd
+	cards, err := decisionsOf(s, contracts.ItemKindTicket, ticket.Id)
+	if err != nil {
+		return err
+	}
+	for _, c := range cards {
+		if c.Kind != contracts.DecisionKindBudget || !isOpen(c) {
+			continue
+		}
+		// It asked about the old limit.
+		if a, found, err := s.askedBy(c.Id); err != nil {
+			return err
+		} else if found && a.Scope == "ticket/"+ticket.Id {
+			if _, err := s.void([]contracts.Decision{c}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // raised is the higher of a limit and the one that was accepted.
 func raised(now *float64, to float64) *float64 {
 	if now != nil && *now > to {

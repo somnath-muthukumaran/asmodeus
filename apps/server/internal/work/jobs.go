@@ -46,7 +46,7 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 		}
 		until := st.Now().UTC().Add(lease)
 		job.Delivery, job.Computer, job.LeaseUntil, job.Versions = job.Delivery+1, &body.Computer, &until, versions
-		job.BrokeOff = nil
+		job.PersonId, job.BrokeOff = &person.Id, nil
 		if run.Stage == contracts.StageKeyRelease {
 			// Other merges have moved main since this job was made.
 			it, err := load(st, run.ItemKind, run.ItemId)
@@ -147,7 +147,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if err != nil {
 			return nil, err
 		}
-		if held {
+		if held || withPerson(job) {
 			continue
 		}
 		paused, err := s.jobPaused(job, it)
@@ -230,9 +230,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		}
 		if most < math.MaxInt {
 			if mine < 0 {
-				if mine, err = s.agentsOf(given); err != nil {
-					return nil, err
-				}
+				mine = s.agentsOf(given)
 			}
 			if mine >= most {
 				continue
@@ -292,31 +290,13 @@ func lower(value int, limits *contracts.Limits, of func(contracts.Limits) *int) 
 }
 
 // agentsOf counts the jobs that this person works on.
-func (s *step) agentsOf(given map[string]contracts.Job) (mine int, err error) {
-	for id := range given {
-		taker, err := takerOf(s, id)
-		if err != nil {
-			return 0, err
-		}
-		if taker == s.person.Id {
+func (s *step) agentsOf(given map[string]contracts.Job) (mine int) {
+	for _, job := range given {
+		if text(job.PersonId) == s.person.Id {
 			mine++
 		}
 	}
-	return mine, nil
-}
-
-// takerOf is the person whose computer took a job last, or nobody.
-func takerOf(r store.Reader, jobID string) (string, error) {
-	history, err := r.History(contracts.ObjectKindJob, jobID)
-	if err != nil {
-		return "", err
-	}
-	for _, event := range slices.Backward(history) {
-		if event.Command == contracts.EventCommandTakeJob && event.Actor.Kind == contracts.ActorKindPerson && event.Actor.Id != nil {
-			return *event.Actor.Id, nil
-		}
-	}
-	return "", nil
+	return mine
 }
 
 func (s *step) held(it item, job contracts.Job) (bool, error) {
@@ -335,8 +315,12 @@ func (s *step) held(it item, job contracts.Job) (bool, error) {
 	return false, nil
 }
 
-// jobPaused looks at the task, the item and the idea of a job.
+// jobPaused looks at the organisation, and at the task, the item and the idea of
+// a job.
 func (s *step) jobPaused(job contracts.Job, it item) (bool, error) {
+	if org, _, err := organisation(s); err != nil || org.AgentsPaused != nil {
+		return true, err
+	}
 	if job.TaskId != nil {
 		task, err := load(s, contracts.ItemKindTask, *job.TaskId)
 		if err != nil || task.paused() {
@@ -406,6 +390,9 @@ func (s *Service) Renew(ctx context.Context, person contracts.Person, jobID, tok
 		kept.Job = job
 		return nil
 	})
+	if err == nil {
+		s.hear(kept.Job, body)
+	}
 	return kept, err
 }
 
@@ -577,6 +564,10 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 	}
 	end := contracts.JobEndHandedIn
 	job.End, job.ResultCommit, job.BrokeOff = &end, cmd.Commit, nil
+	if withPerson(*job) {
+		// The agent was ready before the person had the folder.
+		job.ByHand = nil
+	}
 	if err := s.save(job); err != nil {
 		return nil, err
 	}

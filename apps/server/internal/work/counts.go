@@ -33,11 +33,7 @@ func working(r store.Reader, now time.Time) ([]atWork, error) {
 		if run.Stage == contracts.StageKeyRelease {
 			continue
 		}
-		taker, err := takerOf(r, job.Id)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, atWork{job, run, taker})
+		all = append(all, atWork{job, run, text(job.PersonId)})
 	}
 	return all, nil
 }

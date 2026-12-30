@@ -311,6 +311,23 @@ func (a *API) tasks(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, list, err)
 }
 
+func (a *API) runs(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	kind, id := contracts.ItemKind(query.Get("itemKind")), query.Get("itemId")
+	if query.Has("itemKind") || query.Has("itemId") {
+		if !kind.Valid() || id == "" {
+			fail(w, invalid("Name the item with itemKind and itemId."))
+			return
+		}
+		if err := asker(r).See(contracts.ObjectKind(kind), id); err != nil {
+			fail(w, err)
+			return
+		}
+	}
+	list, err := a.work.Runs(asker(r), kind, id)
+	answer(w, http.StatusOK, list, err)
+}
+
 func (a *API) takeJob(w http.ResponseWriter, r *http.Request) {
 	var body contracts.TakeJob
 	if err := decode(w, r, &body); err != nil {
@@ -421,6 +438,20 @@ func (a *API) routes() {
 	})
 	handle("GET /tickets/{id}", see(ticket), oneItem[contracts.Ticket](a))
 	handle("PATCH /tickets/{id}", mayChange(ticket), change(mayMoveTicket, pricedChange(a, s.ChangeTicket)))
+	handle("GET /tickets/{id}/conversation", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Conversation(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /tickets/{id}/messages", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		steers := func(who access.Asker, body contracts.NewTicketMessage) error {
+			if body.Kind != contracts.NewTicketMessageKindInstruction {
+				return nil
+			}
+			return who.Steer(ticket, r.PathValue("id"))
+		}
+		change(steers, s.WriteAbout)(w, r)
+	})
+	handle("GET /runs", need(contracts.FeatureRunning, view), a.runs)
 	handle("GET /releases", need(contracts.FeatureReleases, view), all(a, everyOne[contracts.Release]))
 	handle("POST /releases", need(contracts.FeatureReleases, edit), create(anyBody[contracts.ReleaseNew], s.CreateRelease))
 	handle("GET /releases/{id}", see(release), one[contracts.Release](a))
@@ -464,6 +495,25 @@ func (a *API) routes() {
 	handle("POST /commands/continue", byBody, command(func(who access.Asker, c contracts.ContinueCommand) error {
 		return who.Steer(contracts.ObjectKind(c.ItemKind), c.ItemId)
 	}, s.Continue))
+	handle("POST /commands/pause-all", need(contracts.FeaturePause, contracts.LevelOn), command(anyBody[contracts.PauseAllCommand], s.PauseAll))
+	handle("POST /commands/continue-all", need(contracts.FeaturePause, contracts.LevelOn), command(anyBody[contracts.PauseAllCommand], s.ContinueAll))
+	takesOver := func(who access.Asker, jobID string) error {
+		if err := who.See(contracts.ObjectKindJob, jobID); err != nil {
+			return err
+		}
+		return who.Need(contracts.FeatureCode, contracts.LevelOn, false)
+	}
+	handle("POST /commands/take-over", byBody, command(func(who access.Asker, c contracts.TakeOverCommand) error {
+		return takesOver(who, c.JobId)
+	}, s.TakeOver))
+	// Whoever has a job may give it back, also when the right was taken away.
+	handle("POST /commands/test-by-hand", byBody, command(anyBody[contracts.ByHandCommand], s.TestByHand))
+	handle("POST /commands/hand-back", byBody, command(anyBody[contracts.HandBackCommand], s.HandBack))
+	handle("POST /jobs/by-hand", filtered, in(http.StatusOK, anyBody[contracts.JobsByHandQuestion],
+		func(r *http.Request, body contracts.JobsByHandQuestion) (contracts.JobsByHand, error) {
+			return s.JobsByHand(person(r), body.Computer)
+		}))
+	handle("POST /jobs/{id}/by-hand", byBody, change(anyBody[contracts.ByHandReport], s.ReportByHand))
 	handle("POST /commands/change-document", byBody, command(func(who access.Asker, c contracts.ChangeDocumentCommand) error {
 		return who.Change(contracts.ObjectKindDocument, c.DocumentId)
 	}, s.ChangeDocument))
