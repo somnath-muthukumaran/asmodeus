@@ -52,7 +52,7 @@ reason = "No weakness: it moved into zbus 6. The plugins of the desktop app stil
 
 [[PackageOverrides]]
 name = "zvariant"
-version = "5.15.1"
+version = "5.15.2"
 ecosystem = "crates.io"
 ignore = true
 effectiveUntil = 2027-03-31
