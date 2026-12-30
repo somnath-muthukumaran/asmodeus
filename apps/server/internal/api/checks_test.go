@@ -87,11 +87,11 @@ func TestNewCodeTakesTheProofBack(t *testing.T) {
 	a.repo.Commands.Test = nil
 	testkit.Save(t, a.store, &a.repo)
 	a.handIn(d, cmd)
-	if states := a.checkStates(ticket); states != "AC1 written" {
+	if states := a.checkStates(ticket); states != "AC1 written, AC2 written" && states != "AC1 written, AC2 not_written" {
 		t.Fatal(states)
 	}
 	a.work()
-	if card := a.card(contracts.DecisionKindAccept); card.NotReadyBecause == nil || !strings.Contains(*card.NotReadyBecause, "1 of 1 checks has no proof: AC1") {
+	if card := a.card(contracts.DecisionKindAccept); card.NotReadyBecause == nil || !strings.Contains(*card.NotReadyBecause, "1 of 2 checks has no proof: AC1") {
 		t.Fatalf("%+v", card.NotReadyBecause)
 	}
 	// Nobody checks code by hand that they have not seen.

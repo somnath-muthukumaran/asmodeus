@@ -4151,8 +4151,9 @@ components:
             wish:
               type: boolean
               description: >-
-                It came up while somebody tried the result. Then the point is one
-                of the note of the ticket
+                Somebody asked for it when they tried the result. Then the point
+                is one of the note of the ticket, and each review says if it is
+                done
             byHand: { "$ref": "#/components/schemas/CheckedByHand" }
             state:
               allOf: [{ "$ref": "#/components/schemas/CheckState" }]
@@ -4239,7 +4240,8 @@ components:
           enum: [tests, agent, person]
           description: |
             tests: the app ran the tests.
-            agent: the Tester tried it in the running app.
+            agent: the Tester tried it in the running app, or a reviewer looked
+            for what a person had asked for.
             person: somebody tried it by hand.
         outcome: { "$ref": "#/components/schemas/CheckOutcome" }
         at: { type: string, format: date-time }
@@ -4926,6 +4928,12 @@ components:
           description: >-
             For a review. Texts of files with rules that wait for the yes of a
             person, so they are not in the code yet
+        asked:
+          type: array
+          items: { "$ref": "#/components/schemas/AskedChange" }
+          description: >-
+            What people asked for when they sent the result back, the oldest
+            first. It stays until the ticket is accepted
         needsTest:
           type: boolean
           description: >-
@@ -4983,6 +4991,25 @@ components:
         - wishes
         - knowledge
         - outside
+    AskedChange:
+      type: object
+      description: Something that a person wants changed in the result of a ticket
+      properties:
+        kind:
+          type: string
+          enum: [change, comment, finding]
+          description: |
+            change: the words that the result was sent back with.
+            comment: a comment on a line of the code.
+            finding: something a review found, and that a person wants repaired.
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        text: { type: string }
+        place: { type: string, description: The file and the line }
+        check:
+          allOf: [{ "$ref": "#/components/schemas/CheckNumber" }]
+          description: The check that it became
+      required: [kind, personId, at, text]
     WrittenTests:
       type: object
       properties:

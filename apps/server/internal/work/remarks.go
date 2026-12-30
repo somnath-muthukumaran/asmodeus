@@ -209,32 +209,23 @@ func (s *step) tellBuilder(ticketID string, one contracts.Remark) (bool, error) 
 	return false, nil
 }
 
-// personCheck is what a remark is called where an agent reads it.
-const personCheck = "A person"
-
-// waitingRemarks are the remarks that go along with a new job of the build, and
-// only with one.
-func (s *step) waitingRemarks(ticketID, repository string) ([]contracts.Failure, error) {
+// sendRemarks sends the remarks that wait along with a new job of the build.
+func (s *step) sendRemarks(ticketID, repository string) error {
 	all, _, err := remarksOf(s, ticketID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var found []contracts.Failure
 	var sent []string
 	for _, one := range all {
 		if one.Kind == contracts.RemarkKindDismissed || one.SentAt != nil || one.RepositoryId != nil && *one.RepositoryId != repository {
 			continue
 		}
-		happened := one.Text
-		if place := placeOf(one.Remark); place != "" && one.Kind == contracts.RemarkKindComment {
-			happened = "About " + place + ": " + happened
-		}
-		found, sent = append(found, contracts.Failure{Check: personCheck, Happened: happened, Tried: []string{}}), append(sent, one.Id)
+		sent = append(sent, one.Id)
 	}
 	if len(sent) == 0 {
-		return nil, nil
+		return nil
 	}
-	return found, s.noteRemark(ticketID, remarkStep{Sent: sent})
+	return s.noteRemark(ticketID, remarkStep{Sent: sent})
 }
 
 // dismissed are the findings that a person does not want repaired, as the engine
@@ -417,6 +408,10 @@ func (s *step) addWish(it item, wish string) error {
 	}
 	for _, p := range points {
 		last = max(last, p.Number)
+	}
+	if i >= 0 && slices.ContainsFunc(wishesOf(documents[i]), func(w wantedCheck) bool { return w.text == wish }) {
+		// Asked for once more: it has its check.
+		return nil
 	}
 	points = append(points, contracts.Point{Number: last + 1, Text: wish})
 	added := wishMark + strings.Join(strings.Fields(wish), " ")

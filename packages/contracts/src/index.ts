@@ -41,6 +41,7 @@ export type AppKey = Schemas["AppKey"];
 export type AppShort = Schemas["AppShort"];
 export type AskCommand = Schemas["AskCommand"];
 export type AskOwnerCommand = Schemas["AskOwnerCommand"];
+export type AskedChange = Schemas["AskedChange"];
 export type AttachedTo = Schemas["AttachedTo"];
 export type Attachment = Schemas["Attachment"];
 export type BlockedCommand = Schemas["BlockedCommand"];

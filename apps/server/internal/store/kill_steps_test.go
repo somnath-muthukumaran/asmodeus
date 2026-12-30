@@ -31,6 +31,10 @@ func init() {
 	scenarios["new_rules"] = scenario{prepare: newRulesToAccept, do: acceptRules, shows: `"rulesOnly":true`}
 	// The note with the wish, and the build that it goes back to.
 	scenarios["new_wish"] = scenario{prepare: aWishCountsDown, do: due, shows: `Also wanted: More of it`}
+	// The words of a person become a check, and the build starts again.
+	scenarios["change_asked"] = scenario{prepare: aChangeCountsDown, do: due, shows: `"wish":true`}
+	// The same code handed in again: what came back, and the next build.
+	scenarios["nothing_changed"] = scenario{prepare: theSameCodeAboutToCome, do: handIn, shows: `Rework: [^"]*Nothing was changed`}
 	// The card about money, with what it asks for.
 	scenarios["budget_card"] = scenario{prepare: noMoneyLeft, do: takeNothing, shows: `budget/`}
 }
@@ -329,12 +333,34 @@ func acceptRules(ctx context.Context, service *work.Service, in input) error {
 }
 
 func aWishCountsDown(t *testing.T, s store.Store, service *work.Service, in *input) {
-	card := aFixToTry(t, s, service, in)
 	why := contracts.SentBackWhyNewWish
+	askForMore(t, s, service, in, &why)
+}
+
+func aChangeCountsDown(t *testing.T, s store.Store, service *work.Service, in *input) {
+	askForMore(t, s, service, in, nil)
+}
+
+// theSameCodeAboutToCome is a build after a person asked for a change.
+func theSameCodeAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {
+	card := askForMore(t, s, service, in, nil)
+	if _, err := service.StartNow(context.Background(), in.Person, contracts.StartNowCommand{CommandId: "now", DecisionId: card.Id}); err != nil {
+		t.Fatal(err)
+	}
+	d := take(t, service, in.Person)
+	in.Token, in.HandIn = d.Token, result(d, "")
+	same := card.Commits[0].Commit
+	in.HandIn.Commit, (*in.HandIn.TestRuns)[0].Commit = &same, same
+}
+
+func askForMore(t *testing.T, s store.Store, service *work.Service, in *input, why *contracts.SentBackWhy) contracts.Decision {
+	t.Helper()
+	card := aFixToTry(t, s, service, in)
 	if _, err := service.SendBack(context.Background(), in.Person, contracts.SendBackCommand{
-		CommandId: "wish", DecisionId: card.Id, Note: "More of it", Versions: card.Versions, Commits: card.Commits, Why: &why,
+		CommandId: "wish", DecisionId: card.Id, Note: "More of it", Versions: card.Versions, Commits: card.Commits, Why: why,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	in.At = time.Now().Add(time.Minute)
+	return card
 }

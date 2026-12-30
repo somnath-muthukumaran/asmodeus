@@ -124,6 +124,10 @@ func (s *step) retry(it item, stage contracts.StageKey, found []contracts.Failur
 	lines := linesOf(found)
 	var question *cardText
 	switch {
+	case same > 1 && slices.ContainsFunc(found, func(f contracts.Failure) bool {
+		return f.Happened == nothingChanged && slices.ContainsFunc(before, func(b cameBack) bool { return b.has(lineOf(f)) })
+	}):
+		question = &unchangedText
 	case same > 2:
 		question = &sameText
 	case triesUsed(runs, stage) >= extraTries:
@@ -207,6 +211,11 @@ func (s *step) failuresOf(runs []contracts.StageRun, stage contracts.StageKey) (
 	if len(back.Failures) > 0 && (strings.HasPrefix(reason, rework) || reason == tryAgain) {
 		return back, nil
 	}
+	if words, ok := strings.CutPrefix(reason, sentBack); ok {
+		if request, err := s.isRequest(runs[i], words); err != nil || request {
+			return back, err
+		}
+	}
 	reason = strings.TrimPrefix(strings.TrimPrefix(reason, rework), sentBack)
 	back.Failures = append(back.Failures, sentBackWith(strings.Split(reason, "\n"))...)
 	return back, nil
@@ -256,6 +265,15 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 	}
 	switch run.Stage {
 	case contracts.StageKeyReview:
+		if !contests(job) {
+			it, err := load(s, run.ItemKind, run.ItemId)
+			if err != nil {
+				return err
+			}
+			if err := s.checkAsked(it, cmd.Checks); err != nil {
+				return err
+			}
+		}
 		why, err := s.noTest(run.ItemId)
 		if err != nil {
 			return err
@@ -484,6 +502,15 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 	}
 	if it.ticket == nil {
 		return nil
+	}
+	if run.Stage != contracts.StageKeyRelease && !withoutAgent(job) && !contests(job) {
+		asked, err := s.asked(it, job.RepositoryId)
+		if err != nil {
+			return err
+		}
+		if len(asked) > 0 {
+			m.Asked = &asked
+		}
 	}
 	settled, err := s.settled(it)
 	if err != nil {

@@ -24,6 +24,54 @@ const byKey = (built: ReturnType<typeof buildBriefing>) =>
   Object.fromEntries(built.entries.map((e) => [e.key, e]));
 
 describe("a briefing", () => {
+  it("gives what a person asked for a place of its own", () => {
+    const at = "2026-12-30T10:00:00Z";
+    const given = material({
+      checks: [
+        { number: "AC1", text: "It counts" } as never,
+        { number: "AC2", text: "Make the button blue", wish: true } as never,
+      ],
+      asked: [
+        {
+          kind: "change",
+          personId: "p1",
+          at,
+          text: "Make the button blue",
+          check: "AC2",
+        },
+        {
+          kind: "comment",
+          personId: "p1",
+          at,
+          text: "Here too",
+          place: "src/a.ts:2",
+        },
+        {
+          kind: "finding",
+          personId: "p1",
+          at,
+          text: "A test is missing",
+          place: "src/a.ts:1",
+        },
+      ],
+    });
+    const quiet = job({ failures: [] });
+    const build = byKey(
+      buildBriefing(given, quiet, { ...stageRun, stage: "build" }),
+    );
+    expect(build.asked?.text).toContain("AC2: Make the button blue");
+    expect(build.asked?.text).toContain("About src/a.ts:2: Here too");
+    expect(build.asked?.text).toContain("handing in the same code");
+    expect(build.asked?.text).not.toContain("A test is missing");
+    expect(build["asked-findings"]?.text).toContain("A test is missing");
+    expect(build.failure).toBeUndefined();
+    const review = byKey(
+      buildBriefing(given, quiet, { ...stageRun, stage: "review" }),
+    );
+    expect(review.asked?.text).toContain("Say so in “checks”");
+    expect(review["hand-in"]?.text).toContain(`"check": "AC2"`);
+  });
+
   it("holds entry by entry what the agent gets", () => {
     const built = buildBriefing(
       material({

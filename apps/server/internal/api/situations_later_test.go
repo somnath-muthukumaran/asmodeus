@@ -51,7 +51,7 @@ var laterSituations = []struct {
 		a.sendBack(contracts.DecisionKindAccept, "Not what I wanted", "")
 		wantState(t, a.ticketNow(ticket.Id).State, contracts.TicketStateInDev)
 		d := a.take("mac")
-		if d.StageRun.Stage != contracts.StageKeyBuild || d.Job.Failures[0].Happened != "Not what I wanted" {
+		if d.StageRun.Stage != contracts.StageKeyBuild || (*a.material(d).Asked)[0].Text != "Not what I wanted" {
 			t.Fatalf("%+v", d.Job)
 		}
 		// Three new tries, then a person.

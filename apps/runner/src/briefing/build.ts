@@ -2,6 +2,7 @@
 // server has, no model. The person can read the same entries afterwards.
 import { randomBytes } from "node:crypto";
 import type {
+  AskedChange,
   BriefingEntry,
   Document,
   Job,
@@ -37,6 +38,9 @@ export const confirmsOf = (material: JobMaterial): Confirms => ({
   looksTheSame: !!material.looksTheSame,
   ...(material.checks.length
     ? { checks: material.checks.map((c) => c.number) }
+    : {}),
+  ...(material.checks.some((c) => c.wish)
+    ? { asked: material.checks.filter((c) => c.wish).map((c) => c.number) }
     : {}),
 });
 
@@ -138,6 +142,42 @@ function parts(
   });
   const asked = wanted(job, stageRun.stage, confirmsOf(material));
   const contests = stageRun.stage === "build" && job.failures.some(mayContest);
+  const changes = material.asked ?? [];
+  const said = (kinds: AskedChange["kind"][]) =>
+    list(
+      changes
+        .filter((one) => kinds.includes(one.kind))
+        .map((one) =>
+          [
+            one.check ? `${one.check}: ` : "",
+            one.place && one.kind === "comment" ? `About ${one.place}: ` : "",
+            one.text,
+          ].join(""),
+        ),
+    );
+  part({
+    key: "asked",
+    title: "The person asked for this change",
+    source: "A person tried the result and sent it back",
+    text: changes.length
+      ? lines([
+          said(["change", "comment"]) ||
+            "- What is listed under “The person wants this repaired”.",
+          stageRun.stage === "review"
+            ? `The last one is new. Look in the code if each of them is done now, all of it and as it was meant.${asked.confirms.asked?.length ? " Say so in “checks”: “passed” only when the change is in the code and a person will notice it, “failed” when it is missing or only partly there, with what is missing in “happened”." : ""} A test or a note about it is not enough.`
+            : stageRun.stage === "build"
+              ? "The last one is new, and it is what you do now. The others may be done already: they stay done. What is there now was not enough, so handing in the same code is no answer, also when its tests pass. If you cannot do it or do not know what is meant, ask."
+              : "The last one is new. The others may be done already: they stay done.",
+        ])
+      : "",
+  });
+  part({
+    key: "asked-findings",
+    title: "The person wants this repaired",
+    source: "Found by a review, chosen by a person",
+    marked: true,
+    text: said(["finding"]),
+  });
   part({
     key: "failure",
     title: "What failed before",

@@ -144,6 +144,26 @@ describe("the answer of an agent", () => {
     expect(shape(wanted)).toContain("noTestConfirmed");
   });
 
+  it("has to judge each change that a person asked for", () => {
+    const wanted = asked("review", {
+      confirms: { checks: ["AC1", "AC2"], asked: ["AC2"] },
+    });
+    const done = { check: "AC2", outcome: "passed" };
+    expect(problemOf(wanted, { findings: [] })).toContain("checks");
+    for (const checks of [
+      [],
+      [{ check: "AC1", outcome: "passed" }],
+      [done, done],
+    ])
+      expect(problemOf(wanted, { findings: [], checks })).toContain("AC2");
+    expect(resultOf(wanted, { findings: [], checks: [done] })).toMatchObject({
+      checks: [done],
+    });
+    expect(shape(wanted)).toContain(`"check": "AC2"`);
+    expect(shape(wanted)).not.toContain("AC1");
+    expect(shape(asked("review"))).not.toContain(`"checks"`);
+  });
+
   it("has to say if nothing can be seen, when the builder says so", () => {
     const wanted = asked("review", { confirms: { looksTheSame: true } });
     expect(problemOf(wanted, { findings: [] })).toContain(

@@ -34,11 +34,9 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 		return err
 	}
 	if run.Stage == contracts.StageKeyBuild && job.RepositoryId != nil && !withoutAgent(job) {
-		waiting, err := s.waitingRemarks(it.id(), *job.RepositoryId)
-		if err != nil {
+		if err := s.sendRemarks(it.id(), *job.RepositoryId); err != nil {
 			return err
 		}
-		job.Failures = append(job.Failures, waiting...)
 	}
 	if withoutAgent(job) {
 		// It works on what the ticket has now, and brings nothing back to an agent.

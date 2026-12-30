@@ -132,7 +132,8 @@ type evidence struct {
 	files []testFile
 	// runs are the newest tests of each repository.
 	runs map[string]testedRun
-	// said is what the Tester found, the newest first.
+	// said is what the Tester found, and what a review says of the changes that a
+	// person asked for, the newest first.
 	said []saidOf
 }
 
@@ -154,7 +155,7 @@ func (s *step) evidenceOf(it item) (evidence, error) {
 	}
 	for _, run := range runs {
 		switch run.Stage {
-		case contracts.StageKeyTests, contracts.StageKeyBuild, contracts.StageKeyTesting:
+		case contracts.StageKeyTests, contracts.StageKeyBuild, contracts.StageKeyReview, contracts.StageKeyTesting:
 		default:
 			continue
 		}
@@ -167,7 +168,7 @@ func (s *step) evidenceOf(it item) (evidence, error) {
 			return e, err
 		}
 		var looked []contracts.RepositoryCommit
-		if run.Stage == contracts.StageKeyTesting {
+		if run.Stage == contracts.StageKeyTesting || run.Stage == contracts.StageKeyReview {
 			if err := s.kept(reviewedKey(run.Id), &looked); err != nil {
 				return e, err
 			}
@@ -203,7 +204,7 @@ func (s *step) evidenceOf(it item) (evidence, error) {
 }
 
 // filesFor are the tests of a check. A test that names none belongs to the only
-// check there is.
+// check that the ticket began with.
 func (e evidence) filesFor(c contracts.Check, only bool) (files []testFile) {
 	for _, f := range e.files {
 		if f.check == c.Number || only && f.check == "" {
@@ -275,6 +276,12 @@ func (s *step) syncChecks(it item) error {
 	if err != nil {
 		return err
 	}
+	first := 0
+	for _, w := range wanted {
+		if !w.wish {
+			first++
+		}
+	}
 	for _, w := range wanted {
 		i := slices.IndexFunc(all, w.is)
 		if i < 0 {
@@ -298,7 +305,7 @@ func (s *step) syncChecks(it item) error {
 		if c.ByHand != nil && (changed || !sameCommits(c.ByHand.Commits, e.now)) {
 			c.ByHand, changed = nil, true
 		}
-		state := e.stateOf(c, len(wanted) == 1)
+		state := e.stateOf(c, first == 1 && !w.wish)
 		if err := s.setCheck(&c, state, changed); err != nil {
 			return err
 		}
@@ -451,6 +458,12 @@ func (s *Service) Checks(who access.Asker, ticketID string) (contracts.TicketChe
 	case built:
 		why = "No test was written for it."
 	}
+	first := 0
+	for _, c := range checks {
+		if !isTrue(c.Wish) {
+			first++
+		}
+	}
 	for _, c := range checks {
 		one := contracts.CheckWithProof{Check: c, Tests: []string{}, Proof: []contracts.CheckProof{}}
 		if from != nil {
@@ -462,7 +475,7 @@ func (s *Service) Checks(who access.Asker, ticketID string) (contracts.TicketChe
 				Version    int                    `json:"version"`
 			}{from.Id, from.ItemId, contracts.ItemKind(from.ItemKind), from.Type, from.Version}
 		}
-		files := e.filesFor(c, len(checks) == 1)
+		files := e.filesFor(c, first == 1 && !isTrue(c.Wish))
 		for _, f := range files {
 			one.Tests = append(one.Tests, f.file)
 		}

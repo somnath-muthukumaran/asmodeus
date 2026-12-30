@@ -148,12 +148,10 @@ func (s *step) passGate(it item, card contracts.Decision) error {
 }
 
 func (s *step) sendBackFrom(it item, card contracts.Decision) error {
-	note := ""
-	if len(card.Signatures) > 0 {
-		note = text(card.Signatures[len(card.Signatures)-1].Note)
-	}
-	if card.SentBackWhy != nil && *card.SentBackWhy == contracts.SentBackWhyNewWish && it.ticket != nil {
-		// What is wanted is written down before anybody builds it.
+	note := lastNote(card)
+	if card.Kind == contracts.DecisionKindAccept && it.ticket != nil && note != "" {
+		// What is wanted is written down before anybody builds it, and gets a check
+		// of its own.
 		if err := s.addWish(it, note); err != nil {
 			return err
 		}

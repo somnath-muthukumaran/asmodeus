@@ -48,6 +48,10 @@ var (
 		"The same error came three times. What now?", "Starting anew did not help.",
 		"What you choose happens.", "The work stays as it is.",
 	}
+	unchangedText = cardText{
+		"Nothing was changed. What now?", "You asked for a change, and the agent handed in the same code twice.",
+		"What you choose happens.", "The work stays as it is.",
+	}
 	disagreeText = cardText{
 		"Two agents disagree. Should this be repaired?", "The builder and a second reviewer do not see what the review found.",
 		"What you choose happens.", "The work stays as it is.",

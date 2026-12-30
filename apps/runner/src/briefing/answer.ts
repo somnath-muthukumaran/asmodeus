@@ -41,6 +41,8 @@ export interface Confirms {
   looksTheSame?: boolean;
   /** The numbers of the checks, which tests and their results are named by. */
   checks?: string[];
+  /** The checks that are what a person asked for. The review judges each. */
+  asked?: string[];
 }
 
 /** Only what a review found can be contested, and only until it is final. */
@@ -140,6 +142,11 @@ function fields(asked: Wanted): string[] {
     ],
     review: [
       `"findings": [${finding}]`,
+      ...(confirms.asked?.length
+        ? [
+            `"checks": [${confirms.asked.map((one) => `{"check": "${one}", "outcome": "${oneOf(outcomes)}", "expected": "if failed", "happened": "if failed", "reason": "if not_run"}`).join(", ")}]`,
+          ]
+        : []),
       ...(confirms.noTest ? [`"noTestConfirmed": true`] : []),
       ...(confirms.looksTheSame ? [`"looksTheSameConfirmed": true`] : []),
       seen,
@@ -460,6 +467,14 @@ function build(given: Record_, asked: Wanted): Result {
       given.looksTheSameConfirmed,
       "looksTheSameConfirmed",
     );
+  if (stage === "review" && asked.confirms.asked?.length) {
+    result.checks = list(given.checks, "checks", aCheck);
+    const said = result.checks.map((one) => one.check).sort();
+    if (said.join() !== [...asked.confirms.asked].sort().join())
+      throw new Wrong(
+        `“checks” has to name each of these once, and nothing else: ${asked.confirms.asked.join(", ")}.`,
+      );
+  }
   if (stage === "testing") result.checks = list(given.checks, "checks", aCheck);
   return result;
 }

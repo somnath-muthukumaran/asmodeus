@@ -76,10 +76,29 @@ func (a *agents) result(d contracts.JobDelivery) contracts.HandInCommand {
 	case stage == contracts.StageKeyPlan:
 		cmd.Tasks = &[]contracts.HandedTask{part("one", a.repo.Id, nil, "a.go"), part("two", a.repo.Id, []string{"one"}, "b.go")}
 	}
+	if stage == contracts.StageKeyReview && (d.Job.Copy == nil || !strings.HasPrefix(*d.Job.Copy, "One point:")) {
+		cmd.Checks = a.asked(d.StageRun.ItemId, contracts.CheckOutcomePassed)
+	}
 	if a.change != nil {
 		a.change(d, &cmd)
 	}
 	return cmd
+}
+
+// asked says of each change that a person asked for how it is.
+func (a *agents) asked(ticket string, outcome contracts.CheckOutcome) []contracts.CheckResult {
+	results := []contracts.CheckResult{}
+	for _, c := range testkit.List[contracts.Check](a.t, a.store) {
+		if c.TicketId != ticket || c.Wish == nil || !*c.Wish {
+			continue
+		}
+		one := contracts.CheckResult{Check: c.Number, Outcome: outcome}
+		if outcome == contracts.CheckOutcomeFailed {
+			one.Failure = &contracts.Failure{Check: c.Number, Expected: c.Text, Happened: "It is not there", Tried: []string{}}
+		}
+		results = append(results, one)
+	}
+	return results
 }
 
 // one does the next job, if there is one.

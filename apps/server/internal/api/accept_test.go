@@ -74,10 +74,11 @@ func TestFindingsAreGivenOrDismissed(t *testing.T) {
 	a.sendBack(contracts.DecisionKindAccept, "Not yet", "")
 	d := a.until(contracts.StageKeyBuild)
 	var told []string
-	for _, f := range d.Job.Failures {
-		told = append(told, f.Happened)
+	for _, one := range *a.material(d).Asked {
+		told = append(told, string(one.Kind)+" "+one.Text)
 	}
-	if !slices.Equal(told, []string{"Not yet", "A comment is missing"}) {
+	slices.Sort(told)
+	if !slices.Equal(told, []string{"change Not yet", "finding A comment is missing"}) || len(d.Job.Failures) != 0 {
 		t.Fatal(told)
 	}
 	// What the reviewer hears is not to be raised again.
@@ -132,8 +133,10 @@ func TestACommentOnALine(t *testing.T) {
 	// It waits until the ticket is sent back. Then an agent that works reads it.
 	a.sendBack(contracts.DecisionKindAccept, "See my comment", "")
 	d := a.until(contracts.StageKeyBuild)
-	if f := d.Job.Failures; len(f) != 2 || !strings.HasPrefix(f[1].Happened, "About src/pay.ts:2: Call it three") {
-		t.Fatalf("%+v", f)
+	asked := *a.material(d).Asked
+	i := slices.IndexFunc(asked, func(one contracts.AskedChange) bool { return one.Kind == contracts.AskedChangeKindComment })
+	if len(asked) != 2 || i < 0 || !strings.HasPrefix(asked[i].Text, "Call it three") || *asked[i].Place != "src/pay.ts:2" {
+		t.Fatalf("%+v", asked)
 	}
 	a.command("comment", comment(1, "And this one"))
 	job := testkit.Get[contracts.Job](t, a.store, d.Job.Id)
@@ -176,9 +179,86 @@ func TestSomethingWasMissed(t *testing.T) {
 	if fail != 4 || a.openKinds() != "stuck" {
 		t.Fatal(fail, a.openKinds())
 	}
-	if states := a.checkStates(ticket); strings.Contains(states, "AC2") {
+	if states := a.checkStates(ticket); !strings.Contains(states, "AC2 not_written") {
 		t.Fatal(states)
 	}
+}
+
+// What a person asked for stays with the work until it is accepted, whatever a
+// review finds meanwhile, and each review says if it is done.
+func TestAChangeThatWasAskedFor(t *testing.T) {
+	a, ticket := builtWithCode(t, nil)
+	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")
+	said := contracts.CheckOutcomeFailed
+	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+		if d.StageRun.Stage == contracts.StageKeyReview {
+			cmd.Checks = a.asked(ticket, said)
+		}
+	}
+	check := func(d contracts.JobDelivery) {
+		t.Helper()
+		asked := a.material(d).Asked
+		if asked == nil || len(*asked) != 1 || (*asked)[0].Text != "Make the button blue" || (*asked)[0].PersonId != a.me.Id ||
+			(*asked)[0].Check == nil || *(*asked)[0].Check != "AC2" {
+			t.Fatalf("%+v", asked)
+		}
+	}
+	d := a.until(contracts.StageKeyBuild)
+	check(d)
+	if len(d.Job.Failures) != 0 {
+		t.Fatalf("told as a failure: %+v", d.Job.Failures)
+	}
+	a.handIn(d, a.result(d))
+	d = a.until(contracts.StageKeyReview)
+	check(d)
+	silent := a.result(d)
+	silent.Checks = []contracts.CheckResult{}
+	refused(t, a.send("POST", "/commands/hand-in", silent, "Job-Token", d.Token), 400, contracts.ErrorCodeInvalid)
+	a.handIn(d, a.result(d))
+	a.restart()
+
+	// The review sent it back. The words of the person are still there.
+	d = a.until(contracts.StageKeyBuild)
+	check(d)
+	if len(d.Job.Failures) != 1 || d.Job.Failures[0].Check != "AC2" {
+		t.Fatalf("%+v", d.Job.Failures)
+	}
+	a.handIn(d, a.result(d))
+	said = contracts.CheckOutcomePassed
+	a.work()
+	a.card(contracts.DecisionKindAccept)
+	if states := a.checkStates(ticket); !strings.HasSuffix(states, "AC2 passed") {
+		t.Fatal(states)
+	}
+	// The same words again are the same check.
+	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")
+	if all := a.checks(ticket).Checks; len(all) != 2 {
+		t.Fatalf("%+v", all)
+	}
+}
+
+// The same code is no answer to a change: it goes back once, then a person hears.
+func TestNothingWasChanged(t *testing.T) {
+	a, ticket := builtWithCode(t, nil)
+	before := *a.ticketNow(ticket).Repositories[0].Commit
+	a.sendBack(contracts.DecisionKindAccept, "Make the button blue", "")
+	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+		if d.StageRun.Stage == contracts.StageKeyBuild {
+			cmd.Commit, (*cmd.TestRuns)[0].Commit = &before, before
+		}
+	}
+	builds, reviews := count(a, "build"), count(a, "review")
+	a.work()
+	card := a.card(contracts.DecisionKindStuck)
+	if count(a, "build") != builds+2 || count(a, "review") != reviews || !strings.HasPrefix(card.Question, "Nothing was changed") {
+		t.Fatal(stages(a), card.Question)
+	}
+	// Tried again with a change, it is done.
+	a.change = nil
+	a.answer(card, "try_again")
+	a.startNow(card.Id)
+	a.work()
+	a.card(contracts.DecisionKindAccept)
 }
 
 func TestANewWish(t *testing.T) {

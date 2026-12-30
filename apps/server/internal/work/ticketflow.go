@@ -307,7 +307,15 @@ func (s *step) ticketRun(w ticketWork, run contracts.StageRun) error {
 		if err != nil {
 			return err
 		}
-		if found := withoutDoubles(append(tests, failures(reports)...)); len(found) > 0 {
+		found := withoutDoubles(append(tests, failures(reports)...))
+		if run.Stage == contracts.StageKeyBuild {
+			same, err := s.unchanged(w.item, reports)
+			if err != nil {
+				return err
+			}
+			found = append(found, same...)
+		}
+		if len(found) > 0 {
 			return s.retry(w.item, run.Stage, found)
 		}
 	}

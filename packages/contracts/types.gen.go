@@ -235,6 +235,27 @@ func (e AgreementKind) Valid() bool {
 	}
 }
 
+// Defines values for AskedChangeKind.
+const (
+	AskedChangeKindChange  AskedChangeKind = "change"
+	AskedChangeKindComment AskedChangeKind = "comment"
+	AskedChangeKindFinding AskedChangeKind = "finding"
+)
+
+// Valid indicates whether the value is a known member of the AskedChangeKind enum.
+func (e AskedChangeKind) Valid() bool {
+	switch e {
+	case AskedChangeKindChange:
+		return true
+	case AskedChangeKindComment:
+		return true
+	case AskedChangeKindFinding:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AttachedTo.
 const (
 	AttachedToChat    AttachedTo = "chat"
@@ -3426,6 +3447,29 @@ type AskOwnerCommand struct {
 	JobId     string    `json:"jobId"`
 }
 
+// AskedChange Something that a person wants changed in the result of a ticket
+type AskedChange struct {
+	At time.Time `json:"at"`
+
+	// Check The check that it became
+	Check *CheckNumber `json:"check,omitempty"`
+
+	// Kind change: the words that the result was sent back with.
+	// comment: a comment on a line of the code.
+	// finding: something a review found, and that a person wants repaired.
+	Kind     AskedChangeKind `json:"kind"`
+	PersonId string          `json:"personId"`
+
+	// Place The file and the line
+	Place *string `json:"place,omitempty"`
+	Text  string  `json:"text"`
+}
+
+// AskedChangeKind change: the words that the result was sent back with.
+// comment: a comment on a line of the code.
+// finding: something a review found, and that a person wants repaired.
+type AskedChangeKind string
+
 // AttachedTo chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 type AttachedTo string
 
@@ -3850,7 +3894,7 @@ type Check struct {
 	TicketId  string     `json:"ticketId"`
 	UpdatedAt time.Time  `json:"updatedAt"`
 
-	// Wish It came up while somebody tried the result. Then the point is one of the note of the ticket
+	// Wish Somebody asked for it when they tried the result. Then the point is one of the note of the ticket, and each review says if it is done
 	Wish *bool `json:"wish,omitempty"`
 }
 
@@ -3888,7 +3932,8 @@ type CheckProof struct {
 	At time.Time `json:"at"`
 
 	// From tests: the app ran the tests.
-	// agent: the Tester tried it in the running app.
+	// agent: the Tester tried it in the running app, or a reviewer looked
+	// for what a person had asked for.
 	// person: somebody tried it by hand.
 	From CheckProofFrom `json:"from"`
 
@@ -3906,7 +3951,8 @@ type CheckProof struct {
 }
 
 // CheckProofFrom tests: the app ran the tests.
-// agent: the Tester tried it in the running app.
+// agent: the Tester tried it in the running app, or a reviewer looked
+// for what a person had asked for.
 // person: somebody tried it by hand.
 type CheckProofFrom string
 
@@ -5159,6 +5205,9 @@ type JobMaterial struct {
 	Agent      string             `json:"agent"`
 	Agreements []Agreement        `json:"agreements"`
 	Answers    []AnsweredQuestion `json:"answers"`
+
+	// Asked What people asked for when they sent the result back, the oldest first. It stays until the ticket is accepted
+	Asked *[]AskedChange `json:"asked,omitempty"`
 
 	// Attachments Only those that the agent may read
 	Attachments *[]Attachment `json:"attachments,omitempty"`

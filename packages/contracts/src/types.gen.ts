@@ -3127,7 +3127,7 @@ export interface components {
       text: string;
       /** @description The point of the requirements that it comes from. Left out for the check of a note */
       point?: number;
-      /** @description It came up while somebody tried the result. Then the point is one of the note of the ticket */
+      /** @description Somebody asked for it when they tried the result. Then the point is one of the note of the ticket, and each review says if it is done */
       wish?: boolean;
       byHand?: components["schemas"]["CheckedByHand"];
       /** @description The engine works it out from what is known of the code that the ticket has now */
@@ -3181,7 +3181,8 @@ export interface components {
     CheckProof: {
       /**
        * @description tests: the app ran the tests.
-       *     agent: the Tester tried it in the running app.
+       *     agent: the Tester tried it in the running app, or a reviewer looked
+       *     for what a person had asked for.
        *     person: somebody tried it by hand.
        * @enum {string}
        */
@@ -3622,6 +3623,8 @@ export interface components {
       ruleChanges?: components["schemas"]["RuleChange"][];
       /** @description For a review. Texts of files with rules that wait for the yes of a person, so they are not in the code yet */
       proposedRules?: components["schemas"]["RuleChange"][];
+      /** @description What people asked for when they sent the result back, the oldest first. It stays until the ticket is accepted */
+      asked?: components["schemas"]["AskedChange"][];
       /** @description The builder writes a new test itself, or says why none makes sense */
       needsTest?: boolean;
       /** @description The tests that were written before the code. The builder may not change them */
@@ -3639,6 +3642,24 @@ export interface components {
       newStart?: boolean;
       /** @description How the app runs. Left out when nobody has set it */
       recipe?: components["schemas"]["RunRecipe"];
+    };
+    /** @description Something that a person wants changed in the result of a ticket */
+    AskedChange: {
+      /**
+       * @description change: the words that the result was sent back with.
+       *     comment: a comment on a line of the code.
+       *     finding: something a review found, and that a person wants repaired.
+       * @enum {string}
+       */
+      kind: "change" | "comment" | "finding";
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      text: string;
+      /** @description The file and the line */
+      place?: string;
+      /** @description The check that it became */
+      check?: components["schemas"]["CheckNumber"];
     };
     WrittenTests: {
       repositoryId: string;
