@@ -1,24 +1,56 @@
-import type { CostSum } from "@asmodeus/contracts";
+import type { CostSum, Currency, ShownMoney } from "@asmodeus/contracts";
 
-/** Whole dollars stay short. Little is never shown as nothing. */
-/** Cents say more than an estimate knows. */
-export const range = (low: number, high: number) => {
-  const to = `$${Math.ceil(high)}`;
-  return low < 1 || Math.floor(low) === Math.ceil(high)
-    ? `up to ${to}`
-    : `$${Math.floor(low)} to ${to}`;
+// The providers bill in dollars, and so does everything that is kept and typed.
+// Only what is shown is turned into the currency of the organisation. It is the
+// same for the whole app, so it stands here and not in every page.
+let shown: ShownMoney | undefined;
+
+/** Shows amounts in this currency from now on. Nothing means dollars. */
+export const showMoneyIn = (money: ShownMoney | undefined) => {
+  shown = money;
 };
 
-export const dollars = (usd: number) =>
-  usd > 0 && usd < 0.01
-    ? "under $0.01"
-    : `$${Number.isInteger(usd) ? usd : usd.toFixed(2)}`;
+export const currencySigns: Record<Currency, string> = {
+  USD: "$",
+  INR: "₹",
+  EUR: "€",
+};
+
+const sign = () => currencySigns[shown?.currency ?? "USD"];
+const turned = (usd: number) => usd * (shown?.perDollar ?? 1);
+const cents = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
+/** Whole amounts stay short. Little is never shown as nothing. */
+/** Cents say more than an estimate knows. */
+export const range = (low: number, high: number) => {
+  const [from, to] = [Math.floor(turned(low)), Math.ceil(turned(high))];
+  const end = `${sign()}${to}`;
+  return from < 1 || from === to
+    ? `up to ${end}`
+    : `${sign()}${from} to ${end}`;
+};
+
+const little = (usd: number) => usd > 0 && turned(usd) < 0.01;
+
+export const dollars = (usd: number) => {
+  if (little(usd)) return `under ${sign()}0.01`;
+  const value = turned(usd);
+  return `${sign()}${Number.isInteger(value) ? value : value.toFixed(2)}`;
+};
 
 /** Always with cents, for amounts that are added up. */
 export const toCents = (usd: number) =>
-  usd > 0 && usd < 0.01
-    ? "under $0.01"
-    : `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  little(usd)
+    ? `under ${sign()}0.01`
+    : `${sign()}${turned(usd).toLocaleString("en-US", cents)}`;
+
+/** A limit, without cents where there are none. */
+export const limit = (usd: number) => {
+  const value = turned(usd);
+  return Number.isInteger(value)
+    ? `${sign()}${value.toLocaleString("en-US")}`
+    : toCents(usd);
+};
 
 /** What was spent, in words. Nothing when the person may not see it. */
 export function amount({

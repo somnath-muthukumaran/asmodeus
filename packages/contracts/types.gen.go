@@ -967,6 +967,27 @@ func (e CostRowBy) Valid() bool {
 	}
 }
 
+// Defines values for Currency.
+const (
+	CurrencyEUR Currency = "EUR"
+	CurrencyINR Currency = "INR"
+	CurrencyUSD Currency = "USD"
+)
+
+// Valid indicates whether the value is a known member of the Currency enum.
+func (e Currency) Valid() bool {
+	switch e {
+	case CurrencyEUR:
+		return true
+	case CurrencyINR:
+		return true
+	case CurrencyUSD:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionKind.
 const (
 	DecisionKindAccept    DecisionKind = "accept"
@@ -1248,10 +1269,13 @@ func (e EmailWhen) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
+	ErrorCodeCodeOver        ErrorCode = "code_over"
 	ErrorCodeConflict        ErrorCode = "conflict"
 	ErrorCodeInternal        ErrorCode = "internal"
 	ErrorCodeInvalid         ErrorCode = "invalid"
 	ErrorCodeLinkOver        ErrorCode = "link_over"
+	ErrorCodeMoveOver        ErrorCode = "move_over"
+	ErrorCodeMoved           ErrorCode = "moved"
 	ErrorCodeNotAllowed      ErrorCode = "not_allowed"
 	ErrorCodeNotFound        ErrorCode = "not_found"
 	ErrorCodeNotSignedIn     ErrorCode = "not_signed_in"
@@ -1264,6 +1288,8 @@ const (
 // Valid indicates whether the value is a known member of the ErrorCode enum.
 func (e ErrorCode) Valid() bool {
 	switch e {
+	case ErrorCodeCodeOver:
+		return true
 	case ErrorCodeConflict:
 		return true
 	case ErrorCodeInternal:
@@ -1271,6 +1297,10 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalid:
 		return true
 	case ErrorCodeLinkOver:
+		return true
+	case ErrorCodeMoveOver:
+		return true
+	case ErrorCodeMoved:
 		return true
 	case ErrorCodeNotAllowed:
 		return true
@@ -1648,6 +1678,24 @@ func (e GateMode) Valid() bool {
 	}
 }
 
+// Defines values for GeneralStorage.
+const (
+	GeneralStorageLocal      GeneralStorage = "local"
+	GeneralStorageTeamServer GeneralStorage = "team_server"
+)
+
+// Valid indicates whether the value is a known member of the GeneralStorage enum.
+func (e GeneralStorage) Valid() bool {
+	switch e {
+	case GeneralStorageLocal:
+		return true
+	case GeneralStorageTeamServer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GoLiveKey.
 const (
 	GoLiveKeyAddress    GoLiveKey = "address"
@@ -1891,6 +1939,7 @@ const (
 	InboxNewsKindHanded         InboxNewsKind = "handed"
 	InboxNewsKindInviteDeclined InboxNewsKind = "invite_declined"
 	InboxNewsKindMerged         InboxNewsKind = "merged"
+	InboxNewsKindOwnerOffered   InboxNewsKind = "owner_offered"
 	InboxNewsKindPageAsked      InboxNewsKind = "page_asked"
 	InboxNewsKindPageComment    InboxNewsKind = "page_comment"
 	InboxNewsKindSignIn         InboxNewsKind = "sign_in"
@@ -1924,6 +1973,8 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindInviteDeclined:
 		return true
 	case InboxNewsKindMerged:
+		return true
+	case InboxNewsKindOwnerOffered:
 		return true
 	case InboxNewsKindPageAsked:
 		return true
@@ -2128,6 +2179,27 @@ func (e LimitKind) Valid() bool {
 	}
 }
 
+// Defines values for LogTime.
+const (
+	LogTimeN1Year  LogTime = "1 year"
+	LogTimeN30Days LogTime = "30 days"
+	LogTimeN90Days LogTime = "90 days"
+)
+
+// Valid indicates whether the value is a known member of the LogTime enum.
+func (e LogTime) Valid() bool {
+	switch e {
+	case LogTimeN1Year:
+		return true
+	case LogTimeN30Days:
+		return true
+	case LogTimeN90Days:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MainTestsOutcome.
 const (
 	MainTestsOutcomeDidNotRun MainTestsOutcome = "did_not_run"
@@ -2245,6 +2317,39 @@ func (e ModelSize) Valid() bool {
 	case ModelSizeStandard:
 		return true
 	case ModelSizeStrong:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoveStep.
+const (
+	MoveStepCopying   MoveStep = "copying"
+	MoveStepFinishing MoveStep = "finishing"
+	MoveStepMoved     MoveStep = "moved"
+	MoveStepNone      MoveStep = "none"
+	MoveStepReady     MoveStep = "ready"
+	MoveStepSignIn    MoveStep = "sign_in"
+	MoveStepStopping  MoveStep = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the MoveStep enum.
+func (e MoveStep) Valid() bool {
+	switch e {
+	case MoveStepCopying:
+		return true
+	case MoveStepFinishing:
+		return true
+	case MoveStepMoved:
+		return true
+	case MoveStepNone:
+		return true
+	case MoveStepReady:
+		return true
+	case MoveStepSignIn:
+		return true
+	case MoveStepStopping:
 		return true
 	default:
 		return false
@@ -2554,6 +2659,27 @@ func (e OrganisationStorage) Valid() bool {
 	case OrganisationStorageLocal:
 		return true
 	case OrganisationStorageTeamServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganisationChangeSignedInDays.
+const (
+	OrganisationChangeSignedInDaysN30 OrganisationChangeSignedInDays = 30
+	OrganisationChangeSignedInDaysN7  OrganisationChangeSignedInDays = 7
+	OrganisationChangeSignedInDaysN90 OrganisationChangeSignedInDays = 90
+)
+
+// Valid indicates whether the value is a known member of the OrganisationChangeSignedInDays enum.
+func (e OrganisationChangeSignedInDays) Valid() bool {
+	switch e {
+	case OrganisationChangeSignedInDaysN30:
+		return true
+	case OrganisationChangeSignedInDaysN7:
+		return true
+	case OrganisationChangeSignedInDaysN90:
 		return true
 	default:
 		return false
@@ -3240,26 +3366,36 @@ func (e SentBackWhy) Valid() bool {
 
 // Defines values for SettingKey.
 const (
-	SettingKeyAccess           SettingKey = "access"
-	SettingKeyAgent            SettingKey = "agent"
-	SettingKeyAppKey           SettingKey = "app_key"
-	SettingKeyAppName          SettingKey = "app_name"
-	SettingKeyAppStrategy      SettingKey = "app_strategy"
-	SettingKeyArchived         SettingKey = "archived"
-	SettingKeyDecisionRule     SettingKey = "decision_rule"
-	SettingKeyDefaultStrategy  SettingKey = "default_strategy"
-	SettingKeyDocsRepository   SettingKey = "docs_repository"
-	SettingKeyModels           SettingKey = "models"
-	SettingKeyMonthLimit       SettingKey = "month_limit"
-	SettingKeyOrganisationName SettingKey = "organisation_name"
-	SettingKeyPersonApps       SettingKey = "person_apps"
-	SettingKeyPersonRole       SettingKey = "person_role"
-	SettingKeyPersonStatus     SettingKey = "person_status"
-	SettingKeyProviders        SettingKey = "providers"
-	SettingKeySkill            SettingKey = "skill"
-	SettingKeyStandIn          SettingKey = "stand_in"
-	SettingKeyStrategy         SettingKey = "strategy"
-	SettingKeyToolRules        SettingKey = "tool_rules"
+	SettingKeyAccess                SettingKey = "access"
+	SettingKeyAgent                 SettingKey = "agent"
+	SettingKeyAppKey                SettingKey = "app_key"
+	SettingKeyAppName               SettingKey = "app_name"
+	SettingKeyAppStrategy           SettingKey = "app_strategy"
+	SettingKeyArchived              SettingKey = "archived"
+	SettingKeyCurrency              SettingKey = "currency"
+	SettingKeyDecisionRule          SettingKey = "decision_rule"
+	SettingKeyDefaultStrategy       SettingKey = "default_strategy"
+	SettingKeyDocsPlace             SettingKey = "docs_place"
+	SettingKeyDocsRepository        SettingKey = "docs_repository"
+	SettingKeyLogTime               SettingKey = "log_time"
+	SettingKeyModels                SettingKey = "models"
+	SettingKeyMonthLimit            SettingKey = "month_limit"
+	SettingKeyOrganisationName      SettingKey = "organisation_name"
+	SettingKeyOrganisationOwner     SettingKey = "organisation_owner"
+	SettingKeyOrganisationShortName SettingKey = "organisation_short_name"
+	SettingKeyPersonApps            SettingKey = "person_apps"
+	SettingKeyPersonRole            SettingKey = "person_role"
+	SettingKeyPersonStatus          SettingKey = "person_status"
+	SettingKeyProviders             SettingKey = "providers"
+	SettingKeySignInCode            SettingKey = "sign_in_code"
+	SettingKeySignedInDays          SettingKey = "signed_in_days"
+	SettingKeySkill                 SettingKey = "skill"
+	SettingKeyStandIn               SettingKey = "stand_in"
+	SettingKeyStorage               SettingKey = "storage"
+	SettingKeyStrategy              SettingKey = "strategy"
+	SettingKeyTimeZone              SettingKey = "time_zone"
+	SettingKeyToolRules             SettingKey = "tool_rules"
+	SettingKeyWorkDays              SettingKey = "work_days"
 )
 
 // Valid indicates whether the value is a known member of the SettingKey enum.
@@ -3277,17 +3413,27 @@ func (e SettingKey) Valid() bool {
 		return true
 	case SettingKeyArchived:
 		return true
+	case SettingKeyCurrency:
+		return true
 	case SettingKeyDecisionRule:
 		return true
 	case SettingKeyDefaultStrategy:
 		return true
+	case SettingKeyDocsPlace:
+		return true
 	case SettingKeyDocsRepository:
+		return true
+	case SettingKeyLogTime:
 		return true
 	case SettingKeyModels:
 		return true
 	case SettingKeyMonthLimit:
 		return true
 	case SettingKeyOrganisationName:
+		return true
+	case SettingKeyOrganisationOwner:
+		return true
+	case SettingKeyOrganisationShortName:
 		return true
 	case SettingKeyPersonApps:
 		return true
@@ -3297,13 +3443,23 @@ func (e SettingKey) Valid() bool {
 		return true
 	case SettingKeyProviders:
 		return true
+	case SettingKeySignInCode:
+		return true
+	case SettingKeySignedInDays:
+		return true
 	case SettingKeySkill:
 		return true
 	case SettingKeyStandIn:
 		return true
+	case SettingKeyStorage:
+		return true
 	case SettingKeyStrategy:
 		return true
+	case SettingKeyTimeZone:
+		return true
 	case SettingKeyToolRules:
+		return true
+	case SettingKeyWorkDays:
 		return true
 	default:
 		return false
@@ -4258,6 +4414,39 @@ func (e WishState) Valid() bool {
 	}
 }
 
+// Defines values for WorkDay.
+const (
+	WorkDayFriday    WorkDay = "friday"
+	WorkDayMonday    WorkDay = "monday"
+	WorkDaySaturday  WorkDay = "saturday"
+	WorkDaySunday    WorkDay = "sunday"
+	WorkDayThursday  WorkDay = "thursday"
+	WorkDayTuesday   WorkDay = "tuesday"
+	WorkDayWednesday WorkDay = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the WorkDay enum.
+func (e WorkDay) Valid() bool {
+	switch e {
+	case WorkDayFriday:
+		return true
+	case WorkDayMonday:
+		return true
+	case WorkDaySaturday:
+		return true
+	case WorkDaySunday:
+		return true
+	case WorkDayThursday:
+		return true
+	case WorkDayTuesday:
+		return true
+	case WorkDayWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
 // AboutInstructions A wish to change instructions, or a request to try them with. The text is what the person has now, also when it is not saved
 type AboutInstructions struct {
 	Instructions string `json:"instructions"`
@@ -4815,6 +5004,26 @@ type ArchiveCommand struct {
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
 	IdeaId    string    `json:"ideaId"`
+}
+
+// ArrivalNow defines model for ArrivalNow.
+type ArrivalNow struct {
+	// Done The other side has the data. This cannot be undone here
+	Done bool `json:"done"`
+}
+
+// ArrivalStart defines model for ArrivalStart.
+type ArrivalStart struct {
+	Code string `json:"code"`
+
+	// Paused The move paused the agents, so they go on after it
+	Paused bool `json:"paused"`
+}
+
+// ArrivalStarted defines model for ArrivalStarted.
+type ArrivalStarted struct {
+	Token string     `json:"token"`
+	Ways  SignInWays `json:"ways"`
 }
 
 // AskCommand defines model for AskCommand.
@@ -5795,6 +6004,9 @@ type Conflict struct {
 	// old_delivery: a newer delivery of the job has started.
 	// runner_out_of_date: the runner has other rules than the server.
 	// link_over: a sign-in link does not work any more. A new one does.
+	// code_over: a code of the server itself does not work.
+	// move_over: the other side does not know this move any more. It is empty.
+	// moved: the data is being moved or was moved. Here it can only be read.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 
@@ -5953,6 +6165,12 @@ type ContinueCommand struct {
 	CommandId CommandId `json:"commandId"`
 	ItemId    string    `json:"itemId"`
 	ItemKind  ItemKind  `json:"itemKind"`
+}
+
+// CopySums How many entries of each kind there are, and their fingerprint
+type CopySums map[string]struct {
+	Count int    `json:"count"`
+	Hash  string `json:"hash"`
 }
 
 // CostEstimate defines model for CostEstimate.
@@ -6133,6 +6351,9 @@ type Counts struct {
 	DecisionsByApp map[string]int `json:"decisionsByApp"`
 }
 
+// Currency defines model for Currency.
+type Currency string
+
 // Day Example: 2026-03-09
 type Day = string
 
@@ -6297,6 +6518,18 @@ type DeclineCommand struct {
 	Reason    string    `json:"reason"`
 }
 
+// DepartureStarted defines model for DepartureStarted.
+type DepartureStarted struct {
+	Files []string `json:"files"`
+
+	// Paused The move paused the agents, so they go on after it
+	Paused bool `json:"paused"`
+
+	// PersonId The Owner who moves
+	PersonId string `json:"personId"`
+	Token    string `json:"token"`
+}
+
 // DesignChat defines model for DesignChat.
 type DesignChat struct {
 	// Drawings All changes of its screens, the oldest first
@@ -6374,6 +6607,12 @@ type Designs struct {
 // DesignsWanted The files whose text the server does not have. Nothing changed until it has them all
 type DesignsWanted struct {
 	Fingerprints []string `json:"fingerprints"`
+}
+
+// DocsRepository defines model for DocsRepository.
+type DocsRepository struct {
+	Address    string `json:"address"`
+	MainBranch string `json:"mainBranch"`
 }
 
 // Document defines model for Document.
@@ -6593,6 +6832,9 @@ type Error struct {
 	// old_delivery: a newer delivery of the job has started.
 	// runner_out_of_date: the runner has other rules than the server.
 	// link_over: a sign-in link does not work any more. A new one does.
+	// code_over: a code of the server itself does not work.
+	// move_over: the other side does not know this move any more. It is empty.
+	// moved: the data is being moved or was moved. Here it can only be read.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
@@ -6603,6 +6845,9 @@ type Error struct {
 // old_delivery: a newer delivery of the job has started.
 // runner_out_of_date: the runner has other rules than the server.
 // link_over: a sign-in link does not work any more. A new one does.
+// code_over: a code of the server itself does not work.
+// move_over: the other side does not know this move any more. It is empty.
+// moved: the data is being moved or was moved. Here it can only be read.
 type ErrorCode string
 
 // Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
@@ -6714,8 +6959,11 @@ type FiledDocument struct {
 	File string `json:"file"`
 
 	// Filed The fingerprint of what the app last knew to stand there
-	Filed        *string `json:"filed,omitempty"`
-	RepositoryId string  `json:"repositoryId"`
+	Filed      *string `json:"filed,omitempty"`
+	MainBranch string  `json:"mainBranch"`
+
+	// Place Address or folder of the repository
+	Place string `json:"place"`
 
 	// Title What it is
 	Title string `json:"title"`
@@ -6922,6 +7170,32 @@ type GateKey string
 
 // GateMode defines model for GateMode.
 type GateMode string
+
+// General defines model for General.
+type General struct {
+	Currency       Currency        `json:"currency"`
+	DocsRepository *DocsRepository `json:"docsRepository,omitempty"`
+
+	// LogTime How long run logs are kept
+	LogTime LogTime `json:"logTime"`
+
+	// Money Left out for dollars, and when no rate is known yet
+	Money        *ShownMoney        `json:"money,omitempty"`
+	Name         string             `json:"name"`
+	Offer        *Offer             `json:"offer,omitempty"`
+	OwnerIds     []string           `json:"ownerIds"`
+	Repositories []HostedRepository `json:"repositories"`
+	Revision     int                `json:"revision"`
+	ShortName    string             `json:"shortName"`
+	SignedInDays int                `json:"signedInDays"`
+	Storage      GeneralStorage     `json:"storage"`
+	TimeZone     string             `json:"timeZone"`
+	Ways         SignInWays         `json:"ways"`
+	WorkDays     []WorkDay          `json:"workDays"`
+}
+
+// GeneralStorage defines model for General.Storage.
+type GeneralStorage string
 
 // GoLive defines model for GoLive.
 type GoLive struct {
@@ -7232,6 +7506,16 @@ type HistoryLine struct {
 // Horizon defines model for Horizon.
 type Horizon string
 
+// HostedRepository defines model for HostedRepository.
+type HostedRepository struct {
+	App string `json:"app"`
+
+	// Host GitHub, GitLab, Bitbucket or the name of another host. Left out for a folder on a computer
+	Host *string `json:"host,omitempty"`
+	Id   string  `json:"id"`
+	Name string  `json:"name"`
+}
+
 // HowBad defines model for HowBad.
 type HowBad string
 
@@ -7446,7 +7730,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours. owner_offered: the reader is asked to become the Owner
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -7459,7 +7743,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours. owner_offered: the reader is asked to become the Owner
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -8025,6 +8309,9 @@ type Limits struct {
 	TicketUSD    *float64 `json:"ticketUSD,omitempty"`
 }
 
+// LogTime How long run logs are kept
+type LogTime string
+
 // MainTests The tests of unchanged main
 type MainTests struct {
 	// Failed Names of those that fail already
@@ -8093,9 +8380,15 @@ type Me struct {
 
 	// Organisation Left out before Setup
 	Organisation *struct {
-		Id        string `json:"id"`
-		Name      string `json:"name"`
-		ShortName string `json:"shortName"`
+		Id string `json:"id"`
+
+		// Money Left out when amounts are shown in dollars
+		Money *ShownMoney `json:"money,omitempty"`
+
+		// MovedTo The data was moved to the team server at this address, or is being moved. Here it can only be read
+		MovedTo   *string `json:"movedTo,omitempty"`
+		Name      string  `json:"name"`
+		ShortName string  `json:"shortName"`
 	} `json:"organisation,omitempty"`
 	Person Person `json:"person"`
 }
@@ -8410,6 +8703,28 @@ type MoreRepositories struct {
 	Repositories []ChosenRepository `json:"repositories"`
 }
 
+// Move defines model for Move.
+type Move struct {
+	// Address Of the team server
+	Address *string `json:"address,omitempty"`
+
+	// Back From the team server to this computer
+	Back bool `json:"back"`
+
+	// Email With which the Owner signs in
+	Email *string `json:"email,omitempty"`
+
+	// OldData What stayed on this computer. It is not in use any more
+	OldData *OldData `json:"oldData,omitempty"`
+
+	// Problem Why the last move broke off, or what it waits for
+	Problem *string `json:"problem,omitempty"`
+
+	// Step stopping: agents finish. sign_in: everything is there and was compared, and the Owner proves that they can sign in. finishing: the other side was asked to take over and has not answered yet. moved: the other side has the data
+	Step MoveStep    `json:"step"`
+	Ways *SignInWays `json:"ways,omitempty"`
+}
+
 // MoveChat defines model for MoveChat.
 type MoveChat struct {
 	AppId string `json:"appId"`
@@ -8419,6 +8734,32 @@ type MoveChat struct {
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
 }
+
+// MoveLink defines model for MoveLink.
+type MoveLink struct {
+	Link string `json:"link"`
+}
+
+// MovePage defines model for MovePage.
+type MovePage struct {
+	// Page To open in the browser
+	Page *string `json:"page,omitempty"`
+}
+
+// MoveSignIn defines model for MoveSignIn.
+type MoveSignIn struct {
+	Way SignInWay `json:"way"`
+}
+
+// MoveStart defines model for MoveStart.
+type MoveStart struct {
+	Address string `json:"address"`
+	Code    string `json:"code"`
+	Email   string `json:"email"`
+}
+
+// MoveStep stopping: agents finish. sign_in: everything is there and was compared, and the Owner proves that they can sign in. finishing: the other side was asked to take over and has not answered yet. moved: the other side has the data
+type MoveStep string
 
 // NewAgent A copy of one of the six. It begins as a draft
 type NewAgent struct {
@@ -8764,6 +9105,21 @@ type NotificationView struct {
 // ObjectKind defines model for ObjectKind.
 type ObjectKind string
 
+// Offer defines model for Offer.
+type Offer struct {
+	At       time.Time `json:"at"`
+	ById     string    `json:"byId"`
+	PersonId string    `json:"personId"`
+}
+
+// OldData What stayed on this computer. It is not in use any more
+type OldData struct {
+	Folder string `json:"folder"`
+
+	// Names The files and folders in it that can be deleted
+	Names []string `json:"names"`
+}
+
 // Opening defines model for Opening.
 type Opening struct {
 	Address *string `json:"address,omitempty"`
@@ -8857,21 +9213,24 @@ type Organisation struct {
 	// AgentsPaused Somebody paused all agents
 	AgentsPaused *AllPaused `json:"agentsPaused,omitempty"`
 	CreatedAt    time.Time  `json:"createdAt"`
-	Currency     string     `json:"currency"`
+	Currency     Currency   `json:"currency"`
 
 	// DefaultStrategy The key of the one that new apps start in
 	DefaultStrategy *string `json:"defaultStrategy,omitempty"`
 
-	// DocsPlace Where documents are kept
-	DocsPlace string `json:"docsPlace"`
-	Id        string `json:"id"`
+	// DocsRepository Documents of all apps are kept there. If left out, each app keeps its own in one of its repositories
+	DocsRepository *DocsRepository `json:"docsRepository,omitempty"`
+	Id             string          `json:"id"`
 
 	// Limits Left out means the default, or no limit where there is none
 	Limits *Limits `json:"limits,omitempty"`
 
 	// LogTime How long run logs are kept
-	LogTime  string   `json:"logTime"`
-	Name     string   `json:"name"`
+	LogTime LogTime `json:"logTime"`
+	Name    string  `json:"name"`
+
+	// Offer Somebody is asked to become the Owner
+	Offer    *Offer   `json:"offer,omitempty"`
 	OwnerIds []string `json:"ownerIds"`
 
 	// Providers What the organisation sets for the coding tools of everybody
@@ -8890,12 +9249,38 @@ type Organisation struct {
 	TimeZone   string          `json:"timeZone"`
 	UpdatedAt  time.Time       `json:"updatedAt"`
 
-	// Week The working week
-	Week string `json:"week"`
+	// WorkDays The working week. Monday to Friday if left out
+	WorkDays *[]WorkDay `json:"workDays,omitempty"`
 }
 
 // OrganisationStorage defines model for Organisation.Storage.
 type OrganisationStorage string
+
+// OrganisationChange defines model for OrganisationChange.
+type OrganisationChange struct {
+	Currency *Currency `json:"currency,omitempty"`
+
+	// DocsInApps Each app keeps its documents in one of its repositories
+	DocsInApps     *bool           `json:"docsInApps,omitempty"`
+	DocsRepository *DocsRepository `json:"docsRepository,omitempty"`
+
+	// LogTime How long run logs are kept
+	LogTime      *LogTime                        `json:"logTime,omitempty"`
+	Name         *string                         `json:"name,omitempty"`
+	Revision     int                             `json:"revision"`
+	ShortName    *string                         `json:"shortName,omitempty"`
+	SignedInDays *OrganisationChangeSignedInDays `json:"signedInDays,omitempty"`
+	TimeZone     *string                         `json:"timeZone,omitempty"`
+	WorkDays     *[]WorkDay                      `json:"workDays,omitempty"`
+}
+
+// OrganisationChangeSignedInDays defines model for OrganisationChange.SignedInDays.
+type OrganisationChangeSignedInDays int
+
+// OrganisationDeletion defines model for OrganisationDeletion.
+type OrganisationDeletion struct {
+	Name string `json:"name"`
+}
 
 // OrganisationSetup defines model for OrganisationSetup.
 type OrganisationSetup struct {
@@ -8918,6 +9303,16 @@ type OutsideText struct {
 
 // OwnDocument defines model for OwnDocument.
 type OwnDocument string
+
+// OwnerAnswer defines model for OwnerAnswer.
+type OwnerAnswer struct {
+	Accepts bool `json:"accepts"`
+}
+
+// OwnerOffer defines model for OwnerOffer.
+type OwnerOffer struct {
+	PersonId string `json:"personId"`
+}
 
 // OwnerQuestion Somebody asked the person who has a job if they still work on it
 type OwnerQuestion struct {
@@ -10447,6 +10842,21 @@ type SettledFile struct {
 	Text string `json:"text"`
 }
 
+// ShownMoney Left out when amounts are shown in dollars
+type ShownMoney struct {
+	Currency Currency `json:"currency"`
+
+	// Day Of the rate
+	Day       string  `json:"day"`
+	PerDollar float64 `json:"perDollar"`
+}
+
+// SignInCode defines model for SignInCode.
+type SignInCode struct {
+	Code     string `json:"code"`
+	Computer string `json:"computer"`
+}
+
 // SignInFinish defines model for SignInFinish.
 type SignInFinish struct {
 	Link   string `json:"link"`
@@ -11905,6 +12315,9 @@ type WordedLine struct {
 	Text   string   `json:"text"`
 }
 
+// WorkDay defines model for WorkDay.
+type WorkDay string
+
 // WorkOfSize defines model for WorkOfSize.
 type WorkOfSize struct {
 	Model      string    `json:"model"`
@@ -12225,6 +12638,9 @@ type MoveAppJSONRequestBody = StrategyChoice
 // SetToolRulesJSONRequestBody defines body for SetToolRules for application/json ContentType.
 type SetToolRulesJSONRequestBody = ToolRulesChange
 
+// BeginArrivalJSONRequestBody defines body for BeginArrival for application/json ContentType.
+type BeginArrivalJSONRequestBody = ArrivalStart
+
 // AttachLinkJSONRequestBody defines body for AttachLink for application/json ContentType.
 type AttachLinkJSONRequestBody = NewLink
 
@@ -12465,6 +12881,15 @@ type ReportReadingJSONRequestBody = ReadSoFar
 // AnswerWishJSONRequestBody defines body for AnswerWish for application/json ContentType.
 type AnswerWishJSONRequestBody = WishAnswer
 
+// StartMoveJSONRequestBody defines body for StartMove for application/json ContentType.
+type StartMoveJSONRequestBody = MoveStart
+
+// ProveSignInJSONRequestBody defines body for ProveSignIn for application/json ContentType.
+type ProveSignInJSONRequestBody = MoveSignIn
+
+// ProvenSignInJSONRequestBody defines body for ProvenSignIn for application/json ContentType.
+type ProvenSignInJSONRequestBody = MoveLink
+
 // BeginProductJSONRequestBody defines body for BeginProduct for application/json ContentType.
 type BeginProductJSONRequestBody = BeginProduct
 
@@ -12477,8 +12902,20 @@ type SetNotificationsJSONRequestBody = NotificationSettings
 // ReportOpeningJSONRequestBody defines body for ReportOpening for application/json ContentType.
 type ReportOpeningJSONRequestBody = OpeningReport
 
+// DeleteOrganisationJSONRequestBody defines body for DeleteOrganisation for application/json ContentType.
+type DeleteOrganisationJSONRequestBody = OrganisationDeletion
+
+// ChangeOrganisationJSONRequestBody defines body for ChangeOrganisation for application/json ContentType.
+type ChangeOrganisationJSONRequestBody = OrganisationChange
+
 // SetUpOrganisationJSONRequestBody defines body for SetUpOrganisation for application/json ContentType.
 type SetUpOrganisationJSONRequestBody = OrganisationSetup
+
+// OfferOwnershipJSONRequestBody defines body for OfferOwnership for application/json ContentType.
+type OfferOwnershipJSONRequestBody = OwnerOffer
+
+// AnswerOwnershipJSONRequestBody defines body for AnswerOwnership for application/json ContentType.
+type AnswerOwnershipJSONRequestBody = OwnerAnswer
 
 // InvitePeopleJSONRequestBody defines body for InvitePeople for application/json ContentType.
 type InvitePeopleJSONRequestBody = InvitePeople
@@ -12509,6 +12946,9 @@ type SendDesignTextJSONRequestBody = DesignText
 
 // StartSignInJSONRequestBody defines body for StartSignIn for application/json ContentType.
 type StartSignInJSONRequestBody = SignInStart
+
+// SignInWithCodeJSONRequestBody defines body for SignInWithCode for application/json ContentType.
+type SignInWithCodeJSONRequestBody = SignInCode
 
 // FinishSignInJSONRequestBody defines body for FinishSignIn for application/json ContentType.
 type FinishSignInJSONRequestBody = SignInFinish

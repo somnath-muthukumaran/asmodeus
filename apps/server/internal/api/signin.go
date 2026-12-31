@@ -33,10 +33,10 @@ func (a *API) SignInWith(ways *identity.Identity) { a.identity = ways }
 
 // noSession are the addresses that need no session.
 func noSession(r *http.Request) bool {
-	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/shown/") {
+	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/shown/") || r.URL.Path == "/arrival" || strings.HasPrefix(r.URL.Path, "/arrival/") {
 		return true
 	}
-	return slices.Contains([]string{"GET /health", "GET /sign-in", "POST /sign-in", "POST /sign-in/finish", "GET /sign-in/back", "GET /sign-in/link", "GET /open"},
+	return slices.Contains([]string{"GET /health", "GET /sign-in", "POST /sign-in", "POST /sign-in/finish", "POST /sign-in/code", "GET /sign-in/back", "GET /sign-in/link", "GET /open"},
 		r.Method+" "+r.URL.Path)
 }
 

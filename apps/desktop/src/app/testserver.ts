@@ -3,6 +3,7 @@ import {
   type AccessTable,
   accessDefaults,
   type Counts,
+  type General,
   type Me,
   type Role,
 } from "@asmodeus/contracts";
@@ -95,6 +96,26 @@ const noUsage = {
   month: { sum: nothing, over: false },
 };
 
+/** What stands for a path that a test says nothing about. */
+const usual: Record<string, unknown> = {
+  "/usage": noUsage,
+  "/move": { step: "none", back: false },
+  "/organisation": {
+    revision: 1,
+    name: "Acme Works",
+    shortName: "AW",
+    ownerIds: ["p1"],
+    timeZone: "UTC",
+    workDays: ["monday"],
+    currency: "USD",
+    signedInDays: 30,
+    logTime: "90 days",
+    storage: "local",
+    ways: { ways: [], days: 30 },
+    repositories: [],
+  } satisfies General,
+};
+
 export const secret = "5ec7e7".repeat(10);
 
 /** Sets up the server and an empty browser for one test. */
@@ -133,7 +154,8 @@ export function start(at = "/") {
           ? server.counts
           : (server.answers[path + search] ??
             server.answers[path] ??
-            (path === "/usage" ? noUsage : []));
+            usual[path] ??
+            []);
     return new Response(JSON.stringify(body));
   });
 }

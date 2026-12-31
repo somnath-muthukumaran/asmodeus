@@ -24,6 +24,8 @@ type teamOfApp struct {
 	Address string `json:"address"`
 	// Session is what an earlier sign-in left. It is empty before the first.
 	Session string `json:"session"`
+	// Home is the folder in which this computer keeps data without a team server.
+	Home string `json:"home"`
 }
 
 // startedByApp reads that line. ended is closed when the input is: the app is

@@ -291,7 +291,7 @@ func TestAnInvitedPersonOnlyAnswers(t *testing.T) {
 	token := s.session("kim@example.com")
 	for _, r := range routes(t) {
 		if strings.HasPrefix(r.path, "/sign-in") || strings.HasPrefix(r.path, "/invitations") || strings.HasPrefix(r.path, "/computers") ||
-			strings.HasPrefix(r.path, "/shown/") || r.path == "/open" || r.path == "/health" {
+			strings.HasPrefix(r.path, "/shown/") || strings.HasPrefix(r.path, "/arrival") || r.path == "/open" || r.path == "/health" {
 			continue
 		}
 		refused(t, s.with(token, r.method, r.path, "{}"), 403, contracts.ErrorCodeNotAllowed)

@@ -456,3 +456,48 @@ it("names the person whose role, status, apps or time away changed", () => {
     "Until Mon 4 Jan",
   ]);
 });
+
+it("has words for the settings of the organisation", () => {
+  const says = (
+    setting: SettingChange["setting"],
+    before: unknown,
+    after: unknown,
+  ) => {
+    const one = entry(1, {
+      ...set(setting, before, after),
+      names: { p7: "Kim Ode" },
+    });
+    return [didWhat(one), details(one)[0]?.[1]];
+  };
+  expect(says("work_days", ["monday", "friday"], ["monday"])).toEqual([
+    "changed the working week",
+    "Monday, Friday",
+  ]);
+  expect(says("signed_in_days", 30, 7)[1]).toBe("30 days");
+  expect(
+    says("docs_place", { address: "git@host.test:docs.git" }, undefined),
+  ).toEqual([
+    "changed where the documents of all apps are kept",
+    "git@host.test:docs.git",
+  ]);
+  expect(says("storage", "local", "team_server")).toEqual([
+    "moved the organisation to a team server",
+    undefined,
+  ]);
+  expect(says("organisation_owner", undefined, "p7")[0]).toBe(
+    "asked Kim Ode to become the Owner",
+  );
+  const code = entry(
+    1,
+    set("sign_in_code", undefined, {
+      computer: "This computer",
+      madeAt: "2026-12-30T10:00:00Z",
+    }),
+  );
+  expect(didWhat(code)).toBe(
+    "signed in with a code that was made on the server",
+  );
+  expect(details(code).flat().join(" ")).toContain(
+    "This computer, with a code made on",
+  );
+});

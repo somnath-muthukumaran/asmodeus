@@ -217,7 +217,7 @@ func TestDocumentsInTheRepository(t *testing.T) {
 	app.DocsRepositoryId = &e.repo.Id
 	testkit.Save(t, e.store, &app)
 	all := filed()
-	if len(all) != 1 || all[0].RepositoryId != e.repo.Id || !strings.HasPrefix(all[0].File, "docs/ideas/") || all[0].Content != threeParts || all[0].Filed != nil {
+	if len(all) != 1 || all[0].Place != e.repo.Place || !strings.HasPrefix(all[0].File, "docs/ideas/") || all[0].Content != threeParts || all[0].Filed != nil {
 		t.Fatalf("filed %+v", all)
 	}
 	report := func(content string) []contracts.FiledDocument {

@@ -17,6 +17,7 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/notify"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/transfer"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -28,6 +29,7 @@ type API struct {
 	work     *work.Service
 	identity *identity.Identity
 	notify   *notify.Notify
+	transfer *transfer.Transfer
 	mux      *http.ServeMux
 	// origin is the one of the pages of the app, or empty.
 	origin string
@@ -43,7 +45,7 @@ type contextKey struct{}
 // New makes the handler. Only pages of this origin may read the answers in a
 // browser; without one, none may.
 func New(service *work.Service, origin string) *API {
-	a := &API{work: service, identity: identity.New(service, nil), notify: notify.New(service, nil), mux: http.NewServeMux(), origin: origin}
+	a := &API{work: service, identity: identity.New(service, nil), notify: notify.New(service, nil), transfer: transfer.Idle(service), mux: http.NewServeMux(), origin: origin}
 	a.stop, a.stopped = context.WithCancel(context.Background())
 	a.routes()
 	return a
@@ -79,6 +81,10 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+	}
+	if err := a.transfer.Gate(r); err != nil {
+		fail(w, err)
+		return
 	}
 	if !noSession(r) {
 		who, one, ok, err := a.work.SignedIn(r.Context(), tokenOf(r))
@@ -525,6 +531,8 @@ func (a *API) routes() {
 		reply(w, http.StatusOK, contracts.Health{Status: contracts.HealthStatusOk})
 	})
 	a.signInRoutes()
+	a.arrivalRoutes()
+	a.moveRoutes(handle, need(contracts.FeatureSettings, view))
 	handle("GET /me", everybody, a.me)
 	handle("GET /counts", everybody, a.counts)
 	handle("GET /inbox", filtered, a.inbox)

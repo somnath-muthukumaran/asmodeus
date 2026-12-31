@@ -6,6 +6,7 @@ import {
   type ActivityKind,
   accessDefaults,
   type DecisionKind,
+  type DocsRepository,
   decisionDefaults,
   type Feature,
   type Me,
@@ -17,6 +18,7 @@ import {
   type StandIn,
   type Strategy,
   type ToolRules,
+  type WorkDay,
 } from "@asmodeus/contracts";
 import { roleNames, whoCan } from "../../../app/words.ts";
 import { dollars } from "../../../parts/decision/money.ts";
@@ -27,6 +29,7 @@ import {
   wordOf,
 } from "../../arsenal/agents/words.ts";
 import { modelName, providerName } from "../../running/rows.ts";
+import { weekText } from "../general/words.ts";
 import { dayText } from "../people/words.ts";
 import { difference } from "../strategies/words.ts";
 import { internetName } from "../tools/words.ts";
@@ -113,6 +116,30 @@ export function didWhat(entry: ActivityEntry): string {
   switch (setting.setting) {
     case "organisation_name":
       return "changed the name of the organisation";
+    case "organisation_short_name":
+      return "changed the short name of the organisation";
+    case "organisation_owner":
+      return after
+        ? `asked ${entry.names?.[String(after)] ?? "somebody"} to become the Owner`
+        : "ended the question who becomes the Owner";
+    case "time_zone":
+      return "changed the time zone";
+    case "work_days":
+      return "changed the working week";
+    case "currency":
+      return "changed the currency in which costs are shown";
+    case "signed_in_days":
+      return "changed how long a computer stays signed in";
+    case "log_time":
+      return "changed how long run logs are kept";
+    case "docs_place":
+      return "changed where the documents of all apps are kept";
+    case "storage":
+      return after === "team_server"
+        ? "moved the organisation to a team server"
+        : "moved the organisation to one computer";
+    case "sign_in_code":
+      return "signed in with a code that was made on the server";
     case "app_name":
       return "changed the name of the app";
     case "app_key":
@@ -211,6 +238,8 @@ function valueText(
 ): string | undefined {
   switch (setting) {
     case "archived":
+    case "storage":
+    case "organisation_owner":
     case "strategy":
     case "person_status":
     case "person_apps":
@@ -255,6 +284,18 @@ function valueText(
       return ["name", "when", "text"].includes(part ?? "")
         ? beginning(value)
         : undefined;
+    case "work_days":
+      return weekText(value as WorkDay[]);
+    case "signed_in_days":
+      return `${String(value)} days`;
+    case "docs_place":
+      return value
+        ? (value as DocsRepository).address
+        : "In each app's repository";
+    case "sign_in_code": {
+      const { computer, madeAt } = value as Record<string, string>;
+      return `${computer}, with a code made on ${dayText((madeAt ?? "").slice(0, 10))}`;
+    }
     case "docs_repository":
       return value ? (names?.[String(value)] ?? "A repository") : "Not set";
     default:
@@ -336,6 +377,9 @@ export function details(entry: ActivityEntry): [string, string][] {
       ]);
     }
     return rows;
+  }
+  if (setting.setting === "sign_in_code") {
+    return [["How", valueText(entry, setting.after) ?? ""]];
   }
   const before = valueText(entry, setting.before);
   const after = valueText(entry, setting.after);

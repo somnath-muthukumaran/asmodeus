@@ -58,13 +58,21 @@ export async function startServer(
   {
     address = "127.0.0.1:0",
     team,
+    kept,
+    home,
     session,
+    moved,
   }: {
     address?: string;
     /** The address of a team server, to which this one passes everything on. */
     team?: string;
+    /** The session there that was kept, and the folder without a team server. */
+    kept?: string;
+    home?: string;
     /** Hears of a new session, as the desktop app does. */
     session?: (session: string) => void;
+    /** Hears that the data went to a team server. */
+    moved?: (address: string, session: string) => void;
   } = {},
 ) {
   const child: ChildProcess = spawn(join(programs, "server"), ["--app"], {
@@ -77,7 +85,7 @@ export async function startServer(
   });
   const gone = new Promise<void>((done) => child.once("exit", () => done()));
   child.stdin?.write(
-    `${JSON.stringify({ secret, origin, ...(team && { team: { address: team } }) })}\n`,
+    `${JSON.stringify({ secret, origin, ...(team && { team: { address: team, session: kept, home } }) })}\n`,
   );
   const lines = createInterface({
     input: child.stdout as NodeJS.ReadableStream,
@@ -88,6 +96,8 @@ export async function startServer(
       if (match?.[1]) found(match[1]);
       const signedIn = /^Session (\S+)$/.exec(line)?.[1];
       if (signedIn) session?.(signedIn);
+      const [, to, there] = /^Moved (\S+) (\S+)$/.exec(line) ?? [];
+      if (to && there) moved?.(to, there);
     });
     void gone.then(() => failed(new Error("The server did not start.")));
   });

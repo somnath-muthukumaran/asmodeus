@@ -137,12 +137,15 @@ func (d *mongoStore) Step(ctx context.Context, do func(Tx) error) error {
 	if err != nil {
 		return err
 	}
+	d.tellChanged()
+	return nil
+}
 
+func (d *mongoStore) tellChanged() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	close(d.changed)
 	d.changed = make(chan struct{})
-	return nil
 }
 
 // record is a stored JSON text.

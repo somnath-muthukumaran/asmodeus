@@ -120,6 +120,25 @@ fn save_text(app: AppHandle, name: String, text: String) -> Result<bool, String>
     Ok(true)
 }
 
+/// Saves a file that the page sends as it is, such as an export.
+#[tauri::command(async)]
+fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+    let tauri::ipc::InvokeBody::Raw(content) = request.body() else {
+        return Err("There is nothing to save.".into());
+    };
+    let name = request
+        .headers()
+        .get("name")
+        .and_then(|name| name.to_str().ok())
+        .unwrap_or("asmodeus.zip");
+    let Some(place) = app.dialog().file().set_file_name(name).blocking_save_file() else {
+        return Ok(false);
+    };
+    let place = place.into_path().map_err(|error| error.to_string())?;
+    std::fs::write(place, content).map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
 /// Opens an app that runs on this computer in the browser of the system.
 #[tauri::command]
 fn open_address(address: String) -> Result<(), String> {
@@ -215,7 +234,7 @@ fn create(folder: &std::path::Path) -> std::io::Result<()> {
 fn start_programs(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let data = data_folder(app)?;
     let team = teams::chosen(&data);
-    let (server, runner) = programs(data)?;
+    let (server, runner) = programs(data.clone())?;
     let origin = match &app.config().build.dev_url {
         Some(url) if tauri::is_dev() => url.origin().ascii_serialization(),
         _ => "tauri://localhost".to_string(),
@@ -232,6 +251,7 @@ fn start_programs(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             let _ = handle.emit_to(WINDOW, "engine", state);
         },
         teams::signed_in,
+        move |address, session| teams::moved(&data, address, session),
     ));
     Ok(())
 }
@@ -255,6 +275,7 @@ fn main() {
             notify,
             choose_folder,
             save_text,
+            save_file,
             open_address,
             keep_test_key,
             forget_test_key,

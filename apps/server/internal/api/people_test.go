@@ -95,6 +95,9 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	may := func(role contracts.Role, feature contracts.Feature, what string) bool {
+		if what == "owner" {
+			return role == contracts.RoleOwner
+		}
 		for _, one := range table {
 			if one.Role == role && one.Feature == feature {
 				return map[string]bool{"view": one.View, "own": one.ChangeOwn, "others": one.ChangeOthers, "do": one.Do}[what]
@@ -155,6 +158,27 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"POST", "/tool-checks", contracts.CheckTools{}, nil},
 		{"POST", "/tool-checks/take", nil, nil},
 		{"PUT", "/tool-checks/codex", contracts.ToolCheckResult{Found: "works"}, nil},
+		{"GET", "/organisation", nil, []question{{"settings", "view"}}},
+		{"PATCH", "/organisation", contracts.OrganisationChange{Revision: 99}, []question{{"settings", "others"}}},
+		{"DELETE", "/organisation", contracts.OrganisationDeletion{Name: "wrong"}, []question{{"", "owner"}}},
+		{"POST", "/organisation/offer", contracts.OwnerOffer{PersonId: "none"}, []question{{"", "owner"}}},
+		{"DELETE", "/organisation/offer", nil, []question{{"", "owner"}}},
+		{"POST", "/organisation/offer/answer", contracts.OwnerAnswer{}, nil},
+		{"GET", "/organisation/export", nil, []question{{"", "owner"}}},
+		{"GET", "/move", nil, []question{{"settings", "view"}}},
+		{"POST", "/move", contracts.MoveStart{Address: "http://example.com", Code: "x", Email: "a@example.com"}, []question{{"", "owner"}}},
+		{"DELETE", "/move", nil, []question{{"", "owner"}}},
+		{"POST", "/move/sign-in", contracts.MoveSignIn{Way: "email"}, []question{{"", "owner"}}},
+		{"POST", "/move/sign-in/finish", contracts.MoveLink{Link: "x"}, []question{{"", "owner"}}},
+		{"POST", "/move/finish", nil, []question{{"", "owner"}}},
+		{"POST", "/move/back", nil, nil},
+		{"DELETE", "/move/old-data", nil, []question{{"", "owner"}}},
+		{"POST", "/departure", nil, []question{{"", "owner"}}},
+		{"GET", "/departure", nil, []question{{"", "owner"}}},
+		{"DELETE", "/departure", nil, []question{{"", "owner"}}},
+		{"POST", "/departure/finish", nil, []question{{"", "owner"}}},
+		{"GET", "/departure/records", nil, []question{{"", "owner"}}},
+		{"GET", "/departure/files/1", nil, []question{{"", "owner"}}},
 		{"GET", "/apps", nil, nil},
 		{"GET", "/events", nil, nil},
 		{"GET", "/ideas", nil, []question{{"ideas", "view"}}},

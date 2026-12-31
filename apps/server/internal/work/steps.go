@@ -148,9 +148,9 @@ func (s *Service) Steps(jobID string, after int) (contracts.RunSteps, error) {
 	if err != nil {
 		return found, err
 	}
-	logTime := defaultLogTime
+	logTime := string(defaultLogTime)
 	if known && org.LogTime != "" {
-		logTime = org.LogTime
+		logTime = string(org.LogTime)
 	}
 	if keep := keptFor(logTime); keep > 0 && s.Now().Sub(latest.At) > keep {
 		deleted := true

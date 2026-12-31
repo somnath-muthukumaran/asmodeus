@@ -105,6 +105,7 @@ fn a_program_is_started_three_times_again_and_then_it_is_stopped() {
         None,
         move |state| seen.lock().unwrap().push(state.clone()),
         |_, _| {},
+        |_, _| None,
     );
 
     let state = reach(&supervisor, Phase::Stopped);
@@ -143,6 +144,7 @@ fn the_runner_is_counted_on_its_own_and_ends_the_server_with_it() {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     );
     let state = reach(&supervisor, Phase::Stopped);
     assert_eq!(
@@ -167,6 +169,7 @@ fn a_program_that_is_missing_is_named_in_the_details() {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     );
     let state = reach(&supervisor, Phase::Stopped);
     assert!(state.details.unwrap().contains("/nowhere/asmodeus-server"));
@@ -186,6 +189,7 @@ fn a_program_that_never_says_where_it_listens_is_given_up() {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     );
     reach(&supervisor, Phase::Stopped);
 }
@@ -214,6 +218,7 @@ fn an_ended_server_gives_a_new_runner_the_new_address() {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     );
     let first = reach(&supervisor, Phase::Ready);
     assert_eq!(first.url.as_deref(), Some("http://127.0.0.1:2001"));
@@ -252,6 +257,7 @@ fn stop_ends_both_and_kills_one_that_stays() {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     );
     reach(&supervisor, Phase::Ready);
     let pids = supervisor.pids().map(Option::unwrap);
@@ -300,6 +306,7 @@ fn start_real(data: &Path, secret: &str) -> Supervisor {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     )
 }
 
@@ -438,6 +445,7 @@ fn a_line_reaches_the_runner_and_nobody_else() {
         None,
         |_| {},
         |_, _| {},
+        |_, _| None,
     );
     reach(&supervisor, Phase::Ready);
     assert!(supervisor.tell_runner("made-up".into()));
@@ -480,6 +488,7 @@ fn a_team_server_gets_the_session_that_is_kept_and_the_runner_starts_anew() {
             let mut kept = hears.lock().unwrap();
             kept.push((address.to_string(), session.to_string()));
         },
+        |_, _| None,
     );
     assert_eq!(reach(&supervisor, Phase::Ready).team, None);
     let team = |session: Option<&str>| {
@@ -536,4 +545,46 @@ fn every_command_of_the_app_is_allowed_for_its_window() {
         let name = command.replace('_', "-");
         assert!(allowed.contains(&format!("\"allow-{name}\"")), "{command}");
     }
+}
+
+#[test]
+fn a_move_leads_to_the_team_server_without_a_second_sign_in() {
+    let folder = Folder::new("moved");
+    let lines_of_server = folder.0.join("lines");
+    let mut server = script(format!(
+        "read -r line; echo \"$line\" >>'{}'
+         echo 'Server listening on http://127.0.0.1:1'
+         case \"$line\" in *'\"team\":null'*) sleep 0.3
+           echo 'Moved nonsense'; echo 'Moved file:///etc abc'; echo 'Moved https://team.invalid new-session';; esac
+         cat >/dev/null",
+        lines_of_server.display()
+    ));
+    server.envs = vec![("ASMODEUS_DATA", folder.0.clone().into())];
+    let supervisor = Supervisor::start(
+        server,
+        good("Runner"),
+        ORIGIN.into(),
+        new_secret().unwrap(),
+        quick(),
+        None,
+        |_| {},
+        |_, _| {},
+        |to, session| {
+            asmodeus_desktop::teams::address(to).map(|address| Team {
+                address,
+                session: Some(session.to_string()),
+            })
+        },
+    );
+    until("the start for the team", || {
+        lines(&lines_of_server) == 2 && supervisor.state().team.is_some()
+    });
+    let said = std::fs::read_to_string(&lines_of_server).unwrap();
+    let last = said.lines().last().unwrap();
+    assert!(last.contains("https://team.invalid") && last.contains("new-session"));
+    // It knows where the data can come back to.
+    assert!(
+        last.contains(&format!("\"home\":\"{}\"", folder.0.display())),
+        "{last}"
+    );
 }

@@ -20,10 +20,15 @@ func (a *API) meOf(w http.ResponseWriter, who access.Asker) {
 	all, err := store.List[contracts.Organisation](a.work.Store, store.Of{})
 	if err == nil && len(all) > 0 {
 		me.Organisation = &struct {
-			Id        string `json:"id"`
-			Name      string `json:"name"`
-			ShortName string `json:"shortName"`
-		}{all[0].Id, all[0].Name, all[0].ShortName}
+			Id        string                `json:"id"`
+			Money     *contracts.ShownMoney `json:"money,omitempty"`
+			MovedTo   *string               `json:"movedTo,omitempty"`
+			Name      string                `json:"name"`
+			ShortName string                `json:"shortName"`
+		}{Id: all[0].Id, Money: a.work.ShownMoney(all[0]), Name: all[0].Name, ShortName: all[0].ShortName}
+		if to := a.transfer.MovedTo(); to != "" {
+			me.Organisation.MovedTo = &to
+		}
 	}
 	answer(w, http.StatusOK, me, err)
 }

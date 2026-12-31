@@ -221,6 +221,9 @@ func (n *Notify) Run(ctx context.Context) {
 		case <-time.After(wait):
 		}
 		wait = lookEvery
+		if n.work.Stopped() != nil {
+			continue
+		}
 		if err := n.Emails(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("could not send the emails that are due: %v", err)
 			wait = laterAfter
@@ -332,7 +335,11 @@ func (n *Notify) emailsTo(ctx context.Context, who access.Asker, view contracts.
 		return err
 	}
 
-	if view.Email == contracts.EmailWhenNow || !hadToday && now.Hour() >= digestAt {
+	works, err := n.work.IsWorkDay(now)
+	if err != nil {
+		return err
+	}
+	if view.Email == contracts.EmailWhenNow || !hadToday && now.Hour() >= digestAt && works {
 		all, tell, err := n.fresh(who, view, told, func(e contracts.NotificationEvent) bool { return e.Email })
 		if err != nil {
 			return err

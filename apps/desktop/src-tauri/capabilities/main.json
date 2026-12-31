@@ -14,6 +14,7 @@
     "allow-notify",
     "allow-choose-folder",
     "allow-save-text",
+    "allow-save-file",
     "core:webview:allow-print",
     "allow-open-address",
     "allow-keep-test-key",

@@ -85,9 +85,22 @@ func (s *Service) settingsOf(object any) []setting {
 		}
 		all := []setting{
 			{contracts.SettingKeyOrganisationName, "", o.Name},
+			{contracts.SettingKeyOrganisationShortName, "", o.ShortName},
+			{contracts.SettingKeyTimeZone, "", o.TimeZone},
+			{contracts.SettingKeyWorkDays, "", workDays(*o)},
+			{contracts.SettingKeyCurrency, "", o.Currency},
+			{contracts.SettingKeyLogTime, "", o.LogTime},
+			{contracts.SettingKeyDocsPlace, "", value(o.DocsRepository)},
+			{contracts.SettingKeyStorage, "", o.Storage},
+			{contracts.SettingKeyOrganisationOwner, "asked", offeredTo(*o)},
 			{contracts.SettingKeyDefaultStrategy, "", chosen},
 			{contracts.SettingKeyMonthLimit, "", monthLimit(o.Limits)},
 		}
+		days := signedInDays
+		if o.SignedInDays != nil {
+			days = *o.SignedInDays
+		}
+		all = append(all, setting{contracts.SettingKeySignedInDays, "", days})
 		rules := rulesOf(*o)
 		for _, one := range providerParts {
 			all = append(all, setting{contracts.SettingKeyProviders, one.name, one.get(rules)})
@@ -104,6 +117,14 @@ func (s *Service) settingsOf(object any) []setting {
 		return append(all, s.accessOf(*o)...)
 	}
 	return nil
+}
+
+// offeredTo is who is asked to become the Owner.
+func offeredTo(o contracts.Organisation) any {
+	if o.Offer == nil {
+		return nil
+	}
+	return o.Offer.PersonId
 }
 
 func monthLimit(limits *contracts.Limits) any {

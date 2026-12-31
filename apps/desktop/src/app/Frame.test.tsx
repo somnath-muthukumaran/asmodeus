@@ -672,3 +672,22 @@ describe("on a team server", () => {
     await screen.findByRole("alertdialog");
   });
 });
+
+it("says where the organisation went, and takes the sign-in of a move to General", async () => {
+  start("/tickets");
+  if (server.me.organisation) {
+    server.me.organisation.movedTo = "https://team.example.com";
+  }
+  open();
+  expect(
+    await screen.findByText("What is on this computer can only be read"),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("The organisation is at team.example.com."),
+  ).toBeTruthy();
+  await act(async () => links.open?.("/sign-in?link=abc.def"));
+  await title("General");
+  expect(
+    screen.queryByText("What is on this computer can only be read"),
+  ).toBeNull();
+});

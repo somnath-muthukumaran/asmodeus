@@ -67,11 +67,14 @@ export function createApi(url: string, secret: string) {
     /** The whole address of a path that needs no session. */
     at: (path: string) => `${url}${path}`,
 
-    /** Reads a file, which only the signed in app may. */
-    async blob(path: string): Promise<Blob> {
+    /**
+     * Reads a file, which only the signed in app may. One that the server makes
+     * first may take longer.
+     */
+    async blob(path: string, wait = patience): Promise<Blob> {
       const answer = await fetch(`${url}${path}`, {
         headers: { Authorization: `Bearer ${secret}` },
-        signal: AbortSignal.timeout(patience),
+        signal: AbortSignal.timeout(wait),
       });
       if (!answer.ok) {
         return answerOf<Blob>(

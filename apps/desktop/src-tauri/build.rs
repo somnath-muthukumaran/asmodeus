@@ -11,6 +11,7 @@ fn main() {
         "notify",
         "choose_folder",
         "save_text",
+        "save_file",
         "open_address",
         "keep_test_key",
         "forget_test_key",

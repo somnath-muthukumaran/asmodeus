@@ -38,9 +38,10 @@ export function SignIn({
   const [away, setAway] = useState<string>();
   const [email, setEmail] = useState("");
   const [wrong, setWrong] = useState<string>();
-  const [busy, setBusy] = useState<SignInWay | "link">();
+  const [busy, setBusy] = useState<SignInWay | "link" | "code">();
   /** What the person has to do now: read an email, or go to the browser. */
   const [waits, setWaits] = useState<SignInWay>();
+  const [coded, setCoded] = useState(false);
   // Only together with a link does it sign in. It stays in memory.
   const secret = useRef<string>(undefined);
   const title = useRef<HTMLHeadingElement>(null);
@@ -140,7 +141,29 @@ export function SignIn({
         )}
         {where && <p className={styles.hint}>Team server: {where}</p>}
       </div>
-      {away ? (
+      {coded ? (
+        <ByCode
+          busy={busy === "code"}
+          onBack={() => {
+            setCoded(false);
+            setWrong(undefined);
+          }}
+          onCode={async (code) => {
+            setBusy("code");
+            setWrong(undefined);
+            try {
+              await api.request<SignedIn>("/sign-in/code", {
+                method: "POST",
+                body: { code, computer: "This computer" },
+              });
+              onSignedIn();
+            } catch (reason) {
+              setWrong(plain(reason));
+            }
+            setBusy(undefined);
+          }}
+        />
+      ) : away ? (
         <PageState
           kind="error"
           text={away}
@@ -243,6 +266,19 @@ export function SignIn({
           </p>
         </form>
       )}
+      {!coded && !waits && ways && (
+        <div>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setCoded(true);
+              setWrong(undefined);
+            }}
+          >
+            Use a code from the server
+          </Button>
+        </div>
+      )}
       {busy === "link" && <Loading text="Signing in…" />}
       {wrong && (
         <p className={styles.error} role="alert">
@@ -250,5 +286,50 @@ export function SignIn({
         </p>
       )}
     </>
+  );
+}
+
+/** For an Owner who has no other way in. */
+function ByCode({
+  busy,
+  onCode,
+  onBack,
+}: {
+  busy: boolean;
+  onCode: (code: string) => void;
+  onBack: () => void;
+}) {
+  const [code, setCode] = useState("");
+  return (
+    <form
+      className={styles.ask}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (code.trim() && !busy) onCode(code);
+      }}
+    >
+      <TextField
+        autoFocus
+        label="Code from the server"
+        hint="Whoever runs the server makes it there with “asmodeus-server let-in” and the email of an Owner. It works once, for 24 hours."
+        autoComplete="off"
+        spellCheck={false}
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+      />
+      <div className={styles.buttons}>
+        <Button
+          type="submit"
+          variant="main"
+          disabled={!code.trim()}
+          busy={busy}
+        >
+          Sign in
+        </Button>
+        <Button variant="quiet" onClick={onBack}>
+          Sign in another way
+        </Button>
+      </div>
+    </form>
   );
 }

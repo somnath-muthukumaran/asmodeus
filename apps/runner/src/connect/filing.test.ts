@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FiledDocument, Repository } from "@asmodeus/contracts";
+import type { FiledDocument } from "@asmodeus/contracts";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { createFiler } from "./filing.ts";
 
@@ -37,7 +37,8 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 function made() {
   const document: FiledDocument = {
     documentId: "d1",
-    repositoryId: "r1",
+    place,
+    mainBranch: "main",
     file: path,
     content: "# Pay later\n\nGröße\n",
     title: "IDEA-1 Pay later",
@@ -47,7 +48,6 @@ function made() {
     data: join(root, "data"),
     server: {
       filedDocuments: async () => [document],
-      repository: async () => ({ place, mainBranch: "main" }) as Repository,
       async reportFiled({ files }) {
         for (const one of files) {
           reports.push(one.content);

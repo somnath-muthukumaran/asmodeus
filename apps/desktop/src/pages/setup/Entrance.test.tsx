@@ -249,3 +249,26 @@ it("tells an address without an invitation how to get one", async () => {
   await rest();
   screen.getByRole("heading", { name: "Sign in to Asmodeus" });
 });
+
+it("signs an Owner in with a code from the server", async () => {
+  ways = { ways: [], days: 30 };
+  no["/sign-in/code"] = new ApiError("code_over", "This code does not work.");
+  await open("sign_in");
+  await press("Use a code from the server");
+  const field = screen.getByLabelText("Code from the server");
+  expect(document.activeElement).toBe(field);
+  await userEvent.type(field, "ABCDE{Enter}");
+  await rest();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "This code does not work.",
+  );
+  expect(enter).not.toHaveBeenCalled();
+  no = {};
+  await press("Sign in");
+  await rest();
+  expect(sent.at(-1)).toMatchObject({
+    path: "/sign-in/code",
+    body: { code: "ABCDE" },
+  });
+  expect(enter).toHaveBeenCalledOnce();
+});

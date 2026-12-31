@@ -62,6 +62,8 @@ impl std::fmt::Debug for State {
 
 /// Gets the address of a team server and the new session on it.
 type SignedIn = dyn Fn(&str, &str) + Send;
+/// Remembers a team server to which the data went. Nothing when it is none.
+type Moved = dyn Fn(&str, &str) -> Option<Team> + Send;
 
 /// The server of an organisation, and what an earlier sign-in left. The server
 /// of this computer passes everything on to it, so that no page has the session.
@@ -170,6 +172,12 @@ enum Order {
         start: u64,
         session: String,
     },
+    /// The data went to a team server, on which the person is signed in already.
+    Moved {
+        start: u64,
+        address: String,
+        session: String,
+    },
     Team(Option<Team>),
     Retry,
     Stop,
@@ -184,7 +192,8 @@ pub struct Supervisor {
 
 impl Supervisor {
     /// `origin` is the one of the pages. `changed` is called with each new state,
-    /// and `signed_in` with each new session on a team server.
+    /// `signed_in` with each new session on a team server, and `moved` when the
+    /// data went to one.
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         server: Program,
@@ -195,6 +204,7 @@ impl Supervisor {
         team: Option<Team>,
         changed: impl Fn(&State) + Send + 'static,
         signed_in: impl Fn(&str, &str) + Send + 'static,
+        moved: impl Fn(&str, &str) -> Option<Team> + Send + 'static,
     ) -> Self {
         let (orders, taken) = mpsc::channel();
         let state = Arc::new(Mutex::new(State::default()));
@@ -210,6 +220,7 @@ impl Supervisor {
             team,
             changed: Box::new(changed),
             signed_in: Box::new(signed_in),
+            moved: Box::new(moved),
             starts: 0,
             stopped: None,
         };
@@ -312,6 +323,7 @@ struct Watcher {
     team: Option<Team>,
     changed: Box<dyn Fn(&State) + Send>,
     signed_in: Box<SignedIn>,
+    moved: Box<Moved>,
     starts: u64,
     /// The sentence and the details, once a program could not be kept running.
     stopped: Option<(String, String)>,
@@ -345,6 +357,21 @@ impl Watcher {
                         // It could do nothing before, and looks for work only at
                         // its start.
                         self.end(&[1]);
+                    }
+                }
+                Ok(Order::Moved {
+                    start,
+                    address,
+                    session,
+                }) => {
+                    let here = self.slots[0].running.as_ref().map(|r| r.start);
+                    if self.team.is_none()
+                        && here == Some(start)
+                        && let Some(team) = (self.moved)(&address, &session)
+                    {
+                        self.end(&[0, 1]);
+                        self.team = Some(team);
+                        self.begin_again();
                     }
                 }
                 Ok(Order::Tell { line, done }) => {
@@ -433,9 +460,16 @@ impl Watcher {
                 continue;
             }
             let line = if i == 0 {
-                let team = self.team.as_ref().map(
-                    |team| serde_json::json!({ "address": team.address, "session": team.session }),
-                );
+                // The folder of this computer alone, to which the data can come back.
+                let home = self.slots[0]
+                    .program
+                    .envs
+                    .iter()
+                    .find(|(name, _)| *name == DATA)
+                    .map(|(_, folder)| folder.to_string_lossy());
+                let team = self.team.as_ref().map(|team| {
+                    serde_json::json!({ "address": team.address, "session": team.session, "home": home })
+                });
                 serde_json::json!({ "secret": self.secret, "origin": self.origin, "team": team })
             } else {
                 let Some(url) = self.slots[0].running.as_ref().and_then(|r| r.url.clone()) else {
@@ -492,6 +526,18 @@ impl Watcher {
                 {
                     let session = session.to_string();
                     let _ = orders.send(Order::Session { start, session });
+                }
+                if i == 0
+                    && let Some((address, session)) = line
+                        .trim_end()
+                        .strip_prefix("Moved ")
+                        .and_then(|rest| rest.split_once(' '))
+                {
+                    let _ = orders.send(Order::Moved {
+                        start,
+                        address: address.to_string(),
+                        session: session.to_string(),
+                    });
                 }
                 if let Some(url) = line.trim_end().strip_prefix(&said)
                     && local(url)

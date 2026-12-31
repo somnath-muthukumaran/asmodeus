@@ -223,6 +223,13 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} declined the app you asked for${news.why ? `: ${news.why}` : "."}`,
     };
   }
+  if (news.kind === "owner_offered") {
+    return {
+      kind: "Become the Owner",
+      icon: "req",
+      text: `${news.by ?? "Somebody"} asks you to become the Owner of the organisation.`,
+    };
+  }
   if (news.kind === "agent_asked") {
     return {
       kind: "New agent",

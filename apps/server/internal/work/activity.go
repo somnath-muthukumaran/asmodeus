@@ -310,7 +310,10 @@ func canGoBack(change contracts.SettingChange) bool {
 	switch change.Setting {
 	case contracts.SettingKeyStrategy:
 		return change.Before != nil && change.After != nil
-	case contracts.SettingKeyMonthLimit, contracts.SettingKeyDocsRepository, contracts.SettingKeyProviders, contracts.SettingKeyModels:
+	case contracts.SettingKeyOrganisationOwner, contracts.SettingKeyStorage, contracts.SettingKeySignInCode:
+		// Another person has to agree, or the data itself would have to move.
+		return false
+	case contracts.SettingKeyMonthLimit, contracts.SettingKeyDocsRepository, contracts.SettingKeyDocsPlace, contracts.SettingKeyProviders, contracts.SettingKeyModels:
 		return true
 	}
 	// An agent that was added is turned off, and does not become a draft again.
@@ -409,6 +412,9 @@ func (s *Service) restore(ctx context.Context, who access.Asker, event contracts
 		return err
 	case contracts.SettingKeyProviders:
 		return s.restoreProviders(ctx, person, change)
+	case contracts.SettingKeyOrganisationName, contracts.SettingKeyOrganisationShortName, contracts.SettingKeyTimeZone, contracts.SettingKeyWorkDays, contracts.SettingKeyCurrency,
+		contracts.SettingKeyLogTime, contracts.SettingKeyDocsPlace, contracts.SettingKeySignedInDays:
+		return s.restoreGeneral(ctx, person, change)
 	case contracts.SettingKeyToolRules:
 		return s.restoreToolRules(ctx, person, event.Id, change)
 	case contracts.SettingKeyModels:
@@ -435,8 +441,6 @@ func (s *Service) restore(ctx context.Context, who access.Asker, event contracts
 		return err
 	}
 	switch change.Setting {
-	case contracts.SettingKeyOrganisationName:
-		return s.NameOrganisation(ctx, person, contracts.OrganisationSetup{Name: text(old)})
 	case contracts.SettingKeyDefaultStrategy:
 		_, err = s.SetDefaultStrategy(ctx, person, text(old))
 	case contracts.SettingKeyAppStrategy:
@@ -465,6 +469,37 @@ func (s *Service) restore(ctx context.Context, who access.Asker, event contracts
 		_, err = s.ChangeApp(ctx, person, app.Id, to)
 	}
 	return err
+}
+
+func (s *Service) restoreGeneral(ctx context.Context, person contracts.Person, change contracts.SettingChange) error {
+	o, _, err := organisation(s.Store)
+	if err != nil {
+		return err
+	}
+	to := contracts.OrganisationChange{Revision: o.Revision}
+	switch change.Setting {
+	case contracts.SettingKeyOrganisationName:
+		to.Name, err = before[*string](change)
+	case contracts.SettingKeyOrganisationShortName:
+		to.ShortName, err = before[*string](change)
+	case contracts.SettingKeyTimeZone:
+		to.TimeZone, err = before[*string](change)
+	case contracts.SettingKeyWorkDays:
+		to.WorkDays, err = before[*[]contracts.WorkDay](change)
+	case contracts.SettingKeyCurrency:
+		to.Currency, err = before[*contracts.Currency](change)
+	case contracts.SettingKeyLogTime:
+		to.LogTime, err = before[*contracts.LogTime](change)
+	case contracts.SettingKeyDocsPlace:
+		to.DocsRepository, err = before[*contracts.DocsRepository](change)
+		to.DocsInApps = new(to.DocsRepository == nil)
+	case contracts.SettingKeySignedInDays:
+		to.SignedInDays, err = before[*contracts.OrganisationChangeSignedInDays](change)
+	}
+	if err != nil {
+		return err
+	}
+	return s.ChangeOrganisation(ctx, person, to)
 }
 
 // restoreProviders sets one of the rules back and leaves the others.

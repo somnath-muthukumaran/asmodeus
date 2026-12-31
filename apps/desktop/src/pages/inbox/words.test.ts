@@ -133,6 +133,10 @@ it("says what an update is and where a thing stands", () => {
     kind: "Comment for you",
     text: "Dan Ruiz gave you a comment on this screen: Too small",
   });
+  expect(words(news("owner_offered", item, { by: "Dan Ruiz" }))).toMatchObject({
+    kind: "Become the Owner",
+    text: "Dan Ruiz asks you to become the Owner of the organisation.",
+  });
   const tool = { kind: "person", id: "codex", title: "Codex" } as const;
   expect(
     newsWords({

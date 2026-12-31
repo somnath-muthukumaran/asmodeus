@@ -20,8 +20,11 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/gateway"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/notify"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/rates"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/transfer"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
+	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
 // run serves until the context ends. started gets the address it listens on.
@@ -29,19 +32,55 @@ func run(ctx context.Context, s settings, app byApp, started func(address string
 	if err := os.MkdirAll(s.Data, 0o700); err != nil {
 		return err
 	}
+	back, err := transfer.ComeBack(s.Data)
+	if err != nil {
+		return fmt.Errorf("the data that came back from the team server cannot be put in its place: %w", err)
+	}
 	database, err := store.Open(s.Data)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, database.Close()) }()
-	service, err := work.New(database)
+	held := store.Hold(database)
+	service, err := work.New(held)
 	if err != nil {
 		return err
 	}
 	if err := service.KeepFiles(filepath.Join(s.Data, "files")); err != nil {
 		return err
 	}
-	if err := service.SetUp(ctx, s.Data, app.Secret); err != nil {
+	service.ShowMoneyWith(rates.Open(s.Data))
+	signIn := identity.New(service, s.Team)
+	begin := func(ctx context.Context) error { return service.SetUp(ctx, s.Data, app.Secret) }
+	moves, err := transfer.New(ctx, transfer.Options{Data: s.Data, Store: held, Work: service, Team: s.Team != nil,
+		Ways: signIn.Ways, Begin: begin, Moved: func(address, session string) {
+			// The page hears it first, because the app ends this server then.
+			time.AfterFunc(time.Second, func() { fmt.Printf("Moved %s %s\n", address, session) })
+		}})
+	if err != nil {
+		return err
+	}
+	if s.Team != nil {
+		// Nobody is signed in to a team server without having signed in.
+		err = service.EndLocal(ctx)
+	} else {
+		if back != nil {
+			service.ThisIs(back.OwnerID)
+		}
+		err = begin(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	if back != nil {
+		if err := service.LivesOn(ctx, back.OwnerID, contracts.OrganisationStorageLocal, back.Paused); err != nil {
+			return err
+		}
+		if err := transfer.CameBack(s.Data); err != nil {
+			return err
+		}
+	}
+	if err := moves.Start(ctx); err != nil {
 		return err
 	}
 	listener, err := net.Listen("tcp", s.Address)
@@ -64,7 +103,8 @@ func run(ctx context.Context, s settings, app byApp, started func(address string
 		<-stopped
 	}()
 	handler := api.New(service, app.Origin)
-	handler.SignInWith(identity.New(service, s.Team))
+	handler.SignInWith(signIn)
+	handler.MoveWith(moves)
 	handler.NotifyWith(tells)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
 	started(listener.Addr().String())
@@ -98,6 +138,14 @@ func runGateway(ctx context.Context, s settings, app byApp, started func(address
 	if err != nil {
 		return err
 	}
+	if app.Team.Home != "" {
+		if err := transfer.TakeRunner(app.Team.Home, s.Data, app.Team.Address); err != nil {
+			return fmt.Errorf("the saved work of the agents cannot be brought along: %w", err)
+		}
+		back := &transfer.Back{Home: app.Team.Home, Own: s.Data, Address: app.Team.Address, Session: handler.Session}
+		back.Resume(ctx)
+		handler.MoveWith(back)
+	}
 	listener, err := net.Listen("tcp", s.Address)
 	if err != nil {
 		return err
@@ -119,6 +167,12 @@ func main() {
 	s, err := loadSettings(*path, os.Getenv)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if flag.NArg() > 0 {
+		if err := command(s, flag.Args(), os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

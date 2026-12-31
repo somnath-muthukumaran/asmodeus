@@ -9,6 +9,7 @@ import {
 } from "@asmodeus/ui";
 import type { ReactNode } from "react";
 import { useParts } from "../../../parts/context.ts";
+import { limit } from "../../../parts/decision/money.ts";
 import styles from "../Settings.module.css";
 import {
   about,
@@ -52,7 +53,7 @@ export function StrategyFigures({
         },
         { value: duration(minutes), text: "of agent time for it" },
         {
-          value: `$${strategy.ticketBudgetUSD}`,
+          value: limit(strategy.ticketBudgetUSD),
           text: "is the limit for a ticket. Then it asks",
         },
       ]}

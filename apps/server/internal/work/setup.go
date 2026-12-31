@@ -71,8 +71,8 @@ func (s *step) nameOrganisation(org contracts.Organisation, found bool, name str
 	if found {
 		return s.change(store.Change{Object: &org, Before: before, After: name})
 	}
-	org.OwnerIds, org.Currency, org.TimeZone = []string{s.person.Id}, "USD", "UTC"
-	org.Week, org.LogTime, org.DocsPlace = "Monday to Friday", "90 days", "In the repository of each app"
+	org.OwnerIds, org.Currency, org.TimeZone = []string{s.person.Id}, contracts.CurrencyUSD, "UTC"
+	org.WorkDays, org.LogTime = &usualWeek, defaultLogTime
 	org.Storage = contracts.OrganisationStorageLocal
 	if zone != nil {
 		// Local is that of the server, not of the person.

@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { FiledDocument, Repository } from "@asmodeus/contracts";
+import type { FiledDocument } from "@asmodeus/contracts";
 import type { MessageClient } from "../chat/client.ts";
 import { createGit, NeedsPerson } from "../jobs/git.ts";
 import { Away, Refused } from "../jobs/server.ts";
@@ -12,10 +12,7 @@ import { idOf } from "./read.ts";
 
 const print = (text: string) => createHash("sha256").update(text).digest("hex");
 
-type Server = Pick<
-  MessageClient,
-  "filedDocuments" | "reportFiled" | "repository"
->;
+type Server = Pick<MessageClient, "filedDocuments" | "reportFiled">;
 
 export function createFiler(options: {
   data: string;
@@ -26,8 +23,8 @@ export function createFiler(options: {
   const git = createGit({ data, ...(path ? { path } : {}) });
 
   /** Brings one file and its document together, and says what stands there now. */
-  const file = async (one: FiledDocument, repository: Repository) => {
-    const { place, mainBranch } = repository;
+  const file = async (one: FiledDocument) => {
+    const { place, mainBranch } = one;
     const source = { id: idOf(place), place, mainBranch, protectedFiles: [] };
     const main = await git.main(source);
     const there = await git.read(source.id, main, one.file);
@@ -58,7 +55,7 @@ export function createFiler(options: {
     for (const one of await server.filedDocuments()) {
       if (signal?.aborted) break;
       try {
-        const now = await file(one, await server.repository(one.repositoryId));
+        const now = await file(one);
         if (now !== undefined)
           await server.reportFiled({
             files: [{ documentId: one.documentId, content: now }],

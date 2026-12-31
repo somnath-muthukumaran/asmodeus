@@ -192,7 +192,7 @@ func (s *Service) KeepComputer(tx store.Tx, person contracts.Person, computer st
 // keepLocal makes the session of the app on this computer anew. The one before
 // ends, and the day of the sign-in stays.
 func (s *Service) keepLocal(tx store.Tx, token string, person contracts.Person) error {
-	session := store.Session{ID: NewToken(), PersonID: person.Id, TokenHash: Hash(token), Computer: thisComputer(),
+	session := store.Session{ID: NewToken(), PersonID: person.Id, TokenHash: Hash(token), Computer: ThisComputer(),
 		Local: true, SignedInAt: s.Now(), UsedAt: s.Now()}
 	before, err := tx.Sessions(person.Id)
 	if err != nil {
@@ -211,8 +211,8 @@ func (s *Service) keepLocal(tx store.Tx, token string, person contracts.Person) 
 	return tx.KeepSession(session)
 }
 
-// thisComputer is the name that the runner gives to it, too.
-func thisComputer() string {
+// ThisComputer is the name that the runner gives to it, too.
+func ThisComputer() string {
 	name, _ := os.Hostname()
 	if name, _, _ = strings.Cut(name, "."); name == "" {
 		return "this computer"
@@ -284,6 +284,9 @@ func (s *Service) SetUp(ctx context.Context, folder, secret string) error {
 // so nobody becomes somebody else because of theirs. Before there was a session
 // here, it is the Owner.
 func (s *Service) whoseComputer(people []contracts.Person) (int, error) {
+	if i := slices.IndexFunc(people, func(p contracts.Person) bool { return p.Id == s.here }); i >= 0 {
+		return i, nil
+	}
 	for i, p := range people {
 		sessions, err := s.Store.Sessions(p.Id)
 		if err != nil || slices.ContainsFunc(sessions, func(one store.Session) bool { return one.Local }) {
@@ -291,6 +294,33 @@ func (s *Service) whoseComputer(people []contracts.Person) (int, error) {
 		}
 	}
 	return slices.IndexFunc(people, isOwner), nil
+}
+
+// ThisIs says whose computer this is, for data that came from elsewhere.
+func (s *Service) ThisIs(personID string) { s.here = personID }
+
+// EndLocal ends the sessions that need no sign-in. On a team server there is none.
+func (s *Service) EndLocal(ctx context.Context) error {
+	people, err := store.List[contracts.Person](s.Store, store.Of{})
+	if err != nil {
+		return err
+	}
+	return s.Store.Step(ctx, func(tx store.Tx) error {
+		for _, p := range people {
+			sessions, err := tx.Sessions(p.Id)
+			if err != nil {
+				return err
+			}
+			for _, one := range sessions {
+				if one.Local {
+					if err := tx.EndSession(one.ID); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func computerUser() string {

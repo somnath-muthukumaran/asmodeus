@@ -86,6 +86,14 @@ func (s *Service) Run(ctx context.Context) {
 	for ctx.Err() == nil {
 		// Taken before reading, so that no change is missed.
 		changed := s.Store.Changed()
+		if s.Stopped() != nil {
+			// Nothing is carried out while the data moves.
+			select {
+			case <-ctx.Done():
+			case <-time.After(retryAfter):
+			}
+			continue
+		}
 		err := s.Due(ctx)
 		var wait <-chan time.Time
 		if err == nil {

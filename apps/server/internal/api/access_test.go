@@ -83,6 +83,15 @@ func TestNothingWithoutASession(t *testing.T) {
 			if strings.HasPrefix(r.path, "/sign-in") || r.path == "/open" {
 				continue
 			}
+			// Nobody has a session on a server that is empty. A key of the move is asked for.
+			if r.path == "/arrival" && r.method == "POST" {
+				refused(t, e.send(r.method, r.path, contracts.ArrivalStart{Code: "wrong"}), 409, contracts.ErrorCodeCodeOver)
+				continue
+			}
+			if strings.HasPrefix(r.path, "/arrival") {
+				refused(t, e.send(r.method, r.path, "{}"), 409, contracts.ErrorCodeMoveOver)
+				continue
+			}
 			// A frame cannot sign in. Its address is the secret, and this is a wrong one.
 			if strings.HasPrefix(r.path, "/shown/") {
 				refused(t, e.send(r.method, r.path, nil), 404, contracts.ErrorCodeNotFound)

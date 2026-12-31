@@ -21,12 +21,15 @@ import (
 	"sync"
 	"time"
 
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/api"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/transfer"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
 const (
 	finish = "/sign-in/finish"
+	byCode = "/sign-in/code"
 	// longestAnswer is far more than the answer about a session needs.
 	longestAnswer = 1 << 16
 )
@@ -37,6 +40,7 @@ type Gateway struct {
 	// signedIn hears of a new session, and once more when the person has joined.
 	signedIn func(session string)
 	proxy    *httputil.ReverseProxy
+	back     *transfer.Back
 
 	mu      sync.Mutex
 	session string
@@ -96,11 +100,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if r.Method == http.MethodPost && r.URL.Path == "/sign-in" {
+	if r.Method == http.MethodPost && (r.URL.Path == "/sign-in" || r.URL.Path == byCode) {
 		if err := g.nameComputer(r); err != nil {
 			http.Error(w, "This cannot be read.", http.StatusBadRequest)
 			return
 		}
+	}
+	if g.back != nil && strings.HasPrefix(r.URL.Path+"/", "/move/") {
+		g.move(w, r)
+		return
 	}
 	g.proxy.ServeHTTP(w, r)
 }
@@ -149,10 +157,39 @@ func (g *Gateway) outgoing(r *httputil.ProxyRequest) {
 	if session := g.now(); session != "" && subtle.ConstantTimeCompare([]byte(said), []byte(g.secret)) == 1 {
 		r.Out.Header.Set("Authorization", "Bearer "+session)
 	}
-	if r.In.URL.Path == finish {
+	if r.In.URL.Path == finish || r.In.URL.Path == byCode {
 		// The answer is read here.
 		r.Out.Header.Del("Accept-Encoding")
 	}
+}
+
+// MoveWith lets the data come back to this computer.
+func (g *Gateway) MoveWith(back *transfer.Back) { g.back = back }
+
+// Session is the one of the person on the team server, or empty.
+func (g *Gateway) Session() string { return g.now() }
+
+// move answers here: the team server does not know what is on this computer.
+// Only the app may ask.
+func (g *Gateway) move(w http.ResponseWriter, r *http.Request) {
+	said, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	var move contracts.Move
+	var err error
+	switch {
+	case subtle.ConstantTimeCompare([]byte(said), []byte(g.secret)) != 1:
+		err = &contracts.Refusal{Code: contracts.ErrorCodeNotSignedIn, Message: "You are not signed in."}
+	case r.Method == http.MethodGet && r.URL.Path == "/move":
+		move = g.back.Now()
+	case r.Method == http.MethodDelete && r.URL.Path == "/move":
+		move, err = g.back.BreakOff()
+	case r.Method == http.MethodPost && r.URL.Path == "/move/back":
+		move, err = g.back.Begin(r.Context())
+	case r.Method == http.MethodDelete && r.URL.Path == "/move/old-data":
+		move, err = g.back.DeleteOldData()
+	default:
+		err = &contracts.Refusal{Code: contracts.ErrorCodeWrongStep, Message: "The data is on a team server already."}
+	}
+	api.Answer(w, http.StatusOK, move, err)
 }
 
 func (g *Gateway) now() string {
@@ -177,7 +214,7 @@ func (g *Gateway) incoming(r *http.Response) error {
 		g.signedIn(g.now())
 		return nil
 	}
-	if path != finish {
+	if path != finish && path != byCode {
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, longestAnswer))

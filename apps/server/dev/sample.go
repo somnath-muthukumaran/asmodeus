@@ -307,8 +307,8 @@ func (s *sampled) organisation() {
 		storage = "local"
 	}
 	s.create(&contracts.Organisation{
-		Name: "Northwind", ShortName: "NW", Currency: "USD", TimeZone: "UTC", Week: "Monday to Friday",
-		LogTime: "90 days", DocsPlace: "In the repository of each app", Storage: storage,
+		Name: "Northwind", ShortName: "NW", Currency: "USD", TimeZone: "UTC",
+		LogTime: "90 days", Storage: storage,
 		OwnerIds: []string{s.person("niklaus").Id}, Strategies: &[]contracts.KeptStrategy{s.ownStrategy()},
 	}, start)
 	appIDs := []string{}

@@ -775,6 +775,63 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
   "/organisation":
+    get:
+      operationId: readOrganisation
+      summary: Reads the general settings of the organisation
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/General" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+    patch:
+      operationId: changeOrganisation
+      summary: Changes the general settings
+      description: |
+        Needs Edit on Settings. What is left out stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/OrganisationChange" }
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/General" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Somebody else saved first
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: deleteOrganisation
+      summary: Deletes everything that is kept about the organisation
+      description: |
+        Only for an Owner, who sends its name. Agents have to be stopped. Code in
+        repositories stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/OrganisationDeletion" }
+      responses:
+        "204":
+          description: It is gone, and so are all sessions
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Agents are working
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
     put:
       operationId: setUpOrganisation
       summary: Names the organisation, and makes it when there is none yet
@@ -795,6 +852,499 @@ paths:
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/organisation/offer":
+    post:
+      operationId: offerOwnership
+      summary: Asks somebody to become the Owner in the place of the person
+      description: |
+        Only for an Owner. Nothing changes until the other person accepts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/OwnerOffer" }
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/General" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Somebody is asked already, or this person cannot become the Owner
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: takeBackOwnership
+      summary: Takes the question back
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/General" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Nobody is asked
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/organisation/offer/answer":
+    post:
+      operationId: answerOwnership
+      summary: Accepts or declines to become the Owner
+      description: |
+        Only for the person who is asked. When they accept, the person who asked
+        becomes an Admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/OwnerAnswer" }
+      responses:
+        "204":
+          description: It was done
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Nobody asks any more
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/organisation/export":
+    get:
+      operationId: exportOrganisation
+      summary: Gives everything as Markdown and JSON
+      description: |
+        Only for an Owner. A zip file. Passwords and keys are not kept by the
+        server, so none are in it.
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/move":
+    get:
+      operationId: readMove
+      summary: Says where the data lives, and how far a move is
+      description: |
+        On a computer that uses a team server, the small server of the app answers
+        this itself.
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+    post:
+      operationId: startMove
+      summary: Begins to move the organisation to a new team server
+      description: |
+        Only for an Owner, and only on this computer. The address has to begin with
+        https, or be on the same computer. Agents stop first. Nothing can be
+        changed here until the move is over or breaks off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MoveStart" }
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: The code does not work, or the server is not empty
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: breakOffMove
+      summary: Breaks a move off
+      description: |
+        The other side empties itself, and work goes on here.
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: It cannot be broken off any more
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/move/sign-in":
+    post:
+      operationId: proveSignIn
+      summary: Begins to prove that the Owner can sign in on the team server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MoveSignIn" }
+      responses:
+        "200":
+          description: Where to go on
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/MovePage" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: The move is not at this point
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/move/sign-in/finish":
+    post:
+      operationId: provenSignIn
+      summary: Takes the link that a sign-in ended with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MoveLink" }
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: The link does not work, or it is somebody else
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/move/finish":
+    post:
+      operationId: finishMove
+      summary: Switches over to the team server
+      description: |
+        Only when the Owner has proven that they can sign in there. From then on
+        the data on this computer can only be read.
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: The move is not at this point
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/move/back":
+    post:
+      operationId: startMoveBack
+      summary: Moves the organisation from the team server to this computer
+      description: |
+        Only for an Owner. The small server of the app does it: it copies, compares,
+        and only then the team server is closed for changes.
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: The app works on this computer already
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/move/old-data":
+    delete:
+      operationId: deleteOldData
+      summary: Deletes what stayed on this computer after a move
+      description: |
+        For whoever uses this computer. It cannot be undone.
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Move" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: There is no such data
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/arrival":
+    post:
+      operationId: beginArrival
+      summary: Lets an organisation move into an empty team server
+      description: |
+        Needs the set-up code of the server and no session. The code counts as used
+        only when the move has succeeded.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ArrivalStart" }
+      responses:
+        "201":
+          description: What the rest of the move needs
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalStarted" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "409":
+          description: The set-up code is wrong, too old or used, or somebody else is moving in
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    get:
+      operationId: readArrival
+      summary: Says how far an arrival is, and keeps it alive
+      security: [{ moveToken: [] }]
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalNow" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: breakOffArrival
+      summary: Empties the team server again
+      security: [{ moveToken: [] }]
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalNow" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/arrival/files/{id}":
+    put:
+      operationId: bringFile
+      summary: Brings one attached file
+      security: [{ moveToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "204":
+          description: It is kept
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/arrival/records":
+    put:
+      operationId: bringRecords
+      summary: Brings everything else, one entry in each line
+      security: [{ moveToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: What the server holds now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CopySums" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/arrival/finish":
+    post:
+      operationId: finishArrival
+      summary: Opens the team server with what arrived
+      description: |
+        Needs a session on the team server, of the Owner who moves.
+      security: [{ bearer: [], moveToken: [] }]
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalNow" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/departure":
+    post:
+      operationId: beginDeparture
+      summary: Lets an organisation leave a team server
+      description: |
+        Only for an Owner. Agents stop, and nothing can be changed until the move
+        is over or breaks off.
+      responses:
+        "201":
+          description: What the rest of the move needs
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/DepartureStarted" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Somebody is moving it already
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    get:
+      operationId: readDeparture
+      summary: Says how far a departure is, and keeps it alive
+      security: [{ bearer: [], moveToken: [] }]
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalNow" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: breakOffDeparture
+      summary: Lets people on the team server go on
+      security: [{ bearer: [], moveToken: [] }]
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalNow" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/departure/files/{id}":
+    get:
+      operationId: takeFile
+      summary: Gives one attached file
+      security: [{ bearer: [], moveToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/departure/records":
+    get:
+      operationId: takeRecords
+      summary: Gives everything else, one entry in each line
+      description: |
+        The last line holds the sums.
+      security: [{ bearer: [], moveToken: [] }]
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/departure/finish":
+    post:
+      operationId: finishDeparture
+      summary: Closes the team server for changes, because the data is elsewhere
+      security: [{ bearer: [], moveToken: [] }]
+      responses:
+        "200":
+          description: How far it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ArrivalNow" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: This move is over
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/sign-in/code":
+    post:
+      operationId: signInWithCode
+      summary: Lets an Owner in with a code that was made on the server itself
+      description: |
+        Needs no session. The code works once. Activity shows it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SignInCode" }
+      responses:
+        "200":
+          description: Who it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SignedIn" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "409":
+          description: The code is wrong, too old or used
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
   "/tool-checks":
     get:
       operationId: listToolChecks
@@ -5448,6 +5998,7 @@ paths:
               schema: { "$ref": "#/components/schemas/Error" }
 components:
   securitySchemes:
+    moveToken: { type: apiKey, in: header, name: Move-Token }
     bearer: { type: http, scheme: bearer, description: The session of a person }
     jobToken:
       type: apiKey
@@ -5857,16 +6408,26 @@ components:
             shortName: { type: string }
             ownerIds: { type: array, items: { type: string } }
             timeZone: { type: string }
-            week: { type: string, description: The working week }
-            currency: { type: string }
+            workDays:
+              type: array
+              items: { "$ref": "#/components/schemas/WorkDay" }
+              description: The working week. Monday to Friday if left out
+            currency: { "$ref": "#/components/schemas/Currency" }
             storage: { type: string, enum: [local, team_server] }
             signedInDays:
               type: integer
               description: >-
                 How long a computer stays signed in after its last use: 7, 30 or
                 90 days. 30 if left out
-            logTime: { type: string, description: How long run logs are kept }
-            docsPlace: { type: string, description: Where documents are kept }
+            logTime: { "$ref": "#/components/schemas/LogTime" }
+            docsRepository:
+              allOf: [{ "$ref": "#/components/schemas/DocsRepository" }]
+              description: >-
+                Documents of all apps are kept there. If left out, each app keeps
+                its own in one of its repositories
+            offer:
+              allOf: [{ "$ref": "#/components/schemas/Offer" }]
+              description: Somebody is asked to become the Owner
             limits: { "$ref": "#/components/schemas/Limits" }
             agentsPaused: { "$ref": "#/components/schemas/AllPaused" }
             providers: { "$ref": "#/components/schemas/ProviderRules" }
@@ -5885,11 +6446,9 @@ components:
             - shortName
             - ownerIds
             - timeZone
-            - week
             - currency
             - storage
             - logTime
-            - docsPlace
     Person:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -11616,14 +12175,16 @@ components:
       type: object
       properties:
         documentId: { type: string }
-        repositoryId: { type: string }
+        place:
+          { type: string, description: Address or folder of the repository }
+        mainBranch: { type: string }
         file: { type: string, description: Its path in the repository }
         content: { type: string }
         filed:
           type: string
           description: The fingerprint of what the app last knew to stand there
         title: { type: string, description: What it is, for the commit }
-      required: [documentId, repositoryId, file, content, title]
+      required: [documentId, place, mainBranch, file, content, title]
     FiledFile:
       type: object
       properties:
@@ -12458,6 +13019,16 @@ components:
       type: string
       enum:
         - organisation_name
+        - organisation_short_name
+        - organisation_owner
+        - time_zone
+        - work_days
+        - currency
+        - signed_in_days
+        - log_time
+        - docs_place
+        - storage
+        - sign_in_code
         - app_name
         - app_key
         - docs_repository
@@ -12585,6 +13156,9 @@ components:
           old_delivery,
           runner_out_of_date,
           link_over,
+          code_over,
+          move_over,
+          moved,
           internal,
         ]
       description: |
@@ -12594,6 +13168,9 @@ components:
         old_delivery: a newer delivery of the job has started.
         runner_out_of_date: the runner has other rules than the server.
         link_over: a sign-in link does not work any more. A new one does.
+        code_over: a code of the server itself does not work.
+        move_over: the other side does not know this move any more. It is empty.
+        moved: the data is being moved or was moved. Here it can only be read.
     Error:
       type: object
       properties:
@@ -12692,8 +13269,235 @@ components:
             id: { type: string }
             name: { type: string }
             shortName: { type: string }
+            money: { "$ref": "#/components/schemas/ShownMoney" }
+            movedTo:
+              type: string
+              description: >-
+                The data was moved to the team server at this address, or is
+                being moved. Here it can only be read
           required: [id, name, shortName]
       required: [person, alone, access]
+    WorkDay:
+      type: string
+      enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+    Currency: { type: string, enum: [USD, INR, EUR] }
+    LogTime:
+      type: string
+      enum: ["30 days", "90 days", "1 year"]
+      description: How long run logs are kept
+    ShownMoney:
+      type: object
+      description: Left out when amounts are shown in dollars
+      properties:
+        currency: { "$ref": "#/components/schemas/Currency" }
+        perDollar: { type: number, format: double }
+        day: { type: string, description: Of the rate, such as 2026-03-09 }
+      required: [currency, perDollar, day]
+    DocsRepository:
+      type: object
+      properties:
+        address: { type: string, minLength: 1, maxLength: 500 }
+        mainBranch: { type: string, minLength: 1, maxLength: 100 }
+      required: [address, mainBranch]
+      additionalProperties: false
+    Offer:
+      type: object
+      properties:
+        personId: { type: string }
+        byId: { type: string }
+        at: { type: string, format: date-time }
+      required: [personId, byId, at]
+    General:
+      type: object
+      properties:
+        revision: { type: integer }
+        name: { type: string }
+        shortName: { type: string }
+        ownerIds: { type: array, items: { type: string } }
+        offer: { "$ref": "#/components/schemas/Offer" }
+        timeZone: { type: string }
+        workDays:
+          type: array
+          items: { "$ref": "#/components/schemas/WorkDay" }
+        currency: { "$ref": "#/components/schemas/Currency" }
+        money:
+          allOf: [{ "$ref": "#/components/schemas/ShownMoney" }]
+          description: Left out for dollars, and when no rate is known yet
+        signedInDays: { type: integer }
+        logTime: { "$ref": "#/components/schemas/LogTime" }
+        docsRepository: { "$ref": "#/components/schemas/DocsRepository" }
+        storage: { type: string, enum: [local, team_server] }
+        ways: { "$ref": "#/components/schemas/SignInWays" }
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/HostedRepository" }
+      required:
+        - revision
+        - name
+        - shortName
+        - ownerIds
+        - timeZone
+        - workDays
+        - currency
+        - signedInDays
+        - logTime
+        - storage
+        - ways
+        - repositories
+    HostedRepository:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        app: { type: string }
+        host:
+          type: string
+          description: >-
+            GitHub, GitLab, Bitbucket or the name of another host. Left out for
+            a folder on a computer
+      required: [id, name, app]
+    OrganisationChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        shortName: { type: string, minLength: 1, maxLength: 4 }
+        timeZone: { type: string, minLength: 1, maxLength: 100 }
+        workDays:
+          type: array
+          items: { "$ref": "#/components/schemas/WorkDay" }
+        currency: { "$ref": "#/components/schemas/Currency" }
+        signedInDays: { type: integer, enum: [7, 30, 90] }
+        logTime: { "$ref": "#/components/schemas/LogTime" }
+        docsRepository: { "$ref": "#/components/schemas/DocsRepository" }
+        docsInApps:
+          type: boolean
+          description: Each app keeps its documents in one of its repositories
+      required: [revision]
+      additionalProperties: false
+    OrganisationDeletion:
+      type: object
+      properties:
+        name: { type: string }
+      required: [name]
+      additionalProperties: false
+    OwnerOffer:
+      type: object
+      properties:
+        personId: { type: string }
+      required: [personId]
+      additionalProperties: false
+    OwnerAnswer:
+      type: object
+      properties:
+        accepts: { type: boolean }
+      required: [accepts]
+      additionalProperties: false
+    MoveStep:
+      type: string
+      enum: [none, stopping, copying, sign_in, ready, finishing, moved]
+      description: >-
+        stopping: agents finish. sign_in: everything is there and was compared,
+        and the Owner proves that they can sign in. finishing: the other side was
+        asked to take over and has not answered yet. moved: the other side has
+        the data
+    Move:
+      type: object
+      properties:
+        step: { "$ref": "#/components/schemas/MoveStep" }
+        back:
+          type: boolean
+          description: From the team server to this computer
+        address: { type: string, description: Of the team server }
+        email: { type: string, description: With which the Owner signs in }
+        ways: { "$ref": "#/components/schemas/SignInWays" }
+        problem:
+          type: string
+          description: Why the last move broke off, or what it waits for
+        oldData: { "$ref": "#/components/schemas/OldData" }
+      required: [step, back]
+    OldData:
+      type: object
+      description: What stayed on this computer. It is not in use any more
+      properties:
+        folder: { type: string }
+        names:
+          type: array
+          items: { type: string }
+          description: The files and folders in it that can be deleted
+      required: [folder, names]
+    MoveStart:
+      type: object
+      properties:
+        address: { type: string, minLength: 1, maxLength: 200 }
+        code: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: string, minLength: 1, maxLength: 200 }
+      required: [address, code, email]
+      additionalProperties: false
+    MoveSignIn:
+      type: object
+      properties:
+        way: { "$ref": "#/components/schemas/SignInWay" }
+      required: [way]
+      additionalProperties: false
+    MovePage:
+      type: object
+      properties:
+        page: { type: string, description: To open in the browser }
+    MoveLink:
+      type: object
+      properties:
+        link: { type: string, minLength: 1, maxLength: 200 }
+      required: [link]
+      additionalProperties: false
+    ArrivalStart:
+      type: object
+      properties:
+        code: { type: string, minLength: 1, maxLength: 200 }
+        paused:
+          type: boolean
+          description: The move paused the agents, so they go on after it
+      required: [code, paused]
+      additionalProperties: false
+    ArrivalStarted:
+      type: object
+      properties:
+        token: { type: string }
+        ways: { "$ref": "#/components/schemas/SignInWays" }
+      required: [token, ways]
+    ArrivalNow:
+      type: object
+      properties:
+        done:
+          type: boolean
+          description: The other side has the data. This cannot be undone here
+      required: [done]
+    DepartureStarted:
+      type: object
+      properties:
+        token: { type: string }
+        personId: { type: string, description: The Owner who moves }
+        paused:
+          type: boolean
+          description: The move paused the agents, so they go on after it
+        files: { type: array, items: { type: string } }
+      required: [token, personId, paused, files]
+    CopySums:
+      type: object
+      description: How many entries of each kind there are, and their fingerprint
+      additionalProperties:
+        type: object
+        properties:
+          count: { type: integer }
+          hash: { type: string }
+        required: [count, hash]
+    SignInCode:
+      type: object
+      properties:
+        code: { type: string, minLength: 1, maxLength: 200 }
+        computer: { type: string, minLength: 1, maxLength: 80 }
+      required: [code, computer]
+      additionalProperties: false
     OrganisationSetup:
       type: object
       properties:
@@ -13272,6 +14076,7 @@ components:
             - invite_declined
             - stands_in
             - took_over
+            - owner_offered
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -13293,7 +14098,7 @@ components:
             invite_declined: somebody whom the reader invited said no. stands_in:
             the reader decides for somebody who is away, until the day in why.
             took_over: the reader has what somebody held who left, since the last
-            26 hours
+            26 hours. owner_offered: the reader is asked to become the Owner
         item: { "$ref": "#/components/schemas/InboxItem" }
         appId: { type: string, description: Of agent_asked }
         at:

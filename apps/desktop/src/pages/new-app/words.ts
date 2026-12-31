@@ -9,6 +9,7 @@ import {
   type StrategyRow,
 } from "@asmodeus/contracts";
 import { roleNames } from "../../app/words.ts";
+import { limit } from "../../parts/decision/money.ts";
 import { about } from "../settings/strategies/words.ts";
 
 /** What was typed and chosen. It is kept until the app is made. */
@@ -229,6 +230,6 @@ export const strategies = (rows: StrategyRow[], defaultKey?: string) =>
         : row.strategy.name,
     lines: [
       about(row),
-      `A ticket that would cost more than $${row.strategy.ticketBudgetUSD} asks first.`,
+      `A ticket that would cost more than ${limit(row.strategy.ticketBudgetUSD)} asks first.`,
     ],
   }));

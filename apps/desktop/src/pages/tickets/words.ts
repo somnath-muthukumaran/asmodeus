@@ -9,6 +9,7 @@ import {
   type TicketState,
 } from "@asmodeus/contracts";
 import type { Tone } from "@asmodeus/ui";
+import { limit, toCents } from "../../parts/decision/money.ts";
 
 /** The columns of the board, in the order a ticket passes them. */
 export const columns: { state: TicketState; tone: Tone }[] = [
@@ -89,19 +90,9 @@ export const inLine = (reason: string) =>
     ? reason.charAt(0).toLowerCase() + reason.slice(1)
     : reason;
 
-const two = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-
 /** What was spent, always with cents. */
-export const spent = (usd: number) =>
-  usd > 0 && usd < 0.01
-    ? "under $0.01"
-    : `$${usd.toLocaleString("en-US", two)}`;
-
-/** A limit, without cents where there are none. */
-export const limit = (usd: number) =>
-  Number.isInteger(usd)
-    ? `$${usd.toLocaleString("en-US")}`
-    : `$${usd.toLocaleString("en-US", two)}`;
+export const spent = toCents;
+export { limit };
 
 export const someNotKnown = "Some work has no known price";
 

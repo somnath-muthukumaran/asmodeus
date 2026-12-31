@@ -1,9 +1,11 @@
 import { Button, Icon, SettingsGroup } from "@asmodeus/ui";
 import { useId } from "react";
+import { useSession } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
 import { ToolRow } from "../../parts/tools/ToolRow.tsx";
 import { useToolChecks } from "../../parts/tools/useToolChecks.ts";
+import { useRun } from "../home/useRun.ts";
 import styles from "./Inbox.module.css";
 import type { NewsRow } from "./rows.ts";
 import { age, newsWords } from "./words.ts";
@@ -29,6 +31,7 @@ export function Entry({ row, now }: { row: NewsRow; now: number }) {
         <OfKnowledge row={row} />
       )}
       {row.news.kind === "costs_asked" && <CostsAsked />}
+      {row.news.kind === "owner_offered" && <OwnerOffered by={row.news.by} />}
       {["sign_in", "signed_out"].includes(row.news.kind) && (
         <SignIn tool={row.item.id} />
       )}
@@ -113,6 +116,51 @@ function CostsAsked() {
           Open Permissions
         </Button>
       </div>
+    </>
+  );
+}
+
+/** Nothing changes until it is answered. Declining leaves everything as it is. */
+function OwnerOffered({ by = "Whoever asks" }: { by: string | undefined }) {
+  const { api } = useSession();
+  const { ask, done } = useParts();
+  const { busy, refused, run } = useRun();
+  const answer = async (accepts: boolean) => {
+    await api.request("/organisation/offer/answer", {
+      method: "POST",
+      body: { accepts },
+    });
+    done(
+      accepts
+        ? `You are the Owner now. ${by} is an Admin.`
+        : `You declined. ${by} stays the Owner.`,
+    );
+  };
+  return (
+    <>
+      <p>
+        The Owner may do everything, also delete the organisation. When you
+        accept, {by} becomes an Admin.
+      </p>
+      <div className={styles.answers}>
+        <Button
+          variant="main"
+          onClick={() =>
+            ask({
+              title: "Become the Owner?",
+              text: `${by} becomes an Admin. Only you can give it away again.`,
+              confirmLabel: "Become the Owner",
+              run: () => answer(true),
+            })
+          }
+        >
+          Accept
+        </Button>
+        <Button busy={busy} onClick={() => run(() => answer(false))}>
+          Decline
+        </Button>
+      </div>
+      {refused && <p role="alert">{refused}</p>}
     </>
   );
 }

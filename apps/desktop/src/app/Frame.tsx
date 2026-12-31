@@ -24,6 +24,7 @@ import { Entrance, NoTeamServer } from "../pages/setup/Entrance.tsx";
 import { setupIsOpen } from "../pages/setup/steps.ts";
 import { useAsking } from "../parts/asking.tsx";
 import { PartsContext, useParts } from "../parts/context.ts";
+import { showMoneyIn } from "../parts/decision/money.ts";
 import { watchLinks } from "../shell/index.ts";
 import { content } from "./content.tsx";
 import styles from "./Frame.module.css";
@@ -43,6 +44,8 @@ import { New, Switcher } from "./Switcher.tsx";
 import { type Server, useServer } from "./server.ts";
 import { AgentsHere, Usage } from "./Usage.tsx";
 import { notSeen, roleNames } from "./words.ts";
+
+const general = pageAt("/settings/general")?.page as PageInfo;
 
 /** Tells the person on the desktop what starts to wait, on every page. */
 function Messages() {
@@ -79,6 +82,7 @@ export function Frame({
   const seen = !!me && !!found && sees(me, found.page);
   const asking = useAsking(path, !!connection.wait);
   const session = useOwnSession({ api, listen, connection }, me, asking.done);
+  showMoneyIn(me?.organisation?.money);
   const [prefs, save] = usePrefs(me?.person.id);
   const [jumping, setJumping] = useState(false);
   useRecent(seen ? me.person.id : undefined, router.address);
@@ -103,7 +107,12 @@ export function Frame({
   // Waits for the person, so that the link can be checked.
   const ready = !!me;
   useEffect(() => {
-    return ready ? watchLinks((page) => opened.current(page)) : undefined;
+    return ready
+      ? watchLinks((page) => {
+          // Whoever is in already signs in only while the data moves.
+          opened.current(page.replace(/^\/sign-in\?/, "/settings/general?"));
+        })
+      : undefined;
   }, [ready]);
 
   // The address itself, and a change of access while a page is open.
@@ -230,6 +239,20 @@ export function Frame({
             }}
           >
             <Messages />
+            {me.organisation?.movedTo && path !== "/settings/general" && (
+              <PageState
+                kind="offline"
+                title="What is on this computer can only be read"
+                text={`The organisation is at ${me.organisation.movedTo.replace(/^https?:\/\//, "")}.`}
+                action={
+                  sees(me, general) && (
+                    <Button onClick={() => router.go(general.path)}>
+                      Open General
+                    </Button>
+                  )
+                }
+              />
+            )}
             {/* During Setup there is nothing to find yet. */}
             {path !== "/setup" && (
               <Jump open={jumping} onOpenChange={setJumping} />

@@ -10,6 +10,7 @@ import {
   type StrategyStages,
   strategyDefaults,
 } from "@asmodeus/contracts";
+import { dollars, limit } from "../../../parts/decision/money.ts";
 
 type StageKey = keyof StrategyStages;
 
@@ -347,7 +348,8 @@ export function estimate(s: Strategy, base: string) {
   return { usd: usd * times, minutes: minutes * times };
 }
 
-export const price = (usd: number) => `about $${Math.max(1, Math.round(usd))}`;
+export const price = (usd: number) =>
+  `about ${dollars(Math.max(1, Math.round(usd)))}`;
 export const duration = (minutes: number) =>
   minutes < 60
     ? `about ${Math.round(minutes)} min`
@@ -381,7 +383,7 @@ export function compareRows(alone: boolean): CompareRow[] {
           s.lands
         ],
     ),
-    line("Limit for a ticket", (s) => `$${s.ticketBudgetUSD}`),
+    line("Limit for a ticket", (s) => limit(s.ticketBudgetUSD)),
     line("Agents at once", (s) => String(s.copiesAtOnce)),
     line(alone ? "Your yeses" : "Yeses from people", (s) =>
       String(yeses(s, alone)),

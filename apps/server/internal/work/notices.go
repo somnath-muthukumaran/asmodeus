@@ -31,6 +31,7 @@ var eventOf = map[contracts.InboxNewsKind]contracts.NotificationKey{
 	contracts.InboxNewsKindAgentAsked:     contracts.NotificationKeyDecision,
 	contracts.InboxNewsKindCostsAsked:     contracts.NotificationKeyDecision,
 	contracts.InboxNewsKindPageAsked:      contracts.NotificationKeyDecision,
+	contracts.InboxNewsKindOwnerOffered:   contracts.NotificationKeyDecision,
 	contracts.InboxNewsKindMerged:         contracts.NotificationKeyDone,
 	contracts.InboxNewsKindFinished:       contracts.NotificationKeyDone,
 	contracts.InboxNewsKindDeclined:       contracts.NotificationKeyDone,
@@ -254,6 +255,8 @@ func noticeWords(n contracts.InboxNews) (title, words string) {
 		return "New agent", by + " asks to have the agent " + thing + " added."
 	case contracts.InboxNewsKindCostsAsked:
 		return "Costs", by + " asks to see what the AI work costs."
+	case contracts.InboxNewsKindOwnerOffered:
+		return "Ownership", by + " asks you to become the Owner of " + n.Item.Title + "."
 	case contracts.InboxNewsKindPageAsked:
 		return "A page to write", by + " asks you to write " + thing + "."
 	case contracts.InboxNewsKindMerged:

@@ -124,6 +124,22 @@ export async function saveText(name: string, text: string): Promise<boolean> {
   return true;
 }
 
+/** Saves a file as it is. False when the person closed the dialog. */
+export async function saveFile(name: string, content: Blob): Promise<boolean> {
+  if (isTauri())
+    return invoke<boolean>(
+      "save_file",
+      new Uint8Array(await content.arrayBuffer()),
+      { headers: { name } },
+    );
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(content);
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  return true;
+}
+
 /** Only the app can reach the key store of the system. */
 export const canKeepKeys = () => isTauri();
 

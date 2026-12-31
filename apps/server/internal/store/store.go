@@ -86,6 +86,15 @@ type Store interface {
 	Step(ctx context.Context, do func(Tx) error) error
 	// Changed is closed after the next step that was saved.
 	Changed() <-chan struct{}
+	// Copy goes through all that is kept, as it stands at one moment.
+	Copy(ctx context.Context, each func(Record) error) error
+	// Fill puts a copy into an empty database: all of it, or nothing. next says
+	// false after the last entry.
+	Fill(ctx context.Context, next func() (Record, bool, error)) error
+	// Empty says that there is no object and no event.
+	Empty() (bool, error)
+	// Clear removes everything, also who is signed in.
+	Clear(ctx context.Context) error
 	Close() error
 }
 

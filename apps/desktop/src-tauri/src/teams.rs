@@ -88,6 +88,22 @@ pub fn signed_in(address: &str, session: &str) {
     }
 }
 
+/// Joins the team server to which the data of this computer went.
+pub fn moved(data: &Path, to: &str, session: &str) -> Option<Team> {
+    let to = address(to)?;
+    signed_in(&to, session);
+    match choose(data, &to) {
+        Ok(team) => Some(Team {
+            session: Some(session.to_string()),
+            ..team
+        }),
+        Err(error) => {
+            eprintln!("The team server cannot be remembered: {error}");
+            None
+        }
+    }
+}
+
 /// A page to sign in on, which the browser of the person opens.
 pub fn page_to_sign_in(page: &str) -> Option<&str> {
     let host = page.strip_prefix("https://")?;

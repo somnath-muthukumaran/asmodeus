@@ -19,7 +19,7 @@ import {
 import { useLoaded, useSession } from "../lib/session.ts";
 import { useApps } from "../parts/apps.ts";
 import { useParts } from "../parts/context.ts";
-import { amount } from "../parts/decision/money.ts";
+import { amount, limit as inWords } from "../parts/decision/money.ts";
 import { Time } from "../parts/time.tsx";
 import { pageAt, sees } from "./pages.ts";
 import styles from "./Usage.module.css";
@@ -291,7 +291,7 @@ function Month({
   const all = spent.notKnown
     ? `${words} · ${tokens(spent).toLocaleString("en-US")} tokens`
     : words;
-  const of = limit === undefined ? "" : ` of $${limit.toLocaleString("en-US")}`;
+  const of = limit === undefined ? "" : ` of ${inWords(limit)}`;
   return (
     <div className={styles.tool}>
       {limit ? (

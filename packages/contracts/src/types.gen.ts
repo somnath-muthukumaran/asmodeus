@@ -680,7 +680,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Reads the general settings of the organisation */
+    get: operations["readOrganisation"];
     /**
      * Names the organisation, and makes it when there is none yet
      * @description The first step of Setup. A new name needs Edit on Settings. What a person
@@ -688,6 +689,379 @@ export interface paths {
      */
     put: operations["setUpOrganisation"];
     post?: never;
+    /**
+     * Deletes everything that is kept about the organisation
+     * @description Only for an Owner, who sends its name. Agents have to be stopped. Code in
+     *     repositories stays.
+     */
+    delete: operations["deleteOrganisation"];
+    options?: never;
+    head?: never;
+    /**
+     * Changes the general settings
+     * @description Needs Edit on Settings. What is left out stays.
+     */
+    patch: operations["changeOrganisation"];
+    trace?: never;
+  };
+  "/organisation/offer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks somebody to become the Owner in the place of the person
+     * @description Only for an Owner. Nothing changes until the other person accepts.
+     */
+    post: operations["offerOwnership"];
+    /** Takes the question back */
+    delete: operations["takeBackOwnership"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/organisation/offer/answer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Accepts or declines to become the Owner
+     * @description Only for the person who is asked. When they accept, the person who asked
+     *     becomes an Admin.
+     */
+    post: operations["answerOwnership"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/organisation/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Gives everything as Markdown and JSON
+     * @description Only for an Owner. A zip file. Passwords and keys are not kept by the
+     *     server, so none are in it.
+     */
+    get: operations["exportOrganisation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/move": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Says where the data lives, and how far a move is
+     * @description On a computer that uses a team server, the small server of the app answers
+     *     this itself.
+     */
+    get: operations["readMove"];
+    put?: never;
+    /**
+     * Begins to move the organisation to a new team server
+     * @description Only for an Owner, and only on this computer. The address has to begin with
+     *     https, or be on the same computer. Agents stop first. Nothing can be
+     *     changed here until the move is over or breaks off.
+     */
+    post: operations["startMove"];
+    /**
+     * Breaks a move off
+     * @description The other side empties itself, and work goes on here.
+     */
+    delete: operations["breakOffMove"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/move/sign-in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Begins to prove that the Owner can sign in on the team server */
+    post: operations["proveSignIn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/move/sign-in/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Takes the link that a sign-in ended with */
+    post: operations["provenSignIn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/move/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Switches over to the team server
+     * @description Only when the Owner has proven that they can sign in there. From then on
+     *     the data on this computer can only be read.
+     */
+    post: operations["finishMove"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/move/back": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Moves the organisation from the team server to this computer
+     * @description Only for an Owner. The small server of the app does it: it copies, compares,
+     *     and only then the team server is closed for changes.
+     */
+    post: operations["startMoveBack"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/move/old-data": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Deletes what stayed on this computer after a move
+     * @description For whoever uses this computer. It cannot be undone.
+     */
+    delete: operations["deleteOldData"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/arrival": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Says how far an arrival is, and keeps it alive */
+    get: operations["readArrival"];
+    put?: never;
+    /**
+     * Lets an organisation move into an empty team server
+     * @description Needs the set-up code of the server and no session. The code counts as used
+     *     only when the move has succeeded.
+     */
+    post: operations["beginArrival"];
+    /** Empties the team server again */
+    delete: operations["breakOffArrival"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/arrival/files/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Brings one attached file */
+    put: operations["bringFile"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/arrival/records": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Brings everything else, one entry in each line */
+    put: operations["bringRecords"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/arrival/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Opens the team server with what arrived
+     * @description Needs a session on the team server, of the Owner who moves.
+     */
+    post: operations["finishArrival"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/departure": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Says how far a departure is, and keeps it alive */
+    get: operations["readDeparture"];
+    put?: never;
+    /**
+     * Lets an organisation leave a team server
+     * @description Only for an Owner. Agents stop, and nothing can be changed until the move
+     *     is over or breaks off.
+     */
+    post: operations["beginDeparture"];
+    /** Lets people on the team server go on */
+    delete: operations["breakOffDeparture"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/departure/files/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Gives one attached file */
+    get: operations["takeFile"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/departure/records": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Gives everything else, one entry in each line
+     * @description The last line holds the sums.
+     */
+    get: operations["takeRecords"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/departure/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Closes the team server for changes, because the data is elsewhere */
+    post: operations["finishDeparture"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/sign-in/code": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets an Owner in with a code that was made on the server itself
+     * @description Needs no session. The code works once. Activity shows it.
+     */
+    post: operations["signInWithCode"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4988,17 +5362,18 @@ export interface components {
       shortName: string;
       ownerIds: string[];
       timeZone: string;
-      /** @description The working week */
-      week: string;
-      currency: string;
+      /** @description The working week. Monday to Friday if left out */
+      workDays?: components["schemas"]["WorkDay"][];
+      currency: components["schemas"]["Currency"];
       /** @enum {string} */
       storage: "local" | "team_server";
       /** @description How long a computer stays signed in after its last use: 7, 30 or 90 days. 30 if left out */
       signedInDays?: number;
-      /** @description How long run logs are kept */
-      logTime: string;
-      /** @description Where documents are kept */
-      docsPlace: string;
+      logTime: components["schemas"]["LogTime"];
+      /** @description Documents of all apps are kept there. If left out, each app keeps its own in one of its repositories */
+      docsRepository?: components["schemas"]["DocsRepository"];
+      /** @description Somebody is asked to become the Owner */
+      offer?: components["schemas"]["Offer"];
       limits?: components["schemas"]["Limits"];
       agentsPaused?: components["schemas"]["AllPaused"];
       providers?: components["schemas"]["ProviderRules"];
@@ -8615,7 +8990,9 @@ export interface components {
     };
     FiledDocument: {
       documentId: string;
-      repositoryId: string;
+      /** @description Address or folder of the repository */
+      place: string;
+      mainBranch: string;
       /** @description Its path in the repository */
       file: string;
       content: string;
@@ -9181,6 +9558,16 @@ export interface components {
     /** @enum {string} */
     SettingKey:
       | "organisation_name"
+      | "organisation_short_name"
+      | "organisation_owner"
+      | "time_zone"
+      | "work_days"
+      | "currency"
+      | "signed_in_days"
+      | "log_time"
+      | "docs_place"
+      | "storage"
+      | "sign_in_code"
       | "app_name"
       | "app_key"
       | "docs_repository"
@@ -9283,6 +9670,9 @@ export interface components {
      *     old_delivery: a newer delivery of the job has started.
      *     runner_out_of_date: the runner has other rules than the server.
      *     link_over: a sign-in link does not work any more. A new one does.
+     *     code_over: a code of the server itself does not work.
+     *     move_over: the other side does not know this move any more. It is empty.
+     *     moved: the data is being moved or was moved. Here it can only be read.
      * @enum {string}
      */
     ErrorCode:
@@ -9296,6 +9686,9 @@ export interface components {
       | "old_delivery"
       | "runner_out_of_date"
       | "link_over"
+      | "code_over"
+      | "move_over"
+      | "moved"
       | "internal";
     Error: {
       code: components["schemas"]["ErrorCode"];
@@ -9360,7 +9753,171 @@ export interface components {
         id: string;
         name: string;
         shortName: string;
+        money?: components["schemas"]["ShownMoney"];
+        /** @description The data was moved to the team server at this address, or is being moved. Here it can only be read */
+        movedTo?: string;
       };
+    };
+    /** @enum {string} */
+    WorkDay:
+      | "monday"
+      | "tuesday"
+      | "wednesday"
+      | "thursday"
+      | "friday"
+      | "saturday"
+      | "sunday";
+    /** @enum {string} */
+    Currency: "USD" | "INR" | "EUR";
+    /**
+     * @description How long run logs are kept
+     * @enum {string}
+     */
+    LogTime: "30 days" | "90 days" | "1 year";
+    /** @description Left out when amounts are shown in dollars */
+    ShownMoney: {
+      currency: components["schemas"]["Currency"];
+      /** Format: double */
+      perDollar: number;
+      /** @description Of the rate */
+      day: string;
+    };
+    DocsRepository: {
+      address: string;
+      mainBranch: string;
+    };
+    Offer: {
+      personId: string;
+      byId: string;
+      /** Format: date-time */
+      at: string;
+    };
+    General: {
+      revision: number;
+      name: string;
+      shortName: string;
+      ownerIds: string[];
+      offer?: components["schemas"]["Offer"];
+      timeZone: string;
+      workDays: components["schemas"]["WorkDay"][];
+      currency: components["schemas"]["Currency"];
+      /** @description Left out for dollars, and when no rate is known yet */
+      money?: components["schemas"]["ShownMoney"];
+      signedInDays: number;
+      logTime: components["schemas"]["LogTime"];
+      docsRepository?: components["schemas"]["DocsRepository"];
+      /** @enum {string} */
+      storage: "local" | "team_server";
+      ways: components["schemas"]["SignInWays"];
+      repositories: components["schemas"]["HostedRepository"][];
+    };
+    HostedRepository: {
+      id: string;
+      name: string;
+      app: string;
+      /** @description GitHub, GitLab, Bitbucket or the name of another host. Left out for a folder on a computer */
+      host?: string;
+    };
+    OrganisationChange: {
+      revision: number;
+      name?: string;
+      shortName?: string;
+      timeZone?: string;
+      workDays?: components["schemas"]["WorkDay"][];
+      currency?: components["schemas"]["Currency"];
+      /** @enum {integer} */
+      signedInDays?: 7 | 30 | 90;
+      logTime?: components["schemas"]["LogTime"];
+      docsRepository?: components["schemas"]["DocsRepository"];
+      /** @description Each app keeps its documents in one of its repositories */
+      docsInApps?: boolean;
+    };
+    OrganisationDeletion: {
+      name: string;
+    };
+    OwnerOffer: {
+      personId: string;
+    };
+    OwnerAnswer: {
+      accepts: boolean;
+    };
+    /**
+     * @description stopping: agents finish. sign_in: everything is there and was compared, and the Owner proves that they can sign in. finishing: the other side was asked to take over and has not answered yet. moved: the other side has the data
+     * @enum {string}
+     */
+    MoveStep:
+      | "none"
+      | "stopping"
+      | "copying"
+      | "sign_in"
+      | "ready"
+      | "finishing"
+      | "moved";
+    Move: {
+      step: components["schemas"]["MoveStep"];
+      /** @description From the team server to this computer */
+      back: boolean;
+      /** @description Of the team server */
+      address?: string;
+      /** @description With which the Owner signs in */
+      email?: string;
+      ways?: components["schemas"]["SignInWays"];
+      /** @description Why the last move broke off, or what it waits for */
+      problem?: string;
+      oldData?: components["schemas"]["OldData"];
+    };
+    /** @description What stayed on this computer. It is not in use any more */
+    OldData: {
+      folder: string;
+      /** @description The files and folders in it that can be deleted */
+      names: string[];
+    };
+    MoveStart: {
+      address: string;
+      code: string;
+      email: string;
+    };
+    MoveSignIn: {
+      way: components["schemas"]["SignInWay"];
+    };
+    MovePage: {
+      /** @description To open in the browser */
+      page?: string;
+    };
+    MoveLink: {
+      link: string;
+    };
+    ArrivalStart: {
+      code: string;
+      /** @description The move paused the agents, so they go on after it */
+      paused: boolean;
+    };
+    ArrivalStarted: {
+      token: string;
+      ways: components["schemas"]["SignInWays"];
+    };
+    ArrivalNow: {
+      /** @description The other side has the data. This cannot be undone here */
+      done: boolean;
+    };
+    DepartureStarted: {
+      token: string;
+      /** @description The Owner who moves */
+      personId: string;
+      /** @description The move paused the agents, so they go on after it */
+      paused: boolean;
+      files: string[];
+    };
+    /** @description How many entries of each kind there are, and their fingerprint */
+    CopySums: {
+      [key: string]: {
+        count: number;
+        hash: string;
+      };
+    };
+    SignInCode: {
+      code: string;
+      computer: string;
     };
     OrganisationSetup: {
       name: string;
@@ -9728,7 +10285,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours. owner_offered: the reader is asked to become the Owner
        * @enum {string}
        */
       kind:
@@ -9750,7 +10307,8 @@ export interface components {
         | "signed_out"
         | "invite_declined"
         | "stands_in"
-        | "took_over";
+        | "took_over"
+        | "owner_offered";
       item: components["schemas"]["InboxItem"];
       /** @description Of agent_asked */
       appId?: string;
@@ -11698,6 +12256,28 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  readOrganisation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["General"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
   setUpOrganisation: {
     parameters: {
       query?: never;
@@ -11723,6 +12303,862 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
+    };
+  };
+  deleteOrganisation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OrganisationDeletion"];
+      };
+    };
+    responses: {
+      /** @description It is gone, and so are all sessions */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Agents are working */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  changeOrganisation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OrganisationChange"];
+      };
+    };
+    responses: {
+      /** @description The settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["General"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Somebody else saved first */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  offerOwnership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OwnerOffer"];
+      };
+    };
+    responses: {
+      /** @description The settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["General"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Somebody is asked already, or this person cannot become the Owner */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  takeBackOwnership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["General"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Nobody is asked */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  answerOwnership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OwnerAnswer"];
+      };
+    };
+    responses: {
+      /** @description It was done */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Nobody asks any more */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  exportOrganisation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  readMove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  startMove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoveStart"];
+      };
+    };
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description The code does not work, or the server is not empty */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  breakOffMove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description It cannot be broken off any more */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  proveSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoveSignIn"];
+      };
+    };
+    responses: {
+      /** @description Where to go on */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MovePage"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description The move is not at this point */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  provenSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoveLink"];
+      };
+    };
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description The link does not work, or it is somebody else */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  finishMove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description The move is not at this point */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  startMoveBack: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description The app works on this computer already */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  deleteOldData: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Move"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description There is no such data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  readArrival: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalNow"];
+        };
+      };
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  beginArrival: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ArrivalStart"];
+      };
+    };
+    responses: {
+      /** @description What the rest of the move needs */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalStarted"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      /** @description The set-up code is wrong, too old or used, or somebody else is moving in */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  breakOffArrival: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalNow"];
+        };
+      };
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  bringFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": string;
+      };
+    };
+    responses: {
+      /** @description It is kept */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  bringRecords: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": string;
+      };
+    };
+    responses: {
+      /** @description What the server holds now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CopySums"];
+        };
+      };
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  finishArrival: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalNow"];
+        };
+      };
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  readDeparture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalNow"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  beginDeparture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What the rest of the move needs */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DepartureStarted"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Somebody is moving it already */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  breakOffDeparture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalNow"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  takeFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  takeRecords: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The entries */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  finishDeparture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How far it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArrivalNow"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description This move is over */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  signInWithCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SignInCode"];
+      };
+    };
+    responses: {
+      /** @description Who it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignedIn"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      /** @description The code is wrong, too old or used */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   listToolChecks: {

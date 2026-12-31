@@ -103,6 +103,9 @@ describe("requests that need a person or a job", () => {
         .map((operation) => [path, operation.security]),
     );
     const job = [{ bearer: [], jobToken: [] }];
+    // Who moves in has the code of the server, and then a token for this move.
+    const arrival = [{ moveToken: [] }];
+    const both = [{ bearer: [], moveToken: [] }];
     expect(Object.fromEntries(own)).toEqual({
       "/health": [],
       // A browser opens it from an email. It only leads to the app.
@@ -110,10 +113,19 @@ describe("requests that need a person or a job", () => {
       // Who signs in has no session yet.
       "/sign-in": [],
       "/sign-in/back": [],
+      "/sign-in/code": [],
       "/sign-in/finish": [],
       "/sign-in/link": [],
       // A frame cannot sign in. Its address is the secret.
       "/shown/{key}": [],
+      "/arrival": arrival,
+      "/arrival/files/{id}": arrival,
+      "/arrival/records": arrival,
+      "/arrival/finish": both,
+      "/departure": both,
+      "/departure/files/{id}": both,
+      "/departure/records": both,
+      "/departure/finish": both,
       "/commands/hand-in": job,
       "/commands/ask": job,
       "/commands/blocked": job,

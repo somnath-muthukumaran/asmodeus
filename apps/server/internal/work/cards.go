@@ -89,7 +89,11 @@ func (s *step) writeCard(card contracts.Decision, rule contracts.RoleRule, texts
 	if err := s.save(&card); err != nil {
 		return card, err
 	}
-	return card, s.AddTimer(store.Timer{Kind: timerReminder, ID: card.Id, Due: s.Now().Add(remindAfter)})
+	org, _, err := organisation(s)
+	if err != nil {
+		return card, err
+	}
+	return card, s.AddTimer(store.Timer{Kind: timerReminder, ID: card.Id, Due: onWorkDay(org, s.Now().Add(remindAfter))})
 }
 
 // stagesBack are the stages of an item that a gate can send the work back to.

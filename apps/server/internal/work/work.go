@@ -14,6 +14,7 @@ import (
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/files"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/rates"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -28,6 +29,9 @@ type Service struct {
 	defaults contracts.Defaults
 	agents   agents.Catalog
 	files    *files.Folder
+	rates    *rates.Rates
+	// here is whose computer this is, when the data does not say it.
+	here string
 
 	mu sync.Mutex
 	// now is what the runners said last about each job.
@@ -94,6 +98,8 @@ type step struct {
 	command contracts.EventCommand
 	// sizes are those of agents that are only looked at, by app.
 	sizes map[string]map[contracts.AgentKey]contracts.AgentSize
+	// letIn is written into Activity when a code of the server let somebody in.
+	letIn *contracts.SettingChange
 }
 
 // onlyReads is a step for an answer that changes nothing.
@@ -127,6 +133,9 @@ func (s *step) change(c store.Change) error {
 	var err error
 	if c.Settings, err = s.settingsChanged(c.Object); err != nil {
 		return err
+	}
+	if s.letIn != nil {
+		c.Settings, s.letIn = append(c.Settings, *s.letIn), nil
 	}
 	return s.Tx.Save(c)
 }

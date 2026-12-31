@@ -71,6 +71,36 @@ func (f *Folder) Keep(from io.Reader) (file Kept, err error) {
 	return file, os.Rename(part.Name(), filepath.Join(f.path, file.ID))
 }
 
+// Put keeps the content of a file that has its id already, because it comes from
+// another folder. The fingerprint has to be right.
+func (f *Folder) Put(id, fingerprint string, from io.Reader) error {
+	if !kept.MatchString(id) {
+		return fs.ErrNotExist
+	}
+	file, err := f.Keep(from)
+	if err != nil {
+		return err
+	}
+	if file.Fingerprint != fingerprint {
+		return errors.Join(errors.New("a file arrived broken"), f.Remove(file.ID))
+	}
+	return os.Rename(filepath.Join(f.path, file.ID), filepath.Join(f.path, id))
+}
+
+// Fingerprint reads a file and says what is in it.
+func (f *Folder) Fingerprint(id string) (string, error) {
+	file, err := f.Read(id)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
 // Read opens a file. An id is only ever one that Keep gave out.
 func (f *Folder) Read(id string) (*os.File, error) {
 	if !kept.MatchString(id) {
