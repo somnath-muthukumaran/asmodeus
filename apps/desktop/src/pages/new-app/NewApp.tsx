@@ -14,14 +14,13 @@ import {
 } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../app/api.ts";
-import { usePrefs } from "../../app/prefs.ts";
 import { whoCan } from "../../app/words.ts";
 import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { ActButton } from "../../parts/ActButton.tsx";
-import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
 import { useRun } from "../home/useRun.ts";
+import { useAfterApp } from "../setup/steps.ts";
 import { Code, codeHint } from "./Code.tsx";
 import styles from "./NewApp.module.css";
 import { useConnection } from "./useConnection.ts";
@@ -43,8 +42,7 @@ import {
 export function NewApp() {
   const { me, go, back } = useParts();
   const { connection: line } = useSession();
-  const { open } = useApps();
-  const [, savePrefs] = usePrefs(me.person.id);
+  const { after, label } = useAfterApp();
   const apps = useLoaded<AppShort[]>("/apps", ["app"]);
   const draft = useDraft(me.person.id, "new-app", empty);
   const form = { ...empty, ...draft.value };
@@ -127,13 +125,6 @@ export function NewApp() {
     undefined,
   ][step];
 
-  const enter = (appId: string, map = false) => {
-    open(appId);
-    // Setup is over once there is an app.
-    savePrefs({ setup: undefined, app: appId });
-    go(map ? `/first-map?app=${appId}` : "/", true);
-  };
-
   if (made) {
     return (
       <div className={styles.page}>
@@ -147,10 +138,15 @@ export function NewApp() {
             Key {made.app.key} · {strategyName(made.strategy)}
           </p>
           <div className={styles.line}>
-            <Button variant="main" onClick={() => enter(made.app.id, true)}>
+            <Button
+              variant="main"
+              onClick={() =>
+                after(made.app.id, `/first-map?app=${made.app.id}`)
+              }
+            >
               Let agents read the code
             </Button>
-            <Button onClick={() => enter(made.app.id)}>Open it</Button>
+            <Button onClick={() => after(made.app.id)}>{label}</Button>
           </div>
           <p className={styles.hint}>
             They draw a first map of what exists. You see the time and the cost
@@ -243,6 +239,12 @@ export function NewApp() {
                             : "Two to four capital letters.",
                         })}
                 />
+                <div className={styles.line}>
+                  <span className={styles.hint}>No code yet?</span>
+                  <Button variant="quiet" onClick={() => go("/new-product")}>
+                    Start something new
+                  </Button>
+                </div>
                 {/* Enter goes on, as the button below does. */}
                 <button type="submit" hidden />
               </form>

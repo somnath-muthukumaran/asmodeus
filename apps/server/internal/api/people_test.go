@@ -236,6 +236,7 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"POST", "/apps/" + e.app.Id + "/first-work", choices("claude", "x"), []question{{"start", "do"}}},
 		{"GET", "/apps/" + e.app.Id + "/map", nil, []question{{"apps", "do"}}},
 		{"POST", "/apps/" + e.app.Id + "/map", contracts.KeepCodeMap{MessageId: "none", Answers: []contracts.AnsweredQuestion{}}, []question{{"apps", "do"}}},
+		{"POST", "/people/invites", contracts.InvitePeople{Invites: []contracts.Invite{{Email: "kim@example.com", Role: "qa"}}}, []question{{"people", "others"}}},
 		{"POST", "/apps/" + e.app.Id + "/map/read", contracts.ReadCode{CommandId: id()}, []question{{"apps", "do"}}},
 		{"GET", "/repositories/" + e.repo.Id, nil, []question{{"tickets", "view"}}},
 		{"PUT", "/access/costs", contracts.AccessChange{Role: "owner", Level: "off"}, []question{{"people", "others"}}},

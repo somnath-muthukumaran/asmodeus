@@ -46,3 +46,41 @@ test("Setup finds the coding tools and comes back to its step", async ({
     runner.stop();
   }
 });
+
+test("people are invited with a role, and the person still works alone", async ({
+  alone,
+}) => {
+  const app = await alone();
+  const { page, url, session } = app;
+  const runner = startMadeUp(app);
+  const go = page.getByRole("button", { name: "Continue" });
+  try {
+    await page.goto(new URL("/setup", page.url()).href);
+    await page.getByLabel("Organisation name").fill("Acme Works");
+    await go.press("Enter");
+    await page.getByRole("heading", { name: /^Connect the AI/ }).waitFor();
+    await expect(go).toBeEnabled({ timeout: 15_000 });
+  } finally {
+    runner.stop();
+  }
+  await go.press("Enter");
+  const start = page.getByRole("heading", { name: /^How do you want/ });
+  await expect(start).toBeFocused();
+  await page.getByRole("button", { name: "Skip for now" }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Invite your team" }),
+  ).toBeFocused();
+  await page.getByLabel("Email").fill("kim@example.com");
+  await page.getByRole("radio", { name: "Design" }).press("Space");
+  await page.getByRole("button", { name: "Keep 1 invitation" }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Acme Works is ready" }),
+  ).toBeFocused();
+  await expect(page.getByText("Only you, for now · 1 invited")).toBeVisible();
+  await page.getByRole("button", { name: "Go to Home" }).press("Enter");
+  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  const me = await fetch(`${url}/me`, {
+    headers: { Authorization: `Bearer ${session}` },
+  });
+  expect((await me.json()).alone).toBe(true);
+});

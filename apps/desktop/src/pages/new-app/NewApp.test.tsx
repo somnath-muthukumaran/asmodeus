@@ -590,7 +590,6 @@ describe("strategy and review", () => {
   });
 
   it("creates the app and opens it", async () => {
-    localStorage.setItem("asmodeus.prefs.p1", JSON.stringify({ setup: 3 }));
     await at(
       3,
       found([
@@ -629,6 +628,17 @@ describe("strategy and review", () => {
     expect(prefs.setup).toBeUndefined();
     expect(localStorage.getItem("asmodeus.draft.p1.new-app")).toBeNull();
     expect(frame.address).toBe("/");
+  });
+
+  it("goes on with setup when it was begun there", async () => {
+    localStorage.setItem("asmodeus.prefs.p1", JSON.stringify({ setup: 3 }));
+    await at(3, found([repo("api")]));
+    await press("Create");
+    await press("Go on with setup");
+    expect(frame.address).toBe("/setup");
+    expect(
+      JSON.parse(localStorage.getItem("asmodeus.prefs.p1") ?? "{}"),
+    ).toMatchObject({ setup: 4, app: "a2" });
   });
 
   it("creates it with the calls that were not left out", async () => {

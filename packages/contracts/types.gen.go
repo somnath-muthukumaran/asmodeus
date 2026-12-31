@@ -1711,6 +1711,33 @@ func (e InternetAccess) Valid() bool {
 	}
 }
 
+// Defines values for InviteRole.
+const (
+	InviteRoleDesign    InviteRole = "design"
+	InviteRoleDeveloper InviteRole = "developer"
+	InviteRoleLead      InviteRole = "lead"
+	InviteRoleProduct   InviteRole = "product"
+	InviteRoleQa        InviteRole = "qa"
+)
+
+// Valid indicates whether the value is a known member of the InviteRole enum.
+func (e InviteRole) Valid() bool {
+	switch e {
+	case InviteRoleDesign:
+		return true
+	case InviteRoleDeveloper:
+		return true
+	case InviteRoleLead:
+		return true
+	case InviteRoleProduct:
+		return true
+	case InviteRoleQa:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemKind.
 const (
 	ItemKindIdea   ItemKind = "idea"
@@ -6164,6 +6191,22 @@ type InboxNewsKind string
 // InternetAccess defines model for InternetAccess.
 type InternetAccess string
 
+// Invite defines model for Invite.
+type Invite struct {
+	Email string `json:"email"`
+
+	// Role Owners and admins are named later, by a person who joined
+	Role InviteRole `json:"role"`
+}
+
+// InvitePeople defines model for InvitePeople.
+type InvitePeople struct {
+	Invites []Invite `json:"invites"`
+}
+
+// InviteRole Owners and admins are named later, by a person who joined
+type InviteRole string
+
 // ItemConversation defines model for ItemConversation.
 type ItemConversation struct {
 	Entries []ItemEntry `json:"entries"`
@@ -9733,6 +9776,9 @@ type ReportOpeningJSONRequestBody = OpeningReport
 
 // SetUpOrganisationJSONRequestBody defines body for SetUpOrganisation for application/json ContentType.
 type SetUpOrganisationJSONRequestBody = OrganisationSetup
+
+// InvitePeopleJSONRequestBody defines body for InvitePeople for application/json ContentType.
+type InvitePeopleJSONRequestBody = InvitePeople
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew

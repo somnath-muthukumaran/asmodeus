@@ -466,6 +466,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/people/invites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Writes down whom to invite, each with a role
+     * @description They are there as invited, and can do nothing before they join. No email
+     *     is sent from a server on one computer. Who was invited before with the
+     *     same role stays as they are.
+     */
+    post: operations["invitePeople"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps": {
     parameters: {
       query?: never;
@@ -7217,6 +7239,18 @@ export interface components {
       /** @enum {string} */
       status: "active" | "invited" | "deactivated";
     };
+    /**
+     * @description Owners and admins are named later, by a person who joined
+     * @enum {string}
+     */
+    InviteRole: "product" | "design" | "developer" | "qa" | "lead";
+    Invite: {
+      email: string;
+      role: components["schemas"]["InviteRole"];
+    };
+    InvitePeople: {
+      invites: components["schemas"]["Invite"][];
+    };
     AppShort: {
       id: string;
       name: string;
@@ -8358,6 +8392,42 @@ export interface operations {
         };
       };
       401: components["responses"]["NotSignedIn"];
+    };
+  };
+  invitePeople: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitePeople"];
+      };
+    };
+    responses: {
+      /** @description The people of these invitations */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PersonShort"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      /** @description Somebody with this email is there already */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   listApps: {

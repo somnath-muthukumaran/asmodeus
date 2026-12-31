@@ -1,12 +1,14 @@
-// The way from nothing to an app that works. The last step follows later.
-import { Button, EmptyState, Icon, Logo, Steps } from "@asmodeus/ui";
+// The way from nothing to an app that works.
+import { Button, Icon, Logo, Steps } from "@asmodeus/ui";
 import { useEffect, useRef } from "react";
 import { useParts } from "../../parts/context.ts";
 import { Organisation } from "./Organisation.tsx";
+import { People } from "./People.tsx";
 import { Providers } from "./Providers.tsx";
 import styles from "./Setup.module.css";
 import { Start } from "./Start.tsx";
-import { useStep } from "./steps.ts";
+import { Summary } from "./Summary.tsx";
+import { peopleStep, useStep } from "./steps.ts";
 import { steps } from "./words.ts";
 
 export function Setup() {
@@ -57,24 +59,15 @@ export function Setup() {
               open(3);
               go("/new-app");
             }}
-            onDone={leave}
+            onNew={() => {
+              open(3);
+              go("/new-product");
+            }}
+            onPeople={() => open(peopleStep)}
           />
         )}
-        {step > 3 && (
-          <>
-            <h1 className={styles.title} tabIndex={-1}>
-              {steps[step]}
-            </h1>
-            <EmptyState
-              title="This step is not built yet."
-              action={
-                <Button variant="main" onClick={leave}>
-                  Go to Home
-                </Button>
-              }
-            />
-          </>
-        )}
+        {step === peopleStep && <People onDone={() => open(peopleStep + 1)} />}
+        {step > peopleStep && <Summary onDone={leave} />}
       </div>
     </div>
   );

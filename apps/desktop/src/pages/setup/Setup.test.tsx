@@ -58,6 +58,8 @@ const api = {
       return {};
     }
     if (down) throw new ApiError("internal", "The server does not answer.");
+    if (path === "/apps") return [];
+    if (path === "/people") return [];
     return { tools: checks } satisfies ToolChecks;
   },
 } as unknown as Api;
@@ -297,10 +299,51 @@ describe("how to start", () => {
     ).toBe(3);
   });
 
-  it("can be left for Home", async () => {
+  it("leads to something new", async () => {
     await third();
+    await press("We are starting something new");
+    expect(frame.address).toBe("/new-product");
+  });
+
+  it("keeps whom to invite, each with a role, and sums up", async () => {
+    await third();
+    await press("Skip for now");
+    expect(title()).toBe("Invite your team");
+    expect(document.body.textContent).toContain("sends no email");
+    const keep = () =>
+      screen.getByRole("button", { name: /^Keep/ }) as HTMLButtonElement;
+    expect(keep().disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText("Email"), "kim@example");
+    expect(keep().disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText("Email"), ".com");
+    await press("Add another");
+    await userEvent.type(screen.getByLabelText("Email 2"), "lee@example.com");
+    await userEvent.click(
+      screen.getAllByRole("radio", { name: "Design" })[1] as Element,
+    );
+    await press("Keep 2 invitations");
+    expect(sent.at(-1)).toEqual({
+      method: "POST",
+      path: "/people/invites",
+      body: {
+        invites: [
+          { email: "kim@example.com", role: "developer" },
+          { email: "lee@example.com", role: "design" },
+        ],
+      },
+    });
+    expect(title()).toBe("Acme Works is ready");
     await press("Go to Home");
     expect(frame.address).toBe("/");
+    expect(localStorage.getItem("asmodeus.prefs.p1")).not.toContain("setup");
+  });
+
+  it("can be done alone", async () => {
+    await third();
+    await press("Skip for now");
+    await press("Skip for now");
+    expect(document.body.textContent).toContain("Only you, for now");
+    expect(sent.map((one) => one.path)).not.toContain("/people/invites");
   });
 
   it("says who can create apps to those who cannot", async () => {

@@ -549,6 +549,35 @@ paths:
                 type: array
                 items: { "$ref": "#/components/schemas/PersonShort" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/people/invites":
+    post:
+      operationId: invitePeople
+      summary: Writes down whom to invite, each with a role
+      description: |
+        They are there as invited, and can do nothing before they join. No email
+        is sent from a server on one computer. Who was invited before with the
+        same role stays as they are.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/InvitePeople" }
+      responses:
+        "200":
+          description: The people of these invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/PersonShort" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "409":
+          description: Somebody with this email is there already
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
   "/apps":
     get:
       operationId: listApps
@@ -10100,6 +10129,27 @@ components:
         roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
         status: { type: string, enum: [active, invited, deactivated] }
       required: [id, name, roles, status]
+    InviteRole:
+      type: string
+      description: Owners and admins are named later, by a person who joined
+      enum: [product, design, developer, qa, lead]
+    Invite:
+      type: object
+      properties:
+        email: { type: string, maxLength: 254 }
+        role: { "$ref": "#/components/schemas/InviteRole" }
+      required: [email, role]
+      additionalProperties: false
+    InvitePeople:
+      type: object
+      properties:
+        invites:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { "$ref": "#/components/schemas/Invite" }
+      required: [invites]
+      additionalProperties: false
     AppShort:
       type: object
       properties:

@@ -126,15 +126,84 @@ const sizes: { size: ModelSize; label: string }[] = [
   { size: "strong", label: "Hard work" },
 ];
 
-type Picked = Partial<Record<ModelSize, { provider: string; model: string }>>;
+export type Picked = Partial<
+  Record<ModelSize, { provider: string; model: string }>
+>;
 
-const named = (first: FirstWork): Picked =>
+export const named = (first: FirstWork): Picked =>
   Object.fromEntries(
     first.work.map(({ size, provider, model }) => [size, { provider, model }]),
   );
 
 const keyOf = (choice: { provider: string; model: string }) =>
   `${choice.provider}\n${choice.model}`;
+
+const wordOf = (
+  { provider, model }: { provider: string; model: string },
+  technical: boolean,
+) => `${providerName(provider)} · ${modelName(model, technical)}`;
+
+/** Another tool that also reads the hardest work of the one that writes it. */
+export const readerOf = (tools: FirstWork["tools"], picked: Picked) =>
+  tools.find((tool) => tool.provider === picked.strong?.provider)?.reader;
+
+/** What works on small, normal and hard work, to look at or to choose. */
+export function Models({
+  tools,
+  picked,
+  onPick,
+}: {
+  tools: FirstWork["tools"];
+  picked: Picked;
+  /** Left out for who may only look. */
+  onPick?: (picked: Picked) => void;
+}) {
+  const [technical] = useTechnical();
+  const options = tools.flatMap(({ provider, models }) =>
+    models.map((model) => ({
+      value: keyOf({ provider, model }),
+      label: wordOf({ provider, model }, technical),
+    })),
+  );
+  const reader = readerOf(tools, picked);
+  return (
+    <>
+      {sizes.map(({ size, label }) => {
+        const chosen = picked[size];
+        const now = chosen && wordOf(chosen, technical);
+        return (
+          <div key={size} className={styles.row}>
+            <span>{label}</span>
+            {!onPick ? (
+              <span>{now ?? "Nothing yet"}</span>
+            ) : (
+              <PickMenu
+                title={`Tool and model for ${label.toLowerCase()}`}
+                options={options}
+                value={chosen && keyOf(chosen)}
+                onPick={(value) => {
+                  const [provider = "", model = ""] = value.split("\n");
+                  onPick({ ...picked, [size]: { provider, model } });
+                }}
+                trigger={
+                  <Button aria-label={`${label}: ${now ?? "choose"}`}>
+                    {now ?? "Choose"}
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        );
+      })}
+      {reader && (
+        <p>
+          Hard work is also read by {providerName(reader.provider)} with{" "}
+          {modelName(reader.model, technical)}.
+        </p>
+      )}
+    </>
+  );
+}
 
 function Ask({
   appId,
@@ -162,13 +231,7 @@ function Ask({
   }, []);
 
   const word = (choice: { provider: string; model: string }) =>
-    `${providerName(choice.provider)} · ${modelName(choice.model, technical)}`;
-  const options = first.tools.flatMap(({ provider, models }) =>
-    models.map((model) => ({
-      value: keyOf({ provider, model }),
-      label: word({ provider, model }),
-    })),
-  );
+    wordOf(choice, technical);
 
   const same = (size: ModelSize) => {
     const chosen = picked[size];
@@ -202,10 +265,7 @@ function Ask({
     };
   }, [picked]);
 
-  // Another tool that also reads the hardest work of the one that writes it.
-  const reader = first.tools.find(
-    (tool) => tool.provider === picked.strong?.provider,
-  )?.reader;
+  const reader = readerOf(first.tools, picked);
   const unknown = [
     ...new Set(
       [
@@ -303,40 +363,11 @@ function Ask({
           <p>{first.waits}</p>
         ) : (
           <>
-            {sizes.map(({ size, label }) => {
-              const chosen = picked[size];
-              return (
-                <div key={size} className={styles.row}>
-                  <span>{label}</span>
-                  {!starts ? (
-                    <span>{chosen ? word(chosen) : "Nothing yet"}</span>
-                  ) : (
-                    <PickMenu
-                      title={`Tool and model for ${label.toLowerCase()}`}
-                      options={options}
-                      value={chosen && keyOf(chosen)}
-                      onPick={(value) => {
-                        const [provider = "", model = ""] = value.split("\n");
-                        setPicked({ ...picked, [size]: { provider, model } });
-                      }}
-                      trigger={
-                        <Button
-                          aria-label={`${label}: ${chosen ? word(chosen) : "choose"}`}
-                        >
-                          {chosen ? word(chosen) : "Choose"}
-                        </Button>
-                      }
-                    />
-                  )}
-                </div>
-              );
-            })}
-            {reader && (
-              <p>
-                Hard work is also read by {providerName(reader.provider)} with{" "}
-                {modelName(reader.model, technical)}.
-              </p>
-            )}
+            <Models
+              tools={first.tools}
+              picked={picked}
+              {...(starts && { onPick: setPicked })}
+            />
             {price && <p>{price}</p>}
             {!starts && <p>{whoCan(me.access, "start", "on")} can say yes.</p>}
           </>

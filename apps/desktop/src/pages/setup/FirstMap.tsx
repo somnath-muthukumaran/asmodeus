@@ -22,6 +22,7 @@ import {
   visible,
 } from "@asmodeus/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { usePrefs } from "../../app/prefs.ts";
 import { whoCan } from "../../app/words.ts";
 import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
@@ -87,7 +88,10 @@ export function FirstMap() {
 }
 
 function Reading({ app }: { app: AppShort }) {
-  const { go, ask, done } = useParts();
+  const { me, go, ask, done } = useParts();
+  const [prefs] = usePrefs(me.person.id);
+  const inSetup = !!prefs.setup;
+  const on = () => go(inSetup ? "/setup" : "/", true);
   const { outbox, connection } = useSession();
   const { busy, refused, run } = useRun();
   const first = useFirstWork();
@@ -174,8 +178,8 @@ function Reading({ app }: { app: AppShort }) {
       <div className={styles.buttons}>
         {now.map ? (
           <>
-            <Button variant="main" onClick={() => go("/", true)}>
-              Go to Home
+            <Button variant="main" onClick={on}>
+              {inSetup ? "Go on with setup" : "Go to Home"}
             </Button>
             {!now.waits && (
               <ActButton busy={busy} disabled={offline} onClick={read}>
@@ -201,7 +205,7 @@ function Reading({ app }: { app: AppShort }) {
                 </ActButton>
               )
             )}
-            <Button variant="quiet" onClick={() => go("/", true)}>
+            <Button variant="quiet" onClick={on}>
               Not now
             </Button>
           </>

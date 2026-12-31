@@ -462,6 +462,10 @@ func (a *API) routes() {
 	// What the person used themselves. Amounts go only to those who see costs.
 	handle("GET /usage", everybody, a.usage)
 	handle("GET /people", everybody, a.people)
+	handle("POST /people/invites", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.InvitePeople],
+		func(r *http.Request, body contracts.InvitePeople) ([]contracts.PersonShort, error) {
+			return s.InvitePeople(r.Context(), person(r), body)
+		}))
 	handle("GET /apps", everybody, a.apps)
 	// The service asks for the right to change the name.
 	handle("PUT /organisation", byBody, func(w http.ResponseWriter, r *http.Request) {
