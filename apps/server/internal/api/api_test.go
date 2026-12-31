@@ -69,7 +69,7 @@ func (e *env) start() {
 		e.t.Fatal(err)
 	}
 	e.token = string(token)
-	e.me, _, err = e.service.SignedIn(e.token)
+	e.me, _, _, err = e.service.SignedIn(context.Background(), e.token)
 	if err != nil {
 		e.t.Fatal(err)
 	}

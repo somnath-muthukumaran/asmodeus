@@ -4279,6 +4279,168 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/sign-in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Says how people sign in to this server
+     * @description Needs no session. A server on one computer names no way: a person who works alone needs no account
+     */
+    get: operations["getSignIn"];
+    put?: never;
+    /**
+     * Begins to sign in
+     * @description Needs no session. The app keeps the secret of the answer. A link brings
+     *     the person back to the app, on this computer, and only both together
+     *     make a session. The answer never says whether somebody is known here.
+     */
+    post: operations["startSignIn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/sign-in/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Makes a session out of a link and the secret of the app
+     * @description Needs no session. A link works once, for 15 minutes
+     */
+    post: operations["finishSignIn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/sign-in/back": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The page to which GitHub or the company account sends a person back
+     * @description Needs no session. It leads back to the app
+     */
+    get: operations["signInBack"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/sign-in/link": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The page that a link by email opens
+     * @description Needs no session. Opening it does not use the link up
+     */
+    get: operations["signInLink"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the invitations that wait for this person
+     * @description Also for a person who has not joined yet
+     */
+    get: operations["listInvitations"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/invitations/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Joins the organisation, or says no */
+    post: operations["answerInvitation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/computers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists where this person is signed in, this computer first */
+    get: operations["listComputers"];
+    put?: never;
+    post?: never;
+    /** Signs out on all other computers */
+    delete: operations["signOutElsewhere"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/computers/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Signs out on one computer, also on this one */
+    delete: operations["signOut"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4628,6 +4790,8 @@ export interface components {
       currency: string;
       /** @enum {string} */
       storage: "local" | "team_server";
+      /** @description How long a computer stays signed in after its last use: 7, 30 or 90 days. 30 if left out */
+      signedInDays?: number;
       /** @description How long run logs are kept */
       logTime: string;
       /** @description Where documents are kept */
@@ -4662,6 +4826,9 @@ export interface components {
       /** @enum {string} */
       status: "active" | "invited" | "deactivated";
       appIds: string[];
+      /** Format: date-time */
+      joinedAt?: string;
+      invitation?: components["schemas"]["InvitedBy"];
       /** @example 2026-03-09 */
       standInUntil?: string;
       /** @description Personal settings */
@@ -8902,6 +9069,7 @@ export interface components {
      *     out_of_date: the versions are not those of the card.
      *     old_delivery: a newer delivery of the job has started.
      *     runner_out_of_date: the runner has other rules than the server.
+     *     link_over: a sign-in link does not work any more. A new one does.
      * @enum {string}
      */
     ErrorCode:
@@ -8914,6 +9082,7 @@ export interface components {
       | "out_of_date"
       | "old_delivery"
       | "runner_out_of_date"
+      | "link_over"
       | "internal";
     Error: {
       code: components["schemas"]["ErrorCode"];
@@ -9460,6 +9629,84 @@ export interface components {
     };
     InvitePeople: {
       invites: components["schemas"]["Invite"][];
+    };
+    /** @enum {string} */
+    SignInWay: "github" | "company" | "email";
+    SignInWays: {
+      ways: components["schemas"]["SignInWay"][];
+      /** @description How long a computer stays signed in after its last use */
+      days: number;
+      company?: components["schemas"]["CompanySignIn"];
+    };
+    CompanySignIn: {
+      /** @description What the account is called */
+      name: string;
+      /** @description Addresses at these sign in there and in no other way */
+      domains: string[];
+    };
+    /** @description Who invited a person. It stays after the answer */
+    InvitedBy: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      /** Format: date-time */
+      declinedAt?: string;
+    };
+    SignInStart: {
+      way: components["schemas"]["SignInWay"];
+      /** @description Where the link goes. Only for a link by email */
+      email?: string;
+      /** @description What this computer is called */
+      computer: string;
+    };
+    SignInStarted: {
+      /** @description The app keeps it until the link comes */
+      secret: string;
+      /** @description To open in the browser. Left out for a link by email */
+      page?: string;
+    };
+    SignInFinish: {
+      secret: string;
+      link: string;
+    };
+    SignedIn: {
+      email: string;
+      /** @description Left out when nobody here has invited this address */
+      session?: string;
+      /** @description An invited person has a session too */
+      joined: boolean;
+    };
+    Invitation: {
+      id: string;
+      organisation: string;
+      /** @description The name of who sent it. Left out when that is not known */
+      invitedBy?: string;
+      role: components["schemas"]["Role"];
+      /** @description How many apps they would see */
+      apps: number;
+    };
+    InvitationAnswer: {
+      joins: boolean;
+    };
+    Computers: {
+      email: string;
+      /** @description How long a computer stays signed in after its last use */
+      days: number;
+      computers: components["schemas"]["SignedInComputer"][];
+    };
+    SignedInComputer: {
+      id: string;
+      name: string;
+      /** @description The one that asks */
+      current: boolean;
+      /** @description The server runs on it */
+      local: boolean;
+      /** @description An agent works there now */
+      works: boolean;
+      /** Format: date-time */
+      signedInAt: string;
+      /** Format: date-time */
+      usedAt: string;
     };
     AppDetails: {
       app: components["schemas"]["App"];
@@ -16514,6 +16761,276 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  getSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The ways */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignInWays"];
+        };
+      };
+    };
+  };
+  startSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SignInStart"];
+      };
+    };
+    responses: {
+      /** @description What to keep, and which page to open */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignInStarted"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      /** @description This way is not offered for the person, or too many links were sent */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  finishSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SignInFinish"];
+      };
+    };
+    responses: {
+      /** @description Who it is */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignedIn"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      /** @description The link was used, is too old or belongs to another computer */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  signInBack: {
+    parameters: {
+      query?: {
+        state?: string;
+        code?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The page. It runs no scripts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/html": string;
+        };
+      };
+      /** @description A page that says why it did not work */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/html": string;
+        };
+      };
+    };
+  };
+  signInLink: {
+    parameters: {
+      query?: {
+        link?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The page. It runs no scripts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/html": string;
+        };
+      };
+      /** @description A page that says why it did not work */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/html": string;
+        };
+      };
+    };
+  };
+  listInvitations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The invitations */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Invitation"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  answerInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitationAnswer"];
+      };
+    };
+    responses: {
+      /** @description Answered */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listComputers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The computers */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Computers"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  signOutElsewhere: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Signed out there */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  signOut: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Signed out there */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      404: components["responses"]["NotFound"];
+      /** @description The app works on this computer only, without a sign-in */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
 }

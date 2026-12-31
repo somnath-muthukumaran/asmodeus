@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -23,8 +24,9 @@ const eventsAtOnce = 1000
 
 // API is the handler of all requests.
 type API struct {
-	work *work.Service
-	mux  *http.ServeMux
+	work     *work.Service
+	identity *identity.Identity
+	mux      *http.ServeMux
 	// origin is the one of the pages of the app, or empty.
 	origin string
 
@@ -39,7 +41,7 @@ type contextKey struct{}
 // New makes the handler. Only pages of this origin may read the answers in a
 // browser; without one, none may.
 func New(service *work.Service, origin string) *API {
-	a := &API{work: service, mux: http.NewServeMux(), origin: origin}
+	a := &API{work: service, identity: identity.New(service, nil), mux: http.NewServeMux(), origin: origin}
 	a.stop, a.stopped = context.WithCancel(context.Background())
 	a.routes()
 	return a
@@ -60,8 +62,9 @@ func asker(r *http.Request) access.Asker {
 
 func person(r *http.Request) contracts.Person { return asker(r).Person }
 
-// ServeHTTP lets only the health check through without a session, and the
-// frames of drawn screens, whose address is the secret.
+// ServeHTTP lets only a few addresses through without a session: the health
+// check, signing in, and the frames of drawn screens, whose address is the
+// secret.
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -75,12 +78,8 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !(r.Method == http.MethodGet && (r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/shown/"))) {
-		token := bearer(r)
-		if token == "" && r.URL.Path == "/live" {
-			token = protocolSession(r)
-		}
-		who, ok, err := a.work.SignedIn(token)
+	if !noSession(r) {
+		who, one, ok, err := a.work.SignedIn(r.Context(), tokenOf(r))
 		if err != nil {
 			fail(w, err)
 			return
@@ -89,6 +88,11 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, &contracts.Refusal{Code: contracts.ErrorCodeNotSignedIn, Message: "Sign in first."})
 			return
 		}
+		if who.Status != contracts.PersonStatusActive && !beforeJoining(r) {
+			fail(w, &contracts.Refusal{Code: contracts.ErrorCodeNotAllowed, Message: "Join the organisation first."})
+			return
+		}
+		r = r.WithContext(context.WithValue(r.Context(), sessionKey{}, one))
 		asks, err := access.Of(a.work.Store, who, a.work.Defaults().Access)
 		if err != nil {
 			fail(w, err)
@@ -105,6 +109,13 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.mux.ServeHTTP(w, r)
+}
+
+func tokenOf(r *http.Request) string {
+	if token := bearer(r); token != "" || r.URL.Path != "/live" {
+		return token
+	}
+	return protocolSession(r)
 }
 
 func bearer(r *http.Request) string {
@@ -474,6 +485,7 @@ func (a *API) routes() {
 	a.mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, contracts.Health{Status: contracts.HealthStatusOk})
 	})
+	a.signInRoutes()
 	handle("GET /me", everybody, a.me)
 	handle("GET /counts", everybody, a.counts)
 	handle("GET /inbox", filtered, a.inbox)

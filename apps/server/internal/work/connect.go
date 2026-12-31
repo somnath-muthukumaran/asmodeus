@@ -136,7 +136,7 @@ func (s *Service) Connect(person contracts.Person, body contracts.ConnectCode) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forget(person.Id)
-	c := &connection{Connection: contracts.Connection{Id: newToken(), From: cover(from),
+	c := &connection{Connection: contracts.Connection{Id: NewToken(), From: cover(from),
 		Repositories: []contracts.FoundRepository{}}, from: from, places: places}
 	s.ask(c, contracts.ConnectionWorkDoLook, contracts.ConnectionStateLooking, places)
 	s.connections[person.Id] = c

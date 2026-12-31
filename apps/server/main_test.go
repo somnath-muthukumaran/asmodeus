@@ -21,6 +21,13 @@ func TestSettings(t *testing.T) {
 		}
 		return path
 	}
+	open := func(path, content string) string {
+		if err := os.Chmod(write(path, content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	const team = `{"team":{"address":"https://asmodeus.example.com","github":{"id":"a","secret":"b"}}}`
 	elsewhere := write(filepath.Join(folder, "other.json"), `{"address":"127.0.0.1:1","data":"/from/file"}`)
 	env := func(values map[string]string) func(string) string {
 		return func(name string) string { return values[name] }
@@ -44,6 +51,9 @@ func TestSettings(t *testing.T) {
 		{name: "two values", path: write(folder+"/two.json", `{} {}`), fails: "more after"},
 		{name: "all computers", env: map[string]string{"ASMODEUS_ADDRESS": "0.0.0.0:4700"}, fails: "other computers"},
 		{name: "no host", env: map[string]string{"ASMODEUS_ADDRESS": ":4700"}, fails: "other computers"},
+		{name: "a team with secrets that others can read", path: open(folder+"/open.json", team), fails: "chmod 600"},
+		{name: "a team", path: write(folder+"/team.json", team), env: map[string]string{"ASMODEUS_DATA": "/x"}, address: defaultAddress, data: "/x"},
+		{name: "a team without https", path: write(folder+"/plain.json", `{"team":{"address":"http://example.com"}}`), fails: "https"},
 		{name: "no port", env: map[string]string{"ASMODEUS_ADDRESS": "127.0.0.1"}, fails: "a host and a port"},
 	}
 	for _, test := range tests {

@@ -5086,6 +5086,159 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/sign-in":
+    get:
+      operationId: getSignIn
+      summary: Says how people sign in to this server
+      description: >-
+        Needs no session. A server on one computer names no way: a person who
+        works alone needs no account
+      security: []
+      responses:
+        "200":
+          description: The ways
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SignInWays" }
+    post:
+      operationId: startSignIn
+      summary: Begins to sign in
+      description: |
+        Needs no session. The app keeps the secret of the answer. A link brings
+        the person back to the app, on this computer, and only both together
+        make a session. The answer never says whether somebody is known here.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SignInStart" }
+      responses:
+        "201":
+          description: What to keep, and which page to open
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SignInStarted" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "409":
+          description: This way is not offered for the person, or too many links were sent
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/sign-in/finish":
+    post:
+      operationId: finishSignIn
+      summary: Makes a session out of a link and the secret of the app
+      description: Needs no session. A link works once, for 15 minutes
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SignInFinish" }
+      responses:
+        "200":
+          description: Who it is
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SignedIn" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "409":
+          description: The link was used, is too old or belongs to another computer
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/sign-in/back":
+    get:
+      operationId: signInBack
+      summary: The page to which GitHub or the company account sends a person back
+      description: Needs no session. It leads back to the app
+      security: []
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The page. It runs no scripts
+          content: { text/html: { schema: { type: string } } }
+        "409":
+          description: A page that says why it did not work
+          content: { text/html: { schema: { type: string } } }
+  "/sign-in/link":
+    get:
+      operationId: signInLink
+      summary: The page that a link by email opens
+      description: Needs no session. Opening it does not use the link up
+      security: []
+      parameters:
+        - { name: link, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The page. It runs no scripts
+          content: { text/html: { schema: { type: string } } }
+        "409":
+          description: A page that says why it did not work
+          content: { text/html: { schema: { type: string } } }
+  "/invitations":
+    get:
+      operationId: listInvitations
+      summary: Lists the invitations that wait for this person
+      description: Also for a person who has not joined yet
+      responses:
+        "200":
+          description: The invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/Invitation" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/invitations/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: answerInvitation
+      summary: Joins the organisation, or says no
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/InvitationAnswer" }
+      responses:
+        "204": { description: Answered }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/computers":
+    get:
+      operationId: listComputers
+      summary: Lists where this person is signed in, this computer first
+      responses:
+        "200":
+          description: The computers
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Computers" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+    delete:
+      operationId: signOutElsewhere
+      summary: Signs out on all other computers
+      responses:
+        "204": { description: Signed out there }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/computers/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    delete:
+      operationId: signOut
+      summary: Signs out on one computer, also on this one
+      responses:
+        "204": { description: Signed out there }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: The app works on this computer only, without a sign-in
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, description: The session of a person }
@@ -5500,6 +5653,11 @@ components:
             week: { type: string, description: The working week }
             currency: { type: string }
             storage: { type: string, enum: [local, team_server] }
+            signedInDays:
+              type: integer
+              description: >-
+                How long a computer stays signed in after its last use: 7, 30 or
+                90 days. 30 if left out
             logTime: { type: string, description: How long run logs are kept }
             docsPlace: { type: string, description: Where documents are kept }
             limits: { "$ref": "#/components/schemas/Limits" }
@@ -5564,6 +5722,8 @@ components:
                 start and accept no work in them
             status: { type: string, enum: [active, invited, deactivated] }
             appIds: { type: array, items: { type: string } }
+            joinedAt: { type: string, format: date-time }
+            invitation: { "$ref": "#/components/schemas/InvitedBy" }
             standInUntil:
               {
                 type: string,
@@ -12209,6 +12369,7 @@ components:
           out_of_date,
           old_delivery,
           runner_out_of_date,
+          link_over,
           internal,
         ]
       description: |
@@ -12217,6 +12378,7 @@ components:
         out_of_date: the versions are not those of the card.
         old_delivery: a newer delivery of the job has started.
         runner_out_of_date: the runner has other rules than the server.
+        link_over: a sign-in link does not work any more. A new one does.
     Error:
       type: object
       properties:
@@ -13044,6 +13206,143 @@ components:
           items: { "$ref": "#/components/schemas/Invite" }
       required: [invites]
       additionalProperties: false
+    SignInWay:
+      type: string
+      enum: [github, company, email]
+    SignInWays:
+      type: object
+      properties:
+        ways:
+          { type: array, items: { "$ref": "#/components/schemas/SignInWay" } }
+        days:
+          {
+            type: integer,
+            description: How long a computer stays signed in after its last use,
+          }
+        company: { "$ref": "#/components/schemas/CompanySignIn" }
+      required: [ways, days]
+    CompanySignIn:
+      type: object
+      properties:
+        name: { type: string, description: What the account is called }
+        domains:
+          {
+            type: array,
+            items: { type: string },
+            description: Addresses at these sign in there and in no other way,
+          }
+      required: [name, domains]
+    InvitedBy:
+      type: object
+      description: Who invited a person. It stays after the answer
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        declinedAt: { type: string, format: date-time }
+      required: [personId, at]
+    SignInStart:
+      type: object
+      properties:
+        way: { "$ref": "#/components/schemas/SignInWay" }
+        email:
+          {
+            type: string,
+            maxLength: 254,
+            description: Where the link goes. Only for a link by email,
+          }
+        computer:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 80,
+            description: What this computer is called,
+          }
+      required: [way, computer]
+      additionalProperties: false
+    SignInStarted:
+      type: object
+      properties:
+        secret:
+          { type: string, description: The app keeps it until the link comes }
+        page:
+          {
+            type: string,
+            description: To open in the browser. Left out for a link by email,
+          }
+      required: [secret]
+    SignInFinish:
+      type: object
+      properties:
+        secret: { type: string, minLength: 1, maxLength: 200 }
+        link: { type: string, minLength: 1, maxLength: 200 }
+      required: [secret, link]
+      additionalProperties: false
+    SignedIn:
+      type: object
+      properties:
+        email: { type: string }
+        session:
+          {
+            type: string,
+            description: Left out when nobody here has invited this address,
+          }
+        joined:
+          {
+            type: boolean,
+            description: An invited person has a session too,
+            and can only answer the invitation,
+          }
+      required: [email, joined]
+    Invitation:
+      type: object
+      properties:
+        id: { type: string }
+        organisation: { type: string }
+        invitedBy:
+          {
+            type: string,
+            description: The name of who sent it. Left out when that is not known,
+          }
+        role: { "$ref": "#/components/schemas/Role" }
+        apps: { type: integer, description: How many apps they would see }
+      required: [id, organisation, role, apps]
+    InvitationAnswer:
+      type: object
+      properties:
+        joins: { type: boolean }
+      required: [joins]
+      additionalProperties: false
+    Computers:
+      type: object
+      properties:
+        email: { type: string }
+        days:
+          {
+            type: integer,
+            description: How long a computer stays signed in after its last use,
+          }
+        computers:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/SignedInComputer" },
+          }
+      required: [email, days, computers]
+    SignedInComputer:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        current: { type: boolean, description: The one that asks }
+        local:
+          {
+            type: boolean,
+            description: The server runs on it,
+            so there is no sign-in to end,
+          }
+        works: { type: boolean, description: An agent works there now }
+        signedInAt: { type: string, format: date-time }
+        usedAt: { type: string, format: date-time }
+      required: [id, name, current, local, works, signedInAt, usedAt]
     AppDetails:
       type: object
       properties:

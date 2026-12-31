@@ -172,7 +172,7 @@ func (s *Service) ReportByHand(ctx context.Context, person contracts.Person, job
 			if b.State == contracts.ByHandStateStopping {
 				b.State = contracts.ByHandStateOpen
 			}
-			token := newToken()
+			token := NewToken()
 			if err := st.SetJobToken(job.Id, Hash(token)); err != nil {
 				return err
 			}

@@ -12,7 +12,7 @@ import (
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
-func remarkID(ticketID string) string { return ticketID + "." + newToken() }
+func remarkID(ticketID string) string { return ticketID + "." + NewToken() }
 
 // RemarkTicket is the ticket that a remark belongs to.
 func RemarkTicket(id string) string {

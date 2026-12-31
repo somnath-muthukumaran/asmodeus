@@ -90,10 +90,6 @@ func (t *mongoTx) KeepCommand(commandID string, r contracts.Received) error {
 	})
 }
 
-func (t *mongoTx) SetSession(tokenHash []byte, personID string) error {
-	return t.put("sessions", personID, bson.D{{Key: "hash", Value: tokenHash}})
-}
-
 func (t *mongoTx) SetJobToken(jobID string, tokenHash []byte) error {
 	return t.put("jobTokens", jobID, bson.D{{Key: "hash", Value: tokenHash}})
 }

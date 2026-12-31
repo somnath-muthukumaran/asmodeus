@@ -37,7 +37,12 @@ type Reader interface {
 	// History lists the events about one object.
 	History(kind contracts.ObjectKind, id string) ([]contracts.Event, error)
 	Command(actorID, commandID string) (contracts.Received, bool, error)
-	SessionPerson(tokenHash []byte) (string, bool, error)
+	Session(tokenHash []byte) (Session, bool, error)
+	// Sessions lists the sessions of a person, the oldest first.
+	Sessions(personID string) ([]Session, error)
+	SignIn(id string) (SignIn, bool, error)
+	// SignInsOf counts the sign-ins with an address that began after a time.
+	SignInsOf(email string, since time.Time) (int, error)
 	// JobToken returns the hash of the current token of a job, or nothing.
 	JobToken(jobID string) ([]byte, error)
 	// Report returns what was handed in for a delivery of a job, or nothing.
@@ -57,8 +62,12 @@ type Tx interface {
 	Save(Change) error
 	NextNumber(counter string) (int, error)
 	KeepCommand(commandID string, received contracts.Received) error
-	// SetSession makes this the only session of the person.
-	SetSession(tokenHash []byte, personID string) error
+	// KeepSession and KeepSignIn replace what has the same id.
+	KeepSession(Session) error
+	EndSession(id string) error
+	KeepSignIn(SignIn) error
+	// ForgetSignIns removes what began before a time.
+	ForgetSignIns(before time.Time) error
 	SetJobToken(jobID string, tokenHash []byte) error
 	KeepReport(jobID string, delivery int, body []byte) error
 	// AddTimer replaces a timer of the same kind and id.

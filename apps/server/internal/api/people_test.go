@@ -127,6 +127,11 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 	}{
 		{"GET", "/me", nil, nil},
 		{"GET", "/people", nil, nil},
+		{"GET", "/invitations", nil, nil},
+		{"POST", "/invitations/none", contracts.InvitationAnswer{Joins: true}, nil},
+		{"GET", "/computers", nil, nil},
+		{"DELETE", "/computers", nil, nil},
+		{"DELETE", "/computers/none", nil, nil},
 		{"GET", "/last-visit?from=2026-01-01T00:00:00Z", nil, nil},
 		{"GET", "/first-steps", nil, nil},
 		{"GET", "/tool-checks", nil, nil},

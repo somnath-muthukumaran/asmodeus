@@ -79,6 +79,10 @@ func TestNothingWithoutASession(t *testing.T) {
 			if r.path == "/health" && r.method == "GET" {
 				continue
 			}
+			// Who signs in has no session yet.
+			if strings.HasPrefix(r.path, "/sign-in") {
+				continue
+			}
 			// A frame cannot sign in. Its address is the secret, and this is a wrong one.
 			if strings.HasPrefix(r.path, "/shown/") {
 				refused(t, e.send(r.method, r.path, nil), 404, contracts.ErrorCodeNotFound)
@@ -135,10 +139,10 @@ func TestBodies(t *testing.T) {
 	}
 }
 
-// setSession gives a person a session, as the team server will.
+// setSession gives a person a session that lasts, whatever a test does with the clock.
 func setSession(e *env, token, personID string) error {
 	return e.store.Step(context.Background(), func(tx store.Tx) error {
-		return tx.SetSession(work.Hash(token), personID)
+		return tx.KeepSession(store.Session{ID: token, PersonID: personID, TokenHash: work.Hash(token), Computer: "MacBook", UsedAt: e.service.Now().AddDate(10, 0, 0)})
 	})
 }
 

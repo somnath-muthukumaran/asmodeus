@@ -76,6 +76,17 @@ func (a *API) watch(w http.ResponseWriter, r *http.Request) {
 	for {
 		// Asked for before reading, so that no change between the two is lost.
 		changed := a.work.Store.Changed()
+		// Asked each time, at the latest with the next ping, so that signing out
+		// also ends what is open.
+		who, _, ok, err := a.work.SignedIn(ctx, tokenOf(r))
+		if err == nil && (!ok || who.Status != contracts.PersonStatusActive) {
+			_ = conn.Close(websocket.StatusPolicyViolation, "Sign in again.")
+			return
+		}
+		if err != nil {
+			log.Printf("live connection: %v", err)
+			return
+		}
 		events, err := a.work.Store.Events(last, eventsAtOnce)
 		if err != nil {
 			log.Printf("live connection: %v", err)

@@ -1230,6 +1230,7 @@ const (
 	ErrorCodeConflict        ErrorCode = "conflict"
 	ErrorCodeInternal        ErrorCode = "internal"
 	ErrorCodeInvalid         ErrorCode = "invalid"
+	ErrorCodeLinkOver        ErrorCode = "link_over"
 	ErrorCodeNotAllowed      ErrorCode = "not_allowed"
 	ErrorCodeNotFound        ErrorCode = "not_found"
 	ErrorCodeNotSignedIn     ErrorCode = "not_signed_in"
@@ -1247,6 +1248,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInternal:
 		return true
 	case ErrorCodeInvalid:
+		return true
+	case ErrorCodeLinkOver:
 		return true
 	case ErrorCodeNotAllowed:
 		return true
@@ -3208,6 +3211,27 @@ func (e SettleFindingCommandHow) Valid() bool {
 	case SettleFindingCommandHowDismiss:
 		return true
 	case SettleFindingCommandHowGive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SignInWay.
+const (
+	SignInWayCompany SignInWay = "company"
+	SignInWayEmail   SignInWay = "email"
+	SignInWayGithub  SignInWay = "github"
+)
+
+// Valid indicates whether the value is a known member of the SignInWay enum.
+func (e SignInWay) Valid() bool {
+	switch e {
+	case SignInWayCompany:
+		return true
+	case SignInWayEmail:
+		return true
+	case SignInWayGithub:
 		return true
 	default:
 		return false
@@ -5622,6 +5646,24 @@ type CommentOnScreenCommand struct {
 	Y         int             `json:"y"`
 }
 
+// CompanySignIn defines model for CompanySignIn.
+type CompanySignIn struct {
+	// Domains Addresses at these sign in there and in no other way
+	Domains []string `json:"domains"`
+
+	// Name What the account is called
+	Name string `json:"name"`
+}
+
+// Computers defines model for Computers.
+type Computers struct {
+	Computers []SignedInComputer `json:"computers"`
+
+	// Days How long a computer stays signed in after its last use
+	Days  int    `json:"days"`
+	Email string `json:"email"`
+}
+
 // Conflict defines model for Conflict.
 type Conflict struct {
 	// Code wrong_step: the work is not at a point where this is possible.
@@ -5629,6 +5671,7 @@ type Conflict struct {
 	// out_of_date: the versions are not those of the card.
 	// old_delivery: a newer delivery of the job has started.
 	// runner_out_of_date: the runner has other rules than the server.
+	// link_over: a sign-in link does not work any more. A new one does.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 
@@ -6414,6 +6457,7 @@ type Error struct {
 	// out_of_date: the versions are not those of the card.
 	// old_delivery: a newer delivery of the job has started.
 	// runner_out_of_date: the runner has other rules than the server.
+	// link_over: a sign-in link does not work any more. A new one does.
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
 }
@@ -6423,6 +6467,7 @@ type Error struct {
 // out_of_date: the versions are not those of the card.
 // old_delivery: a newer delivery of the job has started.
 // runner_out_of_date: the runner has other rules than the server.
+// link_over: a sign-in link does not work any more. A new one does.
 type ErrorCode string
 
 // Event One change of one object. An event is never changed or removed. A command that changes several objects writes one event for each
@@ -7270,6 +7315,23 @@ type InboxNewsKind string
 // InternetAccess defines model for InternetAccess.
 type InternetAccess string
 
+// Invitation defines model for Invitation.
+type Invitation struct {
+	// Apps How many apps they would see
+	Apps int    `json:"apps"`
+	Id   string `json:"id"`
+
+	// InvitedBy The name of who sent it. Left out when that is not known
+	InvitedBy    *string `json:"invitedBy,omitempty"`
+	Organisation string  `json:"organisation"`
+	Role         Role    `json:"role"`
+}
+
+// InvitationAnswer defines model for InvitationAnswer.
+type InvitationAnswer struct {
+	Joins bool `json:"joins"`
+}
+
 // Invite defines model for Invite.
 type Invite struct {
 	Email string `json:"email"`
@@ -7285,6 +7347,13 @@ type InvitePeople struct {
 
 // InviteRole Owners and admins are named later, by a person who joined
 type InviteRole string
+
+// InvitedBy Who invited a person. It stays after the answer
+type InvitedBy struct {
+	At         time.Time  `json:"at"`
+	DeclinedAt *time.Time `json:"declinedAt,omitempty"`
+	PersonId   string     `json:"personId"`
+}
 
 // ItemConversation defines model for ItemConversation.
 type ItemConversation struct {
@@ -8590,9 +8659,12 @@ type Organisation struct {
 	Providers *ProviderRules `json:"providers,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int                 `json:"revision"`
-	ShortName string              `json:"shortName"`
-	Storage   OrganisationStorage `json:"storage"`
+	Revision  int    `json:"revision"`
+	ShortName string `json:"shortName"`
+
+	// SignedInDays How long a computer stays signed in after its last use: 7, 30 or 90 days. 30 if left out
+	SignedInDays *int                `json:"signedInDays,omitempty"`
+	Storage      OrganisationStorage `json:"storage"`
 
 	// Strategies Own strategies, and built-in ones that were changed
 	Strategies *[]KeptStrategy `json:"strategies,omitempty"`
@@ -8879,12 +8951,16 @@ type Person struct {
 	Connections *[]ToolConnection `json:"connections,omitempty"`
 
 	// CostsAskedAt When they asked to see the costs
-	CostsAskedAt *time.Time    `json:"costsAskedAt,omitempty"`
-	CreatedAt    time.Time     `json:"createdAt"`
-	Email        string        `json:"email"`
-	Id           string        `json:"id"`
-	Models       *ModelChoices `json:"models,omitempty"`
-	Name         string        `json:"name"`
+	CostsAskedAt *time.Time `json:"costsAskedAt,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	Email        string     `json:"email"`
+	Id           string     `json:"id"`
+
+	// Invitation Who invited a person. It stays after the answer
+	Invitation *InvitedBy    `json:"invitation,omitempty"`
+	JoinedAt   *time.Time    `json:"joinedAt,omitempty"`
+	Models     *ModelChoices `json:"models,omitempty"`
+	Name       string        `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int    `json:"revision"`
@@ -10087,6 +10163,12 @@ type SettledFile struct {
 	Text string `json:"text"`
 }
 
+// SignInFinish defines model for SignInFinish.
+type SignInFinish struct {
+	Link   string `json:"link"`
+	Secret string `json:"secret"`
+}
+
 // SignInReminder defines model for SignInReminder.
 type SignInReminder struct {
 	At time.Time `json:"at"`
@@ -10094,6 +10176,37 @@ type SignInReminder struct {
 	// ById Who asks
 	ById string `json:"byId"`
 	Tool string `json:"tool"`
+}
+
+// SignInStart defines model for SignInStart.
+type SignInStart struct {
+	// Computer What this computer is called
+	Computer string `json:"computer"`
+
+	// Email Where the link goes. Only for a link by email
+	Email *string   `json:"email,omitempty"`
+	Way   SignInWay `json:"way"`
+}
+
+// SignInStarted defines model for SignInStarted.
+type SignInStarted struct {
+	// Page To open in the browser. Left out for a link by email
+	Page *string `json:"page,omitempty"`
+
+	// Secret The app keeps it until the link comes
+	Secret string `json:"secret"`
+}
+
+// SignInWay defines model for SignInWay.
+type SignInWay string
+
+// SignInWays defines model for SignInWays.
+type SignInWays struct {
+	Company *CompanySignIn `json:"company,omitempty"`
+
+	// Days How long a computer stays signed in after its last use
+	Days int         `json:"days"`
+	Ways []SignInWay `json:"ways"`
 }
 
 // Signature defines model for Signature.
@@ -10106,6 +10219,33 @@ type Signature struct {
 	PersonId      string  `json:"personId"`
 	Role          Role    `json:"role"`
 	StandingInFor *string `json:"standingInFor,omitempty"`
+}
+
+// SignedIn defines model for SignedIn.
+type SignedIn struct {
+	Email string `json:"email"`
+
+	// Joined An invited person has a session too
+	Joined bool `json:"joined"`
+
+	// Session Left out when nobody here has invited this address
+	Session *string `json:"session,omitempty"`
+}
+
+// SignedInComputer defines model for SignedInComputer.
+type SignedInComputer struct {
+	// Current The one that asks
+	Current bool   `json:"current"`
+	Id      string `json:"id"`
+
+	// Local The server runs on it
+	Local      bool      `json:"local"`
+	Name       string    `json:"name"`
+	SignedInAt time.Time `json:"signedInAt"`
+	UsedAt     time.Time `json:"usedAt"`
+
+	// Works An agent works there now
+	Works bool `json:"works"`
 }
 
 // SinceLastVisit defines model for SinceLastVisit.
@@ -11638,6 +11778,17 @@ type ListRunsParams struct {
 	ItemId   *string   `form:"itemId,omitempty" json:"itemId,omitempty"`
 }
 
+// SignInBackParams defines parameters for SignInBack.
+type SignInBackParams struct {
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+}
+
+// SignInLinkParams defines parameters for SignInLink.
+type SignInLinkParams struct {
+	Link *string `form:"link,omitempty" json:"link,omitempty"`
+}
+
 // ListStageRunsParams defines parameters for ListStageRuns.
 type ListStageRunsParams struct {
 	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
@@ -11950,6 +12101,9 @@ type ChangeIdeaJSONRequestBody = IdeaChange
 // WriteAboutIdeaJSONRequestBody defines body for WriteAboutIdea for application/json ContentType.
 type WriteAboutIdeaJSONRequestBody = NewItemMessage
 
+// AnswerInvitationJSONRequestBody defines body for AnswerInvitation for application/json ContentType.
+type AnswerInvitationJSONRequestBody = InvitationAnswer
+
 // ListJobsByHandJSONRequestBody defines body for ListJobsByHand for application/json ContentType.
 type ListJobsByHandJSONRequestBody = JobsByHandQuestion
 
@@ -12018,6 +12172,12 @@ type ReportDesignsJSONRequestBody = DesignFolder
 
 // SendDesignTextJSONRequestBody defines body for SendDesignText for application/json ContentType.
 type SendDesignTextJSONRequestBody = DesignText
+
+// StartSignInJSONRequestBody defines body for StartSignIn for application/json ContentType.
+type StartSignInJSONRequestBody = SignInStart
+
+// FinishSignInJSONRequestBody defines body for FinishSignIn for application/json ContentType.
+type FinishSignInJSONRequestBody = SignInFinish
 
 // CopyStrategyJSONRequestBody defines body for CopyStrategy for application/json ContentType.
 type CopyStrategyJSONRequestBody = StrategyCopy

@@ -177,7 +177,15 @@ func TestTheOtherRecords(t *testing.T) {
 		inStep(t, s, func(tx store.Tx) error {
 			return errors.Join(
 				tx.KeepCommand("one", kept),
-				tx.SetSession([]byte("old"), "ana"), tx.SetSession([]byte("new"), "ana"),
+				tx.KeepSession(store.Session{ID: "1", PersonID: "ana", TokenHash: []byte("old"), SignedInAt: at}),
+				tx.KeepSession(store.Session{ID: "2", PersonID: "ana", TokenHash: []byte("other"), SignedInAt: at.Add(time.Hour)}),
+				tx.KeepSession(store.Session{ID: "3", PersonID: "ben", TokenHash: []byte("his"), SignedInAt: at}),
+				tx.KeepSession(store.Session{ID: "1", PersonID: "ana", TokenHash: []byte("new"), SignedInAt: at, UsedAt: at.Add(time.Minute)}),
+				tx.EndSession("3"), tx.EndSession("none"),
+				tx.KeepSignIn(store.SignIn{ID: "a", Email: "ana@example.com", Started: at.Add(-time.Hour)}),
+				tx.ForgetSignIns(at.Add(-time.Minute)),
+				tx.KeepSignIn(store.SignIn{ID: "b", Email: "ana@example.com", Started: at, SecretHash: []byte("s")}),
+				tx.KeepSignIn(store.SignIn{ID: "b", Email: "ana@example.com", Started: at, SecretHash: []byte("s"), Used: true}),
 				tx.SetJobToken("job", []byte("a")), tx.SetJobToken("job", []byte("b")),
 				tx.KeepReport("job", 1, []byte(`{"n":1}`)),
 				tx.AddTimer(store.Timer{Kind: "reminder", ID: "c", Due: at}),
@@ -201,11 +209,27 @@ func TestTheOtherRecords(t *testing.T) {
 				t.Fatal("kept twice")
 			}
 		}
-		if person, found, err := s.SessionPerson([]byte("new")); err != nil || !found || person != "ana" {
-			t.Fatal(person, err)
+		if one, found, err := s.Session([]byte("new")); err != nil || !found || one.PersonID != "ana" || !one.UsedAt.Equal(at.Add(time.Minute)) {
+			t.Fatal(one, err)
 		}
-		if _, found, err := s.SessionPerson([]byte("old")); err != nil || found {
-			t.Fatal("the old session still works", err)
+		for _, gone := range []string{"old", "his"} {
+			if _, found, err := s.Session([]byte(gone)); err != nil || found {
+				t.Fatal("the old session still works", err)
+			}
+		}
+		if list, err := s.Sessions("ana"); err != nil || len(list) != 2 || list[0].ID != "1" || list[1].ID != "2" {
+			t.Fatal(list, err)
+		}
+		if _, found, err := s.SignIn("a"); err != nil || found {
+			t.Fatal("an old sign-in is still there", err)
+		}
+		if one, found, err := s.SignIn("b"); err != nil || !found || !one.Used || string(one.SecretHash) != "s" || !one.Started.Equal(at) {
+			t.Fatal(one, found, err)
+		}
+		before, err := s.SignInsOf("ana@example.com", at.Add(-time.Second))
+		after, err2 := s.SignInsOf("ana@example.com", at)
+		if errors.Join(err, err2) != nil || before != 1 || after != 0 {
+			t.Fatal(before, after, err, err2)
 		}
 		token, err := s.JobToken("job")
 		report, err2 := s.Report("job", 1)

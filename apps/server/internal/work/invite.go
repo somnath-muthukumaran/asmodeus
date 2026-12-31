@@ -12,8 +12,7 @@ import (
 const mostInvites = 50
 
 // InvitePeople writes down whom somebody wants in the organisation. Who is only
-// invited has no session, so they see and decide nothing. This server sends no
-// email.
+// invited sees and decides nothing before they join. This server sends no email.
 func (s *Service) InvitePeople(ctx context.Context, person contracts.Person, body contracts.InvitePeople) ([]contracts.PersonShort, error) {
 	if len(body.Invites) == 0 || len(body.Invites) > mostInvites {
 		return nil, invalid("Invite between 1 and 50 people at once.")
@@ -50,12 +49,17 @@ func (s *Service) InvitePeople(ctx context.Context, person contracts.Person, bod
 			}
 			role := contracts.Role(one.Role)
 			p, there := known[email]
+			by := &contracts.InvitedBy{PersonId: person.Id, At: s.Now()}
 			if there && (p.Status != contracts.PersonStatusInvited || len(p.Roles) != 1 || p.Roles[0] != role) {
 				return refuse(contracts.ErrorCodeWrongStep, email+" is there already.")
 			}
 			if !there {
 				p = contracts.Person{Name: name, Email: email, Roles: []contracts.Role{role},
 					Status: contracts.PersonStatusInvited, AppIds: appIDs}
+			}
+			// Who said no is asked again.
+			if !there || p.Invitation != nil && p.Invitation.DeclinedAt != nil {
+				p.Invitation = by
 				if err := st.save(&p); err != nil {
 					return err
 				}
@@ -66,6 +70,62 @@ func (s *Service) InvitePeople(ctx context.Context, person contracts.Person, bod
 		return nil
 	})
 	return invited, err
+}
+
+// Invitations lists what waits for an answer of a person.
+func (s *Service) Invitations(person contracts.Person) ([]contracts.Invitation, error) {
+	list := []contracts.Invitation{}
+	if person.Status != contracts.PersonStatusInvited || person.Invitation != nil && person.Invitation.DeclinedAt != nil {
+		return list, nil
+	}
+	one := contracts.Invitation{Id: person.Id, Role: person.Roles[0], Apps: len(person.AppIds)}
+	all, err := store.List[contracts.Organisation](s.Store, store.Of{})
+	if err != nil {
+		return nil, err
+	}
+	if len(all) > 0 {
+		one.Organisation = all[0].Name
+	}
+	if person.Invitation != nil {
+		by, err := store.Get[contracts.Person](s.Store, person.Invitation.PersonId)
+		if err != nil && !notFound(err) {
+			return nil, err
+		}
+		if err == nil {
+			one.InvitedBy = &by.Name
+		}
+	}
+	return append(list, one), nil
+}
+
+// AnswerInvitation lets an invited person join, or say no.
+func (s *Service) AnswerInvitation(ctx context.Context, person contracts.Person, id string, body contracts.InvitationAnswer) error {
+	return s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
+		p, err := store.Get[contracts.Person](st, person.Id)
+		if err != nil {
+			return err
+		}
+		if id != p.Id || p.Status != contracts.PersonStatusInvited || p.Invitation != nil && p.Invitation.DeclinedAt != nil {
+			return store.ErrNotFound
+		}
+		now := s.Now()
+		if body.Joins {
+			p.Status, p.JoinedAt = contracts.PersonStatusActive, &now
+			return st.save(&p)
+		}
+		if p.Invitation == nil {
+			p.Invitation = &contracts.InvitedBy{At: now}
+		}
+		p.Invitation.DeclinedAt = &now
+		return st.save(&p)
+	})
+}
+
+// EmailOf brings an address into the form in which it is kept.
+func EmailOf(text string) (string, bool) {
+	email := strings.ToLower(strings.TrimSpace(text))
+	_, ok := emailName(email)
+	return email, ok
 }
 
 // emailName is what somebody is called until they join: what stands before the @.

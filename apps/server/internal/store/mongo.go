@@ -55,6 +55,7 @@ func OpenMongo(ctx context.Context, address, name string) (Store, error) {
 		"objects": {{Key: "kind", Value: 1}, {Key: "itemKind", Value: 1}, {Key: "itemId", Value: 1}, {Key: "seq", Value: 1}},
 		"events":  {{Key: "object", Value: 1}, {Key: "id", Value: 1}},
 		"timers":  {{Key: "due", Value: 1}},
+		"signIns": {{Key: "started", Value: 1}},
 	} {
 		if _, err := d.db.Collection(collection).Indexes().CreateOne(ctx, mongo.IndexModel{Keys: keys}); err != nil {
 			_ = client.Disconnect(ctx)
@@ -261,14 +262,6 @@ func (r mongoReader) Command(actorID, commandID string) (contracts.Received, boo
 type mongoSecret struct {
 	ID   string `bson:"_id"`
 	Hash []byte `bson:"hash"`
-}
-
-func (r mongoReader) SessionPerson(tokenHash []byte) (string, bool, error) {
-	list, err := all[mongoSecret](r, "sessions", bson.D{{Key: "hash", Value: tokenHash}}, bson.D{}, 1)
-	if len(list) == 0 {
-		return "", false, err
-	}
-	return list[0].ID, err == nil, err
 }
 
 func (r mongoReader) JobToken(jobID string) ([]byte, error) {

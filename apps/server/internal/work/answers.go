@@ -51,7 +51,7 @@ func (s *step) setStep(m *contracts.Message, to contracts.MessageStep, because s
 }
 
 // forget makes the token of a message worthless.
-func (s *step) forget(m contracts.Message) error { return s.SetJobToken(m.Id, Hash(newToken())) }
+func (s *step) forget(m contracts.Message) error { return s.SetJobToken(m.Id, Hash(NewToken())) }
 
 // TakeMessage gives the next message of this person to their runner. It returns
 // nil when nothing waits. A message of somebody else is never looked at.
@@ -209,7 +209,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		return nil, s.setStep(m, contracts.MessageStepFailed, noToolText)
 	}
 	work := contracts.MessageWork{
-		MessageId: m.Id, Token: newToken(), Step: to, Tool: choice.Provider, Model: choice.Model, Size: size, Effort: effort,
+		MessageId: m.Id, Token: NewToken(), Step: to, Tool: choice.Provider, Model: choice.Model, Size: size, Effort: effort,
 		Instructions: instructions.TextForRunner(), Text: m.Text, Files: []string{},
 		Earlier: []contracts.EarlierMessage{}, Repositories: []contracts.Repository{},
 	}

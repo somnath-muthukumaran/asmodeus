@@ -172,7 +172,7 @@ func TestSessionsAndNumbers(t *testing.T) {
 			t.Errorf("alone %v: %d people", alone, len(people))
 		}
 		for _, name := range want {
-			person, ok, err := service.SignedIn(people[name].Session)
+			person, _, ok, err := service.SignedIn(t.Context(), people[name].Session)
 			if err != nil || !ok || strings.ToLower(person.Name) != name || person.Id != people[name].ID {
 				t.Errorf("alone %v: %s does not sign in: %v %v", alone, name, ok, err)
 			}

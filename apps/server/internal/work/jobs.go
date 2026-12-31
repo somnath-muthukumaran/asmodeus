@@ -20,7 +20,8 @@ import (
 
 const lease = 2 * time.Minute
 
-func newToken() string {
+// NewToken is a secret that nobody can guess.
+func NewToken() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	return base64.RawURLEncoding.EncodeToString(b)
@@ -83,7 +84,7 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 				return err
 			}
 		}
-		token := newToken()
+		token := NewToken()
 		delivery = &contracts.JobDelivery{Job: *job, StageRun: run, Token: token}
 		return st.SetJobToken(job.Id, Hash(token))
 	})

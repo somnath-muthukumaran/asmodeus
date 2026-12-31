@@ -105,6 +105,11 @@ describe("requests that need a person or a job", () => {
     const job = [{ bearer: [], jobToken: [] }];
     expect(Object.fromEntries(own)).toEqual({
       "/health": [],
+      // Who signs in has no session yet.
+      "/sign-in": [],
+      "/sign-in/back": [],
+      "/sign-in/finish": [],
+      "/sign-in/link": [],
       // A frame cannot sign in. Its address is the secret.
       "/shown/{key}": [],
       "/commands/hand-in": job,

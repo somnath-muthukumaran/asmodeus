@@ -281,7 +281,7 @@ func (s *Service) BeginProduct(ctx context.Context, person contracts.Person, bod
 		return none, refuse(contracts.ErrorCodeWrongStep, "Another product is being made. Wait until it is there.")
 	}
 	s.forget(person.Id)
-	c := &connection{Connection: contracts.Connection{Id: newToken(), From: cover(place),
+	c := &connection{Connection: contracts.Connection{Id: NewToken(), From: cover(place),
 		Repositories: []contracts.FoundRepository{}}, from: place, product: product}
 	s.ask(c, contracts.ConnectionWorkDoMakeProduct, contracts.ConnectionStateChanging, []contracts.FoundRepository{})
 	s.connections[person.Id] = c

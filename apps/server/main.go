@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/api"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 )
@@ -56,6 +57,7 @@ func run(ctx context.Context, s settings, app byApp, started func(address string
 		<-stopped
 	}()
 	handler := api.New(service, app.Origin)
+	handler.SignInWith(identity.New(service, s.Team))
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
 	started(listener.Addr().String())
 

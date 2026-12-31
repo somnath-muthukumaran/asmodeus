@@ -190,15 +190,6 @@ func (r reader) Command(actorID, commandID string) (contracts.Received, bool, er
 	return received, true, json.Unmarshal(answer, &received.Answer)
 }
 
-func (r reader) SessionPerson(tokenHash []byte) (string, bool, error) {
-	var person string
-	err := r.q.QueryRow(`SELECT person_id FROM sessions WHERE token_hash = ?`, tokenHash).Scan(&person)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	return person, err == nil, err
-}
-
 func (r reader) JobToken(jobID string) ([]byte, error) {
 	var hash []byte
 	err := r.q.QueryRow(`SELECT token_hash FROM job_tokens WHERE job_id = ?`, jobID).Scan(&hash)
@@ -316,13 +307,6 @@ func (t *tx) KeepCommand(commandID string, r contracts.Received) error {
 	}
 	return t.exec(`INSERT INTO commands (actor_id, command_id, command, content, answer) VALUES (?, ?, ?, ?, ?)`,
 		r.ActorId, commandID, r.Command, r.Content, string(answer))
-}
-
-func (t *tx) SetSession(tokenHash []byte, personID string) error {
-	if err := t.exec(`DELETE FROM sessions WHERE person_id = ?`, personID); err != nil {
-		return err
-	}
-	return t.exec(`INSERT INTO sessions (token_hash, person_id) VALUES (?, ?)`, tokenHash, personID)
 }
 
 func (t *tx) SetJobToken(jobID string, tokenHash []byte) error {

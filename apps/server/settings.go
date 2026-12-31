@@ -10,6 +10,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
 )
 
 const (
@@ -20,6 +22,8 @@ const (
 type settings struct {
 	Address string `json:"address"`
 	Data    string `json:"data"`
+	// Team makes this a team server, to which people sign in.
+	Team *identity.Settings `json:"team,omitempty"`
 }
 
 // loadSettings reads the file that is named by path or by the environment, or
@@ -57,11 +61,20 @@ func loadSettings(path string, env func(string) string) (settings, error) {
 	if s.Data == "" {
 		return s, errors.New("there is no data folder: set ASMODEUS_DATA")
 	}
+	if s.Team != nil {
+		if err := s.Team.Check(); err != nil {
+			return s, err
+		}
+	}
 	return s, checkAddress(s.Address)
 }
 
 func readSettings(path string, into *settings) error {
 	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	about, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
@@ -73,6 +86,9 @@ func readSettings(path string, into *settings) error {
 	if _, err := decoder.Token(); err != io.EOF {
 		return errors.New("there is more after the settings")
 	}
+	if into.Team != nil && about.Mode().Perm()&0o077 != 0 {
+		return errors.New("it holds secrets, and other users of this computer can read it: chmod 600")
+	}
 	return nil
 }
 
@@ -82,7 +98,7 @@ func checkAddress(address string) error {
 		return fmt.Errorf("the address %q is not a host and a port: %w", address, err)
 	}
 	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return fmt.Errorf("the address %q can be reached from other computers, and there is no sign-in for them yet: use 127.0.0.1", address)
+		return fmt.Errorf("the address %q can be reached from other computers, and it speaks no https: use 127.0.0.1, with a proxy that speaks https in front of it for a team", address)
 	}
 	return nil
 }

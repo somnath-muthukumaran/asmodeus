@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -15,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
@@ -71,9 +70,10 @@ func run(folder string, alone bool, peopleFile string) (err error) {
 		if peopleFile == "" {
 			return nil
 		}
-		token := newSession()
+		token := work.NewToken()
 		sessions[name] = session{id, token}
-		return tx.SetSession(work.Hash(token), id)
+		return tx.KeepSession(store.Session{ID: work.NewToken(), PersonID: id, TokenHash: work.Hash(token), Computer: "MacBook-Pro",
+			SignedInAt: time.Now(), UsedAt: time.Now()})
 	})
 	if err != nil {
 		return err
@@ -83,12 +83,6 @@ func run(folder string, alone bool, peopleFile string) (err error) {
 		return err
 	}
 	return writeSecret(peopleFile, sessions)
-}
-
-func newSession() string {
-	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 // writeSecret writes a file that only this user can read, also when there was one.

@@ -104,7 +104,10 @@ var errOnlyReads = errors.New("this only reads")
 func (onlyReads) Save(store.Change) error                      { return errOnlyReads }
 func (onlyReads) NextNumber(string) (int, error)               { return 0, errOnlyReads }
 func (onlyReads) KeepCommand(string, contracts.Received) error { return errOnlyReads }
-func (onlyReads) SetSession([]byte, string) error              { return errOnlyReads }
+func (onlyReads) KeepSession(store.Session) error              { return errOnlyReads }
+func (onlyReads) EndSession(string) error                      { return errOnlyReads }
+func (onlyReads) KeepSignIn(store.SignIn) error                { return errOnlyReads }
+func (onlyReads) ForgetSignIns(time.Time) error                { return errOnlyReads }
 func (onlyReads) SetJobToken(string, []byte) error             { return errOnlyReads }
 func (onlyReads) KeepReport(string, int, []byte) error         { return errOnlyReads }
 func (onlyReads) AddTimer(store.Timer) error                   { return errOnlyReads }

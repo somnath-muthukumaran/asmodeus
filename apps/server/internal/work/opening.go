@@ -75,7 +75,7 @@ func (s *Service) shut(person string) {
 // openingWork is what a runner needs to start the result of a ticket: its own
 // commits, and the last good ones of the other repositories of the app.
 func (s *step) openingWork(ticket contracts.Ticket) (contracts.OpeningWork, error) {
-	work := contracts.OpeningWork{Id: newToken(), Do: contracts.OpeningWorkDoOpen, Commits: []contracts.RepositoryCommit{}}
+	work := contracts.OpeningWork{Id: NewToken(), Do: contracts.OpeningWorkDoOpen, Commits: []contracts.RepositoryCommit{}}
 	own := commitsOf(ticket)
 	if len(own) == 0 {
 		return work, refuse(contracts.ErrorCodeWrongStep, "There is no code to try yet.")
