@@ -14,6 +14,7 @@ import {
   LogLines,
   Meter,
   MeterPart,
+  NowCard,
   PartProgress,
   PreviewRows,
   PriceLimit,
@@ -71,6 +72,26 @@ describe("how to", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     await userEvent.setup().click(button("Copy: a"));
     expect(onCopy).toHaveBeenCalledWith("a\nb");
+  });
+});
+
+describe("what it needs now", () => {
+  it("names itself, its rows and what can be done", () => {
+    render(
+      <NowCard
+        kind="Late"
+        busy
+        title="Two loaves are late"
+        text="The oven is cold."
+        aside="The baker decides"
+        rows={[{ id: "a", title: "Rye", line: "Rests" }]}
+        actions={<button type="button">Heat it</button>}
+      />,
+    );
+    const card = screen.getByRole("region", { name: "Two loaves are late" });
+    expect(card.textContent).toContain("The oven is cold.");
+    expect(screen.getAllByRole("listitem")[0]?.textContent).toBe("RyeRests");
+    button("Heat it");
   });
 });
 

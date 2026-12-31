@@ -129,6 +129,9 @@ func (s *Service) CreateTicket(ctx context.Context, person contracts.Person, bod
 			if err := st.save(&ticket); err != nil {
 				return err
 			}
+			if err := st.settleRelease(*body.ReleaseId, true); err != nil {
+				return err
+			}
 		}
 		if isTrue(body.Begin) {
 			if body.IdeaId != nil {
@@ -383,22 +386,36 @@ func closed(release contracts.Release) bool {
 	return release.State == contracts.ReleaseStateReleased || release.State == contracts.ReleaseStateCancelled
 }
 
+// changeable refuses to change the tickets of a release that is ready or over.
+func changeable(release contracts.Release) error {
+	switch {
+	case closed(release):
+		return refuse(contracts.ErrorCodeWrongStep, releaseOverText)
+	case release.State == contracts.ReleaseStateReadyToRelease:
+		return refuse(contracts.ErrorCodeWrongStep, releaseClosedText)
+	}
+	return nil
+}
+
 func (s *step) openRelease(id string) (contracts.Release, error) {
 	release, err := store.Get[contracts.Release](s, id)
-	if err == nil && closed(release) {
-		err = refuse(contracts.ErrorCodeWrongStep, "This release is over. Its tickets stay as they are.")
+	if err == nil {
+		err = changeable(release)
 	}
 	return release, err
 }
 
 // takeOut removes a ticket from the list of the release it is in.
-func (s *step) takeOut(releaseID, ticketID string) error {
+func (s *step) takeOut(releaseID string, ticket contracts.Ticket) error {
 	release, err := s.openRelease(releaseID)
 	if err != nil {
 		return err
 	}
-	release.TicketIds = slices.DeleteFunc(release.TicketIds, func(id string) bool { return id == ticketID })
-	return s.save(&release)
+	if err := s.mayLeave(ticket); err != nil {
+		return err
+	}
+	release.TicketIds = slices.DeleteFunc(release.TicketIds, func(id string) bool { return id == ticket.Id })
+	return s.change(store.Change{Object: &release, Note: "took out " + ticket.Title + "."})
 }
 
 // ChangeTicket changes the given fields.
@@ -421,12 +438,19 @@ func (s *Service) ChangeTicket(ctx context.Context, person contracts.Person, id 
 		if err := st.setOwner(&ticket.OwnerId, c.OwnerId); err != nil {
 			return err
 		}
+		before := text(ticket.ReleaseId)
 		if c.ReleaseId != nil {
 			if err := st.moveTicket(&ticket, strings.TrimSpace(*c.ReleaseId)); err != nil {
 				return err
 			}
 		}
-		return st.saveOwned(&ticket, owner, ticket.OwnerId)
+		if err := st.saveOwned(&ticket, owner, ticket.OwnerId); err != nil {
+			return err
+		}
+		if after := text(ticket.ReleaseId); after != before {
+			return st.settleReleases(before, after)
+		}
+		return nil
 	})
 	return ticket, err
 }
@@ -441,7 +465,7 @@ func (s *step) moveTicket(ticket *contracts.Ticket, releaseID string) error {
 		return nil
 	}
 	if old != "" {
-		if err := s.takeOut(old, ticket.Id); err != nil {
+		if err := s.takeOut(old, *ticket); err != nil {
 			return err
 		}
 	}
@@ -456,9 +480,12 @@ func (s *step) moveTicket(ticket *contracts.Ticket, releaseID string) error {
 	if release.AppId != ticket.AppId {
 		return invalid("The release belongs to another app.")
 	}
+	if err := s.fitsRelease(*ticket); err != nil {
+		return err
+	}
 	release.TicketIds = append(release.TicketIds, ticket.Id)
 	ticket.ReleaseId = &releaseID
-	return s.save(&release)
+	return s.change(store.Change{Object: &release, Note: "added " + ticket.Title + "."})
 }
 
 // ChangeRelease changes the given fields.
@@ -473,6 +500,7 @@ func (s *Service) ChangeRelease(ctx context.Context, person contracts.Person, id
 		if err := checkRevision(c.Revision, release.Revision, c, release); err != nil {
 			return err
 		}
+		before := release
 		set(&release.Name, c.Name)
 		setOptional(&release.Date, c.Date)
 		setOptional(&release.Note, c.Note)
@@ -485,14 +513,32 @@ func (s *Service) ChangeRelease(ctx context.Context, person contracts.Person, id
 				return err
 			}
 		}
-		return st.saveOwned(&release, owner, release.OwnerId)
+		note, err := st.releaseNote(before, release)
+		if err != nil {
+			return err
+		}
+		change := store.Change{Object: &release, Note: note}
+		if owner != release.OwnerId {
+			change.Before, change.After = owner, release.OwnerId
+		}
+		if err := st.change(change); err != nil {
+			return err
+		}
+		if slices.Equal(before.TicketIds, release.TicketIds) {
+			return nil
+		}
+		if err := st.settleRelease(id, !sameTickets(before, release)); err != nil {
+			return err
+		}
+		release, err = store.Get[contracts.Release](st, id)
+		return err
 	})
 	return release, err
 }
 
 func (s *step) setTickets(release *contracts.Release, ids []string) error {
-	if closed(*release) {
-		return refuse(contracts.ErrorCodeWrongStep, "This release is over. Its tickets stay as they are.")
+	if err := changeable(*release); err != nil {
+		return err
 	}
 	var added []contracts.Ticket
 	for i, id := range ids {
@@ -507,6 +553,9 @@ func (s *step) setTickets(release *contracts.Release, ids []string) error {
 			return invalid("A ticket belongs to another app.")
 		}
 		if !slices.Contains(release.TicketIds, id) {
+			if err := s.fitsRelease(ticket); err != nil {
+				return err
+			}
 			added = append(added, ticket)
 		}
 	}
@@ -518,20 +567,29 @@ func (s *step) setTickets(release *contracts.Release, ids []string) error {
 		if err != nil {
 			return err
 		}
+		if err := s.mayLeave(ticket); err != nil {
+			return err
+		}
 		ticket.ReleaseId = nil
 		if err := s.save(&ticket); err != nil {
 			return err
 		}
 	}
 	for _, ticket := range added {
-		if ticket.ReleaseId != nil {
-			if err := s.takeOut(*ticket.ReleaseId, ticket.Id); err != nil {
+		from := ticket.ReleaseId
+		if from != nil {
+			if err := s.takeOut(*from, ticket); err != nil {
 				return err
 			}
 		}
 		ticket.ReleaseId = &release.Id
 		if err := s.save(&ticket); err != nil {
 			return err
+		}
+		if from != nil {
+			if err := s.settleRelease(*from, true); err != nil {
+				return err
+			}
 		}
 	}
 	release.TicketIds = slices.Clone(ids)

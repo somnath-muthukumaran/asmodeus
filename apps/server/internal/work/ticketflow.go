@@ -165,7 +165,14 @@ func (s *step) moveTicketOn(id string, starting bool) error {
 		if err := s.ticketPass(id, starting); err != nil {
 			return err
 		}
-		return s.settle(contracts.ItemKindTicket, id)
+		if err := s.settle(contracts.ItemKindTicket, id); err != nil {
+			return err
+		}
+		ticket, err := store.Get[contracts.Ticket](s, id)
+		if err != nil || ticket.ReleaseId == nil {
+			return err
+		}
+		return s.settleRelease(*ticket.ReleaseId, false)
 	})
 }
 

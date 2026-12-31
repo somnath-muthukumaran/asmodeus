@@ -23,6 +23,7 @@ import { FormDialog } from "../../../parts/FormDialog.tsx";
 import { useFirstWork } from "../../../parts/first-work/FirstWork.tsx";
 import { Promote, staysOut } from "../../../parts/promote/Promote.tsx";
 import { later, useRun } from "../../home/useRun.ts";
+import { mayTakeBack, TakeBack } from "../../releases/TakeBack.tsx";
 import { isOver, isPaused } from "./facts.ts";
 import styles from "./Ticket.module.css";
 
@@ -76,6 +77,7 @@ export function Actions({
   const { me, ask, done } = useParts();
   const [field, setField] = useState<Field>();
   const [promoting, setPromoting] = useState(false);
+  const [takingBack, setTakingBack] = useState(false);
 
   const edit = may(me, "tickets", "edit", ticket.ownerId);
   const steer = may(me, "running", "edit", ticket.ownerId);
@@ -128,6 +130,18 @@ export function Actions({
       ? { label: "Continue", onSelect: commands.resume }
       : { label: "Pause", onSelect: commands.pause },
   );
+  add(
+    mayTakeBack(
+      me,
+      ticket,
+      releases?.find((r) => r.id === ticket.releaseId),
+    ),
+    {
+      label: "Take it back",
+      note: "out of main",
+      onSelect: () => setTakingBack(true),
+    },
+  );
   add(may(me, "cancel", "on") && stoppable, {
     label: "Cancel ticket",
     danger: true,
@@ -152,6 +166,14 @@ export function Actions({
         <Promote
           item={{ ...ticket, kind: "ticket" }}
           onClose={() => setPromoting(false)}
+        />
+      )}
+      {takingBack && (
+        <TakeBack
+          ticket={ticket}
+          app={app}
+          onClose={() => setTakingBack(false)}
+          reload={reload}
         />
       )}
       {field && (

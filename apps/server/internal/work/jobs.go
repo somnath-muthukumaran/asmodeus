@@ -74,6 +74,9 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 			if err := st.save(&run); err != nil {
 				return err
 			}
+			if err := st.releaseOf(run); err != nil {
+				return err
+			}
 		}
 		if job.TaskId != nil {
 			if err := st.engine().setTask(*job.TaskId, contracts.TaskStateWorking); err != nil {
@@ -195,7 +198,17 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		}
 		queue = append(queue, waiting{job, run, app, paused, urgent, err != nil})
 	}
-	queue = slices.DeleteFunc(oneMerge(queue), func(w waiting) bool { return w.hidden })
+	// While a ticket is only partly in main, nothing else is merged there.
+	half := map[string]string{}
+	for _, w := range queue {
+		if _, known := half[w.app]; known || w.run.Stage != contracts.StageKeyRelease {
+			continue
+		}
+		if half[w.app], err = halfwayIn(s, w.app); err != nil {
+			return nil, err
+		}
+	}
+	queue = slices.DeleteFunc(oneMerge(queue, apps, half), func(w waiting) bool { return w.hidden })
 	slices.SortStableFunc(queue, func(a, b waiting) int {
 		if a.urgent != b.urgent {
 			if a.urgent {
@@ -280,9 +293,10 @@ func (s *step) urgent(it item) (bool, error) {
 }
 
 // oneMerge leaves only one ticket of each app to be merged or taken back: the one
-// that a computer has, or that has begun, or that came first. Each one is tested
-// with the main that it lands on.
-func oneMerge(queue []waiting) []waiting {
+// that a computer has, or that has begun, or that a person put first, or that came
+// first. Each one is tested with the main that it lands on. half names the run of
+// an app that nothing may go before.
+func oneMerge(queue []waiting, apps map[string]contracts.App, half map[string]string) []waiting {
 	rank := func(w waiting) int {
 		switch {
 		case w.job.Computer != nil:
@@ -301,7 +315,11 @@ func oneMerge(queue []waiting) []waiting {
 		if !merges(w) {
 			continue
 		}
-		if before, ok := first[w.app]; !ok || rank(w) < rank(before) {
+		if run := half[w.app]; run != "" && run != w.run.Id {
+			continue
+		}
+		place := func(w waiting) int { return placeIn(apps[w.app], w.run.ItemId) }
+		if before, ok := first[w.app]; !ok || rank(w) < rank(before) || rank(w) == rank(before) && place(w) < place(before) {
 			first[w.app] = w
 		}
 	}

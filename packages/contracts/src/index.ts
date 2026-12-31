@@ -414,3 +414,7 @@ export type DesignWrite = Schemas["DesignWrite"];
 export type ScreenDetail = Schemas["ScreenDetail"];
 export type ScreenFileState = Schemas["ScreenFileState"];
 export type ScreenAsked = Schemas["ScreenAsked"];
+export type HistoryLine = Schemas["HistoryLine"];
+export type MergeEntry = Schemas["MergeEntry"];
+export type MergeQueue = Schemas["MergeQueue"];
+export type ReleaseStep = Schemas["ReleaseStep"];

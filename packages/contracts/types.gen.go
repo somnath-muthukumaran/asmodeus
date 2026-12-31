@@ -544,10 +544,12 @@ const (
 	CommandNameDecline             CommandName = "decline"
 	CommandNameHandBack            CommandName = "hand_back"
 	CommandNameHandIn              CommandName = "hand_in"
+	CommandNameMergeOrder          CommandName = "merge_order"
 	CommandNamePassOn              CommandName = "pass_on"
 	CommandNamePause               CommandName = "pause"
 	CommandNamePauseAll            CommandName = "pause_all"
 	CommandNamePromote             CommandName = "promote"
+	CommandNameReleaseStep         CommandName = "release_step"
 	CommandNameRemind              CommandName = "remind"
 	CommandNameReopen              CommandName = "reopen"
 	CommandNameRequestScreenChange CommandName = "request_screen_change"
@@ -619,6 +621,8 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameHandIn:
 		return true
+	case CommandNameMergeOrder:
+		return true
 	case CommandNamePassOn:
 		return true
 	case CommandNamePause:
@@ -626,6 +630,8 @@ func (e CommandName) Valid() bool {
 	case CommandNamePauseAll:
 		return true
 	case CommandNamePromote:
+		return true
+	case CommandNameReleaseStep:
 		return true
 	case CommandNameRemind:
 		return true
@@ -1183,11 +1189,13 @@ const (
 	EventCommandDecline             EventCommand = "decline"
 	EventCommandHandBack            EventCommand = "hand_back"
 	EventCommandHandIn              EventCommand = "hand_in"
+	EventCommandMergeOrder          EventCommand = "merge_order"
 	EventCommandNextStep            EventCommand = "next_step"
 	EventCommandPassOn              EventCommand = "pass_on"
 	EventCommandPause               EventCommand = "pause"
 	EventCommandPauseAll            EventCommand = "pause_all"
 	EventCommandPromote             EventCommand = "promote"
+	EventCommandReleaseStep         EventCommand = "release_step"
 	EventCommandRemind              EventCommand = "remind"
 	EventCommandReopen              EventCommand = "reopen"
 	EventCommandRequestScreenChange EventCommand = "request_screen_change"
@@ -1266,6 +1274,8 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandHandIn:
 		return true
+	case EventCommandMergeOrder:
+		return true
 	case EventCommandNextStep:
 		return true
 	case EventCommandPassOn:
@@ -1275,6 +1285,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandPauseAll:
 		return true
 	case EventCommandPromote:
+		return true
+	case EventCommandReleaseStep:
 		return true
 	case EventCommandRemind:
 		return true
@@ -1894,6 +1906,27 @@ func (e MapRowChange) Valid() bool {
 	}
 }
 
+// Defines values for MergeEntryState.
+const (
+	MergeEntryStateFailed  MergeEntryState = "failed"
+	MergeEntryStateMerging MergeEntryState = "merging"
+	MergeEntryStateWaiting MergeEntryState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MergeEntryState enum.
+func (e MergeEntryState) Valid() bool {
+	switch e {
+	case MergeEntryStateFailed:
+		return true
+	case MergeEntryStateMerging:
+		return true
+	case MergeEntryStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageStep.
 const (
 	MessageStepAnswering MessageStep = "answering"
@@ -2413,6 +2446,30 @@ func (e ReleaseState) Valid() bool {
 	case ReleaseStateReadyToRelease:
 		return true
 	case ReleaseStateReleased:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseStep.
+const (
+	ReleaseStepCancel   ReleaseStep = "cancel"
+	ReleaseStepGoOn     ReleaseStep = "go_on"
+	ReleaseStepReleased ReleaseStep = "released"
+	ReleaseStepReopen   ReleaseStep = "reopen"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseStep enum.
+func (e ReleaseStep) Valid() bool {
+	switch e {
+	case ReleaseStepCancel:
+		return true
+	case ReleaseStepGoOn:
+		return true
+	case ReleaseStepReleased:
+		return true
+	case ReleaseStepReopen:
 		return true
 	default:
 		return false
@@ -3831,10 +3888,13 @@ type App struct {
 	Map *AppMap `json:"map,omitempty"`
 
 	// Menu The screens of the app and how they are reached. Left out until the first screen map
-	Menu      *[]MenuScreen `json:"menu,omitempty"`
-	Models    *ModelChoices `json:"models,omitempty"`
-	Name      string        `json:"name"`
-	PeopleIds []string      `json:"peopleIds"`
+	Menu *[]MenuScreen `json:"menu,omitempty"`
+
+	// MergeOrder The tickets that a person put in an order for the merge. The others come after them, the first that waited first
+	MergeOrder *[]string     `json:"mergeOrder,omitempty"`
+	Models     *ModelChoices `json:"models,omitempty"`
+	Name       string        `json:"name"`
+	PeopleIds  []string      `json:"peopleIds"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int        `json:"revision"`
@@ -6017,6 +6077,15 @@ type HelperDefault struct {
 	Size   ModelSize `json:"size"`
 }
 
+// HistoryLine One change, in words that follow the name of the person
+type HistoryLine struct {
+	At time.Time `json:"at"`
+
+	// PersonId Left out when the app did it by itself
+	PersonId *string `json:"personId,omitempty"`
+	Text     string  `json:"text"`
+}
+
 // Horizon defines model for Horizon.
 type Horizon string
 
@@ -6669,6 +6738,40 @@ type MergeConflict struct {
 	// Main The commit of main that did not fit
 	Main         string `json:"main"`
 	RepositoryId string `json:"repositoryId"`
+}
+
+// MergeEntry defines model for MergeEntry.
+type MergeEntry struct {
+	State MergeEntryState `json:"state"`
+
+	// Stops Only a part of it is in main, so nothing else is merged before that is settled
+	Stops bool `json:"stops"`
+
+	// TakeBack It is taken out of main, not brought in
+	TakeBack bool   `json:"takeBack"`
+	TicketId string `json:"ticketId"`
+
+	// Why What did not work, or what it waits for
+	Why *string `json:"why,omitempty"`
+}
+
+// MergeEntryState defines model for MergeEntryState.
+type MergeEntryState string
+
+// MergeOrderCommand defines model for MergeOrderCommand.
+type MergeOrderCommand struct {
+	AppId string `json:"appId"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	TicketIds []string  `json:"ticketIds"`
+}
+
+// MergeQueue defines model for MergeQueue.
+type MergeQueue struct {
+	Entries []MergeEntry `json:"entries"`
 }
 
 // MergeWork Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
@@ -7615,6 +7718,9 @@ type Release struct {
 	Number  ReleaseNumber `json:"number"`
 	OwnerId string        `json:"ownerId"`
 
+	// ReleasedAt When a person marked it as released
+	ReleasedAt *time.Time `json:"releasedAt,omitempty"`
+
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int          `json:"revision"`
 	State    ReleaseState `json:"state"`
@@ -7652,6 +7758,20 @@ type ReleaseNumber = string
 
 // ReleaseState defines model for ReleaseState.
 type ReleaseState string
+
+// ReleaseStep defines model for ReleaseStep.
+type ReleaseStep string
+
+// ReleaseStepCommand defines model for ReleaseStepCommand.
+type ReleaseStepCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId   `json:"commandId"`
+	Reason    *string     `json:"reason,omitempty"`
+	ReleaseId string      `json:"releaseId"`
+	Step      ReleaseStep `json:"step"`
+}
 
 // Remark A comment on a line, or what a person did with a finding
 type Remark struct {
@@ -9735,6 +9855,9 @@ type HandBackJSONRequestBody = HandBackCommand
 // HandInJSONRequestBody defines body for HandIn for application/json ContentType.
 type HandInJSONRequestBody = HandInCommand
 
+// ChangeMergeOrderJSONRequestBody defines body for ChangeMergeOrder for application/json ContentType.
+type ChangeMergeOrderJSONRequestBody = MergeOrderCommand
+
 // PassOnJSONRequestBody defines body for PassOn for application/json ContentType.
 type PassOnJSONRequestBody = PassOnCommand
 
@@ -9746,6 +9869,9 @@ type PauseAllJSONRequestBody = PauseAllCommand
 
 // PromoteJSONRequestBody defines body for Promote for application/json ContentType.
 type PromoteJSONRequestBody = PromoteCommand
+
+// StepReleaseJSONRequestBody defines body for StepRelease for application/json ContentType.
+type StepReleaseJSONRequestBody = ReleaseStepCommand
 
 // RemindJSONRequestBody defines body for Remind for application/json ContentType.
 type RemindJSONRequestBody = RemindCommand

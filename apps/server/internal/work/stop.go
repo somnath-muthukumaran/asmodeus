@@ -68,6 +68,8 @@ func (s *Service) Cancel(ctx context.Context, person contracts.Person, cmd contr
 type cancelled struct {
 	cards []contracts.Decision
 	jobs  []contracts.Job
+	// releases that had one of the cancelled tickets.
+	releases []string
 }
 
 // endCancelled voids the open cards and ends the jobs of what was cancelled.
@@ -79,6 +81,11 @@ func (s *step) endCancelled(all cancelled) ([]string, error) {
 	}
 	for _, job := range running {
 		if err := s.endJob(job, contracts.JobEndCancelled); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range all.releases {
+		if err := s.settleRelease(id, false); err != nil {
 			return nil, err
 		}
 	}
@@ -115,6 +122,9 @@ func (s *step) cancel(it item, reason string, all *cancelled) error {
 			with.TicketIDs = append(with.TicketIDs, t.Id)
 		}
 	case contracts.ItemKindTicket:
+		if id := it.ticket.ReleaseId; id != nil && !slices.Contains(all.releases, *id) {
+			all.releases = append(all.releases, *id)
+		}
 		tasks, err := store.List[contracts.Task](s, of(contracts.ItemKindTicket, it.ticket.Id))
 		if err != nil {
 			return err

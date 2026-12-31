@@ -980,6 +980,23 @@ paths:
         "204": { description: Kept }
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/apps/{id}/merge-queue":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getMergeQueue
+      summary: Lists what of an app is merged now, what waits, and what did not work
+      description: |
+        One ticket is merged after the other, each with main as it is then. No
+        release is needed for it.
+      responses:
+        "200":
+          description: The queue, in its order
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/MergeQueue" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/apps/{id}/first-work":
     parameters:
       - name: id
@@ -1673,6 +1690,24 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/releases/{id}/history":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getReleaseHistory
+      summary: Lists who changed what in a release, the newest first
+      responses:
+        "200":
+          description: The changes
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/HistoryLine" },
+                }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/tasks":
     get:
       operationId: listTasks
@@ -2740,6 +2775,63 @@ paths:
       responses:
         "200":
           description: The new idea, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/release-step":
+    post:
+      operationId: stepRelease
+      summary: Goes on with a release, opens it again, marks it as released or cancels it
+      description: |
+        Allowed when: it is on hold (go_on, for who decides about releases), ready
+        or cancelled (reopen), ready (released), or none of its tickets is in main
+        (cancel).
+        reopen: a release that is ready needs a reason and somebody who decides
+        about releases. A cancelled one gets back its tickets that are in no
+        other release.
+        released: a person says that it is out. Its tickets become released.
+        Nothing is deployed.
+        cancel: its tickets go back to no release, and their work goes on.
+        Voids: the open question if the release is ready.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ReleaseStepCommand" }
+      responses:
+        "200":
+          description: Done, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/merge-order":
+    post:
+      operationId: changeMergeOrder
+      summary: Changes the order in which waiting tickets are merged
+      description: |
+        Allowed when: the person plans releases. What is being merged stays first.
+        A ticket that is not named comes after the others.
+        Voids: nothing.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MergeOrderCommand" }
+      responses:
+        "200":
+          description: Done, also when it was sent before
           content:
             application/json:
               schema: { "$ref": "#/components/schemas/CommandAnswer" }
@@ -4251,6 +4343,12 @@ components:
             models: { "$ref": "#/components/schemas/ModelChoices" }
             strategy: { type: string, description: Key of the strategy }
             base: { "$ref": "#/components/schemas/AppBase" }
+            mergeOrder:
+              type: array
+              items: { type: string }
+              description: >-
+                The tickets that a person put in an order for the merge. The
+                others come after them, the first that waited first
             askBeforeWork:
               type: boolean
               description: >-
@@ -6212,6 +6310,10 @@ components:
               items: { "$ref": "#/components/schemas/RepositoryCommit" }
               description: One for each repository
             state: { "$ref": "#/components/schemas/ReleaseState" }
+            releasedAt:
+              type: string
+              format: date-time
+              description: When a person marked it as released
             note: { type: string }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
@@ -9178,6 +9280,61 @@ components:
             Starts it at once. When the person may not start work, whoever
             decides about new bugs gets a card
       required: [appId, title, kind]
+    ReleaseStep:
+      type: string
+      enum: [go_on, reopen, released, cancel]
+    ReleaseStepCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        releaseId: { type: string }
+        step: { "$ref": "#/components/schemas/ReleaseStep" }
+        reason: { type: string }
+      required: [commandId, releaseId, step]
+      additionalProperties: false
+    MergeOrderCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        appId: { type: string }
+        ticketIds: { type: array, items: { type: string } }
+      required: [commandId, appId, ticketIds]
+      additionalProperties: false
+    MergeEntryState: { type: string, enum: [merging, waiting, failed] }
+    MergeEntry:
+      type: object
+      properties:
+        ticketId: { type: string }
+        state: { "$ref": "#/components/schemas/MergeEntryState" }
+        takeBack:
+          type: boolean
+          description: It is taken out of main, not brought in
+        why:
+          type: string
+          description: What did not work, or what it waits for
+        stops:
+          type: boolean
+          description: >-
+            Only a part of it is in main, so nothing else is merged before that
+            is settled
+      required: [ticketId, state, takeBack, stops]
+    MergeQueue:
+      type: object
+      properties:
+        entries:
+          type: array
+          items: { "$ref": "#/components/schemas/MergeEntry" }
+      required: [entries]
+    HistoryLine:
+      type: object
+      description: One change, in words that follow the name of the person
+      properties:
+        at: { type: string, format: date-time }
+        personId:
+          type: string
+          description: Left out when the app did it by itself
+        text: { type: string }
+      required: [at, text]
     ReleaseNew:
       type: object
       properties:
@@ -9337,6 +9494,8 @@ components:
         - decline
         - reopen
         - promote
+        - release_step
+        - merge_order
         - archive
         - bring_document
         - send_idea
@@ -9392,6 +9551,8 @@ components:
         - decline
         - reopen
         - promote
+        - release_step
+        - merge_order
         - archive
         - bring_document
         - send_idea

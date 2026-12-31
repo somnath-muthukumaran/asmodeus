@@ -5,9 +5,11 @@ import type {
   Decision,
   Document,
   Event,
+  HistoryLine,
   Idea,
   InboxCard,
   ItemEntry,
+  MergeEntry,
   Release,
   RunRow,
   Task,
@@ -170,6 +172,9 @@ export function world(connection: Connection["state"] = "online") {
     ideaDocuments: [] as Document[],
     releases: [release(1, { date: "2026-03-08" })] as Release[],
     ideas: [idea(7)] as Idea[],
+    /** The merge queue of the app. */
+    queue: [] as MergeEntry[],
+    history: [] as HistoryLine[],
     sent: [] as Sent[],
     asked: [] as string[],
     down: false,
@@ -192,6 +197,8 @@ export function world(connection: Connection["state"] = "online") {
     if (name.endsWith("/agreements")) return server.agreements;
     if (name.endsWith("/briefings")) return server.briefings;
     if (name.endsWith("/first-work")) return server.firstWork ?? [];
+    if (name.endsWith("/merge-queue")) return { entries: server.queue };
+    if (name.endsWith("/history")) return server.history;
     if (name === "/inbox") return { cards: server.cards, news: [] };
     if (name === "/releases") return server.releases;
     if (name === "/ideas") return server.ideas;

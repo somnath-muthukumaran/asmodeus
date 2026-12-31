@@ -9,6 +9,7 @@ import { Ideas } from "../pages/ideas/Ideas.tsx";
 import { IdeaPage } from "../pages/ideas/idea/IdeaPage.tsx";
 import { Inbox } from "../pages/inbox/Inbox.tsx";
 import { NewApp } from "../pages/new-app/NewApp.tsx";
+import { ReleasePage } from "../pages/releases/ReleasePage.tsx";
 import { RunLog } from "../pages/running/log/RunLog.tsx";
 import { Running } from "../pages/running/Running.tsx";
 import { FirstMap } from "../pages/setup/FirstMap.tsx";
@@ -30,6 +31,7 @@ export const content: Record<string, ComponentType> = {
   "/new-app": NewApp,
   "/first-map": FirstMap,
   "/new-product": NewProduct,
+  "/releases/*": ReleasePage,
   "/running": Running,
   "/running/*": RunLog,
   "/tickets": Tickets,

@@ -429,7 +429,22 @@ func (s *step) takeBackDecision(id, reason string) (contracts.CommandAnswer, err
 			return none, err
 		}
 	}
-	return cardAnswer(effect, card), s.RemoveTimer(timerEffect, card.Id)
+	if err := s.RemoveTimer(timerEffect, card.Id); err != nil {
+		return none, err
+	}
+	// What the card is about may have changed while the answer counted.
+	switch card.Kind {
+	case contracts.DecisionKindRelease:
+		err = s.settleRelease(card.ItemId, false)
+	case contracts.DecisionKindStale, contracts.DecisionKindStuck:
+		err = s.advance(contracts.ItemKind(card.ItemKind), card.ItemId)
+	default:
+		return cardAnswer(effect, card), nil
+	}
+	if err == nil {
+		card, err = store.Get[contracts.Decision](s, id)
+	}
+	return cardAnswer(effect, card), err
 }
 
 func (s *step) takeBackTicket(id, reason string) (contracts.CommandAnswer, error) {
@@ -447,6 +462,11 @@ func (s *step) takeBackTicket(id, reason string) (contracts.CommandAnswer, error
 		return none, err
 	}
 	if effect == contracts.EffectDone {
+		if it.ticket.ReleaseId != nil {
+			if _, err := s.openRelease(*it.ticket.ReleaseId); err != nil {
+				return none, err
+			}
+		}
 		if err := s.change(store.Change{Object: it.ticket, Note: reason}); err != nil {
 			return none, err
 		}

@@ -59,8 +59,16 @@ func (s *step) openCard(it item, card contracts.Decision, texts cardText) (contr
 			rule.Rule = contracts.DecisionRuleOneIsEnough
 		}
 	}
-	card.Rule, card.MayDecide = rule.Rule, rule.Roles
 	card.ItemKind, card.ItemId, card.AppId = contracts.ObjectKind(it.kind), it.id(), &appID
+	if card.BackTo, err = s.stagesBack(it, card.Kind); err != nil {
+		return card, err
+	}
+	return s.writeCard(card, rule, texts)
+}
+
+// writeCard fills in what every card has, and saves it.
+func (s *step) writeCard(card contracts.Decision, rule contracts.RoleRule, texts cardText) (contracts.Decision, error) {
+	card.Rule, card.MayDecide = rule.Rule, rule.Roles
 	if card.Question == "" {
 		card.Question = texts.question
 	}
@@ -76,9 +84,6 @@ func (s *step) openCard(it item, card contracts.Decision, texts cardText) (contr
 	}
 	if card.Commits == nil {
 		card.Commits = []contracts.RepositoryCommit{}
-	}
-	if card.BackTo, err = s.stagesBack(it, card.Kind); err != nil {
-		return card, err
 	}
 	card.Signatures, card.State = []contracts.Signature{}, contracts.DecisionStateWaiting
 	if err := s.save(&card); err != nil {

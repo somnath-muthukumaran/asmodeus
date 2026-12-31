@@ -8,7 +8,7 @@ import {
   type TicketProgress,
 } from "@asmodeus/contracts";
 import { Button, Icon, ViewSwitch } from "@asmodeus/ui";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { Asked, type Loaded, useSeen } from "../../parts/Asked.tsx";
 import { useApps } from "../../parts/apps.ts";
@@ -20,6 +20,7 @@ import { useTechnical } from "../../parts/technical.tsx";
 import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { type Filter, useView } from "../../parts/view.ts";
 import { ToHome } from "../home/first-day/Empty.tsx";
+import { NewRelease } from "../releases/NameAndDate.tsx";
 import { Cards } from "./Cards.tsx";
 import { List } from "./List.tsx";
 import { NewTicket } from "./new/NewTicket.tsx";
@@ -268,6 +269,7 @@ function Page({
     const text = to.toString();
     go(text ? `${path}?${text}` : path, true);
   };
+  const [planning, setPlanning] = useState(false);
   // `?new` in the address is the open dialog, so that a link can open it.
   const creating = params.has("new");
   const create = () =>
@@ -316,6 +318,9 @@ function Page({
         scope={{ value: scope, onChange: setScope }}
         actions={
           <>
+            {!!releases && may(me, "releases", "edit") && (
+              <Button onClick={() => setPlanning(true)}>New release</Button>
+            )}
             <Button ref={button} variant="main" onClick={create}>
               <Icon name="plus" />
               New ticket
@@ -365,6 +370,7 @@ function Page({
           )}
         </ListState>
       </div>
+      {planning && <NewRelease onClose={() => setPlanning(false)} />}
       {creating && <NewTicket releases={releases?.data} onClose={closeNew} />}
     </div>
   );

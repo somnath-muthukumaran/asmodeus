@@ -15,6 +15,7 @@ export {
   type MeterPartProps,
   type MeterProps,
 } from "./Meter.tsx";
+export { NowCard, type NowCardProps } from "./NowCard.tsx";
 export { type Offer, Offers, type OffersProps } from "./Offers.tsx";
 export { PartPill, type PartPillProps } from "./PartPill.tsx";
 export { PartProgress, type PartProgressProps } from "./PartProgress.tsx";

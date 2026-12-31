@@ -831,6 +831,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/{id}/merge-queue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Lists what of an app is merged now, what waits, and what did not work
+     * @description One ticket is merged after the other, each with main as it is then. No
+     *     release is needed for it.
+     */
+    get: operations["getMergeQueue"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/first-work": {
     parameters: {
       query?: never;
@@ -1371,6 +1394,25 @@ export interface paths {
     head?: never;
     /** Changes fields of a release */
     patch: operations["changeRelease"];
+    trace?: never;
+  };
+  "/releases/{id}/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Lists who changed what in a release, the newest first */
+    get: operations["getReleaseHistory"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/tasks": {
@@ -2303,6 +2345,59 @@ export interface paths {
      *     Sent twice: the first answer again.
      */
     post: operations["promote"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/release-step": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Goes on with a release, opens it again, marks it as released or cancels it
+     * @description Allowed when: it is on hold (go_on, for who decides about releases), ready
+     *     or cancelled (reopen), ready (released), or none of its tickets is in main
+     *     (cancel).
+     *     reopen: a release that is ready needs a reason and somebody who decides
+     *     about releases. A cancelled one gets back its tickets that are in no
+     *     other release.
+     *     released: a person says that it is out. Its tickets become released.
+     *     Nothing is deployed.
+     *     cancel: its tickets go back to no release, and their work goes on.
+     *     Voids: the open question if the release is ready.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["stepRelease"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/merge-order": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Changes the order in which waiting tickets are merged
+     * @description Allowed when: the person plans releases. What is being merged stays first.
+     *     A ticket that is not named comes after the others.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["changeMergeOrder"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3549,6 +3644,8 @@ export interface components {
       /** @description Key of the strategy */
       strategy: string;
       base?: components["schemas"]["AppBase"];
+      /** @description The tickets that a person put in an order for the merge. The others come after them, the first that waited first */
+      mergeOrder?: string[];
       /** @description No agent begins until a person has seen which tool and model will work and what it may cost */
       askBeforeWork?: boolean;
       peopleIds: string[];
@@ -4703,6 +4800,11 @@ export interface components {
       /** @description One for each repository */
       commits: components["schemas"]["RepositoryCommit"][];
       state: components["schemas"]["ReleaseState"];
+      /**
+       * Format: date-time
+       * @description When a person marked it as released
+       */
+      releasedAt?: string;
       note?: string;
       flags: components["schemas"]["Flag"][];
     };
@@ -6571,6 +6673,42 @@ export interface components {
       /** @description Starts it at once. When the person may not start work, whoever decides about new bugs gets a card */
       begin?: boolean;
     };
+    /** @enum {string} */
+    ReleaseStep: "go_on" | "reopen" | "released" | "cancel";
+    ReleaseStepCommand: {
+      commandId: components["schemas"]["CommandId"];
+      releaseId: string;
+      step: components["schemas"]["ReleaseStep"];
+      reason?: string;
+    };
+    MergeOrderCommand: {
+      commandId: components["schemas"]["CommandId"];
+      appId: string;
+      ticketIds: string[];
+    };
+    /** @enum {string} */
+    MergeEntryState: "merging" | "waiting" | "failed";
+    MergeEntry: {
+      ticketId: string;
+      state: components["schemas"]["MergeEntryState"];
+      /** @description It is taken out of main, not brought in */
+      takeBack: boolean;
+      /** @description What did not work, or what it waits for */
+      why?: string;
+      /** @description Only a part of it is in main, so nothing else is merged before that is settled */
+      stops: boolean;
+    };
+    MergeQueue: {
+      entries: components["schemas"]["MergeEntry"][];
+    };
+    /** @description One change, in words that follow the name of the person */
+    HistoryLine: {
+      /** Format: date-time */
+      at: string;
+      /** @description Left out when the app did it by itself */
+      personId?: string;
+      text: string;
+    };
     ReleaseNew: {
       /** @description Sent again with the same commandId, no second release is made and the first one is the answer */
       commandId?: components["schemas"]["CommandId"];
@@ -6693,6 +6831,8 @@ export interface components {
       | "decline"
       | "reopen"
       | "promote"
+      | "release_step"
+      | "merge_order"
       | "archive"
       | "bring_document"
       | "send_idea"
@@ -6748,6 +6888,8 @@ export interface components {
       | "decline"
       | "reopen"
       | "promote"
+      | "release_step"
+      | "merge_order"
       | "archive"
       | "bring_document"
       | "send_idea"
@@ -9125,6 +9267,31 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
     };
   };
+  getMergeQueue: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The queue, in its order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MergeQueue"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   getFirstWork: {
     parameters: {
       query?: {
@@ -10093,6 +10260,31 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
+    };
+  };
+  getReleaseHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The changes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HistoryLine"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   listTasks: {
@@ -11260,6 +11452,64 @@ export interface operations {
     };
     responses: {
       /** @description The new idea, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  stepRelease: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReleaseStepCommand"];
+      };
+    };
+    responses: {
+      /** @description Done, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeMergeOrder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MergeOrderCommand"];
+      };
+    };
+    responses: {
+      /** @description Done, also when it was sent before */
       200: {
         headers: {
           [name: string]: unknown;

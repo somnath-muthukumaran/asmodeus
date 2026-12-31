@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,9 +223,59 @@ func (w *walker) step() {
 		if kind, item, ok := w.item(); ok {
 			w.post("/commands/continue", contracts.ContinueCommand{CommandId: id(), ItemKind: kind, ItemId: item})
 		}
+	case n < 99:
+		w.plan()
 	default:
 		if len(testkit.List[contracts.Document](w.t, w.store)) > 0 {
 			w.post("/commands/change-document", w.change())
+		}
+	}
+}
+
+// plan does one of the things that a person can do with releases.
+func (w *walker) plan() {
+	release, ok := pick(w, testkit.List[contracts.Release](w.t, w.store))
+	if !ok || w.chance(10) {
+		w.post("/releases", contracts.ReleaseNew{AppId: w.app.Id, Name: "Refunds"})
+		return
+	}
+	ids := []string{}
+	for _, t := range w.tickets() {
+		if w.chance(50) {
+			ids = append(ids, t.Id)
+		}
+	}
+	switch {
+	case w.chance(60):
+		r := w.setTickets(release.Id, ids...)
+		if r.status >= 500 {
+			w.t.Fatalf("%d %s", r.status, r.body)
+		}
+	case w.chance(30):
+		w.post("/commands/merge-order", contracts.MergeOrderCommand{CommandId: id(), AppId: w.app.Id, TicketIds: ids})
+	default:
+		step, _ := pick(w, []contracts.ReleaseStep{"go_on", "reopen", "released", "cancel"})
+		w.post("/commands/release-step", contracts.ReleaseStepCommand{CommandId: id(), ReleaseId: release.Id, Step: step, Reason: ptr("Why")})
+	}
+	w.send("GET", "/apps/"+w.app.Id+"/merge-queue", nil)
+}
+
+// releases are asked about, ready or out only when all their tickets are in main.
+func (w *walker) releases(fail func(string, ...any)) {
+	for _, r := range testkit.List[contracts.Release](w.t, w.store) {
+		asked := slices.ContainsFunc(w.cards(contracts.DecisionKindRelease), func(c contracts.Decision) bool { return c.ItemId == r.Id })
+		ready := r.State == contracts.ReleaseStateReadyToRelease || r.State == contracts.ReleaseStateReleased
+		if (asked || ready) && len(r.Commits) == 0 {
+			fail("%s has no point of main", r.Number)
+		}
+		for _, id := range r.TicketIds {
+			t := w.ticketNow(id)
+			if (asked || ready) && t.State != contracts.TicketStateCancelled && !mergedTicket(t) {
+				fail("%s is in %s, which is %s, but not in main", t.Number, r.Number, r.State)
+			}
+			if in := t.ReleaseId != nil && *t.ReleaseId == r.Id; in == (r.State == contracts.ReleaseStateCancelled) {
+				fail("%s and %s do not agree", t.Number, r.Number)
+			}
 		}
 	}
 }
@@ -262,6 +313,7 @@ func (w *walker) rules() {
 			fail("a job without an open run: %+v", j)
 		}
 	}
+	w.releases(fail)
 	tickets := w.tickets()
 	for _, t := range tickets {
 		if own := byItem[t.Id]; len(own) > 0 && own[0].Strategy.Lands != contracts.LandsMain && mergedTicket(t) {
@@ -270,7 +322,7 @@ func (w *walker) rules() {
 		facts := contracts.ItemFacts{
 			Kind: contracts.ItemKindTicket, Runs: byItem[t.Id], WaitsForScreens: t.State == contracts.TicketStateWaitingForScreens,
 		}
-		if got := contracts.StateOf(facts); t.State != contracts.TicketStateCancelled && got != string(t.State) {
+		if got := contracts.StateOf(facts); t.State != contracts.TicketStateCancelled && t.State != contracts.TicketStateReleased && got != string(t.State) {
 			fail("ticket is %s, worked out %s: %+v", t.State, got, byItem[t.Id])
 		}
 	}

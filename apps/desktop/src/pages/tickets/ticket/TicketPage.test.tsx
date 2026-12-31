@@ -516,4 +516,28 @@ describe("what a ticket waits for", () => {
     await open(person(["qa"], { id: "p9" }));
     screen.getByText("You can read this ticket and ask about it.");
   });
+
+  it("is taken back from its menu, only while its release is open", async () => {
+    Object.assign(first(), {
+      state: "ready_to_release",
+      repositories: [{ repositoryId: "repo1", branch: "b", merged: true }],
+    });
+    const view = await open();
+    await menu();
+    await choose(/^Take it back/);
+    await userEvent.type(screen.getByRole("textbox", { name: "Reason" }), "No");
+    await press("Take it back");
+    expect(sent()).toEqual([
+      [
+        "POST",
+        "/commands/take-back",
+        expect.objectContaining({ ticketId: "t1", reason: "No" }),
+      ],
+    ]);
+    view.unmount();
+    for (const one of world.server.releases) one.state = "ready_to_release";
+    await open();
+    await menu();
+    expect(items().join()).not.toContain("Take it back");
+  });
 });

@@ -558,6 +558,10 @@ func (a *API) routes() {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	handle("GET /apps/{id}/merge-queue", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.MergeQueue(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("GET /apps/{id}/first-work", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.FirstWork(person(r), r.PathValue("id"), chosenModels(r))
 		answer(w, http.StatusOK, found, err)
@@ -678,6 +682,10 @@ func (a *API) routes() {
 	handle("GET /releases", need(contracts.FeatureReleases, view), all(a, everyOne[contracts.Release]))
 	handle("POST /releases", need(contracts.FeatureReleases, edit), create(anyBody[contracts.ReleaseNew], s.CreateRelease))
 	handle("GET /releases/{id}", see(release), one[contracts.Release](a))
+	handle("GET /releases/{id}/history", see(release), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.ReleaseHistory(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("PATCH /releases/{id}", mayChange(release), change(anyBody[contracts.ReleaseChange], s.ChangeRelease))
 	handle("GET /tasks", need(contracts.FeatureTickets, view), a.tasks)
 	handle("GET /tickets/{id}/agreements", see(ticket), func(w http.ResponseWriter, r *http.Request) {
@@ -729,6 +737,13 @@ func (a *API) routes() {
 	handle("POST /commands/promote", need(contracts.FeatureIdeas, view), command(func(who access.Asker, c contracts.PromoteCommand) error {
 		return who.See(contracts.ObjectKind(c.ItemKind), c.ItemId)
 	}, s.Promote))
+	// The service asks who may take the step.
+	handle("POST /commands/release-step", byBody, command(func(who access.Asker, c contracts.ReleaseStepCommand) error {
+		return who.See(contracts.ObjectKindRelease, c.ReleaseId)
+	}, s.StepRelease))
+	handle("POST /commands/merge-order", need(contracts.FeatureReleases, edit), command(func(access.Asker, contracts.MergeOrderCommand) error {
+		return nil
+	}, s.ChangeMergeOrder))
 	handle("POST /commands/archive", byBody, command(func(who access.Asker, c contracts.ArchiveCommand) error {
 		return who.Change(contracts.ObjectKindIdea, c.IdeaId)
 	}, s.Archive))

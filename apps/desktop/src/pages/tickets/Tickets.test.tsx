@@ -380,4 +380,27 @@ describe("the page", () => {
     await board();
     expect(numbers()).toHaveLength(500);
   }, 30_000);
+
+  it("makes a new release with a name and a date, and opens it", async () => {
+    await open();
+    await press("New release");
+    const dialog = within(screen.getByRole("dialog", { name: "New release" }));
+    await userEvent.type(
+      dialog.getByRole("textbox", { name: "Name" }),
+      "January fixes",
+    );
+    await userEvent.type(dialog.getByLabelText("Date"), "2026-03-01");
+    dialog.getByText("This date is in the past.");
+    await press("Create release");
+    expect(world.server.sent.at(-1)).toMatchObject({
+      path: "/releases",
+      body: { appId: "a1", name: "January fixes", date: "2026-03-01" },
+    });
+    expect(location.pathname).toBe("/releases/GA-7");
+  });
+
+  it("offers a new release only to those who plan them", async () => {
+    await open(developer);
+    expect(screen.queryByRole("button", { name: "New release" })).toBeNull();
+  });
 });

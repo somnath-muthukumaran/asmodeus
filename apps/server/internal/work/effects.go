@@ -28,6 +28,9 @@ func (s *step) apply(card contracts.Decision) error {
 			return err
 		}
 	}
+	if card.Kind == contracts.DecisionKindRelease {
+		return s.answerRelease(card)
+	}
 	it, err := load(s, contracts.ItemKind(card.ItemKind), card.ItemId)
 	if err != nil || closedState(it.state()) {
 		return err

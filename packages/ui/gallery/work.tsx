@@ -13,6 +13,7 @@ import {
   LogLines,
   Meter,
   MeterPart,
+  NowCard,
   Offers,
   PartPill,
   PartProgress,
@@ -472,6 +473,36 @@ export function Work() {
           ]}
           onCopy={open}
         />
+      </Section>
+      <Section title="What it needs now">
+        <NowCard
+          kind="Late"
+          icon="stale"
+          tone="bad"
+          title="Two loaves hold the basket up"
+          text={long}
+          aside="The baker decides"
+          rows={[
+            {
+              id: "a",
+              title: "Rye loaf",
+              line: "Waits for the oven",
+              action: <Button onClick={open}>Look</Button>,
+            },
+            { id: "b", title: long, line: long },
+          ]}
+          actions={
+            <>
+              <Button variant="main" onClick={open}>
+                Move them
+              </Button>
+              <Button onClick={open}>Change the day</Button>
+            </>
+          }
+        />
+        <NowCard kind="Your turn" tone="you" title="Is it baked?" />
+        <NowCard kind="Ready" icon="approve" tone="good" title="Take it out" />
+        <NowCard kind="Baking" busy title="The oven is on" />
       </Section>
       <Section title="Work of an agent">
         <WorkStream
