@@ -10,13 +10,17 @@ import {
 const all: Rights = {
   steer: true,
   takeOver: true,
+  handOff: true,
   cancel: true,
   pauseAll: true,
   steerIdea: true,
 };
+/** What the server says for a run that cannot be moved. */
+const only = { ...all, handOff: false };
 const none: Rights = {
   steer: false,
   takeOver: false,
+  handOff: false,
   cancel: false,
   pauseAll: false,
   steerIdea: false,
@@ -43,7 +47,8 @@ const table: [RunRow["state"], Partial<Facts>, Buttons][] = [
 
 describe("the buttons of each state", () => {
   it.each(table)("%s, with every right", (state, part, wanted) => {
-    expect(buttonsFor(facts(state, part), all)).toEqual(wanted);
+    // Whether it can be moved is asked of the server.
+    expect(buttonsFor(facts(state, part), only)).toEqual(wanted);
   });
 
   it.each(table)("%s, without a right", (state, part, wanted) => {
@@ -54,11 +59,12 @@ describe("the buttons of each state", () => {
   });
 
   it("gives each right its own buttons", () => {
-    const only = (right: keyof Rights) =>
+    const with1 = (right: keyof Rights) =>
       buttonsFor(facts("working"), { ...none, [right]: true });
-    expect(only("steer")).toEqual({ main: "pause" });
-    expect(only("takeOver")).toEqual({ takeOver: true });
-    expect(only("cancel")).toEqual({ stop: true });
+    expect(with1("steer")).toEqual({ main: "pause" });
+    expect(with1("takeOver")).toEqual({ takeOver: true });
+    expect(with1("handOff")).toEqual({ handOff: true });
+    expect(with1("cancel")).toEqual({ stop: true });
   });
 
   it("offers no stop without an open task", () => {
@@ -82,12 +88,12 @@ describe("the buttons of each state", () => {
 
   it("starts nothing again unless the task itself is stopped", () => {
     for (const task of ["none", "open", "done"] as const) {
-      expect(buttonsFor(facts("stopped", { task }), all)).toEqual({});
+      expect(buttonsFor(facts("stopped", { task }), only)).toEqual({});
     }
   });
 
   it("hands back only what the person has", () => {
-    expect(buttonsFor(facts("with_person", { withMe: false }), all)).toEqual(
+    expect(buttonsFor(facts("with_person", { withMe: false }), only)).toEqual(
       {},
     );
   });

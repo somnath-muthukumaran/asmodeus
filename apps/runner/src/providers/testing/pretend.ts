@@ -15,7 +15,7 @@ if (args[0] === "auth") {
 }
 
 const flag = args.find((arg) => arg.startsWith("--model="));
-const model = flag?.split("=")[1] ?? "pretend-model";
+let model = flag?.split("=")[1] ?? "pretend-model";
 const session = randomUUID();
 const chat: unknown[] = [];
 let running: ChildProcess | undefined;
@@ -171,6 +171,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
     return;
   }
   if (message.type === "control_request") {
+    if (message.request.subtype === "set_model") model = message.request.model;
     if (message.request.subtype === "interrupt") {
       stopped = true;
       try {

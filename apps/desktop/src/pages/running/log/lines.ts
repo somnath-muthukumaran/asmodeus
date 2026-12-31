@@ -63,6 +63,7 @@ const momentKinds: Record<RunMoment["kind"], string> = {
   started: "Start",
   checkpoint: "Saved",
   broke_off: "Stop",
+  moved: "Moved",
   message: "Message",
   card: "Question",
   ended: "End",

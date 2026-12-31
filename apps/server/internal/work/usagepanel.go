@@ -13,12 +13,14 @@ import (
 // plans, and what the month of an app has cost. Without an app it is the month
 // of all of them.
 func (s *Service) UsagePanel(person contracts.Person, appID string) (contracts.UsagePanel, error) {
-	panel := contracts.UsagePanel{Tools: []contracts.UsageOfTool{}, Agents: []contracts.StageKey{}}
+	panel := contracts.UsagePanel{WarnAt: alertAt, Tools: []contracts.UsageOfTool{}, Agents: []contracts.StageKey{}}
 	r, now := s.Store, s.Now()
 	org, _, err := organisation(r)
 	if err != nil {
 		return panel, err
 	}
+	rules := rulesOf(org)
+	panel.WarnAt = rules.WarnAt
 	limits := org.Limits
 	if appID != "" {
 		app, err := store.Get[contracts.App](r, appID)
@@ -63,7 +65,7 @@ func (s *Service) UsagePanel(person contracts.Person, appID string) (contracts.U
 		if person.Tools != nil {
 			i := slices.IndexFunc(*person.Tools, func(t contracts.ToolHere) bool { return t.Tool == provider.Key })
 			ready := i >= 0 && (*person.Tools)[i].Ready
-			usedUp := ready && (*person.Tools)[i].UsedUp
+			usedUp := ready && usedUpNow((*person.Tools)[i], now)
 			tool.Ready, tool.UsedUp = &ready, &usedUp
 		}
 		tool.Today = costs.Sum(slices.DeleteFunc(slices.Clone(today), func(l contracts.CostLine) bool { return l.Provider != provider.Key }))
@@ -81,6 +83,7 @@ func (s *Service) UsagePanel(person contracts.Person, appID string) (contracts.U
 			})
 			tool.SeenAt = &latest.Time
 		}
+		tool.Next = nextTool(rules, person, provider.Key, now)
 		panel.Tools = append(panel.Tools, tool)
 	}
 	return panel, nil

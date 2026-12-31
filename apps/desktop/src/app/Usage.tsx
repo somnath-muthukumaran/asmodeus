@@ -88,7 +88,11 @@ function resets(at: Date, now: number): string {
 }
 
 /** How one period of a plan stands. */
-function bar(window: PlanWindow, now = Date.now()): PaceBarProps {
+function bar(
+  window: PlanWindow,
+  warnAt: number,
+  now = Date.now(),
+): PaceBarProps {
   const { name, used, minutes, resetsAt } = window;
   const at = resetsAt ? new Date(resetsAt) : undefined;
   const pace =
@@ -100,11 +104,13 @@ function bar(window: PlanWindow, now = Date.now()): PaceBarProps {
       ? ["Used up", "bad"]
       : used >= 0.95
         ? ["Almost out", "warn"]
-        : pace === undefined
-          ? []
-          : used > pace + 0.1
-            ? ["Ahead of even pace", "warn"]
-            : [used < pace - 0.1 ? "Under pace" : "On pace"];
+        : used >= warnAt
+          ? ["Runs low", "warn"]
+          : pace === undefined
+            ? []
+            : used > pace + 0.1
+              ? ["Ahead of even pace", "warn"]
+              : [used < pace - 0.1 ? "Under pace" : "On pace"];
   return {
     label: name,
     used,
@@ -114,6 +120,18 @@ function bar(window: PlanWindow, now = Date.now()): PaceBarProps {
     ...(text && { text }),
     ...(tone && { tone }),
   };
+}
+
+/** A tool whose plan is nearly or all used, and what goes on instead. */
+function shortOf({ tools, warnAt }: UsagePanel): string | undefined {
+  const over = tools.find((tool) => tool.usedUp);
+  const low = tools.find((tool) => tool.windows.some((w) => w.used >= warnAt));
+  const tool = over ?? low;
+  if (!tool) return undefined;
+  const name = toolName(tool.provider);
+  const next = tool.next ? `, ${toolName(tool.next)} takes over` : "";
+  if (over) return `${name}: the limit is reached${next}`;
+  return next && `${name} runs low${next}`;
 }
 
 /** One line for the sidebar, when there is no bar to show. */
@@ -139,11 +157,12 @@ export function Usage({ collapsed }: { collapsed: boolean }) {
   );
   if (collapsed) return null;
 
-  const usedUp = data?.tools.find((tool) => tool.usedUp);
+  const short = data && shortOf(data);
+  const usedUp = data?.tools.some((tool) => tool.usedUp);
   const most = (data?.tools ?? [])
     .flatMap((tool) =>
       tool.windows.map((w) => ({
-        ...bar(w),
+        ...bar(w, data?.warnAt ?? 1),
         label: `${toolName(tool.provider)} ${w.name}`,
       })),
     )
@@ -174,12 +193,10 @@ export function Usage({ collapsed }: { collapsed: boolean }) {
             <span>Usage</span>
             <span className={styles.today}>{data && today(data.today)}</span>
           </span>
+          {short && <span className={styles.words}>{short}</span>}
           {data &&
-            (usedUp ? (
-              <span className={styles.words}>
-                {toolName(usedUp.provider)}: the limit is reached
-              </span>
-            ) : most.length > 0 ? (
+            !usedUp &&
+            (most.length > 0 ? (
               most.map((one) => <PaceBar key={one.label} {...one} small />)
             ) : (
               <span className={styles.words}>{inShort(data.tools)}</span>
@@ -212,7 +229,7 @@ function Panel({ data, app }: { data: UsagePanel; app: string | undefined }) {
   return (
     <>
       {data.tools.map((tool) => (
-        <ToolUse key={tool.provider} tool={tool} />
+        <ToolUse key={tool.provider} tool={tool} warnAt={data.warnAt} />
       ))}
       <p className={styles.words}>
         {stages.length > 0
@@ -231,7 +248,7 @@ function Panel({ data, app }: { data: UsagePanel; app: string | undefined }) {
   );
 }
 
-function ToolUse({ tool }: { tool: Tool }) {
+function ToolUse({ tool, warnAt }: { tool: Tool; warnAt: number }) {
   const name = toolName(tool.provider);
   return (
     <section className={styles.tool} aria-label={name}>
@@ -239,9 +256,14 @@ function ToolUse({ tool }: { tool: Tool }) {
         <strong>{name}</strong>
         <span className={styles.today}>{todayInFull(tool.today)}</span>
       </span>
-      {tool.usedUp && <span>The limit is reached.</span>}
+      {tool.usedUp && (
+        <span>
+          The limit is reached.
+          {tool.next && ` Work goes to ${toolName(tool.next)}.`}
+        </span>
+      )}
       {tool.windows.map((w) => (
-        <PaceBar key={w.name} {...bar(w)} />
+        <PaceBar key={w.name} {...bar(w, warnAt)} />
       ))}
       {tool.ready === undefined && (
         <span className={styles.words}>Not looked at yet.</span>

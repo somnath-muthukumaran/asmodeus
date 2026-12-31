@@ -111,6 +111,14 @@ export function Controls() {
                 { label: "Delete", danger: true, onSelect: nothing },
               ]}
             />
+            <Menu
+              trigger={<Button>In groups</Button>}
+              items={[
+                { label: "One", group: "Near", onSelect: nothing },
+                { label: "Two", group: "Near", onSelect: nothing },
+                { label: "Three", group: "Far away", onSelect: nothing },
+              ]}
+            />
           </Row>
         </Section>
 

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { planWindows } from "../runs/handoff/windows.ts";
 import { type Daemon, startDaemon } from "./daemon.ts";
 import { below, childrenOf, kill } from "./processes.ts";
 import { connectService, type Service, type ServiceEvent } from "./service.ts";
@@ -17,6 +18,7 @@ import type {
   Step,
   StepBody,
   ToolKey,
+  Usage,
 } from "./types.ts";
 import { createMeter } from "./usage.ts";
 
@@ -122,6 +124,7 @@ export async function startRun(
   });
   let connection: Connection | undefined;
   let context: Context | undefined;
+  let windows: Usage["windows"];
   let finished: Promise<Ended>;
   let resolve: (ended: Ended) => void;
   let running = false;
@@ -193,6 +196,8 @@ export async function startRun(
         if (!running || (turn && over.has(turn))) return;
         if (turn) over.add(turn);
         await pull(true);
+        if (tool === "codex")
+          windows = await planWindows(home).catch(() => undefined);
         const reason = connection?.program.failure() ?? event.reason;
         end({
           outcome: event.outcome,
@@ -223,6 +228,12 @@ export async function startRun(
       outcome: "failed",
       reason: connection?.program.failure() ?? reasonOf(error),
     });
+
+  const usage = (): Usage | undefined => {
+    note();
+    const used = meter.result();
+    return used && windows?.length ? { ...used, windows } : used;
+  };
 
   const send = async (text: string) => {
     if (closed || !connection) throw new Error("This run has ended.");
@@ -299,9 +310,14 @@ export async function startRun(
         connection?.service.unfinished() ?? "",
       ].join("\n");
     },
-    usage: () => {
-      note();
-      return meter.result();
+    usage,
+    async change(model) {
+      if (closed || !connection) throw new Error("This run has ended.");
+      if (running) throw new Error("A turn is still running.");
+      await connection.service.change(model);
+      const before = usage();
+      meter.change(model);
+      return before;
     },
     context: () => context,
     get finished() {

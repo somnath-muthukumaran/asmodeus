@@ -34,7 +34,7 @@ describe("places", () => {
     for (let n = 0; n < 8; n++)
       expect(places.enter(`${n}`, "claude")).toBe(true);
     expect(places.enter("9", "claude")).toBe(false);
-    places.refused("claude");
+    places.refused("claude", "429");
     expect(places.limit("claude")).toBe(4);
     expect(places.limit("codex")).toBe(8);
     for (let n = 0; n < 8; n++) places.leave(`${n}`);
@@ -46,7 +46,7 @@ describe("places", () => {
     expect(places.enter("f", "claude")).toBe(false);
     time += 10 * 60_000;
     expect(places.enter("f", "claude")).toBe(true);
-    places.refused("claude");
+    places.refused("claude", "429");
     expect(places.limit("claude")).toBe(2);
     time += 61_000;
     expect(places.limit("claude")).toBe(2);
@@ -57,7 +57,7 @@ describe("places", () => {
   it("never go below one", () => {
     const places = make();
     places.enter("a", "codex");
-    for (let n = 0; n < 5; n++) places.refused("codex");
+    for (let n = 0; n < 5; n++) places.refused("codex", "Overloaded");
     expect(places.limit("codex")).toBe(1);
   });
 

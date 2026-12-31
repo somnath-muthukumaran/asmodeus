@@ -76,7 +76,11 @@ export async function startAnswers(
   );
   const toolsHere =
     jobs?.toolsHere ??
-    createToolsHere(providers, { usedUp: () => false, log, onlyAsked: true });
+    createToolsHere(providers, {
+      usedUntil: () => undefined,
+      log,
+      onlyAsked: true,
+    });
   const told = createTell({
     server,
     tools: toolsHere,

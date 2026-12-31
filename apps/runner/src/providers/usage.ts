@@ -18,6 +18,8 @@ export interface Meter {
   turnEnd(counts: Counts): void;
   /** The tool was started on the task. From here on it has cost something. */
   started(): void;
+  /** Another model goes on in the same chat. What comes now is its own. */
+  change(model: string): void;
   result(): Usage | undefined;
 }
 
@@ -34,6 +36,9 @@ export function createMeter(asked: {
   let known = false;
   let seen = "";
   let ran = false;
+  let { model } = asked;
+  // The sums of the chat when this model began.
+  let before = { input: 0, output: 0, cacheRead: 0, usd: 0 };
 
   const add = (counts: Counts) => {
     // Codex counts the cache in the input.
@@ -74,19 +79,28 @@ export function createMeter(asked: {
     started() {
       ran = true;
     },
+    change(next) {
+      before = { ...total, cacheRead: cacheRead ?? 0, usd };
+      model = next;
+      known = false;
+      ran = false;
+    },
     result() {
       // A run that was ended before it named any number is still on record.
       if (!known && !ran) return undefined;
+      const dollars = usd - before.usd;
       return {
         provider: tool,
-        model: asked.model,
+        model,
         size: asked.size,
-        input: total.input,
-        output: total.output,
-        ...(cacheRead === undefined ? {} : { cacheRead }),
+        input: total.input - before.input,
+        output: total.output - before.output,
+        ...(cacheRead === undefined
+          ? {}
+          : { cacheRead: cacheRead - before.cacheRead }),
         // 0 dollars for work that was done means that the price is not known.
-        ...(usd > 0 ? { usd } : {}),
-        howKnown: usd > 0 ? "reported" : "not_known",
+        ...(dollars > 0 ? { usd: dollars } : {}),
+        howKnown: dollars > 0 ? "reported" : "not_known",
         coveredByPlan: asked.coveredByPlan,
       };
     },

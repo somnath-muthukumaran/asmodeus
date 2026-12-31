@@ -1,5 +1,5 @@
 import { DropdownMenu } from "radix-ui";
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement } from "react";
 import { cx } from "../cx.ts";
 import { Icon, type IconName } from "../icon/Icon.tsx";
 import styles from "./Menu.module.css";
@@ -7,6 +7,8 @@ import styles from "./Menu.module.css";
 export type MenuItem = {
   label: string;
   note?: string;
+  /** Items of a group follow each other. Its name stands above the first. */
+  group?: string;
   icon?: IconName;
   danger?: boolean;
   disabled?: boolean;
@@ -31,19 +33,27 @@ export function Menu({ trigger, items, align = "start" }: MenuProps) {
           sideOffset={6}
           collisionPadding={8}
         >
-          {items.map((item) => (
-            <DropdownMenu.Item
-              key={item.label}
-              className={cx(styles.item, item.danger && styles.danger)}
-              disabled={item.disabled ?? false}
-              onSelect={item.onSelect}
-            >
-              {item.icon && <Icon name={item.icon} />}
-              <span className={styles.text}>
-                {item.label}
-                {item.note && <span className={styles.note}>{item.note}</span>}
-              </span>
-            </DropdownMenu.Item>
+          {items.map((item, i) => (
+            <Fragment key={`${i} ${item.label}`}>
+              {item.group && item.group !== items[i - 1]?.group && (
+                <DropdownMenu.Label className={styles.group}>
+                  {item.group}
+                </DropdownMenu.Label>
+              )}
+              <DropdownMenu.Item
+                className={cx(styles.item, item.danger && styles.danger)}
+                disabled={item.disabled ?? false}
+                onSelect={item.onSelect}
+              >
+                {item.icon && <Icon name={item.icon} />}
+                <span className={styles.text}>
+                  {item.label}
+                  {item.note && (
+                    <span className={styles.note}>{item.note}</span>
+                  )}
+                </span>
+              </DropdownMenu.Item>
+            </Fragment>
           ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

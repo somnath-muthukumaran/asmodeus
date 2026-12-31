@@ -105,7 +105,7 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		here.Tools = nil
 	}
 	m.TestsOnly = job.TestsOnly
-	if err := s.setup(&m, job, run, app, here); err != nil {
+	if err := s.setup(&m, &job, run, app, here); err != nil {
 		return m, err
 	}
 	if code {
@@ -310,13 +310,17 @@ func (s *Service) ReportTools(ctx context.Context, person contracts.Person, body
 }
 
 // setup chooses the agent, its tool and model, and its instructions.
-func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.StageRun, app contracts.App,
+func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts.StageRun, app contracts.App,
 	here contracts.ToolsHere) error {
 	runs, err := runsOf(s, run.ItemKind, run.ItemId)
 	if err != nil {
 		return err
 	}
-	task, before, err := s.triedBefore(job)
+	task, before, err := s.triedBefore(*job)
+	if err != nil {
+		return err
+	}
+	rules, err := s.providerRules()
 	if err != nil {
 		return err
 	}
@@ -342,16 +346,26 @@ func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.
 	if m.Idea != nil && m.Idea.Tries != nil {
 		in.Job.TriesChoice = *m.Idea.Tries
 	}
-	if app.Models != nil {
-		in.App.Models = *app.Models
-	}
-	if s.person.Models != nil {
-		in.Person = *s.person.Models
-	}
-	in.Tools = toolsOf(here.Tools)
-	setup, err := s.agents.For(in)
+	in.App.Models, in.Person = stillOn(rules, app.Models), stillOn(rules, s.person.Models)
+	in.Tools = toolsOf(allowed(rules, here.Tools))
+	was := *job
+	setup, err := s.choose(m, job, run, in, rules)
 	if err != nil {
 		return err
+	}
+	if len(here.Tools) > 0 {
+		changed := isTrue(was.WaitsForPlan) != isTrue(job.WaitsForPlan)
+		if setup.Waits == "" {
+			move, moved := s.worksOn(job, choiceOf(setup), func(provider string) bool {
+				return slices.ContainsFunc(in.Tools, func(t agents.Tool) bool { return t.Provider == provider && t.UsedUp })
+			}, false)
+			m.Move, m.Handover, changed = move, job.Handover, changed || moved
+		}
+		if changed {
+			if err := s.save(job); err != nil {
+				return err
+			}
+		}
 	}
 	m.Agent, m.Tool, m.Model, m.Effort = setup.Agent.Value, setup.Tool.Value, setup.Model.Value, setup.Effort.Value
 	if setup.Waits != "" {
@@ -362,10 +376,10 @@ func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.
 		m.ToolRules = *app.ToolRules
 		return nil
 	}
-	rules := s.defaults.Tools
-	m.ToolRules.Internet = contracts.ToolRulesInternet(rules.Internet.Default)
-	m.ToolRules.ProtectedFiles = rules.ProtectedFiles
-	m.ToolRules.Commands.Run, m.ToolRules.Commands.Ask, m.ToolRules.Commands.Never = rules.Commands.Run, rules.Commands.Ask, rules.Commands.Never
+	usual := s.defaults.Tools
+	m.ToolRules.Internet = contracts.ToolRulesInternet(usual.Internet.Default)
+	m.ToolRules.ProtectedFiles = usual.ProtectedFiles
+	m.ToolRules.Commands.Run, m.ToolRules.Commands.Ask, m.ToolRules.Commands.Never = usual.Commands.Run, usual.Commands.Ask, usual.Commands.Never
 	return nil
 }
 
@@ -418,7 +432,7 @@ func (s *step) answered(m *contracts.JobMaterial, it item) error {
 		if wait || !done && card.State != contracts.DecisionStateSentBack {
 			continue
 		}
-		if card.Kind == contracts.DecisionKindQuestions && done {
+		if card.Kind == contracts.DecisionKindQuestions && done && !isPlanCard(card) {
 			each, _ := eachAnswer(card, *card.Answer)
 			m.Answers = append(m.Answers, each...)
 		}

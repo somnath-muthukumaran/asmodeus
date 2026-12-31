@@ -273,6 +273,17 @@ export async function startModel(): Promise<MadeUpModel> {
           .writeHead(status, { "content-type": "application/json" })
           .end(JSON.stringify(value));
       if (path.endsWith("/count_tokens")) json(200, { input_tokens: 10 });
+      else if (path.endsWith("/messages") && !body.stream)
+        // Claude Code asks this way whether it may use a model.
+        json(200, {
+          id: `msg_${id}`,
+          type: "message",
+          role: "assistant",
+          model: body.model,
+          content: [{ type: "text", text: "ok" }],
+          stop_reason: "end_turn",
+          usage: { input_tokens: 1, output_tokens: 1 },
+        });
       else if (path.endsWith("/messages"))
         messages(res, body, id, model.script, model.words);
       else if (path.endsWith("/responses"))

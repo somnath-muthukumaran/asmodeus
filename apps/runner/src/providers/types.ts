@@ -1,5 +1,7 @@
 // What the rest of the runner sees. Nothing of the library underneath shows here.
 // The first four are shaped as in the agreement between the apps (openapi.yaml).
+import type { PlanWindow } from "@asmodeus/contracts";
+
 export type ToolKey = "claude" | "codex" | "opencode";
 export type ModelSize = "small" | "standard" | "strong";
 export type HowKnown = "reported" | "worked_out" | "estimated" | "not_known";
@@ -17,6 +19,8 @@ export interface Usage {
   usd?: number;
   howKnown: HowKnown;
   coveredByPlan: boolean;
+  /** How much of the plan is used, when the tool says so. */
+  windows?: PlanWindow[];
 }
 
 export interface Model {
@@ -144,6 +148,11 @@ export interface Run {
   /** Ends the step that is running. The chat is kept. */
   stop(): Promise<void>;
   send(text: string): Promise<void>;
+  /**
+   * Another model of the same tool goes on in this chat, between two turns.
+   * Gives back what the one before used.
+   */
+  change?(model: string): Promise<Usage | undefined>;
   steps(after?: number): Promise<Step[]>;
   onStep(listener: (step: Step) => void): () => void;
   /**

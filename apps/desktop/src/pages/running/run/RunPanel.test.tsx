@@ -341,6 +341,68 @@ describe("the buttons", () => {
     expect(inPanel().queryByRole("textbox")).toBeNull();
   });
 
+  it("hands a run to another model, and says what moves along", async () => {
+    world.answers["/jobs/j1/hand-off"] = {
+      now: { provider: "claude", model: "sonnet" },
+      keepsConversation: true,
+      models: [
+        { provider: "codex", model: "gpt", sizes: ["standard"] },
+        {
+          provider: "claude",
+          model: "claude-haiku-5-5",
+          sizes: ["small"],
+          smaller: true,
+        },
+        { provider: "claude", model: "sonnet", sizes: ["standard"] },
+      ],
+    };
+    give({ mayHandOff: true });
+    await open();
+    await press("Hand off");
+    const menu = screen.getByRole("menu");
+    expect(menu.textContent).toContain(
+      "Same provider. The conversation goes alongClaude Code · Haiku 5.5",
+    );
+    expect(menu.textContent).toContain(
+      "Another provider. It starts from a summaryCodex · gpt",
+    );
+    expect(
+      within(menu)
+        .getByRole("menuitem", { name: /sonnet/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: /Codex · gpt/ }),
+    );
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain(
+      "a summary with the open steps move along",
+    );
+    expect(sent()).toEqual([]);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Hand off" }),
+    );
+    await wait();
+    expect(sent()).toEqual([
+      [
+        "/commands/hand-off",
+        { jobId: "j1", choice: { provider: "codex", model: "gpt" } },
+      ],
+    ]);
+  });
+
+  it("says why nothing can be chosen", async () => {
+    world.answers["/jobs/j1/hand-off"] = {
+      keepsConversation: false,
+      models: [],
+    };
+    give({ mayHandOff: true });
+    await open();
+    const button = inPanel().getByRole("button", { name: "Hand off" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.title).toBe("No other model is ready on your computer.");
+  });
+
   it("opens the full log below the activity", async () => {
     await open();
     await press("Open the full log");

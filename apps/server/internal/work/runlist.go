@@ -222,6 +222,8 @@ func (s *step) rowOf(who access.Asker, job contracts.Job, run contracts.StageRun
 	}
 	row.MayTakeOver = who.May(contracts.FeatureCode, contracts.LevelOn, false) &&
 		contracts.CheckTakeOver(job, run, who.Person.Id) == nil
+	row.MayHandOff = row.MaySteer && contracts.CheckHandOff(job, run, who.Person.Id) == nil &&
+		(row.State == contracts.RunStateWorking || row.State == contracts.RunStatePaused || row.State == contracts.RunStateInterrupted)
 	if contracts.HasAsked(job, who.Person.Id) {
 		asked := true
 		row.Asked = &asked
@@ -317,6 +319,10 @@ func (s *step) stateOfRun(row *rowWith, job contracts.Job, run contracts.StageRu
 		return say(contracts.RunStateWorking, "")
 	case job.BrokeOff != nil && *job.BrokeOff == contracts.BreakReasonTooManyRequests:
 		return say(contracts.RunStateInterrupted, "The plan takes no more work at the moment. It goes on by itself.")
+	case isTrue(job.WaitsForPlan):
+		return say(contracts.RunStateInterrupted, "Its plan is used up. It goes on when the plan takes work again.")
+	case job.BrokeOff != nil && *job.BrokeOff == contracts.BreakReasonMoved:
+		return say(contracts.RunStateInterrupted, "It moves to another model, and goes on by itself.")
 	case job.BrokeOff != nil && *job.BrokeOff == contracts.BreakReasonCrashed:
 		return say(contracts.RunStateInterrupted, "It broke off, and starts again by itself.")
 	}

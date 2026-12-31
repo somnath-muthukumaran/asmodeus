@@ -82,7 +82,8 @@ export function createTools(options: { data: string; env: NodeJS.ProcessEnv }) {
 export function createToolsHere(
   providers: ReturnType<typeof createTools>["providers"],
   options: {
-    usedUp: (tool: ToolKey) => boolean;
+    /** Until when the plan of a tool is used up. */
+    usedUntil: (tool: ToolKey) => number | undefined;
     /** The order in which the person likes the tools. */
     order?: () => ToolKey[];
     log?: (text: string) => void;
@@ -146,8 +147,15 @@ export function createToolsHere(
           ? await modelsOf(tool).catch((): Partial<ToolHere> => ({}))
           : {};
         const ready = Object.keys(models).length > 0;
-        const usedUp = options.usedUp(tool);
-        return { tool, ready, usedUp, models, ...prices };
+        const until = options.usedUntil(tool);
+        return {
+          tool,
+          ready,
+          usedUp: until !== undefined,
+          ...(until ? { usedUntil: new Date(until).toISOString() } : {}),
+          models,
+          ...prices,
+        };
       }),
     );
     // Only Claude Code names a strong model. The usual model of another tool
@@ -206,7 +214,7 @@ export async function createRunner(
   const server = createServerClient({ url, session, versions });
   const git = createGit({ data, ...(env.PATH ? { path: env.PATH } : {}) });
   const toolsHere = createToolsHere(providers, {
-    usedUp: places.usedUp,
+    usedUntil: places.usedUntil,
     ...(order ? { order } : {}),
     ...(onlyAsked ? { onlyAsked } : {}),
     ...(worker.log ? { log: worker.log } : {}),

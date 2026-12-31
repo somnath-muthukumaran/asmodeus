@@ -65,6 +65,7 @@ export const run = (jobId: string, part: Partial<RunRow> = {}): RunRow => ({
   priceNotKnown: false,
   maySteer: true,
   mayTakeOver: true,
+  mayHandOff: false,
   ...part,
 });
 

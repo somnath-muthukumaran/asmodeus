@@ -11,6 +11,7 @@ import {
   type Kind,
   kinds,
   modelOf,
+  otherModelOf,
   pidFrom,
   until,
   type World,
@@ -160,6 +161,28 @@ export async function theList(kind: Kind) {
         expect(text).toContain("second");
       },
     );
+
+    it("goes on with another model in the same chat", async () => {
+      world.model.script = "";
+      const before = run.usage();
+      const next = otherModelOf(world.tool);
+      const used = await run.change?.(next);
+      expect(used).toEqual(before);
+      const asked = world.model.requests.length;
+      await run.send("now with the other one");
+      await expect(run.finished).resolves.toEqual({ outcome: "done" });
+      const request = world.model.requests
+        .slice(asked)
+        .find((one) => one.includes("now with the other one")) as string;
+      expect(JSON.parse(request).model).toBe(next.replace("fake/", ""));
+      expect(request).toContain("do the task");
+      const usage = run.usage();
+      expect(usage?.model).toBe(next);
+      // Only what came after the change is its own.
+      expect(usage?.input).toBeGreaterThan(0);
+      expect(usage?.output).toBeGreaterThan(0);
+      expect(usage?.output).toBeLessThan(before?.output ?? 0);
+    }, 30_000);
 
     it("loads missed steps after a new connection, none twice", async () => {
       const seen = (await run.steps()).length;

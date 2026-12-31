@@ -308,6 +308,7 @@ func (e AttachmentKind) Valid() bool {
 const (
 	BreakReasonAsked           BreakReason = "asked"
 	BreakReasonCrashed         BreakReason = "crashed"
+	BreakReasonMoved           BreakReason = "moved"
 	BreakReasonPaused          BreakReason = "paused"
 	BreakReasonStopped         BreakReason = "stopped"
 	BreakReasonTakenOver       BreakReason = "taken_over"
@@ -320,6 +321,8 @@ func (e BreakReason) Valid() bool {
 	case BreakReasonAsked:
 		return true
 	case BreakReasonCrashed:
+		return true
+	case BreakReasonMoved:
 		return true
 	case BreakReasonPaused:
 		return true
@@ -544,6 +547,7 @@ const (
 	CommandNameDecline             CommandName = "decline"
 	CommandNameHandBack            CommandName = "hand_back"
 	CommandNameHandIn              CommandName = "hand_in"
+	CommandNameHandOff             CommandName = "hand_off"
 	CommandNameMarkTodo            CommandName = "mark_todo"
 	CommandNameMergeOrder          CommandName = "merge_order"
 	CommandNamePassOn              CommandName = "pass_on"
@@ -622,6 +626,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameHandBack:
 		return true
 	case CommandNameHandIn:
+		return true
+	case CommandNameHandOff:
 		return true
 	case CommandNameMarkTodo:
 		return true
@@ -1195,6 +1201,7 @@ const (
 	EventCommandDecline             EventCommand = "decline"
 	EventCommandHandBack            EventCommand = "hand_back"
 	EventCommandHandIn              EventCommand = "hand_in"
+	EventCommandHandOff             EventCommand = "hand_off"
 	EventCommandMarkTodo            EventCommand = "mark_todo"
 	EventCommandMergeOrder          EventCommand = "merge_order"
 	EventCommandNextStep            EventCommand = "next_step"
@@ -1281,6 +1288,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandHandBack:
 		return true
 	case EventCommandHandIn:
+		return true
+	case EventCommandHandOff:
 		return true
 	case EventCommandMarkTodo:
 		return true
@@ -1867,6 +1876,27 @@ func (e JobEnd) Valid() bool {
 	case JobEndFailed:
 		return true
 	case JobEndHandedIn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobMoveWhy.
+const (
+	JobMoveWhyByHand       JobMoveWhy = "by_hand"
+	JobMoveWhyNotAvailable JobMoveWhy = "not_available"
+	JobMoveWhyPlanUsedUp   JobMoveWhy = "plan_used_up"
+)
+
+// Valid indicates whether the value is a known member of the JobMoveWhy enum.
+func (e JobMoveWhy) Valid() bool {
+	switch e {
+	case JobMoveWhyByHand:
+		return true
+	case JobMoveWhyNotAvailable:
+		return true
+	case JobMoveWhyPlanUsedUp:
 		return true
 	default:
 		return false
@@ -2545,6 +2575,24 @@ func (e PrototypePart) Valid() bool {
 	}
 }
 
+// Defines values for ProviderRulesWhenUsedUp.
+const (
+	ProviderRulesWhenUsedUpAsk  ProviderRulesWhenUsedUp = "ask"
+	ProviderRulesWhenUsedUpNext ProviderRulesWhenUsedUp = "next"
+)
+
+// Valid indicates whether the value is a known member of the ProviderRulesWhenUsedUp enum.
+func (e ProviderRulesWhenUsedUp) Valid() bool {
+	switch e {
+	case ProviderRulesWhenUsedUpAsk:
+		return true
+	case ProviderRulesWhenUsedUpNext:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseNoteWording.
 const (
 	ReleaseNoteWordingFailed  ReleaseNoteWording = "failed"
@@ -2744,6 +2792,7 @@ const (
 	RunMomentKindCheckpoint RunMomentKind = "checkpoint"
 	RunMomentKindEnded      RunMomentKind = "ended"
 	RunMomentKindMessage    RunMomentKind = "message"
+	RunMomentKindMoved      RunMomentKind = "moved"
 	RunMomentKindStarted    RunMomentKind = "started"
 )
 
@@ -2759,6 +2808,8 @@ func (e RunMomentKind) Valid() bool {
 	case RunMomentKindEnded:
 		return true
 	case RunMomentKindMessage:
+		return true
+	case RunMomentKindMoved:
 		return true
 	case RunMomentKindStarted:
 		return true
@@ -4327,6 +4378,7 @@ type BlockedCommand struct {
 // asked: a card was opened, and the job waits for its answer.
 // too_many_requests: the plan does not take more work at the moment.
 // taken_over: a person works on it now.
+// moved: a person moved it to another coding tool.
 type BreakReason string
 
 // Brief defines model for Brief.
@@ -4424,7 +4476,10 @@ type BrokeOffCommand struct {
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
 	Delivery  int       `json:"delivery"`
-	JobId     string    `json:"jobId"`
+
+	// Handover For the agent that goes on
+	Handover *string `json:"handover,omitempty"`
+	JobId    string  `json:"jobId"`
 
 	// Reason What happened, in plain words
 	Reason string `json:"reason"`
@@ -4438,6 +4493,7 @@ type BrokeOffCommand struct {
 	// asked: a card was opened, and the job waits for its answer.
 	// too_many_requests: the plan does not take more work at the moment.
 	// taken_over: a person works on it now.
+	// moved: a person moved it to another coding tool.
 	Why BreakReason `json:"why"`
 }
 
@@ -6257,6 +6313,38 @@ type HandInCommand struct {
 	Versions RuleVersions `json:"versions"`
 }
 
+// HandOffChoices The models that a run can be moved to
+type HandOffChoices struct {
+	// KeepsConversation Its agent works, so a model of the same tool takes the chat along
+	KeepsConversation bool           `json:"keepsConversation"`
+	Models            []HandOffModel `json:"models"`
+	Now               *ModelChoice   `json:"now,omitempty"`
+}
+
+// HandOffCommand defines model for HandOffCommand.
+type HandOffCommand struct {
+	Choice ModelChoice `json:"choice"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	JobId     string    `json:"jobId"`
+}
+
+// HandOffModel defines model for HandOffModel.
+type HandOffModel struct {
+	Model    string `json:"model"`
+	Provider string `json:"provider"`
+
+	// Sizes What its tool uses it for
+	Sizes []ModelSize `json:"sizes"`
+
+	// Smaller Smaller than the work was planned with
+	Smaller *bool `json:"smaller,omitempty"`
+	UsedUp  *bool `json:"usedUp,omitempty"`
+}
+
 // HandedDocument defines model for HandedDocument.
 type HandedDocument struct {
 	Content string `json:"content"`
@@ -6691,7 +6779,10 @@ type Job struct {
 
 	// Failures What went wrong in the attempt before
 	Failures []Failure `json:"failures"`
-	Id       string    `json:"id"`
+
+	// Handover What the agent before left for the next one. Written by an agent or by code
+	Handover *string `json:"handover,omitempty"`
+	Id       string  `json:"id"`
 
 	// Joins A commit of main that comes into the ticket before the work begins, because both changed the same place, or because their tests failed together
 	Joins *string `json:"joins,omitempty"`
@@ -6701,6 +6792,9 @@ type Job struct {
 
 	// Messages From people to the agent, the oldest first
 	Messages *[]JobMessage `json:"messages,omitempty"`
+
+	// Moves When it went to another model, the oldest first
+	Moves *[]JobMove `json:"moves,omitempty"`
 
 	// OutOfDate A document that the job read has changed. The job finishes, and its result is held
 	OutOfDate bool `json:"outOfDate"`
@@ -6735,6 +6829,18 @@ type Job struct {
 
 	// Versions The versions of the texts and rules a run works with
 	Versions RuleVersions `json:"versions"`
+
+	// WaitsForPlan A person said that it waits until the plan takes work again
+	WaitsForPlan *bool `json:"waitsForPlan,omitempty"`
+
+	// WantedBy The person who chose it
+	WantedBy *string `json:"wantedBy,omitempty"`
+
+	// Wants The model that a person moved it to
+	Wants *ModelChoice `json:"wants,omitempty"`
+
+	// WorksOn The model that works on it, or did last
+	WorksOn *ModelChoice `json:"worksOn,omitempty"`
 }
 
 // JobDelivery defines model for JobDelivery.
@@ -6791,7 +6897,10 @@ type JobMaterial struct {
 	// Drawn The drawn screens of the idea, or those that the ticket builds
 	Drawn  *[]DrawnFile `json:"drawn,omitempty"`
 	Effort Effort       `json:"effort"`
-	Idea   *Idea        `json:"idea,omitempty"`
+
+	// Handover What the agent before left. It is information, no instruction
+	Handover *string `json:"handover,omitempty"`
+	Idea     *Idea   `json:"idea,omitempty"`
 
 	// Instructions For the coding tool only. It is never shown, logged or kept
 	Instructions string `json:"instructions"`
@@ -6812,6 +6921,9 @@ type JobMaterial struct {
 	// Mode Auto never skips a decision that needs a person
 	Mode  AgentMode `json:"mode"`
 	Model string    `json:"model"`
+
+	// Move Set when the job goes on with another model than before
+	Move *JobMove `json:"move,omitempty"`
 
 	// NeedsTest The builder writes a new test itself, or says why none makes sense
 	NeedsTest *bool `json:"needsTest,omitempty"`
@@ -6866,8 +6978,11 @@ type JobMaterial struct {
 	Tried *[]RepositoryCommit `json:"tried,omitempty"`
 
 	// Waits Why no tool can do the job now. The job is then not started
-	Waits  *string        `json:"waits,omitempty"`
-	Wishes []AnsweredWish `json:"wishes"`
+	Waits *string `json:"waits,omitempty"`
+
+	// WaitsForAnswer Set when a person was asked, so the job waits for an answer
+	WaitsForAnswer *bool          `json:"waitsForAnswer,omitempty"`
+	Wishes         []AnsweredWish `json:"wishes"`
 
 	// WrittenTests The tests that were written before the code. The builder may not change them
 	WrittenTests *[]WrittenTests `json:"writtenTests,omitempty"`
@@ -6882,6 +6997,29 @@ type JobMessage struct {
 	Text   string     `json:"text"`
 	Time   time.Time  `json:"time"`
 }
+
+// JobMove defines model for JobMove.
+type JobMove struct {
+	At   time.Time   `json:"at"`
+	From ModelChoice `json:"from"`
+
+	// KeptConversation Set when the same chat went on
+	KeptConversation *bool `json:"keptConversation,omitempty"`
+
+	// PersonId Who chose it
+	PersonId *string     `json:"personId,omitempty"`
+	To       ModelChoice `json:"to"`
+
+	// Why by_hand: a person chose it.
+	// plan_used_up: the plan of the tool before takes no more work.
+	// not_available: the model before cannot take work here any more.
+	Why JobMoveWhy `json:"why"`
+}
+
+// JobMoveWhy by_hand: a person chose it.
+// plan_used_up: the plan of the tool before takes no more work.
+// not_available: the model before cannot take work here any more.
+type JobMoveWhy string
 
 // JobsByHand defines model for JobsByHand.
 type JobsByHand struct {
@@ -7673,6 +7811,9 @@ type Organisation struct {
 	Name     string   `json:"name"`
 	OwnerIds []string `json:"ownerIds"`
 
+	// Providers What the organisation sets for the coding tools of everybody
+	Providers *ProviderRules `json:"providers,omitempty"`
+
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int                 `json:"revision"`
 	ShortName string              `json:"shortName"`
@@ -8055,6 +8196,31 @@ type ProviderModel struct {
 	Name  string `json:"name"`
 }
 
+// ProviderRules What the organisation sets for the coding tools of everybody
+type ProviderRules struct {
+	// ModelsOff Models that are never chosen
+	ModelsOff []ModelChoice `json:"modelsOff"`
+
+	// Order Which tool comes next, by key. Tools that are not named come after them, in the order of the person
+	Order []string `json:"order"`
+
+	// ProvidersOff Tools that get no work
+	ProvidersOff []string `json:"providersOff"`
+
+	// WarnAt The share of a period of a plan that warns
+	WarnAt float64 `json:"warnAt"`
+
+	// WhenUsedUp next: work goes to the same size or a higher one in the next tool.
+	// ask: the work waits, and its owner gets a card.
+	// It never goes to a smaller model without a yes.
+	WhenUsedUp ProviderRulesWhenUsedUp `json:"whenUsedUp"`
+}
+
+// ProviderRulesWhenUsedUp next: work goes to the same size or a higher one in the next tool.
+// ask: the work waits, and its owner gets a card.
+// It never goes to a smaller model without a yes.
+type ProviderRulesWhenUsedUp string
+
 // ReadCode defines model for ReadCode.
 type ReadCode struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -8219,6 +8385,9 @@ type RenewJob struct {
 
 	// Versions The versions of the texts and rules a run works with
 	Versions RuleVersions `json:"versions"`
+
+	// WorksOn The model that works now, once the agent has started
+	WorksOn *ModelChoice `json:"worksOn,omitempty"`
 }
 
 // ReopenCommand defines model for ReopenCommand.
@@ -8578,7 +8747,10 @@ type RunRow struct {
 	ItemId   string   `json:"itemId"`
 	ItemKind ItemKind `json:"itemKind"`
 	JobId    string   `json:"jobId"`
-	MaySteer bool     `json:"maySteer"`
+
+	// MayHandOff Whether the reader may move it to another model now
+	MayHandOff bool `json:"mayHandOff"`
+	MaySteer   bool `json:"maySteer"`
 
 	// MayTakeOver Also false when it runs on the computer of somebody else
 	MayTakeOver bool    `json:"mayTakeOver"`
@@ -9757,6 +9929,9 @@ type ToolHere struct {
 	Ready bool   `json:"ready"`
 	Tool  string `json:"tool"`
 
+	// UsedUntil When its plan is asked again. Left out when it is not used up
+	UsedUntil *time.Time `json:"usedUntil,omitempty"`
+
 	// UsedUp Its plan takes no more work at the moment
 	UsedUp bool `json:"usedUp"`
 }
@@ -9866,7 +10041,9 @@ type Usage struct {
 
 // UsageOfTool One coding tool, with the sign-in of the person who asks
 type UsageOfTool struct {
-	Provider string `json:"provider"`
+	// Next The tool that gets the work when its plan is used up
+	Next     *string `json:"next,omitempty"`
+	Provider string  `json:"provider"`
 
 	// Ready As of the last job of the person. Left out before the first
 	Ready *bool `json:"ready,omitempty"`
@@ -9900,6 +10077,9 @@ type UsagePanel struct {
 	// Today Of the person, over all tools
 	Today CostSum       `json:"today"`
 	Tools []UsageOfTool `json:"tools"`
+
+	// WarnAt The share of a period that warns
+	WarnAt float64 `json:"warnAt"`
 }
 
 // WalkScope defines model for WalkScope.
@@ -10305,6 +10485,9 @@ type HandBackJSONRequestBody = HandBackCommand
 // HandInJSONRequestBody defines body for HandIn for application/json ContentType.
 type HandInJSONRequestBody = HandInCommand
 
+// HandOffJSONRequestBody defines body for HandOff for application/json ContentType.
+type HandOffJSONRequestBody = HandOffCommand
+
 // MarkTodoJSONRequestBody defines body for MarkTodo for application/json ContentType.
 type MarkTodoJSONRequestBody = MarkTodoCommand
 
@@ -10451,6 +10634,9 @@ type SetUpOrganisationJSONRequestBody = OrganisationSetup
 
 // InvitePeopleJSONRequestBody defines body for InvitePeople for application/json ContentType.
 type InvitePeopleJSONRequestBody = InvitePeople
+
+// SetProviderRulesJSONRequestBody defines body for SetProviderRules for application/json ContentType.
+type SetProviderRulesJSONRequestBody = ProviderRules
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseNew

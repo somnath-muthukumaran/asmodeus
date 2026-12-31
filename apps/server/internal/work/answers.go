@@ -167,14 +167,12 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if err != nil {
 		return nil, err
 	}
-	var ofPerson, ofApp contracts.ModelChoices
-	if person.Models != nil {
-		ofPerson = *person.Models
+	rules, err := s.providerRules()
+	if err != nil {
+		return nil, err
 	}
-	if app.Models != nil {
-		ofApp = *app.Models
-	}
-	tools, effort := toolsOf(here), contracts.EffortLow
+	ofPerson, ofApp := stillOn(rules, person.Models), stillOn(rules, app.Models)
+	tools, effort := toolsOf(allowed(rules, here)), contracts.EffortLow
 	var wanted *contracts.ModelChoice
 	// Sorting is always the same small job. What the person chose holds for the answer.
 	if way := m.Way; way != nil && to != contracts.MessageStepReading {
@@ -184,7 +182,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		if way.Tool != nil {
 			tools = slices.DeleteFunc(tools, func(t agents.Tool) bool { return t.Provider != *way.Tool })
 			if way.Model != nil {
-				wanted = &contracts.ModelChoice{Provider: *way.Tool, Model: *way.Model}
+				if one := (contracts.ModelChoice{Provider: *way.Tool, Model: *way.Model}); !isOff(rules, one) {
+					wanted = &one
+				}
 			}
 		}
 	}

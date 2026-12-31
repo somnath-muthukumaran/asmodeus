@@ -8,12 +8,13 @@ import type {
   AccessWish,
   JobDelivery,
   JobMessage,
+  ModelChoice,
   StageDraft,
   Usage,
   WrittenTests,
 } from "@asmodeus/contracts";
 import type { Confirms } from "../briefing/answer.ts";
-import { askForHandover, goOn } from "../briefing/build.ts";
+import { askBeforeMove, askForHandover, goOn } from "../briefing/build.ts";
 import { draftOf } from "../briefing/draft.ts";
 import { chatLimit } from "../briefing/limits.ts";
 import { notFound } from "../briefing/notfound.ts";
@@ -31,6 +32,7 @@ import type {
   Step,
   ToolKey,
 } from "../providers/types.ts";
+import { leftBy } from "../runs/handoff/left.ts";
 import { cover } from "../sandbox/secrets.ts";
 import type { Internet } from "../sandbox/types.ts";
 import {
@@ -129,7 +131,14 @@ export interface Merging {
 }
 
 /** The job cannot be done now. It is not started. */
-export class Waits extends Error {}
+export class Waits extends Error {
+  /** A card asks a person how it goes on. Other jobs are not held up by it. */
+  readonly asked: boolean;
+  constructor(reason: string, asked = false) {
+    super(reason);
+    this.asked = asked;
+  }
+}
 
 export interface Tools {
   start(
@@ -216,7 +225,7 @@ export const usualTimes = {
 
 type Ending =
   | { result: Result }
-  | { why: BreakReason; reason: string }
+  | { why: BreakReason; reason: string; handover?: string }
   /** Somebody else has the job now. Nothing is reported. */
   | { gone: string };
 
@@ -246,6 +255,15 @@ interface Live {
   yields?: number;
   /** Set at a checkpoint when the agent should get new messages. */
   deliver?: boolean;
+  /** What works on it, once that is known. */
+  now?: ModelChoice;
+  /** The model that a person chose last, as one text. */
+  wanted?: string;
+  /** Where a person moves it, and the working time until it has to begin. */
+  to?: ModelChoice;
+  moveBy?: number;
+  /** Set when a step is over, so that it can move. */
+  moves?: boolean;
   /** Set while a person is asked for. */
   wish?: Promise<void>;
   /** What the chats before this one used. */
@@ -275,6 +293,7 @@ export function together(all: Usage[]): Usage[] {
         ? undefined
         : before.usd + one.usd;
     const { usd: _, ...counts } = one;
+    const windows = one.windows ?? before.windows;
     found.set(key, {
       ...counts,
       input: before.input + one.input,
@@ -282,6 +301,7 @@ export function together(all: Usage[]): Usage[] {
       ...(cacheRead === undefined ? {} : { cacheRead }),
       ...(cacheWrite === undefined ? {} : { cacheWrite }),
       ...(usd === undefined ? {} : { usd }),
+      ...(windows ? { windows } : {}),
       howKnown: usd === undefined ? "not_known" : one.howKnown,
     });
   }
@@ -308,6 +328,11 @@ const isOver = (step: Step) =>
   step.type === "command" || step.type === "file"
     ? step.status !== "running"
     : step.type === "text" || step.type === "end";
+const nameOf = (one: ModelChoice) => `${one.provider}/${one.model}`;
+const moved = {
+  why: "moved",
+  reason: "It goes on with another model.",
+} as const;
 const takenOver = {
   why: "taken_over",
   reason: "A person took this over.",
@@ -535,6 +560,7 @@ export async function createWorker(options: WorkerOptions) {
     why: BreakReason,
     reason: string,
     usage: Usage[],
+    handover?: string,
   ): Report => ({
     jobId: from.jobId,
     delivery: from.delivery,
@@ -547,6 +573,7 @@ export async function createWorker(options: WorkerOptions) {
       why,
       reason,
       usage,
+      ...(handover ? { handover: cover(handover).slice(0, 40_000) } : {}),
     },
   });
   const blocked = (
@@ -598,7 +625,9 @@ export async function createWorker(options: WorkerOptions) {
     if (saved?.problems.length)
       return blocked(from, saved.problems.join(" "), [], usage);
     if ("why" in ending)
-      return [brokeOff(from, ending.why, ending.reason, usage)];
+      return [
+        brokeOff(from, ending.why, ending.reason, usage, ending.handover),
+      ];
     const { result } = ending;
     if (result.kind === "blocked")
       return blocked(from, result.reason, result.tried, usage);
@@ -771,6 +800,24 @@ export async function createWorker(options: WorkerOptions) {
     });
   };
 
+  /** A person moves the work to another model, as soon as a step is over. */
+  const hearMove = (one: Live, wants: ModelChoice) => {
+    const name = nameOf(wants);
+    if (name !== one.wanted) {
+      one.wanted = name;
+      delete one.moveBy;
+      one.moves = false;
+      if (one.now && nameOf(one.now) === name) delete one.to;
+      else one.to = wants;
+    }
+    // Without a brief nobody knows yet what it will work with.
+    if (!one.to || !one.now) return;
+    // Before the first step there is nothing to wait for.
+    if (!one.run) one.end(moved);
+    one.moveBy ??= one.awake + times.step;
+    if (one.awake > one.moveBy) one.moves = true;
+  };
+
   /** Asks the server again and again if the job still counts. */
   const watch = async (given: JobDelivery, one: Live) => {
     const { job, token } = given;
@@ -786,6 +833,7 @@ export async function createWorker(options: WorkerOptions) {
           ...(one.doing ? { doing: one.doing } : {}),
           ...(usage.length ? { usage } : {}),
           ...(draft && written !== known ? { draft } : {}),
+          ...(one.run && one.now ? { worksOn: one.now } : {}),
         });
         if (written) known = written;
         void stories.reached(job.id, job.delivery, true);
@@ -802,7 +850,7 @@ export async function createWorker(options: WorkerOptions) {
           if (kept.job.byHand.atOnce || !one.run) one.end(takenOver);
           one.yields ??= one.awake + times.step;
           if (one.awake > one.yields) one.end(takenOver);
-        }
+        } else if (kept.job.wants) hearMove(one, kept.job.wants);
       } catch (error) {
         if (error instanceof Away)
           void stories.reached(job.id, job.delivery, false);
@@ -859,7 +907,7 @@ export async function createWorker(options: WorkerOptions) {
     }
     const reason = ended.reason ?? "The agent ended without a result.";
     if (tooMany(reason)) {
-      places.refused(tool);
+      places.refused(tool, reason);
       return { why: "too_many_requests", reason };
     }
     // Connections break when a computer sleeps. That is a pause. The agent may
@@ -972,14 +1020,15 @@ export async function createWorker(options: WorkerOptions) {
     };
 
   /**
-   * The end of a turn, "full" when the chat has no more room, or "messages" when
-   * a person wrote and a checkpoint is here.
+   * The end of a turn, "full" when the chat has no more room, "messages" when a
+   * person wrote and a checkpoint is here, or "moves" when it goes to another
+   * model.
    */
   const turn = async (
     given: JobDelivery,
     run: Run,
     one: Live,
-  ): Promise<Ended | Ending | "full" | "messages"> => {
+  ): Promise<Ended | Ending | "full" | "messages" | "moves"> => {
     let done: Ended | undefined;
     const finished = run.finished.then((ended) => {
       done = ended;
@@ -988,6 +1037,7 @@ export async function createWorker(options: WorkerOptions) {
       const context = run.context?.();
       if (context && context.used >= chatLimit(given.job.size, context.window))
         return "full";
+      if (one.moves) return "moves";
       if (one.deliver) return "messages";
       await Promise.race([one.ended, finished, sleep(times.ask)]);
     }
@@ -1022,6 +1072,55 @@ export async function createWorker(options: WorkerOptions) {
   };
   const halt = (run: Run) =>
     Promise.race([run.stop().catch(() => {}), sleep(times.stop)]);
+
+  /** Another model of the same tool goes on in the same chat, if it can. */
+  const changeModel = async (
+    run: Run,
+    brief: Brief,
+    one: Live,
+    to: ModelChoice,
+  ) => {
+    if (to.provider !== brief.tool || !run.change) return false;
+    try {
+      const used = await run.change(to.model);
+      if (used) one.used.push(used);
+    } catch (error) {
+      log(`The model could not be changed: ${reasonOf(error)}`);
+      return false;
+    }
+    brief.model = to.model;
+    one.now = to;
+    delete one.to;
+    delete one.moveBy;
+    one.moves = false;
+    return true;
+  };
+
+  /** The agent that ends writes down what the next one has to know. */
+  const handOver = async (
+    run: Run,
+    one: Live,
+    earlier: Step[],
+    folder: string,
+  ) => {
+    const before = await run.steps();
+    let handover = leftBy([...earlier, ...before], folder);
+    try {
+      await run.send(askBeforeMove);
+      const written = await Promise.race([
+        run.finished,
+        one.ended,
+        sleep(times.step).then(() => undefined),
+      ]);
+      if (!written) await halt(run);
+      else if ("outcome" in written && written.outcome === "done")
+        handover =
+          text((await run.steps()).slice(before.length)).trim() || handover;
+    } catch (error) {
+      log(reasonOf(error));
+    }
+    one.end({ ...moved, ...(handover ? { handover } : {}) });
+  };
 
   /**
    * Puts the texts that a person accepted on top of the commit of the ticket,
@@ -1216,6 +1315,9 @@ export async function createWorker(options: WorkerOptions) {
     asked.catch(() => {});
     const brief = await Promise.race([asked, one.ended.then(() => undefined)]);
     if (!brief) return;
+    one.now = { provider: brief.tool, model: brief.model };
+    // It may have been moved while this was asked for.
+    if (one.to && nameOf(one.to) === nameOf(one.now)) delete one.to;
     place.protectedFiles.push(...(brief.protectedFiles ?? []));
     // On the disk before the agent starts, so that a kill changes nothing.
     const written = brief.writtenTests;
@@ -1232,8 +1334,15 @@ export async function createWorker(options: WorkerOptions) {
       });
     waiting++;
     try {
-      while (!one.ending && !places.enter(job.id, brief.tool))
+      while (!one.ending && !places.enter(job.id, brief.tool)) {
+        // Another copy found out. The server chooses anew what works on it.
+        if (places.usedUntil(brief.tool))
+          one.end({
+            why: "too_many_requests",
+            reason: "The plan of this tool is used up.",
+          });
         await Promise.race([one.ended, sleep(times.tick)]);
+      }
     } finally {
       waiting--;
     }
@@ -1319,6 +1428,7 @@ export async function createWorker(options: WorkerOptions) {
         one.doing =
           doingOf(step, [place.folder, dirname(place.home)]) ?? one.doing ?? "";
         if (one.yields !== undefined && isOver(step)) one.end(takenOver);
+        if (one.to && isOver(step)) one.moves = true;
       });
       one.run = run;
       if (["discovery", "prd"].includes(given.stageRun.stage) && !job.copy)
@@ -1341,6 +1451,17 @@ export async function createWorker(options: WorkerOptions) {
           await one.wish;
           if ((ended as Ended).outcome !== "done") break;
         }
+        if (ended === "moves" && one.to) {
+          await halt(run);
+          if (one.ending) break;
+          if (!(await changeModel(run, brief, one, one.to))) {
+            await handOver(run, one, steps, place.folder);
+            break;
+          }
+          await run.send("Go on with your work.");
+          ended = await turn(given, run, one);
+          continue;
+        }
         if (one.ending || (atEnd && one.messages.length === one.sent)) break;
         if (ended === "messages") await halt(run);
         else if (!atEnd) break;
@@ -1354,17 +1475,19 @@ export async function createWorker(options: WorkerOptions) {
         if (typeof ended === "object" && "outcome" in ended) {
           // A wish counts before the end of the turn that raised it.
           await one.wish;
-          if (!one.ending)
-            one.end(
-              await agentEnded(
-                given,
-                run,
-                { ...place, home },
-                brief,
-                one,
-                ended,
-              ),
+          if (!one.ending) {
+            const ending = await agentEnded(
+              given,
+              run,
+              { ...place, home },
+              brief,
+              one,
+              ended,
             );
+            if ("why" in ending && ending.why === "too_many_requests")
+              ending.handover = leftBy(steps, place.folder);
+            one.end(ending);
+          }
         } else await halt(run);
         break;
       }
@@ -1407,6 +1530,9 @@ export async function createWorker(options: WorkerOptions) {
       );
       if (found.length) ending.result.notFound = found;
     }
+    // It may go on with another tool, which sees nothing of this chat.
+    if ("why" in ending && ending.why === "paused" && steps.length)
+      ending.handover ??= leftBy(steps, place.folder);
     const usage = one.run?.usage();
     await change((s) => {
       const working = s.working[job.id] as Working;
@@ -1429,6 +1555,7 @@ export async function createWorker(options: WorkerOptions) {
       awake: 0,
       used: [],
       messages: job.messages ?? [],
+      ...(job.wants ? { wanted: nameOf(job.wants) } : {}),
       sent: 0,
       told: 0,
       end(ending) {
@@ -1446,13 +1573,19 @@ export async function createWorker(options: WorkerOptions) {
       try {
         await work(given, dir, one);
       } catch (error) {
-        if (error instanceof Waits) notBefore = Date.now() + times.noTool;
+        const asked = error instanceof Waits && error.asked;
+        if (error instanceof Waits && !asked)
+          notBefore = Date.now() + times.noTool;
         one.end(
           error instanceof NeedsPerson
             ? { result: { kind: "blocked", reason: error.message, tried: [] } }
             : {
                 // No tool can do it now: not a crash, and nothing to ask.
-                why: error instanceof Waits ? "paused" : "crashed",
+                why: asked
+                  ? "asked"
+                  : error instanceof Waits
+                    ? "paused"
+                    : "crashed",
                 reason: cover(reasonOf(error)),
               },
         );

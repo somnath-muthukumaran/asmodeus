@@ -60,6 +60,7 @@ export const frame: Record<string, string[]> = {
   [`${at("Beside")} .beside`]: ["side"],
   [`${at("Beside")} .heading`]: ["side"],
   [`${at("Beside")} .note`]: ["side"],
+  "menu/Menu.module.css .group": ["panel"],
   "menu/PickMenu.module.css .box": ["panel"],
   "menu/PickMenu.module.css .title": ["panel"],
   "menu/PickMenu.module.css .option": menu,

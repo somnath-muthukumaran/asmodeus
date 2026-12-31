@@ -183,14 +183,8 @@ func (l *ledger) model(appID string, size contracts.ModelSize) (*costs.Model, er
 		}
 		l.apps[appID] = app
 	}
-	var ofPerson, ofApp contracts.ModelChoices
-	if l.person.Models != nil {
-		ofPerson = *l.person.Models
-	}
-	if app.Models != nil {
-		ofApp = *app.Models
-	}
-	choice, ok := l.s.agents.Choice(size, ofPerson, ofApp, toolsOf(*l.person.Tools))
+	rules := rulesOf(l.org)
+	choice, ok := l.s.agents.Choice(size, stillOn(rules, l.person.Models), stillOn(rules, app.Models), toolsOf(l.allowed()))
 	if !ok {
 		return nil, nil
 	}

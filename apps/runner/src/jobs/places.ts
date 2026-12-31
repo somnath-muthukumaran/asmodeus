@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { freemem, totalmem } from "node:os";
 import { promisify } from "node:util";
 import type { ToolKey } from "../providers/types.ts";
+import { planOver } from "../runs/handoff/plan.ts";
 
 /** One copy with its tool, its service and what it builds. */
 export const memoryForCopy = 1.5 * 2 ** 30;
@@ -24,8 +25,9 @@ export async function freeMemory(): Promise<number> {
 const refusal =
   /too many requests|rate.?limit|\b429\b|overloaded|usage limit|quota/i;
 
-/** Says whether a tool gave up because its plan takes no more now. */
-export const tooMany = (reason: string) => refusal.test(reason);
+/** Says whether a tool gave up because it takes no more now. */
+export const tooMany = (reason: string) =>
+  refusal.test(reason) || planOver(reason) !== undefined;
 
 export function createPlaces(options: {
   most: number;
@@ -39,6 +41,13 @@ export function createPlaces(options: {
     ToolKey,
     { most: number; until: number; wait: number; since: number }
   >();
+
+  /** Until when the plan of a tool takes no more. */
+  const plans = new Map<ToolKey, number>();
+  const usedUntil = (tool: ToolKey) => {
+    const until = plans.get(tool);
+    return until !== undefined && until > now() ? until : undefined;
+  };
 
   const limit = (tool: ToolKey) => {
     const one = limits.get(tool);
@@ -70,10 +79,17 @@ export function createPlaces(options: {
       return true;
     },
     leave: (jobId: string) => void running.delete(jobId),
-    /** Whether the plan of a tool refused work a short while ago. */
-    usedUp: (tool: ToolKey) => (limits.get(tool)?.until ?? 0) > now(),
-    /** The tool answered “too many requests”: half of the copies, and a wait. */
-    refused(tool: ToolKey) {
+    usedUntil,
+    /**
+     * The tool takes no more. When its plan is used up, other tools go on until
+     * it is back. Otherwise it gets half of the copies, and a wait.
+     */
+    refused(tool: ToolKey, reason: string) {
+      const until = planOver(reason, now());
+      if (until !== undefined) {
+        plans.set(tool, until);
+        return;
+      }
       const before = limits.get(tool);
       const wait = before ? Math.min(before.wait * 2, longestWait) : firstWait;
       const most = Math.max(

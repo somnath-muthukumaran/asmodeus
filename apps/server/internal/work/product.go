@@ -262,7 +262,7 @@ func (s *Service) BeginProduct(ctx context.Context, person contracts.Person, bod
 		return none, err
 	}
 	if err := s.checkChoices(contracts.AgreeFirstWork{Models: body.Models, Reader: body.Reader},
-		l.withReaders(toolModels(l.person.Tools))); err != nil {
+		l.withReaders(toolModels(l.allowed()))); err != nil {
 		return none, err
 	}
 	var wanted []string

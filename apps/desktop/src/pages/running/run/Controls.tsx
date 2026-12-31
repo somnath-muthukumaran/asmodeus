@@ -15,6 +15,7 @@ import { useParts } from "../../../parts/context.ts";
 import { TakeOver } from "../../../parts/takeover/TakeOver.tsx";
 import { useRun } from "../../home/useRun.ts";
 import { type Buttons, buttonsFor, type Facts } from "./buttons.ts";
+import { HandOff } from "./HandOff.tsx";
 import styles from "./RunPanel.module.css";
 
 type Item = {
@@ -87,6 +88,7 @@ export function Controls({
     {
       steer: run.maySteer,
       takeOver: run.mayTakeOver,
+      handOff: run.mayHandOff,
       cancel: may(me, "cancel", "on"),
       pauseAll: may(me, "pause", "on"),
       steerIdea: !!idea && may(me, "running", "edit", idea.ownerId),
@@ -182,6 +184,14 @@ export function Controls({
           >
             {words[main]}
           </Button>
+        )}
+        {buttons.handOff && (
+          <HandOff
+            run={run}
+            name={name}
+            checkpoint={checkpoint}
+            reload={reload}
+          />
         )}
         {/* After a hand back it can still wait, and says for what. */}
         {(buttons.takeOver ||

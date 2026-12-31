@@ -35,6 +35,7 @@ export interface Service {
   models(folder: string): Promise<ListedModel[]>;
   open(chat: { folder: string; model: string; effort?: Effort }): Promise<void>;
   send(text: string): Promise<void>;
+  change(model: string): Promise<void>;
   cancel(): Promise<void>;
   /** The steps the service has recorded since the last call. */
   news(turnEnded: boolean): Promise<StepBody[]>;
@@ -224,6 +225,9 @@ export async function connectService(
     },
     async send(text) {
       await client.sendAgentMessage(agentId as string, cover(text));
+    },
+    async change(model) {
+      await client.setAgentModel(agentId as string, model);
     },
     async cancel() {
       await client.cancelAgent(agentId as string);

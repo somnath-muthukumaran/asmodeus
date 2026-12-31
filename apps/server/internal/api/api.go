@@ -784,6 +784,9 @@ func (a *API) routes() {
 	handle("POST /commands/take-over", byBody, command(func(who access.Asker, c contracts.TakeOverCommand) error {
 		return takesOver(who, c.JobId)
 	}, s.TakeOver))
+	handle("POST /commands/hand-off", byBody, command(func(who access.Asker, c contracts.HandOffCommand) error {
+		return who.Steer(contracts.ObjectKindJob, c.JobId)
+	}, s.HandOff))
 	// Everybody who sees a run may ask about it.
 	handle("POST /commands/ask-owner", byBody, command(func(who access.Asker, c contracts.AskOwnerCommand) error {
 		if err := who.Need(contracts.FeatureRunning, view, false); err != nil {
@@ -898,6 +901,20 @@ func (a *API) routes() {
 		found, err := s.RunDetail(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("GET /jobs/{id}/hand-off", func(who access.Asker, r *http.Request) error {
+		return who.Steer(contracts.ObjectKindJob, r.PathValue("id"))
+	}, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.HandOffChoices(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("GET /provider-rules", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.ProviderRules()
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /provider-rules", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.ProviderRules],
+		func(r *http.Request, body contracts.ProviderRules) (contracts.ProviderRules, error) {
+			return s.SetProviderRules(r.Context(), person(r), body)
+		}))
 	handle("POST /jobs/{id}/pictures", byToken, a.keepPicture)
 	handle("GET /tickets/{id}/checks", see(ticket), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Checks(asker(r), r.PathValue("id"))

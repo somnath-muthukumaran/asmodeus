@@ -498,6 +498,16 @@ function parts(
     ]),
   });
   part({
+    key: "handover",
+    title: "Handover from the agent before you",
+    source: "It worked with another model or in another chat",
+    marked: true,
+    most: limit.handover,
+    text: material.handover
+      ? `The files in your folder hold its work. Go on from there.\n${material.handover}`
+      : "",
+  });
+  part({
     key: "written-before",
     title: "The sections that are finished",
     source: "Written before the work was stopped",
@@ -1078,6 +1088,10 @@ export function buildBriefing(
 
 export const askForHandover =
   "The chat is nearly full. Do no more work. Write a handover now, in three parts: Done, Open, Needs. A new agent goes on from it and sees nothing of this chat.";
+
+/** What an agent is asked for when another tool goes on with its work. */
+export const askBeforeMove =
+  "This work goes to another coding tool now. Do no more work. Write a handover, in three parts: Done, Open, Needs. A new agent goes on from it and sees nothing of this chat.";
 
 /** The same briefing for a new chat, with what the one before handed over. */
 export function goOn(text: string, handover: string): string {

@@ -32,6 +32,7 @@ const soon = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000 + 5000).toISOString();
 
 const panel = (): UsagePanel => ({
+  warnAt: 0.95,
   tools: [
     {
       provider: "claude",
@@ -163,6 +164,29 @@ describe("the usage panel", () => {
     await show();
     expect(region("Claude Code").textContent).toContain(words);
     expect(!!screen.queryByText("The limit is reached.")).toBe(used === 1);
+  });
+
+  it("warns at the level of the organisation, and names what goes on", async () => {
+    const data = panel();
+    data.warnAt = 0.8;
+    Object.assign(data.tools[0] as object, { next: "codex" });
+    ready(data);
+    await show();
+    expect((await button()).textContent).toContain(
+      "Claude Code runs low, Codex takes over",
+    );
+    expect(region("Claude Code").textContent).toContain("Runs low");
+  });
+
+  it("says where the work goes when a plan is used up", async () => {
+    const data = panel();
+    Object.assign(data.tools[0] as object, { usedUp: true, next: "codex" });
+    ready(data);
+    await show();
+    expect((await button()).textContent).toContain(
+      "Claude Code: the limit is reached, Codex takes over",
+    );
+    expect(region("Claude Code").textContent).toContain("Work goes to Codex.");
   });
 
   it("says when a tool was not looked at, and when no agent works", async () => {

@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type {
   BrokeOffCommand,
+  CostLine,
   Decision,
   Document,
   Idea,
@@ -351,6 +352,7 @@ export async function createWorld(
     /** The first job, which is the build. */
     job: () => objects<Job>("job")[0] as Job,
     decisions: () => objects<Decision>("decision"),
+    costs: () => objects<CostLine>("cost_line"),
     cards: () =>
       objects<Decision>("decision").filter((d) => d.state === "waiting"),
     reports: () =>

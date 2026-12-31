@@ -36,12 +36,9 @@ func (s *Service) FirstWork(person contracts.Person, appID string, chosen contra
 }
 
 // toolModels are the ready tools with every model that they have.
-func toolModels(here *[]contracts.ToolHere) []contracts.ToolModels {
+func toolModels(here []contracts.ToolHere) []contracts.ToolModels {
 	all := []contracts.ToolModels{}
-	if here == nil {
-		return all
-	}
-	for _, t := range *here {
+	for _, t := range here {
 		one := contracts.ToolModels{Provider: t.Tool, Models: []string{}}
 		if t.Listed != nil {
 			one.Models = *t.Listed
@@ -60,7 +57,7 @@ func toolModels(here *[]contracts.ToolHere) []contracts.ToolModels {
 // withReaders adds which other tool reads the hardest work of each.
 func (l *ledger) withReaders(all []contracts.ToolModels) []contracts.ToolModels {
 	for i := range all {
-		if reader, ok := l.s.agents.Reader(all[i].Provider, toolsOf(l.tools())); ok {
+		if reader, ok := l.s.agents.Reader(all[i].Provider, toolsOf(l.allowed())); ok {
 			all[i].Reader = &contracts.WorkOfSize{Size: contracts.ModelSizeStrong, Provider: reader.Provider, Model: reader.Model,
 				PriceKnown: l.named(reader.Provider, reader.Model).Price != nil}
 		}
@@ -88,7 +85,7 @@ func (s *step) firstWorkIn(l *ledger, app contracts.App, chosen contracts.ModelC
 	}
 	l.apps[app.Id] = app
 	first.Needed = isTrue(app.AskBeforeWork)
-	first.Tools = l.withReaders(toolModels(l.person.Tools))
+	first.Tools = l.withReaders(toolModels(l.allowed()))
 	if len(first.Tools) == 0 {
 		waits := noReadyText
 		first.Waits = &waits
@@ -151,7 +148,7 @@ func (s *Service) AgreeFirstWork(ctx context.Context, person contracts.Person, a
 			if err != nil {
 				return err
 			}
-			if err := s.checkChoices(body, l.withReaders(toolModels(l.person.Tools))); err != nil {
+			if err := s.checkChoices(body, l.withReaders(toolModels(l.allowed()))); err != nil {
 				return err
 			}
 			app.Models, app.AskBeforeWork = &body.Models, nil

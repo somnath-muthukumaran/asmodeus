@@ -10,7 +10,13 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { DocumentType, JobDelivery, StageKey } from "@asmodeus/contracts";
-import type { Ended, Run } from "../../providers/types.ts";
+import type {
+  Ended,
+  Run,
+  Step,
+  StepBody,
+  ToolKey,
+} from "../../providers/types.ts";
 import { createTakeover } from "../../runs/takeover/index.ts";
 import { createGit } from "../git.ts";
 import { createMerge } from "../merge.ts";
@@ -19,7 +25,7 @@ import { createProof } from "../proof.ts";
 import { type Judge, judging, listOf } from "../samechange.ts";
 import { createServerClient } from "../server.ts";
 import type { Result } from "../state.ts";
-import { createWorker } from "../worker.ts";
+import { createWorker, Waits } from "../worker.ts";
 
 export interface Told {
   data: string;
@@ -53,6 +59,10 @@ export interface Told {
     | "proposes"
     /** Makes the same change in many files, and one that is not its own. */
     | "places"
+    /** Works in steps with what the server chooses, and can be moved. */
+    | "moves"
+    /** The plan of the first tool is used up in the middle of the work. */
+    | "used up"
     /** No tool is signed in. */
     | "none";
   /** The file that “all” writes instead of the one of its ticket. */
@@ -249,6 +259,95 @@ function handed({ job, stageRun: { stage } }: JobDelivery): Result {
   return result;
 }
 
+const places = createPlaces({
+  most: told.most ?? 1,
+  memory: async () => 2 ** 40,
+});
+
+/** Two tools, of which the plan of one can be used up. */
+const toolsHere = () =>
+  Object.entries({
+    claude: { small: "haiku", standard: "sonnet", strong: "opus" },
+    codex: { small: "mini", standard: "gpt" },
+  }).map(([tool, models]) => {
+    const until = places.usedUntil(tool as ToolKey);
+    return {
+      tool,
+      models,
+      ready: true,
+      usedUp: !!until,
+      ...(until ? { usedUntil: new Date(until).toISOString() } : {}),
+    };
+  });
+
+/** Goes on until it is told to end, one step after the other. */
+function movingAgent(tool: string, model: string, text: string): Run {
+  note("start");
+  note(`works ${tool}/${model}`);
+  if (text.includes("Done: the first half")) note("read the handover");
+  let resolve: (ended: Ended) => void = () => {};
+  let finished: Promise<Ended>;
+  const begin = () => {
+    finished = new Promise<Ended>((done) => {
+      resolve = done;
+    });
+  };
+  begin();
+  let now = { ...usage, provider: tool, model };
+  const steps: Step[] = [];
+  const add = (step: StepBody) => {
+    const one = { ...step, cursor: steps.length + 1 };
+    steps.push(one);
+    for (const hear of hears) hear(one);
+  };
+  const hears = new Set<(step: Step) => void>();
+  const second = tool === "codex";
+  const timer = setInterval(() => {
+    const n = steps.length + 1;
+    if (second && n > 3) resolve({ outcome: "done" });
+    else if (told.agent === "used up" && !second && n > 3)
+      resolve({
+        outcome: "failed",
+        reason: "You've hit your usage limit. Try again in 3 hours.",
+      });
+    else
+      add({
+        type: "command",
+        id: `${n}`,
+        command: `step ${n}`,
+        status: "done",
+      });
+  }, 100);
+  return {
+    id: "made-up",
+    get finished() {
+      return finished;
+    },
+    usage: () => now,
+    stop: async () => resolve({ outcome: "stopped" }),
+    close: async () => clearInterval(timer),
+    async send(message) {
+      note(`told ${message.split(".")[0]}`);
+      begin();
+      if (!message.includes("Write a handover")) return;
+      add({ type: "text", text: "Done: the first half." });
+      resolve({ outcome: "done" });
+    },
+    async change(next) {
+      const before = now;
+      now = { ...now, model: next };
+      note(`changed to ${next}`);
+      return before;
+    },
+    steps: async (after = 0) => steps.slice(after),
+    onStep(hear) {
+      hears.add(hear);
+      return () => hears.delete(hear);
+    },
+    reconnect: async () => {},
+  };
+}
+
 function agent(folder: string, made: string): Run {
   const starts = readFileSync(told.record, "utf8").match(/^start/gm)?.length;
   note("start");
@@ -408,6 +507,22 @@ const worker = await createWorker({
   brief: async (given, place) => {
     const { stage, itemId } = given.stageRun;
     if (told.agent === "none") throw new Error("No tool is signed in.");
+    if (told.agent === "moves" || told.agent === "used up") {
+      if (stage !== "build") return new Promise(() => {});
+      const { job, token } = given;
+      const material = await server.material(job.id, token, {
+        tools: toolsHere(),
+      });
+      if (material.waits)
+        throw new Waits(material.waits, material.waitsForAnswer);
+      return {
+        tool: material.tool as ToolKey,
+        model: material.model,
+        text: material.handover ?? "",
+        internet: "none" as const,
+        toolchains: [],
+      };
+    }
     if (told.agent === "places") {
       const { job, token } = given;
       const material = await server.material(job.id, token, { tools: [] });
@@ -465,7 +580,11 @@ const worker = await createWorker({
     return found.result;
   },
   tools: {
-    async start({ folder, text }) {
+    async start({ folder, text, tool, model }) {
+      if (told.agent === "moves" || told.agent === "used up") {
+        writeFileSync(join(folder, `${tool}.txt`), "made\n");
+        return movingAgent(tool, model, text);
+      }
       if (told.agent === "none") throw new Error("No tool is signed in.");
       return agent(folder, text);
     },
@@ -474,7 +593,7 @@ const worker = await createWorker({
       endSleepers();
     },
   },
-  places: createPlaces({ most: told.most ?? 1, memory: async () => 2 ** 40 }),
+  places,
   log: (text) => note(`log ${text}`),
   times: {
     ...(!told.usualTimes && {

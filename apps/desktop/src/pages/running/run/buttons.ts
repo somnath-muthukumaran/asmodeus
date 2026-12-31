@@ -17,6 +17,8 @@ export type Facts = {
 export type Rights = {
   steer: boolean;
   takeOver: boolean;
+  /** Move it to another model. The server looks at the state too. */
+  handOff: boolean;
   /** Stop a task. */
   cancel: boolean;
   /** Continue all. */
@@ -34,6 +36,7 @@ export type Buttons = {
     | "continue_all"
     | "start_again";
   stop?: true;
+  handOff?: true;
   takeOver?: true;
   handBack?: true;
 };
@@ -77,6 +80,7 @@ export function buttonsFor(facts: Facts, may: Rights): Buttons {
     ...(task === "open" &&
       may.cancel &&
       stoppable.includes(state) && { stop: true }),
+    ...(may.handOff && { handOff: true }),
     ...(may.takeOver && takeable.includes(state) && { takeOver: true }),
     ...(withMe && state === "with_person" && { handBack: true }),
   };

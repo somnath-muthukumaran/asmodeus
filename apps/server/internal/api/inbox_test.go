@@ -140,7 +140,7 @@ func TestUsageIsOfThePersonAndTheMonthOfTheApp(t *testing.T) {
 	app.Limits = &contracts.Limits{MonthUSD: new(10.0)}
 	testkit.Save(t, e.store, &app)
 	lead := testkit.Get[contracts.Person](t, e.store, e.people["lead"].Id)
-	lead.Tools = &[]contracts.ToolHere{{Tool: "claude", Ready: true}, {Tool: "codex", Ready: true, UsedUp: true}}
+	lead.Tools = &[]contracts.ToolHere{{Tool: "claude", Ready: true}, {Tool: "codex", Ready: true, UsedUntil: new(time.Now().Add(time.Hour))}}
 	testkit.Save(t, e.store, &lead)
 	now := time.Now().UTC()
 	soon, past := now.Add(time.Hour), now.Add(-time.Minute)

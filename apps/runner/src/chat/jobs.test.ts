@@ -190,7 +190,7 @@ test("after an update, a tool that had passed is checked again", async () => {
   one.providers.check.mockResolvedValue({ state: "failed", reason: "no" });
   const { createToolsHere } = await import("../jobs/index.ts");
   const here = createToolsHere(one.providers as unknown as Made["providers"], {
-    usedUp: () => false,
+    usedUntil: () => undefined,
     onlyAsked: true,
   });
   await here();

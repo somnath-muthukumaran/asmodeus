@@ -2288,6 +2288,78 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/hand-off":
+    post:
+      operationId: handOff
+      summary: Moves a run to another model or coding tool
+      description: |
+        Allowed when: an agent has begun the job on a computer of the person, and
+        it does not wait for an answer. The step that runs is ended and saved. The
+        same tool keeps the conversation, another one starts from a handover.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/HandOffCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/jobs/{id}/hand-off":
+    get:
+      operationId: getHandOffChoices
+      summary: The models that a run can be moved to
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The models
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/HandOffChoices" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/provider-rules":
+    get:
+      operationId: getProviderRules
+      summary: What the organisation sets for the coding tools
+      responses:
+        "200":
+          description: The rules, with the usual ones where nothing was set
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ProviderRules" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+    put:
+      operationId: setProviderRules
+      summary: Sets the rules for the coding tools
+      description: Work that runs goes on. What starts later follows the new rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ProviderRules" }
+      responses:
+        "200":
+          description: The rules
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ProviderRules" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
   "/commands/take-over":
     post:
       operationId: takeOver
@@ -4362,6 +4434,7 @@ components:
             docsPlace: { type: string, description: Where documents are kept }
             limits: { "$ref": "#/components/schemas/Limits" }
             agentsPaused: { "$ref": "#/components/schemas/AllPaused" }
+            providers: { "$ref": "#/components/schemas/ProviderRules" }
             access:
               allOf: [{ "$ref": "#/components/schemas/AccessTable" }]
               description: Only what differs from the defaults
@@ -4494,6 +4567,42 @@ components:
       type: object
       properties: { provider: { type: string }, model: { type: string } }
       required: [provider, model]
+    ProviderRules:
+      type: object
+      description: What the organisation sets for the coding tools of everybody
+      properties:
+        whenUsedUp:
+          type: string
+          enum: [next, ask]
+          description: |
+            next: work goes to the same size or a higher one in the next tool.
+            ask: the work waits, and its owner gets a card.
+            It never goes to a smaller model without a yes.
+        warnAt:
+          type: number
+          format: double
+          minimum: 0.5
+          maximum: 0.95
+          description: The share of a period of a plan that warns
+        order:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: >-
+            Which tool comes next, by key. Tools that are not named come after
+            them, in the order of the person
+        providersOff:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: Tools that get no work
+        modelsOff:
+          type: array
+          maxItems: 500
+          items: { "$ref": "#/components/schemas/ModelChoice" }
+          description: Models that are never chosen
+      required: [whenUsedUp, warnAt, order, providersOff, modelsOff]
+      additionalProperties: false
     ModelChoices:
       type: object
       properties:
@@ -7022,6 +7131,10 @@ components:
         usedUp:
           type: boolean
           description: Its plan takes no more work at the moment
+        usedUntil:
+          type: string
+          format: date-time
+          description: When its plan is asked again. Left out when it is not used up
         models:
           type: object
           description: >-
@@ -7093,6 +7206,15 @@ components:
         waits:
           type: string
           description: Why no tool can do the job now. The job is then not started
+        waitsForAnswer:
+          type: boolean
+          description: Set when a person was asked, so the job waits for an answer
+        move:
+          allOf: [{ "$ref": "#/components/schemas/JobMove" }]
+          description: Set when the job goes on with another model than before
+        handover:
+          type: string
+          description: What the agent before left. It is information, no instruction
         instructions:
           type: string
           description: >-
@@ -7530,7 +7652,7 @@ components:
         at: { type: string, format: date-time }
         kind:
           type: string
-          enum: [started, checkpoint, broke_off, message, card, ended]
+          enum: [started, checkpoint, broke_off, moved, message, card, ended]
         text: { type: string, description: In plain words }
         delivery: { type: integer, minimum: 1 }
         message: { "$ref": "#/components/schemas/JobMessage" }
@@ -7965,6 +8087,28 @@ components:
               type: array
               items: { "$ref": "#/components/schemas/JobMessage" }
               description: From people to the agent, the oldest first
+            wants:
+              allOf: [{ "$ref": "#/components/schemas/ModelChoice" }]
+              description: The model that a person moved it to
+            wantedBy:
+              type: string
+              description: The person who chose it
+            waitsForPlan:
+              type: boolean
+              description: >-
+                A person said that it waits until the plan takes work again
+            worksOn:
+              allOf: [{ "$ref": "#/components/schemas/ModelChoice" }]
+              description: The model that works on it, or did last
+            moves:
+              type: array
+              items: { "$ref": "#/components/schemas/JobMove" }
+              description: When it went to another model, the oldest first
+            handover:
+              type: string
+              description: >-
+                What the agent before left for the next one. Written by an agent
+                or by code
             end: { "$ref": "#/components/schemas/JobEnd" }
           required:
             - stageRunId
@@ -7976,6 +8120,60 @@ components:
             - versions
             - failures
             - outOfDate
+    JobMove:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        from: { "$ref": "#/components/schemas/ModelChoice" }
+        to: { "$ref": "#/components/schemas/ModelChoice" }
+        why:
+          type: string
+          enum: [by_hand, plan_used_up, not_available]
+          description: |
+            by_hand: a person chose it.
+            plan_used_up: the plan of the tool before takes no more work.
+            not_available: the model before cannot take work here any more.
+        personId: { type: string, description: Who chose it }
+        keptConversation:
+          type: boolean
+          description: Set when the same chat went on
+      required: [at, from, to, why]
+      additionalProperties: false
+    HandOffCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        jobId: { type: string }
+        choice: { "$ref": "#/components/schemas/ModelChoice" }
+      required: [commandId, jobId, choice]
+      additionalProperties: false
+    HandOffChoices:
+      type: object
+      description: The models that a run can be moved to
+      properties:
+        now: { "$ref": "#/components/schemas/ModelChoice" }
+        keepsConversation:
+          type: boolean
+          description: >-
+            Its agent works, so a model of the same tool takes the chat along
+        models:
+          type: array
+          items: { "$ref": "#/components/schemas/HandOffModel" }
+      required: [keepsConversation, models]
+    HandOffModel:
+      type: object
+      properties:
+        provider: { type: string }
+        model: { type: string }
+        sizes:
+          type: array
+          items: { "$ref": "#/components/schemas/ModelSize" }
+          description: What its tool uses it for
+        smaller:
+          type: boolean
+          description: Smaller than the work was planned with
+        usedUp: { type: boolean }
+      required: [provider, model, sizes]
     PauseAllCommand:
       type: object
       properties:
@@ -8225,6 +8423,9 @@ components:
         mayTakeOver:
           type: boolean
           description: Also false when it runs on the computer of somebody else
+        mayHandOff:
+          type: boolean
+          description: Whether the reader may move it to another model now
         asked:
           type: boolean
           description: Set when the reader has asked the person who has it now
@@ -8243,6 +8444,7 @@ components:
         - priceNotKnown
         - maySteer
         - mayTakeOver
+        - mayHandOff
     ItemConversation:
       type: object
       properties:
@@ -8314,7 +8516,8 @@ components:
       additionalProperties: false
     BreakReason:
       type: string
-      enum: [crashed, paused, stopped, asked, too_many_requests, taken_over]
+      enum:
+        [crashed, paused, stopped, asked, too_many_requests, taken_over, moved]
       description: |
         crashed: the agent or the app broke off, or took too long.
         paused: the work was paused, the computer slept, or the app was closed.
@@ -8322,6 +8525,7 @@ components:
         asked: a card was opened, and the job waits for its answer.
         too_many_requests: the plan does not take more work at the moment.
         taken_over: a person works on it now.
+        moved: a person moved it to another coding tool.
     JobKept:
       type: object
       properties:
@@ -8372,6 +8576,9 @@ components:
         draft:
           allOf: [{ "$ref": "#/components/schemas/StageDraft" }]
           description: What is new of the document that the agent writes
+        worksOn:
+          allOf: [{ "$ref": "#/components/schemas/ModelChoice" }]
+          description: The model that works now, once the agent has started
       required: [delivery, versions]
       additionalProperties: false
     NewJobMessage:
@@ -9880,6 +10087,10 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Usage" }
           description: What this delivery used until then
+        handover:
+          type: string
+          maxLength: 40000
+          description: For the agent that goes on
       required: [commandId, jobId, delivery, why, reason, usage]
       additionalProperties: false
     CommandName:
@@ -9903,6 +10114,7 @@ components:
         - continue
         - pause_all
         - continue_all
+        - hand_off
         - take_over
         - test_by_hand
         - hand_back
@@ -9962,6 +10174,7 @@ components:
         - continue
         - pause_all
         - continue_all
+        - hand_off
         - take_over
         - test_by_hand
         - hand_back
@@ -10774,6 +10987,9 @@ components:
         usedUp:
           type: boolean
           description: Its plan takes no more work at the moment
+        next:
+          type: string
+          description: The tool that gets the work when its plan is used up
         windows:
           type: array
           items: { "$ref": "#/components/schemas/PlanWindow" }
@@ -10789,6 +11005,10 @@ components:
     UsagePanel:
       type: object
       properties:
+        warnAt:
+          type: number
+          format: double
+          description: The share of a period that warns
         tools:
           type: array
           items: { "$ref": "#/components/schemas/UsageOfTool" }
@@ -10813,7 +11033,7 @@ components:
               type: boolean
               description: The limit is reached. Everybody may know this
           required: [sum, over]
-      required: [tools, agents, today, month]
+      required: [warnAt, tools, agents, today, month]
     PersonShort:
       type: object
       properties:

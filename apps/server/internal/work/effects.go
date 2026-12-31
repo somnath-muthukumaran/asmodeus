@@ -44,6 +44,8 @@ func (s *step) apply(card contracts.Decision) error {
 		return s.advance(it.kind, it.id())
 	}
 	switch {
+	case isPlanCard(card):
+		err = s.answerPlan(card)
 	case card.Kind == contracts.DecisionKindQuestions:
 		err = s.answerQuestion(it, card)
 	case card.Kind == contracts.DecisionKindStuck:

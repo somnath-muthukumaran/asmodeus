@@ -242,7 +242,8 @@ export function createBrief(options: MakingBriefs) {
     };
     const here = { tools: await options.tools() };
     const material = await reach(() => server.material(job.id, token, here));
-    if (material.waits) throw new Waits(material.waits);
+    if (material.waits)
+      throw new Waits(material.waits, material.waitsForAnswer);
     for (const one of material.idea?.promotes?.code ?? [])
       if (!(await git.find(one.repositoryId, one.commit)))
         throw new Waits(awayText);

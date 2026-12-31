@@ -125,6 +125,9 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 	if err != nil {
 		return nil, err
 	}
+	// While a plan is used up, the work that waits for it is not given out.
+	planUsed := who.Person.Tools != nil && slices.ContainsFunc(*who.Person.Tools,
+		func(t contracts.ToolHere) bool { return usedUpNow(t, s.Now()) })
 	jobs, err := store.List[contracts.Job](s, store.Of{})
 	if err != nil {
 		return nil, err
@@ -168,7 +171,7 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if err != nil {
 			return nil, err
 		}
-		if held || withPerson(job) {
+		if held || withPerson(job) || isTrue(job.WaitsForPlan) && planUsed {
 			continue
 		}
 		if waits, err := s.taskWaits(job, run); err != nil {
@@ -431,6 +434,11 @@ func (s *Service) Renew(ctx context.Context, person contracts.Person, jobID, tok
 			until := now.Add(lease)
 			job.LeaseUntil, read = &until, true
 		}
+		if effect == contracts.EffectDone && body.WorksOn != nil {
+			// The same tool goes on in the same chat.
+			_, moved := st.worksOn(&job, *body.WorksOn, func(string) bool { return false }, true)
+			read = read || moved
+		}
 		if read {
 			if err := st.save(&job); err != nil {
 				return err
@@ -493,6 +501,9 @@ func (s *step) breakOff(job *contracts.Job, token string, cmd contracts.BrokeOff
 		return nil
 	}
 	job.BrokeOff, job.LeaseUntil = &cmd.Why, nil
+	if cmd.Handover != nil {
+		job.Handover = optionalText(cover(*cmd.Handover))
+	}
 	if cmd.Why == contracts.BreakReasonCrashed {
 		job.Crashes++
 	}

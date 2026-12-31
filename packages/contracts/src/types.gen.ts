@@ -1903,6 +1903,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/hand-off": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Moves a run to another model or coding tool
+     * @description Allowed when: an agent has begun the job on a computer of the person, and
+     *     it does not wait for an answer. The step that runs is ended and saved. The
+     *     same tool keeps the conversation, another one starts from a handover.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["handOff"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/jobs/{id}/hand-off": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The models that a run can be moved to */
+    get: operations["getHandOffChoices"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/provider-rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What the organisation sets for the coding tools */
+    get: operations["getProviderRules"];
+    /**
+     * Sets the rules for the coding tools
+     * @description Work that runs goes on. What starts later follows the new rules
+     */
+    put: operations["setProviderRules"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/take-over": {
     parameters: {
       query?: never;
@@ -3707,6 +3769,7 @@ export interface components {
       docsPlace: string;
       limits?: components["schemas"]["Limits"];
       agentsPaused?: components["schemas"]["AllPaused"];
+      providers?: components["schemas"]["ProviderRules"];
       /** @description Only what differs from the defaults */
       access?: components["schemas"]["AccessTable"];
     };
@@ -3773,6 +3836,27 @@ export interface components {
     ModelChoice: {
       provider: string;
       model: string;
+    };
+    /** @description What the organisation sets for the coding tools of everybody */
+    ProviderRules: {
+      /**
+       * @description next: work goes to the same size or a higher one in the next tool.
+       *     ask: the work waits, and its owner gets a card.
+       *     It never goes to a smaller model without a yes.
+       * @enum {string}
+       */
+      whenUsedUp: "next" | "ask";
+      /**
+       * Format: double
+       * @description The share of a period of a plan that warns
+       */
+      warnAt: number;
+      /** @description Which tool comes next, by key. Tools that are not named come after them, in the order of the person */
+      order: string[];
+      /** @description Tools that get no work */
+      providersOff: string[];
+      /** @description Models that are never chosen */
+      modelsOff: components["schemas"]["ModelChoice"][];
     };
     ModelChoices: {
       small?: components["schemas"]["ModelChoice"];
@@ -5306,6 +5390,11 @@ export interface components {
       ready: boolean;
       /** @description Its plan takes no more work at the moment */
       usedUp: boolean;
+      /**
+       * Format: date-time
+       * @description When its plan is asked again. Left out when it is not used up
+       */
+      usedUntil?: string;
       /** @description Its own model for each size, as the tool names it. Without a size it does not take work of that size. */
       models?: {
         small?: string;
@@ -5351,6 +5440,12 @@ export interface components {
       coveredByPlan: boolean;
       /** @description Why no tool can do the job now. The job is then not started */
       waits?: string;
+      /** @description Set when a person was asked, so the job waits for an answer */
+      waitsForAnswer?: boolean;
+      /** @description Set when the job goes on with another model than before */
+      move?: components["schemas"]["JobMove"];
+      /** @description What the agent before left. It is information, no instruction */
+      handover?: string;
       /** @description For the coding tool only. It is never shown, logged or kept */
       instructions: string;
       mode: components["schemas"]["AgentMode"];
@@ -5605,6 +5700,7 @@ export interface components {
         | "started"
         | "checkpoint"
         | "broke_off"
+        | "moved"
         | "message"
         | "card"
         | "ended";
@@ -5877,7 +5973,57 @@ export interface components {
       outOfDate: boolean;
       /** @description From people to the agent, the oldest first */
       messages?: components["schemas"]["JobMessage"][];
+      /** @description The model that a person moved it to */
+      wants?: components["schemas"]["ModelChoice"];
+      /** @description The person who chose it */
+      wantedBy?: string;
+      /** @description A person said that it waits until the plan takes work again */
+      waitsForPlan?: boolean;
+      /** @description The model that works on it, or did last */
+      worksOn?: components["schemas"]["ModelChoice"];
+      /** @description When it went to another model, the oldest first */
+      moves?: components["schemas"]["JobMove"][];
+      /** @description What the agent before left for the next one. Written by an agent or by code */
+      handover?: string;
       end?: components["schemas"]["JobEnd"];
+    };
+    JobMove: {
+      /** Format: date-time */
+      at: string;
+      from: components["schemas"]["ModelChoice"];
+      to: components["schemas"]["ModelChoice"];
+      /**
+       * @description by_hand: a person chose it.
+       *     plan_used_up: the plan of the tool before takes no more work.
+       *     not_available: the model before cannot take work here any more.
+       * @enum {string}
+       */
+      why: "by_hand" | "plan_used_up" | "not_available";
+      /** @description Who chose it */
+      personId?: string;
+      /** @description Set when the same chat went on */
+      keptConversation?: boolean;
+    };
+    HandOffCommand: {
+      commandId: components["schemas"]["CommandId"];
+      jobId: string;
+      choice: components["schemas"]["ModelChoice"];
+    };
+    /** @description The models that a run can be moved to */
+    HandOffChoices: {
+      now?: components["schemas"]["ModelChoice"];
+      /** @description Its agent works, so a model of the same tool takes the chat along */
+      keepsConversation: boolean;
+      models: components["schemas"]["HandOffModel"][];
+    };
+    HandOffModel: {
+      provider: string;
+      model: string;
+      /** @description What its tool uses it for */
+      sizes: components["schemas"]["ModelSize"][];
+      /** @description Smaller than the work was planned with */
+      smaller?: boolean;
+      usedUp?: boolean;
     };
     PauseAllCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -6071,6 +6217,8 @@ export interface components {
       maySteer: boolean;
       /** @description Also false when it runs on the computer of somebody else */
       mayTakeOver: boolean;
+      /** @description Whether the reader may move it to another model now */
+      mayHandOff: boolean;
       /** @description Set when the reader has asked the person who has it now */
       asked?: boolean;
     };
@@ -6127,6 +6275,7 @@ export interface components {
      *     asked: a card was opened, and the job waits for its answer.
      *     too_many_requests: the plan does not take more work at the moment.
      *     taken_over: a person works on it now.
+     *     moved: a person moved it to another coding tool.
      * @enum {string}
      */
     BreakReason:
@@ -6135,7 +6284,8 @@ export interface components {
       | "stopped"
       | "asked"
       | "too_many_requests"
-      | "taken_over";
+      | "taken_over"
+      | "moved";
     JobKept: {
       job: components["schemas"]["Job"];
       paused: boolean;
@@ -6164,6 +6314,8 @@ export interface components {
       usage?: components["schemas"]["Usage"][];
       /** @description What is new of the document that the agent writes */
       draft?: components["schemas"]["StageDraft"];
+      /** @description The model that works now, once the agent has started */
+      worksOn?: components["schemas"]["ModelChoice"];
     };
     NewJobMessage: {
       text: string;
@@ -7101,6 +7253,8 @@ export interface components {
       reason: string;
       /** @description What this delivery used until then */
       usage: components["schemas"]["Usage"][];
+      /** @description For the agent that goes on */
+      handover?: string;
     };
     /** @enum {string} */
     CommandName:
@@ -7122,6 +7276,7 @@ export interface components {
       | "continue"
       | "pause_all"
       | "continue_all"
+      | "hand_off"
       | "take_over"
       | "test_by_hand"
       | "hand_back"
@@ -7181,6 +7336,7 @@ export interface components {
       | "continue"
       | "pause_all"
       | "continue_all"
+      | "hand_off"
       | "take_over"
       | "test_by_hand"
       | "hand_back"
@@ -7745,6 +7901,8 @@ export interface components {
       ready?: boolean;
       /** @description Its plan takes no more work at the moment */
       usedUp?: boolean;
+      /** @description The tool that gets the work when its plan is used up */
+      next?: string;
       /** @description The periods that the tool itself named last. Empty when it named none. One whose end has passed is left out */
       windows: components["schemas"]["PlanWindow"][];
       /**
@@ -7755,6 +7913,11 @@ export interface components {
       today: components["schemas"]["CostSum"];
     };
     UsagePanel: {
+      /**
+       * Format: double
+       * @description The share of a period that warns
+       */
+      warnAt: number;
       tools: components["schemas"]["UsageOfTool"][];
       /** @description The stages that agents work on, on the computers of the person now */
       agents: components["schemas"]["StageKey"][];
@@ -11220,6 +11383,110 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Refused"];
+    };
+  };
+  handOff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HandOffCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getHandOffChoices: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The models */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HandOffChoices"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getProviderRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The rules, with the usual ones where nothing was set */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderRules"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  setProviderRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProviderRules"];
+      };
+    };
+    responses: {
+      /** @description The rules */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderRules"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
     };
   };
   takeOver: {

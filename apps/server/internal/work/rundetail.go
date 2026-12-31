@@ -13,6 +13,7 @@ var brokeOffTexts = map[contracts.BreakReason]string{
 	contracts.BreakReasonAsked:           "It stopped to wait for an answer.",
 	contracts.BreakReasonCrashed:         "It broke off.",
 	contracts.BreakReasonPaused:          "It was paused.",
+	contracts.BreakReasonMoved:           "It ended its step, to go on with another model.",
 	contracts.BreakReasonStopped:         "It was stopped.",
 	contracts.BreakReasonTakenOver:       "A person took it over.",
 	contracts.BreakReasonTooManyRequests: "The plan takes no more work at the moment.",
@@ -109,6 +110,15 @@ func (s *step) moments(detail *contracts.RunDetail, job contracts.Job, run contr
 	}
 	for _, one := range kept {
 		add(contracts.RunMomentKindCheckpoint, contracts.RunMoment{At: one.At, Text: "Its work was saved.", Delivery: &one.Delivery})
+	}
+	if job.Moves != nil {
+		for _, move := range *job.Moves {
+			words, err := s.moveText(move)
+			if err != nil {
+				return err
+			}
+			add(contracts.RunMomentKindMoved, contracts.RunMoment{At: move.At, Text: words})
+		}
 	}
 	if job.Messages != nil {
 		for _, m := range *job.Messages {

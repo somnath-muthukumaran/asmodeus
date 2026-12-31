@@ -105,7 +105,10 @@ export async function createWorld(kind: Kind): Promise<World> {
               npm: "@ai-sdk/openai-compatible",
               name: "fake",
               options: { baseURL: fake, apiKey: "made-up" },
-              models: { "made-up": { name: "made-up" } },
+              models: {
+                "made-up": { name: "made-up" },
+                "made-up-2": { name: "made-up-2" },
+              },
             },
           },
           model: "fake/made-up",
@@ -133,6 +136,14 @@ export async function createWorld(kind: Kind): Promise<World> {
     },
   };
 }
+
+/** Another model of the same tool. */
+export const otherModelOf = (tool: ToolKey) =>
+  ({
+    claude: "claude-sonnet-4-5",
+    codex: "made-up-2",
+    opencode: "fake/made-up-2",
+  })[tool];
 
 export const modelOf = (tool: ToolKey) =>
   ({
