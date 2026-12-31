@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -45,9 +46,13 @@ func (e *team) as(role contracts.Role, method, path string, body any) response {
 	return e.send(method, path, body)
 }
 
+func box(feature contracts.Feature, role contracts.Role, level contracts.Level) contracts.AccessChanges {
+	return contracts.AccessChanges{Changes: []contracts.AccessChange{{Feature: feature, Role: role, Level: level}}}
+}
+
 func (e *team) change(role contracts.Role, feature contracts.Feature, who contracts.Role, level contracts.Level) response {
 	e.t.Helper()
-	return e.as(role, "PUT", "/access/"+string(feature), contracts.AccessChange{Role: who, Level: level})
+	return e.as(role, "PUT", "/access", box(feature, who, level))
 }
 
 func (e *team) ideaOf(role contracts.Role, state contracts.IdeaState) contracts.Idea {
@@ -322,7 +327,7 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"POST", "/people/invites", contracts.InvitePeople{Invites: []contracts.Invite{{Email: "kim@example.com", Role: "qa"}}}, []question{{"people", "others"}}},
 		{"POST", "/apps/" + e.app.Id + "/map/read", contracts.ReadCode{CommandId: id()}, []question{{"apps", "do"}}},
 		{"GET", "/repositories/" + e.repo.Id, nil, []question{{"tickets", "view"}}},
-		{"PUT", "/access/costs", contracts.AccessChange{Role: "owner", Level: "off"}, []question{{"people", "others"}}},
+		{"PUT", "/access", box("costs", "owner", "off"), []question{{"people", "others"}}},
 	} {
 		for _, role := range sevenRoles {
 			allowed := !slices.ContainsFunc(c.ask, func(q question) bool { return !may(role, q.feature, q.what) })
@@ -449,6 +454,76 @@ func TestChangeTheTable(t *testing.T) {
 	last := history[len(history)-1]
 	if last.Before == nil || *last.Before != "start for lead: off" || *last.After != "start for lead: on" || *last.Actor.Id != e.people["admin"].Id {
 		t.Errorf("%+v", last)
+	}
+}
+
+// Several boxes change together: all of them, or none.
+func TestSeveralBoxesAtOnce(t *testing.T) {
+	e := newTeam(t)
+	put := func(role contracts.Role, changes ...contracts.AccessChange) response {
+		return e.as(role, "PUT", "/access", contracts.AccessChanges{Changes: changes})
+	}
+	tableNow := func() contracts.AccessTable {
+		return want[contracts.Me](t, e.as("owner", "GET", "/me", nil), 200).Access
+	}
+	before := tableNow()
+	refused(t, put("owner"), 400, "invalid")
+	costs := contracts.AccessChange{Feature: "costs", Role: "qa", Level: "view"}
+	refused(t, put("owner", costs, contracts.AccessChange{Feature: "costs", Role: "lead", Level: "edit"}), 400, "invalid")
+	refused(t, put("admin", costs, contracts.AccessChange{Feature: "start", Role: "admin", Level: "on"}), 403, "not_allowed")
+	if !reflect.DeepEqual(tableNow(), before) {
+		t.Error("a part of it was changed")
+	}
+	// Off takes what depends on it along. One step back restores all of it.
+	want[contracts.AccessTable](t, put("owner", contracts.AccessChange{Feature: "ideas", Role: "lead", Level: "off"}), 200)
+	back := want[contracts.AccessTable](t, put("owner",
+		contracts.AccessChange{Feature: "ideas", Role: "lead", Level: "edit"},
+		contracts.AccessChange{Feature: "early", Role: "lead", Level: "view"},
+		contracts.AccessChange{Feature: "start", Role: "lead", Level: "on"}), 200)
+	if !reflect.DeepEqual(back, before) {
+		t.Error(back)
+	}
+	if org := testkit.List[contracts.Organisation](t, e.store)[0]; len(*org.Access) != 0 {
+		t.Error(*org.Access)
+	}
+}
+
+// Every box of the table takes every level it has, and the server follows.
+func TestEveryBox(t *testing.T) {
+	e := newTeam(t)
+	boxes := 0
+	for _, f := range e.service.Defaults().Access.Features {
+		for _, role := range sevenRoles[1:] {
+			boxes++
+			for _, level := range f.Levels {
+				want[contracts.AccessTable](t, e.change("owner", f.Key, role, level), 200)
+				if got := want[contracts.Me](t, e.as(role, "GET", "/me", nil), 200).Access[string(f.Key)][string(role)]; got != level {
+					t.Error(f.Key, role, level, got)
+				}
+			}
+		}
+	}
+	if boxes != 114 {
+		t.Error(boxes)
+	}
+}
+
+// A decision keeps a role, and nobody but the Owner gives one to their own role.
+func TestWhoDecidesIsChanged(t *testing.T) {
+	e := newTeam(t)
+	put := func(asker contracts.Role, roles ...contracts.Role) response {
+		app := testkit.Get[contracts.App](t, e.store, e.app.Id)
+		return e.as(asker, "PUT", "/apps/"+app.Id+"/decision-rules/plan_price",
+			contracts.DecisionRuleChange{Revision: app.Revision, Roles: roles, Rule: "one is enough"})
+	}
+	refused(t, put("admin", "lead", "product", "admin"), 403, "not_allowed")
+	refused(t, put("owner"), 400, "invalid")
+	want[contracts.App](t, put("owner", "lead", "admin"), 200)
+	refused(t, put("admin", "lead"), 403, "not_allowed")
+	want[contracts.App](t, put("admin", "admin", "qa"), 200)
+	list := want[[]contracts.AppShort](t, e.as("qa", "GET", "/apps", nil), 200)
+	if app := testkit.Get[contracts.App](t, e.store, e.app.Id); list[0].Revision != app.Revision || len((*list[0].DecisionRules)["plan_price"].Roles) != 2 {
+		t.Errorf("%+v", list[0])
 	}
 }
 

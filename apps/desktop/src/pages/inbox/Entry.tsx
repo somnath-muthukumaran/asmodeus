@@ -109,8 +109,8 @@ function CostsAsked() {
         you do that.
       </p>
       <div>
-        <Button onClick={() => go("/settings/people")}>
-          Open People and roles
+        <Button onClick={() => go("/settings/people?tab=permissions")}>
+          Open Permissions
         </Button>
       </div>
     </>

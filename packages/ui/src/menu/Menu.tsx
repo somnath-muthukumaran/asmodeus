@@ -11,6 +11,8 @@ export type MenuItem = {
   group?: string;
   icon?: IconName;
   danger?: boolean;
+  /** One of several values, and whether it is the one that holds. */
+  checked?: boolean;
   disabled?: boolean;
   onSelect: () => void;
 };
@@ -43,6 +45,10 @@ export function Menu({ trigger, items, align = "start" }: MenuProps) {
               <DropdownMenu.Item
                 className={cx(styles.item, item.danger && styles.danger)}
                 disabled={item.disabled ?? false}
+                {...(item.checked !== undefined && {
+                  role: "menuitemradio",
+                  "aria-checked": item.checked,
+                })}
                 onSelect={item.onSelect}
               >
                 {item.icon && <Icon name={item.icon} />}
@@ -52,6 +58,9 @@ export function Menu({ trigger, items, align = "start" }: MenuProps) {
                     <span className={styles.note}>{item.note}</span>
                   )}
                 </span>
+                {item.checked && (
+                  <Icon name="approve" className={styles.check} />
+                )}
               </DropdownMenu.Item>
             </Fragment>
           ))}

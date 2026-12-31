@@ -90,7 +90,7 @@ func TestEverySettingCanBeRestored(t *testing.T) {
 		{"/default-strategy", contracts.StrategyChoice{Strategy: "mvp"}, "settings", []contracts.SettingKey{"default_strategy"}},
 		{"/strategies/mvp", other, "settings", []contracts.SettingKey{"strategy"}},
 		{"/provider-rules", rules, "settings", []contracts.SettingKey{"providers", "providers"}},
-		{"/access/costs", contracts.AccessChange{Role: "qa", Level: "view"}, "people", []contracts.SettingKey{"access"}},
+		{"/access", box("costs", "qa", "view"), "people", []contracts.SettingKey{"access"}},
 		{app + "/decision-rules/what", contracts.DecisionRuleChange{Revision: -1, Roles: []contracts.Role{"lead"}, Rule: "one is enough"}, "people",
 			[]contracts.SettingKey{"decision_rule"}},
 	} {

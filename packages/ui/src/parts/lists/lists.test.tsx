@@ -20,6 +20,7 @@ import {
   type FilterConditionsField,
   Fold,
   History,
+  LevelTable,
   LoadMore,
   PinnedScreen,
   PlaceList,
@@ -1148,5 +1149,87 @@ describe("History", () => {
     await userEvent.keyboard("{Enter}");
     expect(row.getAttribute("aria-expanded")).toBe("true");
     screen.getByText("It was too close to the fence.");
+  });
+});
+
+describe("LevelTable", () => {
+  const three = [
+    { value: "off", label: "Off", strength: "none" as const },
+    { value: "view", label: "View", strength: "some" as const },
+    { value: "edit", label: "Edit", strength: "full" as const },
+  ];
+  const two = [
+    { value: "off", label: "Off", strength: "none" as const },
+    { value: "on", label: "On", strength: "full" as const },
+  ];
+  const table = (onChange: (...of: string[]) => void) =>
+    render(
+      <LevelTable
+        label="Keys"
+        titleHeader="Key"
+        columns={[
+          { id: "a", name: "Ann" },
+          { id: "b", name: "Bo" },
+          { id: "c", name: "Cy" },
+        ]}
+        groups={[
+          {
+            id: "g",
+            title: "Garden",
+            rows: [
+              {
+                id: "beds",
+                name: "Beds",
+                levels: three,
+                cells: [
+                  { value: "view" },
+                  { value: "off", disabled: true },
+                  { value: "edit", changed: true },
+                ],
+              },
+              {
+                id: "gate",
+                name: "Gate",
+                levels: two,
+                cells: [{ value: "off" }, { value: "on" }, { value: "on" }],
+              },
+            ],
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+  it("switches two levels, and offers more in a menu", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    table(onChange);
+    const gate = screen.getByRole("switch", { name: "Ann, Gate" });
+    expect(gate).not.toBeChecked();
+    await user.click(gate);
+    expect(onChange).toHaveBeenLastCalledWith("gate", "a", "on");
+    await user.click(screen.getByRole("button", { name: "Ann, Beds: View" }));
+    expect(screen.getByRole("menuitemradio", { name: "View" })).toBeChecked();
+    await user.click(screen.getByRole("menuitemradio", { name: "Edit" }));
+    expect(onChange).toHaveBeenLastCalledWith("beds", "a", "edit");
+    screen.getByRole("button", {
+      name: "Cy, Beds: Edit, changed from the default",
+    });
+  });
+
+  it("is one stop for Tab, and the arrows go past what is locked", async () => {
+    const user = userEvent.setup();
+    table(() => {});
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: "Ann, Beds: View" }),
+    ).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    const last = screen.getByRole("button", { name: /^Cy, Beds/ });
+    expect(last).toHaveFocus();
+    await user.keyboard("{ArrowDown}{ArrowLeft}");
+    expect(screen.getByRole("switch", { name: "Bo, Gate" })).toHaveFocus();
+    await user.tab();
+    expect(document.body).toHaveFocus();
   });
 });

@@ -1102,23 +1102,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/access/{feature}": {
+  "/access": {
     parameters: {
       query?: never;
       header?: never;
-      path: {
-        feature: components["schemas"]["Feature"];
-      };
+      path?: never;
       cookie?: never;
     };
     get?: never;
     /**
-     * Changes what one role may do with a feature
+     * Changes what roles may do with features
      * @description Needs Edit on People and permissions. Nobody except the Owner changes a
      *     role that they have themselves, and nobody changes the Owner.
      *     Turning a feature off also turns off what depends on it. Turning on
      *     something that depends on a feature also gives View of that feature.
-     *     It works at once for everyone with the role.
+     *     The changes are made one after the other, all or none. They work at
+     *     once for everyone with the role.
      */
     put: operations["changeAccess"];
     post?: never;
@@ -3214,6 +3213,8 @@ export interface paths {
     /**
      * Changes who may take a kind of decision in an app
      * @description At least one role stays. The open cards of the app follow at once.
+     *     Nobody except the Owner gives a decision to a role that they have
+     *     themselves, or takes it from it.
      */
     put: operations["changeDecisionRule"];
     post?: never;
@@ -9341,7 +9342,11 @@ export interface components {
     AccessTable: {
       [key: string]: components["schemas"]["AccessRow"];
     };
+    AccessChanges: {
+      changes: components["schemas"]["AccessChange"][];
+    };
     AccessChange: {
+      feature: components["schemas"]["Feature"];
       role: components["schemas"]["Role"];
       level: components["schemas"]["Level"];
     };
@@ -10073,6 +10078,8 @@ export interface components {
       /** @description Key of the strategy */
       strategy: string;
       archived: boolean;
+      /** @description What a change of its rules starts from */
+      revision: number;
       /** @description Who takes a kind of decision, where it differs from the default */
       decisionRules?: {
         [key: string]: components["schemas"]["RoleRule"];
@@ -12456,14 +12463,12 @@ export interface operations {
     parameters: {
       query?: never;
       header?: never;
-      path: {
-        feature: components["schemas"]["Feature"];
-      };
+      path?: never;
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["AccessChange"];
+        "application/json": components["schemas"]["AccessChanges"];
       };
     };
     responses: {

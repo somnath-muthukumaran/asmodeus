@@ -530,3 +530,4 @@ export type PersonRow = Schemas["PersonRow"];
 export type PeopleList = Schemas["PeopleList"];
 export type PersonHolds = Schemas["PersonHolds"];
 export type HeldItem = Schemas["HeldItem"];
+export type AccessChanges = Schemas["AccessChanges"];

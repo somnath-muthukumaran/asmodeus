@@ -4282,8 +4282,14 @@ type AboutSkill struct {
 
 // AccessChange defines model for AccessChange.
 type AccessChange struct {
-	Level Level `json:"level"`
-	Role  Role  `json:"role"`
+	Feature Feature `json:"feature"`
+	Level   Level   `json:"level"`
+	Role    Role    `json:"role"`
+}
+
+// AccessChanges defines model for AccessChanges.
+type AccessChanges struct {
+	Changes []AccessChange `json:"changes"`
 }
 
 // AccessDefaults defines model for AccessDefaults.
@@ -4787,6 +4793,9 @@ type AppShort struct {
 		Id   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"repositories"`
+
+	// Revision What a change of its rules starts from
+	Revision int `json:"revision"`
 
 	// Strategy Key of the strategy
 	Strategy string `json:"strategy"`
@@ -12127,7 +12136,7 @@ type GetUsageParams struct {
 }
 
 // ChangeAccessJSONRequestBody defines body for ChangeAccess for application/json ContentType.
-type ChangeAccessJSONRequestBody = AccessChange
+type ChangeAccessJSONRequestBody = AccessChanges
 
 // RestoreSettingJSONRequestBody defines body for RestoreSetting for application/json ContentType.
 type RestoreSettingJSONRequestBody = RestoreSetting

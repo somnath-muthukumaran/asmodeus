@@ -732,9 +732,9 @@ func (a *API) routes() {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = io.WriteString(w, text)
 	})
-	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
-		func(r *http.Request, body contracts.AccessChange) (contracts.AccessTable, error) {
-			return s.ChangeAccess(r.Context(), person(r), contracts.Feature(r.PathValue("feature")), body)
+	handle("PUT /access", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChanges],
+		func(r *http.Request, body contracts.AccessChanges) (contracts.AccessTable, error) {
+			return s.ChangeAccess(r.Context(), person(r), body.Changes)
 		}))
 	handle("GET /events", filtered, a.events)
 	handle("GET /live", filtered, a.watch)

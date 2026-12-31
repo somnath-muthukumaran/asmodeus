@@ -1,7 +1,7 @@
 // Who is in the organisation, and with which role. Who is shown beside the list
 // stands in the address.
 import { may } from "@asmodeus/contracts";
-import { Avatar, Button, PageHead, RowList, Status } from "@asmodeus/ui";
+import { Avatar, Button, PageHead, RowList, Status, Tabs } from "@asmodeus/ui";
 import { useState } from "react";
 import { whoCan } from "../../../app/words.ts";
 import { useSession } from "../../../lib/session.ts";
@@ -12,6 +12,7 @@ import { Time } from "../../../parts/time.tsx";
 import styles from "../Settings.module.css";
 import { Invite } from "./Invite.tsx";
 import { Panel } from "./Panel.tsx";
+import { Permissions } from "./permissions/Permissions.tsx";
 import { usePeople } from "./usePeople.ts";
 import { page, rolesOf, statuses } from "./words.ts";
 
@@ -40,6 +41,73 @@ export function People() {
   const shown =
     people.find((one) => one.id === params.get("show")) ?? people[0];
   const panel = shown && (!me.alone || shown.id !== me.person.id);
+
+  const list = (
+    <div
+      className={me.alone ? styles.split : `${styles.split} ${styles.inTab}`}
+    >
+      <div className={styles.main}>
+        <RowList
+          label="People"
+          titleHeader="Person"
+          columns={[
+            ...(me.alone && !invited
+              ? []
+              : [{ header: "Role", width: "5.5rem" }]),
+            { header: "Status", width: "6.25rem" },
+            { header: "Last active", width: "5.5rem" },
+          ]}
+          current={panel ? shown.id : undefined}
+          onOpen={show}
+          groups={[
+            {
+              id: "all",
+              rows: people.map((one) => ({
+                id: one.id,
+                title: one.id === me.person.id ? `${one.name} (you)` : one.name,
+                lead: (
+                  <span aria-hidden="true">
+                    <Avatar name={one.name} />
+                  </span>
+                ),
+                ...(one.email && { note: one.email }),
+                cells: [
+                  ...(me.alone && !invited ? [] : [rolesOf(one)]),
+                  <Status
+                    key="status"
+                    plain
+                    {...(one.declinedAt
+                      ? { word: "Said no", tone: "warn" }
+                      : statuses[one.status])}
+                  />,
+                  <LastActive
+                    key="active"
+                    at={one.activeAt}
+                    invitedAt={one.invitedAt}
+                    here={one.id === me.person.id}
+                  />,
+                ],
+              })),
+            },
+          ]}
+        />
+      </div>
+      {panel && (
+        <Panel
+          key={shown.id}
+          person={shown}
+          people={all}
+          apps={apps}
+          edits={edits}
+          busy={busy}
+          refused={refused}
+          run={run}
+          send={send}
+          reload={reload}
+        />
+      )}
+    </div>
+  );
 
   return (
     <div className={styles.page}>
@@ -73,69 +141,28 @@ export function People() {
         viewOnly={edits ? undefined : "people"}
         offline={connection.state !== "online"}
       >
-        <div className={styles.split}>
-          <div className={styles.main}>
-            <RowList
-              label="People"
-              titleHeader="Person"
-              columns={[
-                ...(me.alone && !invited
-                  ? []
-                  : [{ header: "Role", width: "5.5rem" }]),
-                { header: "Status", width: "6.25rem" },
-                { header: "Last active", width: "5.5rem" },
-              ]}
-              current={panel ? shown.id : undefined}
-              onOpen={show}
-              groups={[
-                {
-                  id: "all",
-                  rows: people.map((one) => ({
-                    id: one.id,
-                    title:
-                      one.id === me.person.id ? `${one.name} (you)` : one.name,
-                    lead: (
-                      <span aria-hidden="true">
-                        <Avatar name={one.name} />
-                      </span>
-                    ),
-                    ...(one.email && { note: one.email }),
-                    cells: [
-                      ...(me.alone && !invited ? [] : [rolesOf(one)]),
-                      <Status
-                        key="status"
-                        plain
-                        {...(one.declinedAt
-                          ? { word: "Said no", tone: "warn" }
-                          : statuses[one.status])}
-                      />,
-                      <LastActive
-                        key="active"
-                        at={one.activeAt}
-                        invitedAt={one.invitedAt}
-                        here={one.id === me.person.id}
-                      />,
-                    ],
-                  })),
-                },
-              ]}
-            />
-          </div>
-          {panel && (
-            <Panel
-              key={shown.id}
-              person={shown}
-              people={all}
-              apps={apps}
-              edits={edits}
-              busy={busy}
-              refused={refused}
-              run={run}
-              send={send}
-              reload={reload}
-            />
-          )}
-        </div>
+        {me.alone ? (
+          list
+        ) : (
+          <Tabs
+            label="People and permissions"
+            value={
+              params.get("tab") === "permissions" ? "permissions" : "people"
+            }
+            onValueChange={(tab) =>
+              go(tab === "people" ? page : `${page}?tab=${tab}`, true)
+            }
+            beside={null}
+            tabs={[
+              { value: "people", label: "People", content: list },
+              {
+                value: "permissions",
+                label: "Permissions",
+                content: <Permissions />,
+              },
+            ]}
+          />
+        )}
       </ListState>
       {inviting && data && (
         <Invite

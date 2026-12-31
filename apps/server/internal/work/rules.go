@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -21,10 +22,15 @@ func (s *step) mayChangeRules() error {
 	return who.Need(contracts.FeaturePeople, contracts.LevelEdit, false)
 }
 
-// ChangeAccess sets what one role may do with a feature. It works at once: every
-// request reads the table again, and open windows hear of the change.
-func (s *Service) ChangeAccess(ctx context.Context, person contracts.Person, feature contracts.Feature,
-	change contracts.AccessChange) (now contracts.AccessTable, err error) {
+const ownColumn = "Only the Owner changes the column of your own role."
+
+// ChangeAccess sets what roles may do with features, all of it or nothing. It
+// works at once: every request reads the table again, and open windows hear of
+// the change.
+func (s *Service) ChangeAccess(ctx context.Context, person contracts.Person, all []contracts.AccessChange) (now contracts.AccessTable, err error) {
+	if len(all) == 0 {
+		return nil, invalid("Nothing is changed.")
+	}
 	err = s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
 		who, err := st.asker()
 		if err != nil {
@@ -33,9 +39,6 @@ func (s *Service) ChangeAccess(ctx context.Context, person contracts.Person, fea
 		if err := who.Need(contracts.FeaturePeople, contracts.LevelEdit, false); err != nil {
 			return err
 		}
-		if !who.Everything() && slices.Contains(person.Roles, change.Role) {
-			return refuse(contracts.ErrorCodeNotAllowed, "Only the Owner changes the column of your own role.")
-		}
 		org, found, err := organisation(st)
 		if err != nil {
 			return err
@@ -43,14 +46,24 @@ func (s *Service) ChangeAccess(ctx context.Context, person contracts.Person, fea
 		if !found {
 			return refuse(contracts.ErrorCodeNotFound, "There is no organisation yet.")
 		}
-		before := who.Rules.OfRole(change.Role, feature)
-		changes, ok := who.Rules.Change(st.defaults.Access, feature, change.Role, change.Level)
-		if !ok {
-			return invalid("This level does not exist for this feature and role.")
+		var before, after []string
+		var changes contracts.AccessTable
+		for _, change := range all {
+			if !who.Everything() && slices.Contains(person.Roles, change.Role) {
+				return refuse(contracts.ErrorCodeNotAllowed, ownColumn)
+			}
+			row := func(level contracts.Level) string {
+				return fmt.Sprintf("%s for %s: %s", change.Feature, change.Role, level)
+			}
+			before = append(before, row(who.Rules.OfRole(change.Role, change.Feature)))
+			after = append(after, row(change.Level))
+			var ok bool
+			if changes, ok = who.Rules.Change(st.defaults.Access, change.Feature, change.Role, change.Level); !ok {
+				return invalid("This level does not exist for this feature and role.")
+			}
 		}
 		org.Access, now = &changes, who.Rules.Table()
-		row := func(level contracts.Level) string { return fmt.Sprintf("%s for %s: %s", feature, change.Role, level) }
-		return st.change(store.Change{Object: &org, Before: row(before), After: row(change.Level)})
+		return st.change(store.Change{Object: &org, Before: strings.Join(before, ", "), After: strings.Join(after, ", ")})
 	})
 	return now, err
 }
@@ -74,6 +87,19 @@ func (s *Service) ChangeDecisionRule(ctx context.Context, person contracts.Perso
 		}
 		if err := checkRevision(change.Revision, app.Revision, change, app); err != nil {
 			return err
+		}
+		who, err := st.asker()
+		if err != nil {
+			return err
+		}
+		before, err := st.ruleFor(app.Id, kind)
+		if err != nil {
+			return err
+		}
+		for _, role := range person.Roles {
+			if !who.Everything() && slices.Contains(before.Roles, role) != slices.Contains(change.Roles, role) {
+				return refuse(contracts.ErrorCodeNotAllowed, ownColumn)
+			}
 		}
 		rules := map[string]contracts.RoleRule{}
 		if app.DecisionRules != nil {

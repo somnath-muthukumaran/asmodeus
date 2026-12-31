@@ -1,0 +1,163 @@
+/* No overflow here, so that the head stays in view while the page scrolls. */
+.table {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-collapse: separate;
+  border-radius: var(--radius-12);
+  border-spacing: 0;
+  background: var(--panel);
+}
+
+.first,
+.column {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0.625rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  vertical-align: top;
+}
+
+.first {
+  padding-left: 1rem;
+  border-top-left-radius: var(--radius-12);
+  text-align: start;
+}
+
+.column {
+  width: 5.125rem;
+}
+
+.column:last-child {
+  width: 5.75rem;
+  padding-right: 0.875rem;
+  border-top-right-radius: var(--radius-12);
+}
+
+.group {
+  padding: 0.5rem 1rem;
+  background: var(--side);
+  text-align: start;
+}
+
+tbody:not(:first-of-type) .group {
+  border-top: 1px solid var(--line);
+}
+
+.groupLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.groupText {
+  min-width: 0;
+}
+
+.groupTitle {
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.groupNote {
+  margin-left: 0.5rem;
+  color: var(--ink3);
+  font-size: 0.78125rem;
+  font-weight: 400;
+}
+
+.name,
+.cell {
+  height: 2.75rem;
+  padding: 0.3125rem 0.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.name {
+  padding-left: 1rem;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  text-align: start;
+}
+
+.note {
+  display: block;
+  color: var(--ink3);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+}
+
+.cell {
+  text-align: center;
+}
+
+.cell:last-child {
+  padding-right: 0.875rem;
+}
+
+.box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 4.625rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--ink3);
+  font-size: 0.78125rem;
+  cursor: pointer;
+}
+
+.box:disabled {
+  cursor: default;
+}
+
+.menu {
+  justify-content: space-between;
+}
+
+.some {
+  border-color: var(--ink3);
+  background: var(--chip);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.full {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+  font-weight: 600;
+}
+
+.box svg {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.dot {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border: 1.5px solid var(--panel);
+  border-radius: var(--radius-full);
+  background: var(--emD);
+}

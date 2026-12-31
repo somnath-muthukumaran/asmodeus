@@ -224,3 +224,25 @@
 .gains {
   color: var(--grT);
 }
+
+/* Under a row of tabs, which has a line of its own. */
+.inTab {
+  height: 100%;
+  border-top: 0;
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2rem;
+}
+
+/* Does not scroll itself, so that the head of its table can stay in view. */
+.whole {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem 2.5rem;
+}

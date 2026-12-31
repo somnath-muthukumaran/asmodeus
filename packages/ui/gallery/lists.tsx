@@ -12,6 +12,7 @@ import {
   type FilterConditionsField,
   Fold,
   History,
+  LevelTable,
   LoadMore,
   Mark,
   NoticeLink,
@@ -38,6 +39,60 @@ const many = <T,>(count: number, make: (index: number) => T) =>
 
 const shed =
   "<style>body { margin: 40px; font: 28px sans-serif } b { color: rgb(200, 0, 0) }</style><h1 style='letter-spacing: 4px'>The shed</h1><p>Open <b>daily</b></p><p>Closed <b>daily</b></p><script>document.body.remove()</script>";
+
+function Keys() {
+  const [boxes, setBoxes] = useState<Record<string, string>>({});
+  const three = [
+    { value: "off", label: "Off", strength: "none" as const, note: long },
+    { value: "view", label: "Look", strength: "some" as const },
+    { value: "edit", label: "Plant", strength: "full" as const },
+  ];
+  const two = [
+    { value: "off", label: "Off", strength: "none" as const },
+    { value: "on", label: "On", strength: "full" as const },
+  ];
+  const cells = (row: string, start: string) =>
+    ["ann", "bo", "cy"].map((who) => {
+      const value = boxes[`${row} ${who}`] ?? start;
+      return { value, changed: value !== start, disabled: who === "cy" };
+    });
+  return (
+    <LevelTable
+      label="Who has which key"
+      titleHeader="Key"
+      columns={[
+        { id: "ann", name: "Ann", action: "Reset 2" },
+        { id: "bo", name: "Bo" },
+        { id: "cy", name: "Cy" },
+      ]}
+      groups={[
+        {
+          id: "garden",
+          title: "Garden",
+          note: "Plant: also changes the beds of others.",
+          rows: [
+            {
+              id: "beds",
+              name: "Beds",
+              note: long,
+              levels: three,
+              cells: cells("beds", "view"),
+            },
+            {
+              id: "gate",
+              name: "Open the gate",
+              levels: two,
+              cells: cells("gate", "off"),
+            },
+          ],
+        },
+      ]}
+      onChange={(row, column, value) =>
+        setBoxes({ ...boxes, [`${row} ${column}`]: value })
+      }
+    />
+  );
+}
 
 function Graph() {
   const [current, setCurrent] = useState<string>();
@@ -968,6 +1023,10 @@ export function Lists() {
           ]}
         />
         <ChatRows label="No talks" rows={[]} empty="No talks yet." />
+      </Section>
+
+      <Section title="Table of levels">
+        <Keys />
       </Section>
 
       <Section title="Filter conditions">

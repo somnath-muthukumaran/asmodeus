@@ -1289,26 +1289,22 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
-  "/access/{feature}":
-    parameters:
-      - name: feature
-        in: path
-        required: true
-        schema: { "$ref": "#/components/schemas/Feature" }
+  "/access":
     put:
       operationId: changeAccess
-      summary: Changes what one role may do with a feature
+      summary: Changes what roles may do with features
       description: |
         Needs Edit on People and permissions. Nobody except the Owner changes a
         role that they have themselves, and nobody changes the Owner.
         Turning a feature off also turns off what depends on it. Turning on
         something that depends on a feature also gives View of that feature.
-        It works at once for everyone with the role.
+        The changes are made one after the other, all or none. They work at
+        once for everyone with the role.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { "$ref": "#/components/schemas/AccessChange" }
+            schema: { "$ref": "#/components/schemas/AccessChanges" }
       responses:
         "200":
           description: The table as it is now
@@ -3761,7 +3757,10 @@ paths:
     put:
       operationId: changeDecisionRule
       summary: Changes who may take a kind of decision in an app
-      description: At least one role stays. The open cards of the app follow at once.
+      description: |
+        At least one role stays. The open cards of the app follow at once.
+        Nobody except the Owner gives a decision to a role that they have
+        themselves, or takes it from it.
       requestBody:
         required: true
         content:
@@ -12658,12 +12657,23 @@ components:
       type: object
       description: The rows by the key of the feature
       additionalProperties: { "$ref": "#/components/schemas/AccessRow" }
+    AccessChanges:
+      type: object
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { "$ref": "#/components/schemas/AccessChange" }
+      required: [changes]
+      additionalProperties: false
     AccessChange:
       type: object
       properties:
+        feature: { "$ref": "#/components/schemas/Feature" }
         role: { "$ref": "#/components/schemas/Role" }
         level: { "$ref": "#/components/schemas/Level" }
-      required: [role, level]
+      required: [feature, role, level]
       additionalProperties: false
     Me:
       type: object
@@ -13805,6 +13815,9 @@ components:
         key: { "$ref": "#/components/schemas/AppKey" }
         strategy: { type: string, description: Key of the strategy }
         archived: { type: boolean }
+        revision:
+          type: integer
+          description: What a change of its rules starts from
         decisionRules:
           type: object
           additionalProperties: { "$ref": "#/components/schemas/RoleRule" }
@@ -13816,7 +13829,7 @@ components:
             type: object
             properties: { id: { type: string }, name: { type: string } }
             required: [id, name]
-      required: [id, name, key, strategy, archived, repositories]
+      required: [id, name, key, strategy, archived, revision, repositories]
     AccessDefaults:
       type: object
       properties:

@@ -77,7 +77,7 @@ func (a *API) short(all ...contracts.App) ([]contracts.AppShort, error) {
 	repositories, err := store.List[contracts.Repository](a.work.Store, store.Of{})
 	short := make([]contracts.AppShort, len(all))
 	for i, app := range all {
-		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived, DecisionRules: app.DecisionRules, Repositories: []struct {
+		short[i] = contracts.AppShort{Id: app.Id, Name: app.Name, Key: app.Key, Strategy: app.Strategy, Archived: app.Archived, Revision: app.Revision, DecisionRules: app.DecisionRules, Repositories: []struct {
 			Id   string `json:"id"`
 			Name string `json:"name"`
 		}{}}

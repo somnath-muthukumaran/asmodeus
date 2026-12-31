@@ -443,8 +443,9 @@ func (s *Service) restore(ctx context.Context, who access.Asker, event contracts
 		_, err = s.MoveApp(ctx, person, event.Id, text(old))
 	case contracts.SettingKeyAccess:
 		feature, role, _ := strings.Cut(part, "/")
-		_, err = s.ChangeAccess(ctx, person, contracts.Feature(feature),
-			contracts.AccessChange{Role: contracts.Role(role), Level: contracts.Level(text(old))})
+		_, err = s.ChangeAccess(ctx, person, []contracts.AccessChange{
+			{Feature: contracts.Feature(feature), Role: contracts.Role(role), Level: contracts.Level(text(old))},
+		})
 	default:
 		var app contracts.App
 		if app, err = store.Get[contracts.App](s.Store, event.Id); err != nil {
