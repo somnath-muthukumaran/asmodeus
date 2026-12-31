@@ -1,5 +1,6 @@
-import { Icon, SettingsGroup } from "@asmodeus/ui";
+import { Button, Icon, SettingsGroup } from "@asmodeus/ui";
 import { useId } from "react";
+import { useParts } from "../../parts/context.ts";
 import { ToolRow } from "../../parts/tools/ToolRow.tsx";
 import { useToolChecks } from "../../parts/tools/useToolChecks.ts";
 import styles from "./Inbox.module.css";
@@ -20,8 +21,27 @@ export function Entry({ row, now }: { row: NewsRow; now: number }) {
       <h3 id={id} className={styles.question}>
         {text}
       </h3>
+      {row.news.kind === "costs_asked" && <CostsAsked />}
       {row.news.kind === "sign_in" && <SignIn tool={row.item.id} />}
     </section>
+  );
+}
+
+/** The right belongs to a role, so it is given where the roles stand. */
+function CostsAsked() {
+  const { go } = useParts();
+  return (
+    <>
+      <p>
+        Amounts are opened to a role, not to one person. Nothing changes until
+        you do that.
+      </p>
+      <div>
+        <Button onClick={() => go("/settings/people")}>
+          Open People and roles
+        </Button>
+      </div>
+    </>
   );
 }
 

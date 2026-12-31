@@ -199,6 +199,13 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} declined the app you asked for${news.why ? `: ${news.why}` : "."}`,
     };
   }
+  if (news.kind === "costs_asked") {
+    return {
+      kind: "Costs",
+      icon: "req",
+      text: `${news.by ?? "Somebody"} asks to see what the AI work costs.`,
+    };
+  }
   if (news.kind === "sign_in") {
     return {
       kind: "Sign in",

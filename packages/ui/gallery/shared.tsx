@@ -6,10 +6,13 @@ import {
   BesideRow,
   Button,
   ConfirmDialog,
+  FigureChoice,
   Figures,
   NotSaved,
   PickMenu,
   SaveBar,
+  Share,
+  Table,
   ViewMenu,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
@@ -31,6 +34,45 @@ const options = names.map((name) => ({
   note: "Gardener",
   start: <Avatar name={name} />,
 }));
+
+function Water() {
+  const [period, setPeriod] = useState("week");
+  return (
+    <>
+      <FigureChoice
+        label="Period"
+        value={period}
+        onValueChange={setPeriod}
+        options={[
+          { value: "day", label: "Today", figure: "28 l", text: "Tuesday" },
+          {
+            value: "week",
+            label: "This week",
+            figure: "190 l",
+            text: "Since Monday",
+          },
+        ]}
+      />
+      <Table
+        caption="Water by bed"
+        hideCaption
+        columns={[
+          { header: "Bed" },
+          { header: "Share" },
+          { header: "Litres", align: "end" },
+        ]}
+        rows={[
+          {
+            id: "1",
+            cells: ["North bed", <Share key="s" value={0.996} />, "189"],
+          },
+          { id: "2", cells: ["Herbs", <Share key="s" value={0.004} />, "1"] },
+        ]}
+        foot={["Everything", "", "190"]}
+      />
+    </>
+  );
+}
 
 export function Shared() {
   const [ask, setAsk] = useState<"plain" | "busy" | "error">();
@@ -167,6 +209,9 @@ export function Shared() {
             { value: "2.6 h", text: "of work, with the paths and the hedge" },
           ]}
         />
+      </Section>
+      <Section title="Figures to choose from">
+        <Water />
       </Section>
       <Section title="Beside a page">
         <Row>

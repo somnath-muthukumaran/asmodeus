@@ -32,7 +32,7 @@ export function useInboxMessages() {
       // Somebody waits for these.
       const asked =
         row.type === "news" &&
-        (row.news.kind === "asked" || row.news.kind === "sign_in");
+        ["asked", "sign_in", "costs_asked"].includes(row.news.kind);
       const wanted = card
         ? waitsFor(row, me.person.id)
         : asked || me.alone || row.item.ownerId === me.person.id;

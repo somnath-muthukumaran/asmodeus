@@ -19,6 +19,10 @@ export {
   type ChoiceProps,
 } from "./choice/Choice.tsx";
 export {
+  FigureChoice,
+  type FigureChoiceProps,
+} from "./choice/FigureChoice.tsx";
+export {
   ConfirmDialog,
   type ConfirmDialogProps,
 } from "./dialog/ConfirmDialog.tsx";
@@ -65,6 +69,7 @@ export * from "./parts/talk/index.ts";
 export * from "./parts/work/index.ts";
 export { PaceBar, type PaceBarProps } from "./progress/PaceBar.tsx";
 export { Progress, type ProgressProps } from "./progress/Progress.tsx";
+export { Share, type ShareProps } from "./progress/Share.tsx";
 export { Switch, type SwitchProps } from "./switch/Switch.tsx";
 export { Table, type TableColumn, type TableProps } from "./table/Table.tsx";
 export { Tabs, type TabsProps } from "./tabs/Tabs.tsx";

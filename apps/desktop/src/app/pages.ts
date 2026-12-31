@@ -26,13 +26,13 @@ const setting = (
   settings: NonNullable<PageInfo["settings"]>,
   part: string,
   title: string,
-  needs: Feature = "settings",
+  needs: Feature | "nothing" = "settings",
 ): PageInfo => ({
   path: `/settings/${part}`,
   title,
   full: true,
   settings,
-  ...(settings !== "You" && { needs: [needs] }),
+  ...(settings !== "You" && needs !== "nothing" && { needs: [needs] }),
 });
 
 export const pages: PageInfo[] = [
@@ -97,7 +97,8 @@ export const pages: PageInfo[] = [
   setting("Organisation", "apps", "Apps"),
   setting("Organisation", "people", "People and roles", "people"),
   setting("Organisation", "general", "General"),
-  setting("Organisation", "costs", "Costs", "costs"),
+  // Without the right it says so, and whom to ask.
+  setting("Organisation", "costs", "Costs", "nothing"),
   setting("Organisation", "activity", "Activity"),
   setting("This app", "app", "About this app"),
   setting("This app", "limits", "Decisions and limits"),
@@ -128,15 +129,11 @@ export function pageAt(address: string): Found | undefined {
 
 /**
  * Where the button Settings leads, or nothing for those who have none. Costs
- * alone gives no button: it has links of its own.
+ * is for everybody, so it gives no button.
  */
 export const teamSettings = (me: Me) =>
   pages.find(
-    (p) =>
-      p.settings &&
-      p.settings !== "You" &&
-      !p.needs?.includes("costs") &&
-      sees(me, p),
+    (p) => p.settings && p.settings !== "You" && p.needs && sees(me, p),
   );
 
 export const sees = (me: Me, page: PageInfo) =>

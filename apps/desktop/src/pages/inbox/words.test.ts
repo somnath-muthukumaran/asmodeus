@@ -139,6 +139,10 @@ it("says what an update is and where a thing stands", () => {
   ).toBe(
     "Dan Ruiz asks you to sign in to Codex. Until then your tasks use another provider.",
   );
+  const costs = { kind: "person", id: "p7", title: "Costs" } as const;
+  expect(words(news("costs_asked", costs, { by: "Dan Ruiz" })).text).toBe(
+    "Dan Ruiz asks to see what the AI work costs.",
+  );
   const wished = { kind: "person", id: "d1", title: "New app" } as const;
   expect(words(news("app_agreed", wished, { by: "Dan Ruiz" })).text).toBe(
     "Dan Ruiz agreed to the app you asked for. It is added next.",

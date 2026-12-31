@@ -182,7 +182,9 @@ func TestKillChild(t *testing.T) {
 	kill := func() {
 		if calls++; calls == at {
 			_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
-			select {}
+			// The kill may come a moment later. Waiting without a clock would
+			// look like a deadlock to Go, which then ends the process itself.
+			time.Sleep(time.Minute)
 		}
 	}
 	if scenario == "migrate" {

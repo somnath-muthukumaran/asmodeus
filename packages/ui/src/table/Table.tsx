@@ -15,10 +15,32 @@ export type TableProps = {
   columns: TableColumn[];
   /** One cell for each column. The first cell names the row. */
   rows: { id: string; cells: ReactNode[] }[];
+  /** The last row, with the sums. One cell for each column. */
+  foot?: ReactNode[];
 };
 
-export function Table({ caption, hideCaption, columns, rows }: TableProps) {
+export function Table({
+  caption,
+  hideCaption,
+  columns,
+  rows,
+  foot,
+}: TableProps) {
   const align = (index: number) => styles[columns[index]?.align ?? "start"];
+  const cellsOf = (cells: ReactNode[]) =>
+    cells.map((cell, index) => {
+      const Cell = index === 0 ? "th" : "td";
+      return (
+        <Cell
+          // Cells stand for their column, which does not move.
+          key={columns[index]?.header}
+          {...(index === 0 && { scope: "row" })}
+          className={cx(styles.cell, align(index))}
+        >
+          {cell}
+        </Cell>
+      );
+    });
   return (
     <div className={styles.frame}>
       <table className={styles.table}>
@@ -41,22 +63,15 @@ export function Table({ caption, hideCaption, columns, rows }: TableProps) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className={styles.row}>
-              {row.cells.map((cell, index) => {
-                const Cell = index === 0 ? "th" : "td";
-                return (
-                  <Cell
-                    // Cells stand for their column, which does not move.
-                    key={columns[index]?.header}
-                    {...(index === 0 && { scope: "row" })}
-                    className={cx(styles.cell, align(index))}
-                  >
-                    {cell}
-                  </Cell>
-                );
-              })}
+              {cellsOf(row.cells)}
             </tr>
           ))}
         </tbody>
+        {foot && (
+          <tfoot>
+            <tr className={cx(styles.row, styles.foot)}>{cellsOf(foot)}</tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

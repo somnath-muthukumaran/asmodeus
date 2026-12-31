@@ -58,7 +58,7 @@ test("a bug is written down with the keyboard", async ({ as }) => {
   await page.keyboard.type("Refund email shows the wrong currency");
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(/PAY-\d+ created/)).toBeVisible();
+  await expect(page.getByText(/^PAY-\d+ created/)).toBeVisible();
   expect(await tickets(app)).toContainEqual(
     expect.objectContaining({
       title: "Refund email shows the wrong currency",

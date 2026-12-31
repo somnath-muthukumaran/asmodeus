@@ -321,7 +321,13 @@ describe("addresses", () => {
       within(side)
         .getAllByRole("link")
         .map((a) => a.textContent),
-    ).toEqual(["Your providers", "Appearance", "Notifications", "Computers"]);
+    ).toEqual([
+      "Costs",
+      "Your providers",
+      "Appearance",
+      "Notifications",
+      "Computers",
+    ]);
   });
 
   it("opens the settings of the person from their menu", async () => {

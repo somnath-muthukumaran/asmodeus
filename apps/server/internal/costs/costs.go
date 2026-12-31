@@ -266,7 +266,8 @@ func text(s *string) string {
 	return *s
 }
 
-func keyOf(l contracts.CostLine, by contracts.CostGroupBy, zone *time.Location) string {
+// KeyOf is the group of a line. It is empty for work without one.
+func KeyOf(l contracts.CostLine, by contracts.CostGroupBy, zone *time.Location) string {
 	switch by {
 	case contracts.CostGroupByTicket:
 		return text(l.TicketId)
@@ -282,6 +283,10 @@ func keyOf(l contracts.CostLine, by contracts.CostGroupBy, zone *time.Location) 
 		}
 	case contracts.CostGroupByModel:
 		return l.Model
+	case contracts.CostGroupByPerson:
+		return l.PersonId
+	case contracts.CostGroupByProvider:
+		return l.Provider
 	case contracts.CostGroupByDay:
 		return l.Time.In(zone).Format(time.DateOnly)
 	case contracts.CostGroupByMonth:
@@ -300,7 +305,7 @@ func Costs(lines []contracts.CostLine, by contracts.CostGroupBy, zone *time.Loca
 	}
 	groups := map[string][]contracts.CostLine{}
 	for _, l := range lines {
-		key := keyOf(l, by, zone)
+		key := KeyOf(l, by, zone)
 		groups[key] = append(groups[key], l)
 	}
 	keys := make([]string, 0, len(groups))

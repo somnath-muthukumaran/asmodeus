@@ -3707,6 +3707,65 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/costs/overview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The costs of one period, broken down in one way
+     * @description The sums of the periods are those of the organisation, also for one app. The rows always add up to their sum. Days, weeks and months are those of the time zone of the organisation
+     */
+    get: operations["getCostOverview"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/costs/limits": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Sets what an app or the organisation may cost in a month */
+    put: operations["setMonthLimit"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/costs/request": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether the person has asked to see the costs */
+    get: operations["getCostRequest"];
+    /**
+     * Asks those who set the permissions to show the costs
+     * @description It opens nothing by itself. Asked twice, the first one stays
+     */
+    put: operations["askForCosts"];
+    post?: never;
+    /** Takes the question back */
+    delete: operations["takeBackCostRequest"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/costs/estimate": {
     parameters: {
       query?: never;
@@ -4100,6 +4159,11 @@ export interface components {
       /** @description What was last found out about each coding tool */
       connections?: components["schemas"]["ToolConnection"][];
       signInReminders?: components["schemas"]["SignInReminder"][];
+      /**
+       * Format: date-time
+       * @description When they asked to see the costs
+       */
+      costsAskedAt?: string;
       /** @description The repositories that they cannot open on their computer. They start and accept no work in them */
       unreachable?: string[];
       /** @enum {string} */
@@ -5655,8 +5719,64 @@ export interface components {
       | "job"
       | "stage"
       | "model"
+      | "person"
+      | "provider"
       | "day"
       | "month";
+    /**
+     * @description A week begins on Monday
+     * @enum {string}
+     */
+    CostPeriod: "today" | "week" | "month";
+    /** @enum {string} */
+    CostRowBy: "app" | "ticket" | "person" | "provider";
+    CostRow: {
+      /** @description Empty for work without one */
+      key: string;
+      /** @description Left out for work without one, or when it is gone */
+      name?: string;
+      /** @description Of a ticket */
+      number?: string;
+      /** @description How many tickets it was for */
+      tickets: number;
+      /** @description The tool did not name every amount. The rest comes from what it used and the price list */
+      workedOut: boolean;
+      sum: components["schemas"]["CostSum"];
+      /**
+       * Format: double
+       * @description What the app may cost in a month
+       */
+      limit?: number;
+    };
+    CostOverview: {
+      today: components["schemas"]["CostSum"];
+      week: components["schemas"]["CostSum"];
+      month: components["schemas"]["CostSum"];
+      /** @description Of the rows. It is the sum of the period, or the part of the one app */
+      sum: components["schemas"]["CostSum"];
+      /**
+       * Format: double
+       * @description What the organisation may cost in a month
+       */
+      limit?: number;
+      /** @description Today where the organisation is */
+      day: string;
+      /** @description The dearest first. By app and for the month, apps without any costs are there too */
+      rows: components["schemas"]["CostRow"][];
+    };
+    MonthLimit: {
+      /** @description Left out, it is the organisation */
+      appId?: string;
+      /**
+       * Format: double
+       * @description Left out, there is no limit
+       */
+      monthUSD?: number;
+    };
+    CostRequest: {
+      /** Format: date-time */
+      at?: string;
+    };
     CostSum: {
       /**
        * Format: double
@@ -8253,7 +8373,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
        * @enum {string}
        */
       kind:
@@ -8266,7 +8386,8 @@ export interface components {
         | "handed"
         | "sign_in"
         | "app_agreed"
-        | "app_declined";
+        | "app_declined"
+        | "costs_asked";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -14455,6 +14576,129 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  getCostOverview: {
+    parameters: {
+      query?: {
+        /** @description Left out, it is the month */
+        period?: components["schemas"]["CostPeriod"];
+        /** @description Left out, it is the app */
+        by?: components["schemas"]["CostRowBy"];
+        appId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The sums and the rows */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CostOverview"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  setMonthLimit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MonthLimit"];
+      };
+    };
+    responses: {
+      /** @description The limit as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MonthLimit"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getCostRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description When they asked */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CostRequest"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  askForCosts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description When they asked */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CostRequest"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  takeBackCostRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Not asked */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CostRequest"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
     };
   };
   getCostEstimate: {

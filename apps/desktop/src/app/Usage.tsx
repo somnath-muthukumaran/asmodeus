@@ -2,6 +2,7 @@
 // the month has cost. Amounts are missing for those who may not see costs.
 import {
   type CostSum,
+  may,
   providerDefaults,
   strategyDefaults,
   type UsagePanel,
@@ -18,6 +19,7 @@ import {
 import { useLoaded, useSession } from "../lib/session.ts";
 import { useApps } from "../parts/apps.ts";
 import { useParts } from "../parts/context.ts";
+import { amount } from "../parts/decision/money.ts";
 import { Time } from "../parts/time.tsx";
 import { pageAt, sees } from "./pages.ts";
 import styles from "./Usage.module.css";
@@ -26,20 +28,6 @@ type Tool = UsagePanel["tools"][number];
 type PlanWindow = Tool["windows"][number];
 /** The server leaves the amounts out for those who may not see costs. */
 type Sum = Partial<CostSum>;
-
-const dollars = (usd: number) =>
-  usd > 0 && usd < 0.01
-    ? "under $0.01"
-    : `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-/** The amount in words. Nothing when the person may not see it. */
-function amount({ usd, notKnown = 0 }: Sum): string | undefined {
-  if (usd === undefined) return undefined;
-  if (!notKnown) return dollars(usd);
-  return usd > 0
-    ? `${dollars(usd)}, price not known for part`
-    : "price not known";
-}
 
 const tokens = (sum: Sum) =>
   (sum.input ?? 0) +
@@ -224,7 +212,6 @@ export function Usage({ collapsed }: { collapsed: boolean }) {
 
 function Panel({ data, app }: { data: UsagePanel; app: string | undefined }) {
   const { me } = useParts();
-  const costs = pageAt("/settings/costs");
   const stages = [...new Set(data.agents.map(stageName))];
   return (
     <>
@@ -237,7 +224,7 @@ function Panel({ data, app }: { data: UsagePanel; app: string | undefined }) {
           : "No agent works on your computer now."}
       </p>
       <Month month={data.month} name={app ?? "all apps"} />
-      {costs && sees(me, costs.page) && (
+      {may(me, "costs", "view") && (
         <Link href="/settings/costs">See all costs</Link>
       )}
       <p className={styles.words}>

@@ -37,6 +37,14 @@
   font-weight: 400;
 }
 
+.foot {
+  background: var(--side);
+}
+
+.foot .cell {
+  font-weight: 600;
+}
+
 .start {
   text-align: start;
 }

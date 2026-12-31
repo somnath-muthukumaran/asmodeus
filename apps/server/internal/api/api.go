@@ -2,6 +2,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -640,6 +641,27 @@ func (a *API) routes() {
 	handle("GET /events", filtered, a.events)
 	handle("GET /live", filtered, a.watch)
 	handle("GET /costs", need(contracts.FeatureCosts, view), a.costs)
+	handle("GET /costs/overview", need(contracts.FeatureCosts, view), func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		found, err := s.CostOverview(asker(r), contracts.CostPeriod(query.Get("period")), contracts.CostRowBy(query.Get("by")), query.Get("appId"))
+		answer(w, http.StatusOK, found, err)
+	})
+	// Nobody sets an amount that they may not see.
+	handle("PUT /costs/limits", func(who access.Asker, r *http.Request) error {
+		return cmp.Or(need(contracts.FeatureCosts, view)(who, r), need(contracts.FeatureSettings, edit)(who, r))
+	}, in(http.StatusOK, anyBody[contracts.MonthLimit], func(r *http.Request, body contracts.MonthLimit) (contracts.MonthLimit, error) {
+		return s.SetMonthLimit(r.Context(), person(r), body)
+	}))
+	// About the own question only.
+	handle("GET /costs/request", everybody, func(w http.ResponseWriter, r *http.Request) {
+		answer(w, http.StatusOK, s.CostsAsked(person(r)), nil)
+	})
+	for method, asked := range map[string]bool{"PUT": true, "DELETE": false} {
+		handle(method+" /costs/request", everybody, func(w http.ResponseWriter, r *http.Request) {
+			found, err := s.AskForCosts(r.Context(), asker(r), asked)
+			answer(w, http.StatusOK, found, err)
+		})
+	}
 	handle("GET /costs/estimate", need(contracts.FeatureCosts, view), a.estimate)
 
 	handle("GET /ideas", need(contracts.FeatureIdeas, view), all(a, access.Asker.SeeIdea))

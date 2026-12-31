@@ -4366,6 +4366,87 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/costs/overview":
+    get:
+      operationId: getCostOverview
+      summary: The costs of one period, broken down in one way
+      description: >-
+        The sums of the periods are those of the organisation, also for one app.
+        The rows always add up to their sum. Days, weeks and months
+        are those of the time zone of the organisation
+      parameters:
+        - name: period
+          in: query
+          schema: { "$ref": "#/components/schemas/CostPeriod" }
+          description: Left out, it is the month
+        - name: by
+          in: query
+          schema: { "$ref": "#/components/schemas/CostRowBy" }
+          description: Left out, it is the app
+        - { name: appId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The sums and the rows
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CostOverview" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/costs/limits":
+    put:
+      operationId: setMonthLimit
+      summary: Sets what an app or the organisation may cost in a month
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MonthLimit" }
+      responses:
+        "200":
+          description: The limit as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/MonthLimit" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/costs/request":
+    get:
+      operationId: getCostRequest
+      summary: Whether the person has asked to see the costs
+      responses:
+        "200":
+          description: When they asked
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CostRequest" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+    put:
+      operationId: askForCosts
+      summary: Asks those who set the permissions to show the costs
+      description: It opens nothing by itself. Asked twice, the first one stays
+      responses:
+        "200":
+          description: When they asked
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CostRequest" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: takeBackCostRequest
+      summary: Takes the question back
+      responses:
+        "200":
+          description: Not asked
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CostRequest" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
   "/costs/estimate":
     get:
       operationId: getCostEstimate
@@ -4866,6 +4947,10 @@ components:
             signInReminders:
               type: array
               items: { "$ref": "#/components/schemas/SignInReminder" }
+            costsAskedAt:
+              type: string
+              format: date-time
+              description: When they asked to see the costs
             unreachable:
               type: array
               items: { type: string }
@@ -7468,7 +7553,75 @@ components:
           required: [jobId, delivery, appId, personId, time, stopped]
     CostGroupBy:
       type: string
-      enum: [ticket, idea, app, job, stage, model, day, month]
+      enum: [ticket, idea, app, job, stage, model, person, provider, day, month]
+    CostPeriod:
+      type: string
+      enum: [today, week, month]
+      description: A week begins on Monday
+    CostRowBy:
+      type: string
+      enum: [app, ticket, person, provider]
+    CostRow:
+      type: object
+      properties:
+        key: { type: string, description: Empty for work without one }
+        name:
+          type: string
+          description: Left out for work without one, or when it is gone
+        number: { type: string, description: Of a ticket }
+        tickets: { type: integer, description: How many tickets it was for }
+        workedOut:
+          type: boolean
+          description: >-
+            The tool did not name every amount. The rest comes from what it used
+            and the price list
+        sum: { "$ref": "#/components/schemas/CostSum" }
+        limit:
+          type: number
+          format: double
+          description: What the app may cost in a month
+      required: [key, tickets, sum, workedOut]
+    CostOverview:
+      type: object
+      properties:
+        today: { "$ref": "#/components/schemas/CostSum" }
+        week: { "$ref": "#/components/schemas/CostSum" }
+        month: { "$ref": "#/components/schemas/CostSum" }
+        sum:
+          allOf: [{ "$ref": "#/components/schemas/CostSum" }]
+          description: >-
+            Of the rows. It is the sum of the period, or the part of the one app
+        limit:
+          type: number
+          format: double
+          description: What the organisation may cost in a month
+        day:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+          description: Today where the organisation is
+        rows:
+          type: array
+          items: { "$ref": "#/components/schemas/CostRow" }
+          description: >-
+            The dearest first. By app and for the month, apps without any costs
+            are there too
+      required: [today, week, month, sum, day, rows]
+    MonthLimit:
+      type: object
+      properties:
+        appId:
+          type: string
+          description: Left out, it is the organisation
+        monthUSD:
+          type: number
+          format: double
+          minimum: 0
+          description: Left out, there is no limit
+      additionalProperties: false
+    CostRequest:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
     CostSum:
       type: object
       properties:
@@ -11454,6 +11607,7 @@ components:
             - sign_in
             - app_agreed
             - app_declined
+            - costs_asked
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -11464,7 +11618,8 @@ components:
             resolved. sign_in: somebody asks the reader to sign in to a coding
             tool, whose key is the id of the item, until they are connected.
             app_agreed, app_declined: what became of the app that the reader
-            asked for, since the last 26 hours
+            asked for, since the last 26 hours. costs_asked: somebody asks the
+            reader, who sets the permissions, to show them the costs, for a week
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string

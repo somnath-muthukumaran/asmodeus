@@ -184,6 +184,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 	if err := s.askedForApps(who.Person.Id, since, inbox); err != nil {
 		return err
 	}
+	if err := s.askedForCosts(who, inbox); err != nil {
+		return err
+	}
 	slices.SortStableFunc(inbox.News, func(a, b contracts.InboxNews) int {
 		return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.Item.Id, b.Item.Id))
 	})

@@ -837,14 +837,16 @@ func (e CostEstimateFrom) Valid() bool {
 
 // Defines values for CostGroupBy.
 const (
-	CostGroupByApp    CostGroupBy = "app"
-	CostGroupByDay    CostGroupBy = "day"
-	CostGroupByIdea   CostGroupBy = "idea"
-	CostGroupByJob    CostGroupBy = "job"
-	CostGroupByModel  CostGroupBy = "model"
-	CostGroupByMonth  CostGroupBy = "month"
-	CostGroupByStage  CostGroupBy = "stage"
-	CostGroupByTicket CostGroupBy = "ticket"
+	CostGroupByApp      CostGroupBy = "app"
+	CostGroupByDay      CostGroupBy = "day"
+	CostGroupByIdea     CostGroupBy = "idea"
+	CostGroupByJob      CostGroupBy = "job"
+	CostGroupByModel    CostGroupBy = "model"
+	CostGroupByMonth    CostGroupBy = "month"
+	CostGroupByPerson   CostGroupBy = "person"
+	CostGroupByProvider CostGroupBy = "provider"
+	CostGroupByStage    CostGroupBy = "stage"
+	CostGroupByTicket   CostGroupBy = "ticket"
 )
 
 // Valid indicates whether the value is a known member of the CostGroupBy enum.
@@ -862,9 +864,58 @@ func (e CostGroupBy) Valid() bool {
 		return true
 	case CostGroupByMonth:
 		return true
+	case CostGroupByPerson:
+		return true
+	case CostGroupByProvider:
+		return true
 	case CostGroupByStage:
 		return true
 	case CostGroupByTicket:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostPeriod.
+const (
+	CostPeriodMonth CostPeriod = "month"
+	CostPeriodToday CostPeriod = "today"
+	CostPeriodWeek  CostPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the CostPeriod enum.
+func (e CostPeriod) Valid() bool {
+	switch e {
+	case CostPeriodMonth:
+		return true
+	case CostPeriodToday:
+		return true
+	case CostPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostRowBy.
+const (
+	CostRowByApp      CostRowBy = "app"
+	CostRowByPerson   CostRowBy = "person"
+	CostRowByProvider CostRowBy = "provider"
+	CostRowByTicket   CostRowBy = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the CostRowBy enum.
+func (e CostRowBy) Valid() bool {
+	switch e {
+	case CostRowByApp:
+		return true
+	case CostRowByPerson:
+		return true
+	case CostRowByProvider:
+		return true
+	case CostRowByTicket:
 		return true
 	default:
 		return false
@@ -1764,6 +1815,7 @@ const (
 	InboxNewsKindAppAgreed   InboxNewsKind = "app_agreed"
 	InboxNewsKindAppDeclined InboxNewsKind = "app_declined"
 	InboxNewsKindAsked       InboxNewsKind = "asked"
+	InboxNewsKindCostsAsked  InboxNewsKind = "costs_asked"
 	InboxNewsKindDeclined    InboxNewsKind = "declined"
 	InboxNewsKindFinished    InboxNewsKind = "finished"
 	InboxNewsKindHanded      InboxNewsKind = "handed"
@@ -1781,6 +1833,8 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindAppDeclined:
 		return true
 	case InboxNewsKindAsked:
+		return true
+	case InboxNewsKindCostsAsked:
 		return true
 	case InboxNewsKindDeclined:
 		return true
@@ -5503,6 +5557,57 @@ type CostLine struct {
 	Windows *[]PlanWindow `json:"windows,omitempty"`
 }
 
+// CostOverview defines model for CostOverview.
+type CostOverview struct {
+	// Day Today where the organisation is
+	Day string `json:"day"`
+
+	// Limit What the organisation may cost in a month
+	Limit *float64 `json:"limit,omitempty"`
+	Month CostSum  `json:"month"`
+
+	// Rows The dearest first. By app and for the month, apps without any costs are there too
+	Rows []CostRow `json:"rows"`
+
+	// Sum Of the rows. It is the sum of the period, or the part of the one app
+	Sum   CostSum `json:"sum"`
+	Today CostSum `json:"today"`
+	Week  CostSum `json:"week"`
+}
+
+// CostPeriod A week begins on Monday
+type CostPeriod string
+
+// CostRequest defines model for CostRequest.
+type CostRequest struct {
+	At *time.Time `json:"at,omitempty"`
+}
+
+// CostRow defines model for CostRow.
+type CostRow struct {
+	// Key Empty for work without one
+	Key string `json:"key"`
+
+	// Limit What the app may cost in a month
+	Limit *float64 `json:"limit,omitempty"`
+
+	// Name Left out for work without one, or when it is gone
+	Name *string `json:"name,omitempty"`
+
+	// Number Of a ticket
+	Number *string `json:"number,omitempty"`
+	Sum    CostSum `json:"sum"`
+
+	// Tickets How many tickets it was for
+	Tickets int `json:"tickets"`
+
+	// WorkedOut The tool did not name every amount. The rest comes from what it used and the price list
+	WorkedOut bool `json:"workedOut"`
+}
+
+// CostRowBy defines model for CostRowBy.
+type CostRowBy string
+
 // CostSum defines model for CostSum.
 type CostSum struct {
 	CacheRead  int64   `json:"cacheRead"`
@@ -6786,7 +6891,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -6796,7 +6901,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -7588,6 +7693,15 @@ type ModelPrice struct {
 // ModelSize defines model for ModelSize.
 type ModelSize string
 
+// MonthLimit defines model for MonthLimit.
+type MonthLimit struct {
+	// AppId Left out, it is the organisation
+	AppId *string `json:"appId,omitempty"`
+
+	// MonthUSD Left out, there is no limit
+	MonthUSD *float64 `json:"monthUSD,omitempty"`
+}
+
 // MoreRepositories defines model for MoreRepositories.
 type MoreRepositories struct {
 	// Calls Those that were found and that the person confirmed
@@ -8142,11 +8256,14 @@ type Person struct {
 
 	// Connections What was last found out about each coding tool
 	Connections *[]ToolConnection `json:"connections,omitempty"`
-	CreatedAt   time.Time         `json:"createdAt"`
-	Email       string            `json:"email"`
-	Id          string            `json:"id"`
-	Models      *ModelChoices     `json:"models,omitempty"`
-	Name        string            `json:"name"`
+
+	// CostsAskedAt When they asked to see the costs
+	CostsAskedAt *time.Time    `json:"costsAskedAt,omitempty"`
+	CreatedAt    time.Time     `json:"createdAt"`
+	Email        string        `json:"email"`
+	Id           string        `json:"id"`
+	Models       *ModelChoices `json:"models,omitempty"`
+	Name         string        `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int    `json:"revision"`
@@ -10610,6 +10727,16 @@ type GetCostEstimateParams struct {
 	Again *bool `form:"again,omitempty" json:"again,omitempty"`
 }
 
+// GetCostOverviewParams defines parameters for GetCostOverview.
+type GetCostOverviewParams struct {
+	// Period Left out, it is the month
+	Period *CostPeriod `form:"period,omitempty" json:"period,omitempty"`
+
+	// By Left out, it is the app
+	By    *CostRowBy `form:"by,omitempty" json:"by,omitempty"`
+	AppId *string    `form:"appId,omitempty" json:"appId,omitempty"`
+}
+
 // ListDecisionsParams defines parameters for ListDecisions.
 type ListDecisionsParams struct {
 	ItemKind ItemKind `form:"itemKind" json:"itemKind"`
@@ -10919,6 +11046,9 @@ type GoOnConnectingJSONRequestBody = ConnectionStep
 
 // ReportConnectionJSONRequestBody defines body for ReportConnection for application/json ContentType.
 type ReportConnectionJSONRequestBody = ConnectionReport
+
+// SetMonthLimitJSONRequestBody defines body for SetMonthLimit for application/json ContentType.
+type SetMonthLimitJSONRequestBody = MonthLimit
 
 // SetDefaultStrategyJSONRequestBody defines body for SetDefaultStrategy for application/json ContentType.
 type SetDefaultStrategyJSONRequestBody = StrategyChoice

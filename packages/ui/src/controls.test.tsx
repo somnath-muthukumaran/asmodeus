@@ -7,10 +7,12 @@ import {
   Checkbox,
   Chip,
   Choice,
+  FigureChoice,
   IconButton,
   Link,
   NumberField,
   SearchField,
+  Share,
   Switch,
   Table,
   Tabs,
@@ -379,5 +381,42 @@ describe("Tabs and Table", () => {
     );
     expect(screen.getByRole("rowheader", { name: "Lid" })).toBeDefined();
     expect(screen.getByRole("cell", { name: "4" })).toBeDefined();
+  });
+});
+
+describe("Table, Share and FigureChoice", () => {
+  it("reads the sums as the last row", () => {
+    render(
+      <Table
+        caption="Water"
+        columns={[{ header: "Bed" }, { header: "Share" }]}
+        rows={[{ id: "1", cells: ["Herbs", <Share key="s" value={0.004} />] }]}
+        foot={["Everything", <Share key="s" value={1} />]}
+      />,
+    );
+    screen.getByRole("row", { name: "Herbs <1%" });
+    screen.getByRole("row", { name: "Everything 100%" });
+  });
+
+  it("chooses a figure with the keyboard", async () => {
+    const user = userEvent.setup();
+    render(
+      <Held start="day">
+        {(value, set) => (
+          <FigureChoice
+            label="Period"
+            value={value}
+            onValueChange={set}
+            options={[
+              { value: "day", label: "Today", figure: "2 l", text: "Tuesday" },
+              { value: "week", label: "Week", figure: "9 l", text: "All" },
+            ]}
+          />
+        )}
+      </Held>,
+    );
+    await user.tab();
+    await user.keyboard("{ArrowRight>}{/ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Week 9 l All" })).toBeChecked();
   });
 });
