@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Message } from "@asmodeus/contracts";
+import type { DecisionKind, Message } from "@asmodeus/contracts";
 import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { ApiError } from "../../app/api.ts";
 import { person, start, table } from "../../app/testserver.ts";
 import { SessionContext } from "../../lib/session.ts";
 import { run, show, wait } from "../../parts/harness.tsx";
+import { card as decisionCard, thing } from "../inbox/testing.ts";
 import { Home } from "./Home.tsx";
 import { chat, made, message, today } from "./testing.ts";
 import type { Wish } from "./wishWords.ts";
@@ -317,14 +318,18 @@ describe("the cards", () => {
     expect(bodies()[0]).toMatchObject({ placeId: name });
   });
 
-  it.each([true, false])("has no yes for an idea (dev: %s)", async (dev) => {
-    vi.stubEnv("DEV", dev);
+  it("starts an idea, up to where the person wants", async () => {
     read(wish({ kind: "idea" }));
     await open();
-    no("Yes, start");
-    expect(page().includes("They come later.")).toBe(dev);
-    screen.getByRole("radio", { name: "Only the requirements" });
+    expect(card().textContent).toContain(
+      "The Shaper starts now and asks its questions here.",
+    );
     button("It is a small change");
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Only the requirements" }),
+    );
+    await press("Yes, start");
+    expect(bodies()[0]).toMatchObject({ answer: "yes", until: "what" });
   });
 
   it.each([
@@ -444,6 +449,129 @@ describe("the agent at work", () => {
     screen.getByText("Paused. You can continue it on the ticket’s page.");
     expect(document.activeElement?.tagName).toBe("TEXTAREA");
     no("Stop");
+  });
+});
+
+describe("an idea that was made here", () => {
+  const thisIdea = { id: "i1", number: "IDEA-3" };
+  const made = (state: string, part: object = {}, sent = false) => {
+    read(
+      wish({
+        kind: "idea",
+        state: sent ? "sent" : "started",
+        itemKind: "idea",
+        itemId: "i1",
+        itemNumber: "IDEA-3",
+      }),
+    );
+    world.server.answers["/ideas/i1"] = {
+      ...thisIdea,
+      state,
+      flags: [],
+      ...part,
+    };
+  };
+  const progress = (working: number, why?: string) => {
+    world.server.answers["/idea-progress"] = {
+      ideas: [{ ideaId: "i1", yeses: 0, gates: 3, working, why }],
+      preparing: [],
+    };
+  };
+  const cardsOf = (...kinds: DecisionKind[]) => {
+    const item = thing("1", "Reasons", {
+      ...thisIdea,
+      kind: "idea",
+      appId: "a1",
+      state: "discovery",
+    });
+    world.server.answers["/inbox"] = {
+      cards: kinds.map((kind) =>
+        decisionCard("d1", kind, item, {
+          questions: [{ text: "Who reads it?", answers: ["Merchants"] }],
+        }),
+      ),
+      news: [],
+    };
+  };
+
+  it("says who decides, and what came of it", async () => {
+    const access = table();
+    access.start = {};
+    made("new", {}, true);
+    progress(0);
+    await open(person(["developer"], { access }));
+    screen.getByText("Product decides when it starts.");
+    button("Open IDEA-3");
+    // The words hold only until the yes.
+    made("discovery", {}, true);
+    progress(1);
+    await run(() => void world.happened("idea"));
+    await wait(200);
+    expect(page()).not.toContain("decides when it starts");
+    screen.getByText(/^The Shaper reads what is there/);
+    made("declined", {}, true);
+    progress(0, "We have this already.");
+    await run(() => void world.happened("idea"));
+    await wait(200);
+    screen.getByText("Declined: We have this already.");
+  });
+
+  it("is stopped here, by who may", async () => {
+    made("discovery");
+    progress(0);
+    await open();
+    screen.getByText("It waits for an agent");
+    no("Stop");
+    progress(1);
+    await run(() => void world.happened("job"));
+    await wait(200);
+    await press("Stop");
+    expect(world.server.sent[0]).toMatchObject({
+      path: "/commands/pause",
+      body: { itemKind: "idea", itemId: "i1" },
+    });
+    made("discovery", { flags: [{ kind: "paused" }] });
+    await run(() => void world.happened("idea"));
+    await wait(200);
+    screen.getByText("Paused. You can continue it on the idea’s page.");
+  });
+
+  it("has no Stop for who may not steer", async () => {
+    const access = table();
+    access.running = {};
+    made("discovery");
+    progress(1);
+    await open(person(["developer"], { access }));
+    screen.getByText(/^The Shaper reads/);
+    no("Stop");
+  });
+
+  it("asks its questions here", async () => {
+    made("discovery");
+    progress(0);
+    cardsOf("questions");
+    await open();
+    await press("Merchants");
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Who reads it?",
+        }) as HTMLInputElement
+      ).value,
+    ).toBe("Merchants");
+    await press("Send answers");
+    expect(world.server.sent[0]).toMatchObject({
+      path: "/commands/decide",
+      body: { decisionId: "d1", answer: "Merchants" },
+    });
+  });
+
+  it("leads to the idea for every other decision", async () => {
+    made("requirements");
+    progress(0);
+    cardsOf("what");
+    await open();
+    screen.getByText("It waits for a decision. Open the idea to read it.");
   });
 });
 

@@ -66,3 +66,51 @@ test("a bug is written down with the keyboard", async ({ as }) => {
     }),
   );
 });
+
+test("a suggestion becomes an idea that both see", async ({ as }) => {
+  const sana = await as("sana");
+  const { page } = sana;
+  const box = page.getByRole("textbox", { name: /What do you want/ });
+  await box.fill("Merchants should see why customers send things back");
+  await box.press("Enter");
+  await answerMessage(sana, [
+    {
+      kind: "idea",
+      understood: "Show merchants the reasons for refunds",
+      risks: [],
+      sure: true,
+    },
+  ]);
+  const card = page.getByRole("article", { name: /Show merchants/ });
+  await page
+    .getByRole("button", { name: "Payments Platform", exact: true })
+    .press("Enter");
+  await page.getByRole("button", { name: "Move the chat" }).press("Enter");
+  await card.getByRole("button", { name: "Send to Product" }).press("Enter");
+  await expect(page.getByText("Product decides when it starts.")).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Open IDEA-/ })).toBeVisible();
+
+  const { page: priya } = await sana.other("priya");
+  await priya.getByRole("link", { name: /^Inbox/ }).press("Enter");
+  await priya
+    .getByRole("button", { name: /Show merchants the reasons/ })
+    .first()
+    .press("Enter");
+  await priya.getByRole("button", { name: "Yes, do it" }).press("Enter");
+
+  // It counts once the time to undo it is over. Nobody loads the page again.
+  await expect(page.getByText("Product decides when it starts.")).toHaveCount(
+    0,
+    { timeout: 30_000 },
+  );
+  await card.getByRole("button", { name: /^Open IDEA-/ }).press("Enter");
+  await priya.getByRole("link", { name: /^Ideas/ }).press("Enter");
+  await priya
+    .getByRole("button", { name: /Show merchants the reasons/ })
+    .first()
+    .press("Enter");
+  for (const one of [page, priya])
+    await expect(
+      one.getByRole("heading", { name: /Show merchants the reasons/ }).first(),
+    ).toBeVisible();
+});

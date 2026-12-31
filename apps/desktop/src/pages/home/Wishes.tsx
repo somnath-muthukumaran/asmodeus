@@ -12,7 +12,7 @@ import { notSeen } from "../../app/words.ts";
 import { useSession } from "../../lib/session.ts";
 import { useParts } from "../../parts/context.ts";
 import { useFirstWork } from "../../parts/first-work/FirstWork.tsx";
-import { AgentAtWork } from "./AgentAtWork.tsx";
+import { AgentAtWork, IdeaAtWork } from "./AgentAtWork.tsx";
 import styles from "./Home.module.css";
 import { later, useRun } from "./useRun.ts";
 import {
@@ -187,8 +187,7 @@ function Card({
   const starts = may(me, "start", "on");
   const open = wish.state === "open";
   const placed = !!chat.appId;
-  // Ideas cannot start yet, so their card has no yes that could only fail.
-  const offered = open && placed && sees && kind !== "idea";
+  const offered = open && placed && sees;
 
   const ways = fars(kind);
   const until = ways.some((w) => w.value === far) ? far : "all";
@@ -254,7 +253,9 @@ function Card({
   const yes: WishChoice = {
     label: starts ? "Yes, do it" : `Send to ${decider(kind, app)}`,
     after: starts
-      ? "The work starts now. Nothing is in main before somebody tried it."
+      ? kind === "idea"
+        ? "The Shaper starts now and asks its questions here."
+        : "The work starts now. Nothing is in main before somebody tried it."
       : `It goes to ${ticket ? "Tickets" : "Ideas"}. ${capital(decider(kind, app))} decides when it starts.`,
     onPress: () => {
       pressed.current = true;
@@ -269,7 +270,7 @@ function Card({
       });
     },
   };
-  if (kind === "clear_change" && starts) yes.label = "Yes, start";
+  if (!ticket && starts) yes.label = "Yes, start";
 
   const text = [
     next[kind],
@@ -278,15 +279,15 @@ function Card({
     open &&
       wish.question &&
       `Not sure yet: ${wish.question}${own ? " Write the answer in the box below." : ""}`,
-    open && kind === "idea" && import.meta.env.DEV
-      ? "Ideas cannot start here yet. They come later."
-      : false,
     open && placed && !sees && notSeen(me.access, ticket ? "Tickets" : "Ideas"),
   ]
     .filter(Boolean)
     .join(" ");
 
   const amount = price(wish);
+  const decides = me.alone
+    ? "It waits for a yes."
+    : `${capital(decider(kind, app))} decides when it starts.`;
   const line = until === "all" ? yesLine(wish, me.alone) : undefined;
   const made = wish.itemNumber;
   const mayOpen = may(me, page === "Ideas" ? "ideas" : "tickets", "view");
@@ -305,7 +306,8 @@ function Card({
           ? {
               state: "started" as const,
               startedWord: made ?? "Sent",
-              stateText: `is in ${page}.${me.alone ? "" : ` ${capital(decider(kind, app))} decides when it starts.`}`,
+              // Of an idea it is said below, for as long as it holds.
+              stateText: `is in ${page}.${me.alone || !ticket ? "" : ` ${decides}`}`,
             }
           : wish.state === "answered"
             ? {
@@ -357,6 +359,9 @@ function Card({
       {wish.itemKind === "ticket" &&
         wish.itemId &&
         may(me, "tickets", "view") && <AgentAtWork id={wish.itemId} />}
+      {wish.itemKind === "idea" && wish.itemId && mayOpen && (
+        <IdeaAtWork id={wish.itemId} decides={decides} />
+      )}
       {first.dialog}
     </div>
   );

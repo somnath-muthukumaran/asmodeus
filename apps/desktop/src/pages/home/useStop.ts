@@ -1,17 +1,19 @@
 // What Stop in the message box of a chat stops: the answer that is being made,
-// or else the agent on the newest ticket that was made here.
+// or else the agent on the newest work that was made here.
 import type {
   CommandAnswer,
+  IdeasProgress,
   Message,
   TicketProgress,
 } from "@asmodeus/contracts";
+import { may } from "@asmodeus/contracts";
 import { useEffect, useState } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { plain } from "../../parts/asking.tsx";
 import { useParts } from "../../parts/context.ts";
 import { later } from "./useRun.ts";
 
-/** The tickets on which an agent works now. */
+/** The tickets and ideas on which an agent works now. */
 export function useWorking() {
   const progress = useLoaded<TicketProgress[]>("/ticket-progress", [
     "ticket",
@@ -19,16 +21,24 @@ export function useWorking() {
     "stage_run",
     "job",
   ]);
-  return (progress.data ?? [])
+  const ideas = useLoaded<IdeasProgress>("/idea-progress", [
+    "idea",
+    "stage_run",
+    "job",
+  ]);
+  return [
+    ...(progress.data ?? []).map((one) => ({ ...one, id: one.ticketId })),
+    ...(ideas.data?.ideas ?? []).map((one) => ({ ...one, id: one.ideaId })),
+  ]
     .filter((one) => one.working > 0)
-    .map((one) => one.ticketId);
+    .map((one) => one.id);
 }
 
 const isRead = ({ personId, step }: Message) =>
   !!personId && !!step && !["done", "stopped", "failed"].includes(step);
 
 export function useStop(messages: Message[], reload: () => void) {
-  const { done } = useParts();
+  const { me, done } = useParts();
   const { outbox, connection } = useSession();
   const working = useWorking();
   // An agent works on to its next checkpoint. Until then it is not stopped twice.
@@ -71,24 +81,24 @@ export function useStop(messages: Message[], reload: () => void) {
       },
     };
   }
-  const ticket = messages
-    .flatMap((m) => m.wishes ?? [])
-    .findLast(
-      (w) =>
-        w.itemKind === "ticket" &&
-        !!w.itemId &&
-        working.includes(w.itemId) &&
-        !stopped.includes(w.itemId),
-    )?.itemId;
-  return ticket
-    ? {
-        onStop: () =>
-          void send(
-            ticket,
-            "/commands/pause",
-            { itemKind: "ticket", itemId: ticket },
-            "Stopping the work",
-          ),
-      }
-    : {};
+  // It is one's own: it was made in one's own chat.
+  const made = may(me, "running", "edit", me.person.id)
+    ? messages
+        .flatMap((m) => m.wishes ?? [])
+        .findLast(
+          ({ itemId }) =>
+            !!itemId && working.includes(itemId) && !stopped.includes(itemId),
+        )
+    : undefined;
+  if (!made?.itemId) return {};
+  const { itemId, itemKind } = made;
+  return {
+    onStop: () =>
+      void send(
+        itemId,
+        "/commands/pause",
+        { itemKind, itemId },
+        "Stopping the work",
+      ),
+  };
 }

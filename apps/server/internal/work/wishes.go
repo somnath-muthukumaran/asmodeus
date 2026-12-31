@@ -329,8 +329,6 @@ func (s *step) answerWish(one *contracts.Message, id string, kind contracts.Wish
 		wish.Kind, wish.State = kind, contracts.WishStateOpen
 		g.into(&wish)
 		return keep()
-	case kind == contracts.WishKindIdea:
-		return refuse(contracts.ErrorCodeWrongStep, "Ideas cannot start here yet. Nothing was created.")
 	case in.AppId == nil:
 		return refuse(contracts.ErrorCodeWrongStep, "This chat is in no app. Move it to one first.")
 	}

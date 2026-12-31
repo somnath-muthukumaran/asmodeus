@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -159,7 +160,6 @@ func TestAWrongReadingIsCorrected(t *testing.T) {
 	e := newEnv(t)
 	e.begun("A filter for the list", false)
 	m := e.understood(sorted("idea", "A filter for the list"))
-	refused(t, e.send("POST", "/messages/"+m.Id+"/wish", wishBody(0, "yes")), 409, "wrong_step")
 	small := wishBody(0, "yes")
 	small.Kind = ptr(contracts.WishKindQuickFix)
 	m = want[contracts.Message](t, e.send("POST", "/messages/"+m.Id+"/wish", small), 200)
@@ -396,6 +396,96 @@ func TestAChatOfSomebodyElse(t *testing.T) {
 }
 
 // Whoever may not start work asks the person who decides.
+// A sentence of somebody who may not start ideas goes to whoever decides, and
+// both go on with the same idea.
+func TestASuggestionBecomesTheIdea(t *testing.T) {
+	e := newTeam(t)
+	owner := e.token
+	defer func() { e.token = owner }()
+	suggest := func() contracts.Idea {
+		e.token = "developer"
+		e.begun("Merchants should see why customers send things back", false)
+		m := e.understood(sorted("idea", "Show the reasons for refunds"))
+		wish := (*m.Wishes)[0]
+		if wish.Range != nil || wish.Yeses == nil {
+			t.Errorf("a price for somebody who sees none, or no yeses: %+v", wish)
+		}
+		m = want[contracts.Message](t, e.send("POST", "/messages/"+m.Id+"/wish", wishBody(0, "yes")), 200)
+		wish = (*m.Wishes)[0]
+		if wish.State != "sent" || *wish.ItemKind != contracts.ItemKindIdea {
+			t.Fatalf("%+v", wish)
+		}
+		return testkit.Get[contracts.Idea](t, e.store, *wish.ItemId)
+	}
+	// Only who decides new ideas answers the card.
+	decide := func(idea contracts.Idea, no string) {
+		cards := slices.DeleteFunc(testkit.List[contracts.Decision](t, e.store), func(c contracts.Decision) bool { return c.ItemId != idea.Id })
+		if len(cards) != 1 || cards[0].Kind != contracts.DecisionKindIdea || !strings.Contains(cards[0].Question, idea.Title) {
+			t.Fatalf("%+v", cards)
+		}
+		card := cards[0].Id
+		path, body := "/commands/decide", any(contracts.DecideCommand{
+			CommandId: id(), DecisionId: card, Answer: "yes", Versions: []contracts.DocumentRef{}, Commits: []contracts.RepositoryCommit{},
+		})
+		if no != "" {
+			path, body = "/commands/send-back", contracts.SendBackCommand{
+				CommandId: id(), DecisionId: card, Note: no, Versions: []contracts.DocumentRef{}, Commits: []contracts.RepositoryCommit{},
+			}
+		}
+		refused(t, e.as("developer", "POST", path, body), 403, "not_allowed")
+		want[contracts.CommandAnswer](t, e.as("product", "POST", path, body), 200)
+		want[contracts.CommandAnswer](t, e.as("product", "POST", "/commands/start-now", contracts.StartNowCommand{CommandId: id(), DecisionId: card}), 200)
+	}
+
+	idea := suggest()
+	if idea.State != contracts.IdeaStateNew || *idea.Path != contracts.IdeaPathIdea || len(e.stageRuns("idea", idea.Id)) != 0 {
+		t.Fatalf("%+v", idea)
+	}
+	decide(idea, "")
+	for _, role := range []contracts.Role{"developer", "product"} {
+		seen := want[contracts.Idea](t, e.as(role, "GET", "/ideas/"+idea.Id, nil), 200)
+		if seen.State != contracts.IdeaStateDiscovery || seen.OwnerId != e.people["developer"].Id {
+			t.Errorf("%s: %+v", role, seen)
+		}
+	}
+	if len(e.stageRuns("idea", idea.Id)) == 0 {
+		t.Error("nothing started")
+	}
+
+	other := suggest()
+	decide(other, "We have this already.")
+	if state := testkit.Get[contracts.Idea](t, e.store, other.Id).State; state != contracts.IdeaStateDeclined {
+		t.Error(state)
+	}
+	for _, one := range want[contracts.IdeasProgress](t, e.as("developer", "GET", "/idea-progress", nil), 200).Ideas {
+		if one.IdeaId == other.Id && (one.Why == nil || *one.Why != "We have this already.") {
+			t.Errorf("nobody says why: %+v", one)
+		}
+	}
+}
+
+// Who may start ideas starts discovery with the yes.
+func TestAYesStartsDiscovery(t *testing.T) {
+	e := newEnv(t)
+	e.begun("Merchants should see why customers send things back", false)
+	m := e.understood(sorted("idea", "Show the reasons for refunds"))
+	if len(testkit.List[contracts.Idea](t, e.store)) != 0 {
+		t.Fatal("made before the yes")
+	}
+	body := wishBody(0, "yes")
+	body.Until = ptr(contracts.IdeaUntilWhat)
+	want[contracts.Message](t, e.send("POST", "/messages/"+m.Id+"/wish", body), 200)
+	want[contracts.Message](t, e.send("POST", "/messages/"+m.Id+"/wish", body), 200)
+	ideas := testkit.List[contracts.Idea](t, e.store)
+	if len(ideas) != 1 || ideas[0].State != contracts.IdeaStateDiscovery || *ideas[0].Until != contracts.IdeaUntilWhat ||
+		!strings.Contains(*ideas[0].Problem, "why customers send things back") {
+		t.Fatalf("%+v", ideas)
+	}
+	if runs := e.stageRuns("idea", ideas[0].Id); len(runs) != 1 || runs[0].Stage != contracts.StageKeyDiscovery {
+		t.Errorf("%+v", runs)
+	}
+}
+
 func TestWorkOfSomebodyWhoMayNotStart(t *testing.T) {
 	e := newTeam(t)
 	for _, yes := range []bool{true, false} {

@@ -19,6 +19,8 @@ export interface App {
   /** The session of the person of the page. */
   session: string;
   data: string;
+  /** The same server for somebody else, in a window of their own. */
+  other: (name: Name) => Promise<App>;
 }
 
 export const test = base.extend<
@@ -62,14 +64,24 @@ function opener(page: Page, pages: string) {
       // The server keeps the secret as the session of the first Owner.
       const server = await startServer(programs, data, owner.session, pages);
       ends.push(server.stop);
-      await page.addInitScript(
-        (state) => {
-          (globalThis as { asmodeusTest?: unknown }).asmodeusTest = state;
-        },
-        { state: "ready", url: server.url, secret: person.session },
-      );
-      await page.goto(pages);
-      return { page, url: server.url, session: person.session, data };
+      const enter = async (at: Page, session: string): Promise<App> => {
+        await at.addInitScript(
+          (state) => {
+            (globalThis as { asmodeusTest?: unknown }).asmodeusTest = state;
+          },
+          { state: "ready", url: server.url, secret: session },
+        );
+        await at.goto(pages);
+        return { page: at, url: server.url, session, data, other };
+      };
+      const other = async (who: Name) => {
+        const session = people[who]?.session;
+        const window = await page.context().browser()?.newContext();
+        if (!session || !window) throw new Error(`${who} cannot come in.`);
+        ends.push(() => window.close());
+        return enter(await window.newPage(), session);
+      };
+      return enter(page, person.session);
     },
     // The server ends before its folder goes.
     async close() {
