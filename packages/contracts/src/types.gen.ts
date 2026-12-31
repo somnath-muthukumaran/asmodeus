@@ -2344,6 +2344,89 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/designs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists what needs screens, and the drawn screens
+     * @description Only ideas that the person may see
+     */
+    get: operations["getDesigns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/repositories/{id}/designs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Says which files stand in docs/design of a repository
+     * @description For the computer that has the repository. Asks back for the texts that the server does not have. Send them, then this once more
+     */
+    put: operations["reportDesigns"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/repositories/{id}/designs/texts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sends the text of a file in docs/design */
+    post: operations["sendDesignText"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/shown/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Shows a drawn screen in a closed frame
+     * @description Needs no session: a frame cannot send one. The address is the secret. It is given to those who may see the screen
+     */
+    get: operations["showDesign"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/documents/filed": {
     parameters: {
       query?: never;
@@ -3551,27 +3634,77 @@ export interface components {
       }[];
     };
     Screen: components["schemas"]["Stored"] & {
-      ideaId?: string;
-      ticketId?: string;
+      appId: string;
+      repositoryId: string;
+      /** @description Where its files stand below docs/design, such as refunds/refund-form */
+      folder: string;
       flow: string;
       name: string;
       version: number;
       state: components["schemas"]["ScreenState"];
-      /** @description Left out without a file */
+      /** @description Of all its files. Left out without a file */
       fingerprint?: string;
       /** @description Who last changed it by hand. Left out when no person did */
       authorId?: string;
-      /** @description One file for each state of the screen */
-      files: {
-        main?: string;
-        empty?: string;
-        loading?: string;
-        error?: string;
-      };
+      files: components["schemas"]["ScreenFiles"];
       signature?: components["schemas"]["Signature"];
-      comments: {
-        [key: string]: unknown;
-      }[];
+    };
+    /** @description One file for each state of the screen */
+    ScreenFiles: {
+      main?: components["schemas"]["ScreenFile"];
+      empty?: components["schemas"]["ScreenFile"];
+      loading?: components["schemas"]["ScreenFile"];
+      error?: components["schemas"]["ScreenFile"];
+    };
+    ScreenFile: {
+      /** @description Its path below docs/design */
+      file: string;
+      fingerprint: string;
+      /** @description Where the file is shown to this person, without scripts and without the network. Works for a day. Left out in events */
+      address?: string;
+    };
+    DesignFile: {
+      /** @description Its path below docs/design */
+      file: string;
+      fingerprint: string;
+    };
+    /** @description All files that stand in docs/design of a repository */
+    DesignFolder: {
+      files: components["schemas"]["DesignFile"][];
+    };
+    DesignText: {
+      text: string;
+    };
+    /** @description The files whose text the server does not have. Nothing changed until it has them all */
+    DesignsWanted: {
+      fingerprints: string[];
+    };
+    /** @description A screen that an item needs */
+    DesignedScreen: {
+      /** @description Its id in the screen map */
+      rowId: string;
+      name: string;
+      state: components["schemas"]["ScreenState"];
+      /** @description The drawn screen. Left out without a file */
+      screenId?: string;
+    };
+    /** @description A ticket that needs screens, or an idea that has no tickets yet */
+    DesignedItem: {
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+      number: string;
+      title: string;
+      appId: string;
+      ownerId: string;
+      /** @description The idea of a ticket */
+      ideaId?: string;
+      /** @description An agent draws now */
+      drawing: boolean;
+      screens: components["schemas"]["DesignedScreen"][];
+    };
+    Designs: {
+      items: components["schemas"]["DesignedItem"][];
+      screens: components["schemas"]["Screen"][];
     };
     Ticket: components["schemas"]["Stored"] & {
       number: components["schemas"]["TicketNumber"];
@@ -10154,6 +10287,109 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getDesigns: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The designs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Designs"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  reportDesigns: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignFolder"];
+      };
+    };
+    responses: {
+      /** @description The texts that are missing */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignsWanted"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  sendDesignText: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignText"];
+      };
+    };
+    responses: {
+      /** @description It is kept */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  showDesign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file. It runs no scripts and reaches no network */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/html": string;
+        };
+      };
       404: components["responses"]["NotFound"];
     };
   };

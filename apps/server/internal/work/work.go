@@ -3,6 +3,7 @@ package work
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -43,6 +44,8 @@ type Service struct {
 	// still have to end.
 	openings map[string]*opening
 	closings map[string][]contracts.OpeningWork
+	// shows seals the addresses of drawn screens.
+	shows []byte
 }
 
 // New makes a service on a store.
@@ -55,7 +58,9 @@ func New(s store.Store) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{Store: s, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{},
+	shows := make([]byte, 32)
+	_, _ = rand.Read(shows)
+	return &Service{Store: s, shows: shows, Now: time.Now, defaults: defaults, agents: catalog, now: map[string]now{},
 		checks:      map[string]map[string]toolCheck{},
 		connections: map[string]*connection{}, orders: map[string][]contracts.ConnectionWork{},
 		ruled:    map[string][]contracts.FoundRepository{},

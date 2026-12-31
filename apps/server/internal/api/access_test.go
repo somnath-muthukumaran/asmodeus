@@ -79,6 +79,11 @@ func TestNothingWithoutASession(t *testing.T) {
 			if r.path == "/health" && r.method == "GET" {
 				continue
 			}
+			// A frame cannot sign in. Its address is the secret, and this is a wrong one.
+			if strings.HasPrefix(r.path, "/shown/") {
+				refused(t, e.send(r.method, r.path, nil), 404, contracts.ErrorCodeNotFound)
+				continue
+			}
 			refused(t, e.send(r.method, r.path, "{}"), 401, contracts.ErrorCodeNotSignedIn)
 		}
 		if got := want[contracts.Health](t, e.send("GET", "/health", nil), 200); got.Status != contracts.HealthStatusOk {

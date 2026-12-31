@@ -80,6 +80,7 @@ func (s *step) setScreens(document *contracts.Document, handed contracts.HandedD
 	}
 	// What this idea has added is not there yet for its own map.
 	today, _ := withoutAdded(orNone(app.Menu), document.ItemId, nil)
+	findChanged(rows, today)
 	if err := contracts.CheckMap(rows, today); err != nil {
 		return invalid(err.Error())
 	}
@@ -88,6 +89,25 @@ func (s *step) setScreens(document *contracts.Document, handed contracts.HandedD
 		document.Menu = &today
 	}
 	return nil
+}
+
+// findChanged says which screen of today a row changes when the agent did not:
+// the one with the same name, if there is just one.
+func findChanged(rows []contracts.MapRow, today []contracts.MenuScreen) {
+	for i := range rows {
+		if rows[i].Change != contracts.MapRowChangeChanged || rows[i].Of != nil {
+			continue
+		}
+		var same []string
+		for _, one := range today {
+			if strings.EqualFold(strings.TrimSpace(one.Name), strings.TrimSpace(rows[i].Name)) {
+				same = append(same, one.Id)
+			}
+		}
+		if len(same) == 1 && !slices.ContainsFunc(rows, func(r contracts.MapRow) bool { return text(r.Of) == same[0] }) {
+			rows[i].Of = &same[0]
+		}
+	}
 }
 
 func renumbered(id *string, numbers map[string]string) *string {

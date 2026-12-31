@@ -93,7 +93,7 @@ describe("the file explains itself", () => {
 });
 
 describe("requests that need a person or a job", () => {
-  it("are all of them, except the health check", () => {
+  it("are all of them, except the health check and the frame of a drawn screen", () => {
     expect(api.security).toEqual([{ bearer: [] }]);
     const own = Object.entries<Record<string, { security?: unknown }>>(
       api.paths,
@@ -105,6 +105,8 @@ describe("requests that need a person or a job", () => {
     const job = [{ bearer: [], jobToken: [] }];
     expect(Object.fromEntries(own)).toEqual({
       "/health": [],
+      // A frame cannot sign in. Its address is the secret.
+      "/shown/{key}": [],
       "/commands/hand-in": job,
       "/commands/ask": job,
       "/commands/blocked": job,

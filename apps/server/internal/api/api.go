@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -58,7 +59,8 @@ func asker(r *http.Request) access.Asker {
 
 func person(r *http.Request) contracts.Person { return asker(r).Person }
 
-// ServeHTTP lets only the health check through without a session.
+// ServeHTTP lets only the health check through without a session, and the
+// frames of drawn screens, whose address is the secret.
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -72,7 +74,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !(r.Method == http.MethodGet && r.URL.Path == "/health") {
+	if !(r.Method == http.MethodGet && (r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/shown/"))) {
 		token := bearer(r)
 		if token == "" && r.URL.Path == "/live" {
 			token = protocolSession(r)
@@ -417,6 +419,10 @@ func mayChange(kind contracts.ObjectKind) gate {
 	return func(who access.Asker, r *http.Request) error { return who.Change(kind, r.PathValue("id")) }
 }
 
+// closedFrame lets a drawn screen show itself and nothing else: no scripts, no
+// network, and no part of the app.
+const closedFrame = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
+
 func (a *API) routes() {
 	s := a.work
 	const document = contracts.ObjectKindDocument
@@ -547,6 +553,38 @@ func (a *API) routes() {
 	// The place is a folder of somebody, so only those who see apps read it.
 	handle("GET /repositories", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Repository]))
 	handle("GET /repositories/{id}", need(contracts.FeatureTickets, view), one[contracts.Repository](a))
+	const designs = contracts.FeatureDesigns
+	handle("GET /designs", need(designs, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Designs(asker(r))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /repositories/{id}/designs", need(designs, edit), in(http.StatusOK, anyBody[contracts.DesignFolder],
+		func(r *http.Request, body contracts.DesignFolder) (contracts.DesignsWanted, error) {
+			return s.ReportDesigns(r.Context(), person(r), r.PathValue("id"), body)
+		}))
+	handle("POST /repositories/{id}/designs/texts", need(designs, edit), func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.DesignText
+		err := decode(w, r, &body)
+		if err == nil {
+			err = s.KeepDesign(r.Context(), person(r), body.Text)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handle("GET /shown/{key}", everybody, func(w http.ResponseWriter, r *http.Request) {
+		text, err := s.Shown(r.PathValue("key"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", closedFrame)
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, text)
+	})
 	handle("PUT /access/{feature}", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.AccessChange],
 		func(r *http.Request, body contracts.AccessChange) (contracts.AccessTable, error) {
 			return s.ChangeAccess(r.Context(), person(r), contracts.Feature(r.PathValue("feature")), body)

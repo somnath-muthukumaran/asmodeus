@@ -17,6 +17,7 @@ import {
   PlaceList,
   RowList,
   type RowListGroup,
+  ScreenPictures,
   Tree,
   type TreeNode,
 } from "./index.ts";
@@ -843,5 +844,34 @@ describe("the place list", () => {
     cleanup();
     render(<PlaceList title="Today" places={[{ id: "a", name: "Shed" }]} />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("screen pictures", () => {
+  it("shows each screen in a frame that runs nothing, and opens it", async () => {
+    const onOpen = vi.fn();
+    const { container } = render(
+      <ScreenPictures
+        label="Drawings"
+        onOpen={onOpen}
+        pictures={[
+          {
+            id: "a",
+            name: "Door",
+            address: "http://127.0.0.1/shown/1",
+            state: { tone: "good", word: "Agreed" },
+          },
+          { id: "b", name: "Roof", state: { tone: "quiet", word: "Empty" } },
+        ]}
+      />,
+    );
+    const frames = container.querySelectorAll("iframe");
+    expect(frames).toHaveLength(1);
+    expect(frames[0]?.getAttribute("sandbox")).toBe("");
+    expect(frames[0]?.tabIndex).toBe(-1);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open Roof. Empty" }),
+    );
+    expect(onOpen).toHaveBeenCalledWith("b");
   });
 });

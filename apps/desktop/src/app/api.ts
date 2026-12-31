@@ -64,6 +64,9 @@ export function createApi(url: string, secret: string) {
       return answerOf<T>(answer.status, value);
     },
 
+    /** The whole address of a path that needs no session. */
+    at: (path: string) => `${url}${path}`,
+
     /** Reads a file, which only the signed in app may. */
     async blob(path: string): Promise<Blob> {
       const answer = await fetch(`${url}${path}`, {

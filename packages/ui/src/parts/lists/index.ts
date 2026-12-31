@@ -46,4 +46,11 @@ export {
   type RowListProps,
   type RowListRow,
 } from "./RowList.tsx";
+export {
+  ScreenPicture,
+  type ScreenPictureProps,
+  ScreenPictures,
+  type ScreenPicturesPicture,
+  type ScreenPicturesProps,
+} from "./ScreenPicture.tsx";
 export { Tree, type TreeNode, type TreeProps } from "./Tree.tsx";

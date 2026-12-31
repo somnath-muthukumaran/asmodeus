@@ -2,6 +2,8 @@
 import type {
   ConnectionReport,
   ConnectionWork,
+  DesignFolder,
+  DesignsWanted,
   ErrorCode,
   FiledDocument,
   FiledReport,
@@ -97,6 +99,19 @@ export function createMessageClient(options: {
       (await send<FiledDocument[]>("/documents/filed")) ?? [],
     async reportFiled(body: FiledReport) {
       await send("/documents/filed", body);
+    },
+    /** Says which drawn screens stand in a repository, and hears what is missing. */
+    reportDesigns: async (id: string, files: DesignFolder) =>
+      (await send<DesignsWanted>(
+        `/repositories/${encodeURIComponent(id)}/designs`,
+        files,
+        undefined,
+        "PUT",
+      )) ?? { fingerprints: [] },
+    async sendDesign(id: string, text: string) {
+      await send(`/repositories/${encodeURIComponent(id)}/designs/texts`, {
+        text,
+      });
     },
     waits: async () =>
       (await send<{ waiting: boolean }>("/messages/waiting"))?.waiting === true,

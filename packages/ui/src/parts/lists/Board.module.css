@@ -204,6 +204,11 @@
   gap: 0.25rem;
 }
 
+.pictures {
+  position: relative;
+  z-index: 1;
+}
+
 .actions {
   position: relative;
   z-index: 1;

@@ -226,3 +226,22 @@ func TestAWarningNamesOnlyIdeasThatTheReaderMaySee(t *testing.T) {
 		t.Fatalf("a developer hears of an idea that is not ready: %+v", *all)
 	}
 }
+
+func TestAChangedScreenIsFoundByItsName(t *testing.T) {
+	a := newAgents(t, "production")
+	row := changesScreen("S1", "start page", "")
+	row.Of = nil
+	other := changesScreen("S2", "Basement", "")
+	other.Of = nil
+	a.maps(&[]contracts.MapRow{row, other}, &[]contracts.MenuScreen{{Id: "M1", Name: "Start page"}, {Id: "M2", Name: "Help"}})
+	idea := a.started("Greet by name")
+	a.work()
+	a.yes(contracts.DecisionKindWhat)
+	a.work()
+	rows := *a.mapOf(idea).Screens
+	if rows[0].Of == nil || *rows[0].Of != "M1" || rows[1].Of != nil {
+		t.Fatalf("%+v", rows)
+	}
+	a.yes(contracts.DecisionKindLook)
+	a.hasMenu("M1 start page", "M2 Help", "M3 Basement")
+}

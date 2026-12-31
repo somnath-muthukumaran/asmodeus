@@ -1,0 +1,13 @@
+.small {
+  flex: none;
+  width: 5.5rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}

@@ -2801,6 +2801,75 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/designs":
+    get:
+      operationId: getDesigns
+      summary: Lists what needs screens, and the drawn screens
+      description: Only ideas that the person may see
+      responses:
+        "200":
+          description: The designs
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Designs" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/repositories/{id}/designs":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: reportDesigns
+      summary: Says which files stand in docs/design of a repository
+      description: >-
+        For the computer that has the repository. Asks back for the texts that
+        the server does not have. Send them, then this once more
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/DesignFolder" }
+      responses:
+        "200":
+          description: The texts that are missing
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/DesignsWanted" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/repositories/{id}/designs/texts":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: sendDesignText
+      summary: Sends the text of a file in docs/design
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/DesignText" }
+      responses:
+        "204": { description: It is kept }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/shown/{key}":
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: showDesign
+      summary: Shows a drawn screen in a closed frame
+      description: >-
+        Needs no session: a frame cannot send one. The address is the secret. It
+        is given to those who may see the screen
+      security: []
+      responses:
+        "200":
+          description: The file. It runs no scripts and reaches no network
+          content: { text/html: { schema: { type: string } } }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/documents/filed":
     get:
       operationId: listFiledDocuments
@@ -4613,35 +4682,124 @@ components:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
+          description: A drawn screen, as its files stand in a repository
           properties:
-            ideaId: { type: string }
-            ticketId: { type: string }
+            appId: { type: string }
+            repositoryId: { type: string }
+            folder:
+              type: string
+              description: Where its files stand below docs/design, such as refunds/refund-form
             flow: { type: string }
             name: { type: string }
             version: { type: integer }
             state: { "$ref": "#/components/schemas/ScreenState" }
-            fingerprint: { type: string, description: Left out without a file }
+            fingerprint:
+              {
+                type: string,
+                description: Of all its files. Left out without a file,
+              }
             authorId:
               type: string
               description: Who last changed it by hand. Left out when no person did
-            files:
-              type: object
-              properties:
-                main: { type: string }
-                empty: { type: string }
-                loading: { type: string }
-                error: { type: string }
-              description: One file for each state of the screen
+            files: { "$ref": "#/components/schemas/ScreenFiles" }
             signature: { "$ref": "#/components/schemas/Signature" }
-            comments:
-              type: array
-              items:
-                {
-                  type: object,
-                  additionalProperties: true,
-                  description: A comment,
-                }
-          required: [flow, name, version, state, files, comments]
+          required:
+            [appId, repositoryId, folder, flow, name, version, state, files]
+    ScreenFiles:
+      type: object
+      description: One file for each state of the screen
+      properties:
+        main: { "$ref": "#/components/schemas/ScreenFile" }
+        empty: { "$ref": "#/components/schemas/ScreenFile" }
+        loading: { "$ref": "#/components/schemas/ScreenFile" }
+        error: { "$ref": "#/components/schemas/ScreenFile" }
+    ScreenFile:
+      type: object
+      properties:
+        file: { type: string, description: Its path below docs/design }
+        fingerprint: { type: string }
+        address:
+          type: string
+          description: >-
+            Where the file is shown to this person, without scripts and without
+            the network. Works for a day. Left out in events
+      required: [file, fingerprint]
+    DesignFile:
+      type: object
+      properties:
+        file:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 300,
+            description: Its path below docs/design,
+          }
+        fingerprint: { type: string, pattern: "^[0-9a-f]{64}$" }
+      required: [file, fingerprint]
+      additionalProperties: false
+    DesignFolder:
+      type: object
+      description: All files that stand in docs/design of a repository
+      properties:
+        files:
+          type: array
+          maxItems: 1000
+          items: { "$ref": "#/components/schemas/DesignFile" }
+      required: [files]
+      additionalProperties: false
+    DesignText:
+      type: object
+      properties:
+        text: { type: string, maxLength: 2000000 }
+      required: [text]
+      additionalProperties: false
+    DesignsWanted:
+      type: object
+      description: The files whose text the server does not have. Nothing changed until it has them all
+      properties:
+        fingerprints: { type: array, items: { type: string } }
+      required: [fingerprints]
+    DesignedScreen:
+      type: object
+      description: A screen that an item needs
+      properties:
+        rowId: { type: string, description: Its id in the screen map }
+        name: { type: string }
+        state: { "$ref": "#/components/schemas/ScreenState" }
+        screenId:
+          {
+            type: string,
+            description: The drawn screen. Left out without a file,
+          }
+      required: [rowId, name, state]
+    DesignedItem:
+      type: object
+      description: A ticket that needs screens, or an idea that has no tickets yet
+      properties:
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        number: { type: string }
+        title: { type: string }
+        appId: { type: string }
+        ownerId: { type: string }
+        ideaId: { type: string, description: The idea of a ticket }
+        drawing: { type: boolean, description: An agent draws now }
+        screens:
+          type: array
+          items: { "$ref": "#/components/schemas/DesignedScreen" }
+      required:
+        [itemKind, itemId, number, title, appId, ownerId, drawing, screens]
+    Designs:
+      type: object
+      properties:
+        items:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/DesignedItem" },
+          }
+        screens:
+          { type: array, items: { "$ref": "#/components/schemas/Screen" } }
+      required: [items, screens]
     Ticket:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }

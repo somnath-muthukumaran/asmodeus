@@ -4800,6 +4800,63 @@ type DeclineCommand struct {
 	Reason    string    `json:"reason"`
 }
 
+// DesignFile defines model for DesignFile.
+type DesignFile struct {
+	// File Its path below docs/design
+	File        string `json:"file"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+// DesignFolder All files that stand in docs/design of a repository
+type DesignFolder struct {
+	Files []DesignFile `json:"files"`
+}
+
+// DesignText defines model for DesignText.
+type DesignText struct {
+	Text string `json:"text"`
+}
+
+// DesignedItem A ticket that needs screens, or an idea that has no tickets yet
+type DesignedItem struct {
+	AppId string `json:"appId"`
+
+	// Drawing An agent draws now
+	Drawing bool `json:"drawing"`
+
+	// IdeaId The idea of a ticket
+	IdeaId   *string          `json:"ideaId,omitempty"`
+	ItemId   string           `json:"itemId"`
+	ItemKind ItemKind         `json:"itemKind"`
+	Number   string           `json:"number"`
+	OwnerId  string           `json:"ownerId"`
+	Screens  []DesignedScreen `json:"screens"`
+	Title    string           `json:"title"`
+}
+
+// DesignedScreen A screen that an item needs
+type DesignedScreen struct {
+	Name string `json:"name"`
+
+	// RowId Its id in the screen map
+	RowId string `json:"rowId"`
+
+	// ScreenId The drawn screen. Left out without a file
+	ScreenId *string     `json:"screenId,omitempty"`
+	State    ScreenState `json:"state"`
+}
+
+// Designs defines model for Designs.
+type Designs struct {
+	Items   []DesignedItem `json:"items"`
+	Screens []Screen       `json:"screens"`
+}
+
+// DesignsWanted The files whose text the server does not have. Nothing changed until it has them all
+type DesignsWanted struct {
+	Fingerprints []string `json:"fingerprints"`
+}
+
 // Document defines model for Document.
 type Document struct {
 	// Affects Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none
@@ -7280,33 +7337,49 @@ type SameScreen struct {
 
 // Screen defines model for Screen.
 type Screen struct {
+	AppId string `json:"appId"`
+
 	// AuthorId Who last changed it by hand. Left out when no person did
-	AuthorId  *string          `json:"authorId,omitempty"`
-	Comments  []map[string]any `json:"comments"`
-	CreatedAt time.Time        `json:"createdAt"`
+	AuthorId  *string   `json:"authorId,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 
 	// Files One file for each state of the screen
-	Files struct {
-		Empty   *string `json:"empty,omitempty"`
-		Error   *string `json:"error,omitempty"`
-		Loading *string `json:"loading,omitempty"`
-		Main    *string `json:"main,omitempty"`
-	} `json:"files"`
+	Files ScreenFiles `json:"files"`
 
-	// Fingerprint Left out without a file
+	// Fingerprint Of all its files. Left out without a file
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	Flow        string  `json:"flow"`
-	Id          string  `json:"id"`
-	IdeaId      *string `json:"ideaId,omitempty"`
-	Name        string  `json:"name"`
+
+	// Folder Where its files stand below docs/design, such as refunds/refund-form
+	Folder       string `json:"folder"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	RepositoryId string `json:"repositoryId"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int         `json:"revision"`
 	Signature *Signature  `json:"signature,omitempty"`
 	State     ScreenState `json:"state"`
-	TicketId  *string     `json:"ticketId,omitempty"`
 	UpdatedAt time.Time   `json:"updatedAt"`
 	Version   int         `json:"version"`
+}
+
+// ScreenFile defines model for ScreenFile.
+type ScreenFile struct {
+	// Address Where the file is shown to this person, without scripts and without the network. Works for a day. Left out in events
+	Address *string `json:"address,omitempty"`
+
+	// File Its path below docs/design
+	File        string `json:"file"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+// ScreenFiles One file for each state of the screen
+type ScreenFiles struct {
+	Empty   *ScreenFile `json:"empty,omitempty"`
+	Error   *ScreenFile `json:"error,omitempty"`
+	Loading *ScreenFile `json:"loading,omitempty"`
+	Main    *ScreenFile `json:"main,omitempty"`
 }
 
 // ScreenState defines model for ScreenState.
@@ -8783,6 +8856,12 @@ type CreateReleaseJSONRequestBody = ReleaseNew
 
 // ChangeReleaseJSONRequestBody defines body for ChangeRelease for application/json ContentType.
 type ChangeReleaseJSONRequestBody = ReleaseChange
+
+// ReportDesignsJSONRequestBody defines body for ReportDesigns for application/json ContentType.
+type ReportDesignsJSONRequestBody = DesignFolder
+
+// SendDesignTextJSONRequestBody defines body for SendDesignText for application/json ContentType.
+type SendDesignTextJSONRequestBody = DesignText
 
 // ChangeTaskJSONRequestBody defines body for ChangeTask for application/json ContentType.
 type ChangeTaskJSONRequestBody = TaskChange

@@ -194,6 +194,7 @@ func (f *filler) sample() {
 		s.addTicket(ticket)
 	}
 	s.fillReleases()
+	s.screens()
 	s.cards()
 	s.chats()
 	s.counter("idea", 22)
@@ -651,7 +652,9 @@ func (s *sampled) addTicket(d ticketData) {
 	case "PAY-137":
 		ticket.Covers.ScreenIds = []string{"S3"}
 	case "PAY-131":
-		ticket.Covers.Points = []int{1, 2, 6}
+		ticket.Covers = contracts.TicketCovers{Points: []int{1, 2, 6}, ScreenIds: []string{"S1", "S2"}}
+	case "PAY-122":
+		ticket.Covers.ScreenIds = []string{"S4"}
 	case "PAY-150":
 		ticket.Covers.Points = []int{1}
 		ticket.Range = &contracts.PriceRange{Low: 14, High: 19}

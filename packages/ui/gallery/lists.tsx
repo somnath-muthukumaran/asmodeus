@@ -17,6 +17,7 @@ import {
   PlaceList,
   RowList,
   type RowListGroup,
+  ScreenPictures,
   Tree,
   type TreeNode,
 } from "../src/index.ts";
@@ -657,6 +658,39 @@ export function Lists() {
             title="An empty plot"
             places={[]}
             empty="Nothing grows here yet."
+          />
+        </div>
+      </Section>
+
+      <Section title="Screen pictures">
+        <div className={styles.narrow}>
+          <ScreenPictures
+            label="Drawings of the shed"
+            empty="No drawing"
+            onOpen={setCurrent}
+            pictures={[
+              {
+                id: "door",
+                name: "The door",
+                address: "about:blank",
+                state: { tone: "good", word: "Agreed" },
+              },
+              {
+                id: "roof",
+                name: "A roof with a very long name",
+                state: { tone: "warn", word: "Waits" },
+              },
+              {
+                id: "wall",
+                name: "Wall",
+                state: { tone: "bad", word: "Wrong" },
+              },
+              {
+                id: "floor",
+                name: "Floor",
+                state: { tone: "quiet", word: "Not begun" },
+              },
+            ]}
           />
         </div>
       </Section>

@@ -25,6 +25,8 @@ export type BoardCardProps = {
   flags?: FlagProps[];
   progress?: ProgressProps;
   avatar?: AvatarProps;
+  /** What it is about, for example small pictures of screens. */
+  pictures?: ReactNode;
   actions?: ReactNode;
   onOpen: () => void;
   tabIndex?: number;
@@ -41,6 +43,7 @@ export function BoardCard({
   flags,
   progress,
   avatar,
+  pictures,
   actions,
   onOpen,
   tabIndex,
@@ -98,6 +101,7 @@ export function BoardCard({
         </div>
       )}
       {progress && <Progress {...progress} />}
+      {pictures && <div className={styles.pictures}>{pictures}</div>}
       {actions && <div className={styles.actions}>{actions}</div>}
     </article>
   );
