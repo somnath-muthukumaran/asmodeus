@@ -114,7 +114,7 @@ export function missingOf(
 }
 
 /** Names of settings in the example files. Values are never taken over. */
-async function settingsOf(files: Files) {
+export async function settingsOf(files: Files) {
   const names = new Set<string>();
   const example =
     /(^|\/)\.env(\.\w+)?\.(example|sample|template|dist)$|(^|\/)\.env\.(example|sample|template)$/;

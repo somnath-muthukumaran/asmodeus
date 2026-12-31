@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ToolHere } from "@asmodeus/contracts";
@@ -17,6 +17,9 @@ import type { Run, StartOptions, ToolKey } from "../providers/types.ts";
 import { createMessageClient } from "./client.ts";
 import { computerName, createTell, mostCopies, startJobs } from "./jobs.ts";
 import { versions } from "./runner.ts";
+
+/** A test key that a person kept for the app. */
+const testKey = ["sk", "test", "madeUpForThisTest0123456789"].join("_");
 
 let programs: string;
 let world: World | undefined;
@@ -75,6 +78,7 @@ async function runner(w: World, given: Made) {
   const app = {
     server: w.url,
     secret: readFileSync(join(w.root, "server/session"), "utf8").trim(),
+    keys: () => [{ name: "PAY_KEY", value: testKey, host: "pay.invalid" }],
   };
   const server = createMessageClient({
     url: app.server,
@@ -99,9 +103,37 @@ test(
     const w = await createWorld(programs);
     world = w;
     const one = made(true);
-    const { jobs } = await runner(w, one.made);
+    const { jobs, lines } = await runner(w, one.made);
     await until(() => handedIn(w), 40_000);
     await jobs.close();
+    // No test key is in a briefing, what an agent starts with, a log, a commit,
+    // or what the server keeps, such as the costs.
+    const { calls } = one.tools.start.mock;
+    expect(JSON.stringify([calls, lines])).toContain("# Briefing");
+    expect(JSON.stringify([calls, lines])).not.toContain(testKey);
+    let files = 0;
+    for (const file of readdirSync(w.root, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!file.isFile()) continue;
+      files++;
+      const path = join(file.parentPath, file.name);
+      expect(readFileSync(path, "latin1").includes(testKey), path).toBe(false);
+    }
+    expect(files).toBeGreaterThan(10);
+    // Git packs what it keeps, so it has to show it.
+    const kept = join(w.root, "runner/repositories");
+    const log = readdirSync(kept)
+      .filter((name) => name.endsWith(".git"))
+      .map((name) =>
+        execFileSync("git", ["-C", join(kept, name), "log", "--all", "-p"], {
+          encoding: "utf8",
+        }),
+      )
+      .join();
+    expect(log).toContain("made.txt");
+    expect(log).not.toContain(testKey);
     expect(w.job().computer).toBe(computerName());
     expect(one.tools.start).toHaveBeenCalled();
     expect(one.providers.check).not.toHaveBeenCalled();

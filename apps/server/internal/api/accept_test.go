@@ -541,6 +541,38 @@ func TestOpenTheResult(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 
+	// What the app sent and what can be played to it is shown as it is.
+	play := func(sample, path string) response {
+		return a.send("POST", place+"/message", contracts.PlayMessage{Sample: sample, Path: path})
+	}
+	refused(t, play("paid", "/webhooks/stripe"), 400, contracts.ErrorCodeInvalid)
+	full := open
+	link := "Log in: http://localhost:3101/in?token=" + strings.Repeat("ab1", 8)
+	full.Emails = &[]contracts.CaughtEmail{{Id: "1", At: time.Now(), From: "app@example.test", SentTo: []string{"ada@example.com"}, Subject: "Hello", Text: link}}
+	full.Messages = &contracts.PaymentMessages{Path: "/webhooks/stripe"}
+	full.Messages.Samples = append(full.Messages.Samples, struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	}{"paid", "A payment went through"})
+	if r := report(first.Id, full); r.status != 204 {
+		t.Fatal(r.status, string(r.body))
+	}
+	if got := now(); got.Emails == nil || (*got.Emails)[0].Text != link || got.Messages == nil {
+		t.Fatalf("%+v", got)
+	}
+	for _, path := range []string{"", "webhooks", "//example.com/a", "/a b", "/\\example.com", "http://example.com"} {
+		refused(t, play("paid", path), 400, contracts.ErrorCodeInvalid)
+	}
+	refused(t, play("other", "/webhooks/stripe"), 400, contracts.ErrorCodeInvalid)
+	want[contracts.Opening](t, play("paid", "/api/paid"), 200)
+	if played := want[contracts.OpeningWork](t, a.send("POST", "/openings/take", nil), 200); played.Do != "play" || played.Id != first.Id || played.Play.Path != "/api/paid" {
+		t.Fatalf("%+v", played)
+	}
+	// It does not end what is open.
+	if got := now(); got.State != "open" || got.Messages.Path != "/api/paid" {
+		t.Fatalf("%+v", got)
+	}
+
 	// Another start ends the one before, and its reports count no more.
 	want[contracts.Opening](t, a.send("POST", place, nil), 200)
 	if shut := want[contracts.OpeningWork](t, a.send("POST", "/openings/take", nil), 200); shut.Do != "close" || shut.Id != first.Id {
@@ -556,6 +588,7 @@ func TestOpenTheResult(t *testing.T) {
 	if got := now(); got.State != "failed" || got.Address != nil {
 		t.Fatalf("%+v", got)
 	}
+	refused(t, play("paid", "/webhooks/stripe"), 409, contracts.ErrorCodeWrongStep)
 	if r := a.send("DELETE", place, nil); r.status != 204 || now().State != "closed" {
 		t.Fatal(r.status)
 	}
@@ -582,6 +615,7 @@ func TestOnlyThePersonSeesWhatTheyOpened(t *testing.T) {
 	}
 	work := want[contracts.OpeningWork](t, e.as("qa", "POST", "/openings/take", nil), 200)
 	refused(t, e.as("lead", "PUT", "/openings/"+work.Id+"/report", contracts.OpeningReport{Reached: "failed"}), 404, contracts.ErrorCodeNotFound)
+	refused(t, e.as("lead", "POST", place+"/message", contracts.PlayMessage{Sample: "paid", Path: "/a"}), 409, contracts.ErrorCodeWrongStep)
 	// Who may not change a ticket takes nothing back either.
 	other := e.ticketOf("qa").Id + ".none"
 	refused(t, e.as("developer", "POST", "/commands/take-back", contracts.TakeBackCommand{CommandId: id(), RemarkId: &other}), 403, contracts.ErrorCodeNotAllowed)

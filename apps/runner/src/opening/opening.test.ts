@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readdir, rm } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { OpeningReport, OpeningWork } from "@asmodeus/contracts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -163,6 +163,147 @@ describe.skipIf(!ready.ready)("opening a result", () => {
     await expect(page(second)).rejects.toThrow();
     expect(JSON.stringify(reports)).not.toContain("very-private-value");
     expect(JSON.stringify(reports)).not.toContain(data);
+  }, 90_000);
+
+  const key = ["sk", "test", "madeUpForThisTest0123456789"].join("_");
+  /** Asks the only way out for these addresses, and shows what it is told. */
+  const calling = `
+    const http = require("node:http");
+    const ask = (host) => new Promise((done) => {
+      const out = new URL(process.env.HTTPS_PROXY ?? "http://127.0.0.1:1");
+      http.request({ host: out.hostname, port: out.port, method: "CONNECT", path: host + ":443" })
+        .on("connect", (a, socket) => { socket.destroy(); done(a.statusCode); })
+        .on("error", () => done(0)).end();
+    });
+    console.log("my key is", process.env.PAY_KEY);
+    http.createServer(async (q, s) => s.end(JSON.stringify({
+      key: process.env.PAY_KEY, named: await ask("pay.invalid"), other: await ask("example.com"),
+    }))).listen(process.env.PORT);`;
+
+  test("only the running app gets a test key, and only its address", async () => {
+    run(place, "checkout", "-q", "ticket");
+    await write(place, { "server.js": calling });
+    run(place, "commit", "-qam", "three");
+    const at = run(place, "rev-parse", "HEAD");
+    run(place, "checkout", "-q", "main");
+    const seen: string[] = [];
+    await begin({
+      keys: (app) =>
+        app === "shop"
+          ? [{ name: "PAY_KEY", value: key, host: "pay.invalid" }]
+          : [],
+    });
+    const ours = (one: OpeningWork) => {
+      for (const r of one.repositories) r.appId = "shop";
+      return one;
+    };
+    // Installing can reach the registries, so it does not get the key.
+    const install = "echo installs with $PAY_KEY. > installed.txt";
+    takes.push(ours(work("a", { install }, at)));
+    const opened = await until("a", "open");
+    expect(opened.missing).toEqual([]);
+    // No such computer: the name was let through, and the other was not.
+    expect(JSON.parse(await page(opened))).toEqual({
+      key,
+      named: 502,
+      other: 403,
+    });
+    for (const one of await readdir(data, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!one.isFile()) continue;
+      const path = join(one.parentPath, one.name);
+      const text = await readFile(path, "latin1").catch(() => "");
+      if (one.name === "installed.txt") seen.push(text);
+      expect(text.includes(key), path).toBe(false);
+    }
+    expect(seen).toEqual(["installs with .\n"]);
+
+    // What it printed is shown when it fails, without the key.
+    takes.push(
+      ours(work("b", { start: "echo my key is $PAY_KEY; exit 1" }, at)),
+    );
+    expect((await until("b", "failed")).lines?.join()).toContain(
+      "my key is [covered]",
+    );
+    expect(JSON.stringify(reports)).not.toContain(key);
+    // Another app gets nothing.
+    takes.push(work("c", {}, at));
+    expect((await until("c", "open")).missing).toEqual(["PAY_KEY"]);
+  }, 90_000);
+
+  test("its emails and the messages of a payment service stay here", async () => {
+    run(place, "checkout", "-q", "ticket");
+    await write(place, {
+      // The ticket added these. The recipe does not know them.
+      ".env.example": "SMTP_URL=\nSTRIPE_SECRET_KEY=\nSTRIPE_WEBHOOK_SECRET=\n",
+      "app/hooks/webhook/route.js": "",
+      "server.js": `
+        const { createHmac } = require("node:crypto");
+        const net = require("node:net");
+        const mail = (text) => {
+          const { hostname, port } = new URL(process.env.SMTP_URL);
+          const lines = ["HELO a", "MAIL FROM:<shop@example.test>", "RCPT TO:<ada@example.com>", "DATA",
+            "From: shop@example.test\\r\\nSubject: =?utf-8?q?Danke_sch=C3=B6n?=\\r\\n\\r\\n" + text + "\\r\\n.", "QUIT"];
+          const line = net.connect(port, hostname);
+          line.on("data", () => lines.length && line.write(lines.shift() + "\\r\\n"));
+        };
+        require("node:http").createServer((q, s) => {
+          let body = "";
+          q.on("data", (more) => { body += more; }).on("end", () => {
+            const [, t, v1] = /t=(\\d+),v1=(\\w+)/.exec(q.headers["stripe-signature"] ?? "") ?? [];
+            const good = createHmac("sha256", process.env.STRIPE_WEBHOOK_SECRET).update(t + "." + body).digest("hex") === v1;
+            if (good) mail("Paid: " + JSON.parse(body).data.object.amount + " " + process.env.STRIPE_SECRET_KEY);
+            s.writeHead(q.url === "/hooks/webhook" && good ? 200 : 400).end();
+          });
+        }).listen(process.env.PORT);`,
+    });
+    run(place, "add", "-A");
+    run(place, "commit", "-qm", "three");
+    const at = run(place, "rev-parse", "HEAD");
+    run(place, "checkout", "-q", "main");
+    await begin({
+      keys: () => [{ name: "STRIPE_SECRET_KEY", value: key }],
+    });
+    takes.push(work("a", { settings: [] }, at));
+    const opened = await until("a", "open");
+    expect(opened.missing).toEqual([]);
+    expect(opened.messages?.path).toBe("/hooks/webhook");
+    expect(opened.emails).toBeUndefined();
+    const played = (id: string, sample: string, path: string) =>
+      takes.push({
+        ...close(id),
+        do: "play",
+        play: { sample, path },
+      });
+    played("a", "paid", "/hooks/webhook");
+    const mail = await vi.waitFor(
+      () => {
+        const [one] = reports.at(-1)?.emails ?? [];
+        expect(one).toBeDefined();
+        expect(reports.at(-1)?.messages?.last).toEqual({
+          sample: "paid",
+          code: 200,
+        });
+        return one;
+      },
+      { timeout: 10_000, interval: 20 },
+    );
+    expect(mail).toMatchObject({
+      sentTo: ["ada@example.com"],
+      subject: "Danke schön",
+      text: "Paid: 2000 [covered]",
+    });
+    played("a", "paid", "//example.com/");
+    await vi.waitFor(
+      () =>
+        expect(reports.at(-1)?.messages?.last?.reason).toBe(
+          "This is not a path of the app.",
+        ),
+      { timeout: 10_000, interval: 20 },
+    );
+    expect(JSON.stringify(reports)).not.toContain("whsec_");
   }, 90_000);
 
   test("is closed after its time, and when the runner ends", async () => {

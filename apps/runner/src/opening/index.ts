@@ -5,7 +5,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { OpeningReport, OpeningWork } from "@asmodeus/contracts";
+import type {
+  CaughtEmail,
+  OpeningReport,
+  OpeningWork,
+} from "@asmodeus/contracts";
 import { neededParts } from "../app/choose.ts";
 import { openNeeded } from "../app/open.ts";
 import {
@@ -14,13 +18,25 @@ import {
   type Limits,
   type Running,
 } from "../app/run.ts";
+import type { TestKey } from "../by-app.ts";
 import type { MessageClient } from "../chat/client.ts";
 import { foldersOf, readComputer } from "../computer.ts";
+import { settingsOf } from "../connect/detect.ts";
 import { createLoop } from "../connect/loop.ts";
 import { endStarts, tail } from "../connect/start.ts";
 import { createGit } from "../jobs/git.ts";
 import { Refused } from "../jobs/server.ts";
 import { folderName } from "../jobs/worker.ts";
+import { covered } from "../sandbox/secrets.ts";
+import { type Mailbox, mailValues, openMailbox } from "./mailbox.ts";
+import {
+  newSigningSecret,
+  pathOf,
+  play,
+  samples,
+  signs,
+  usesPayments,
+} from "./played.ts";
 
 export interface Opening {
   /** The data folder of the runner. The code of the tickets is in it. */
@@ -28,6 +44,8 @@ export interface Opening {
   env: NodeJS.ProcessEnv;
   server: Pick<MessageClient, "takeOpening" | "reportOpening">;
   log?: (text: string) => void;
+  /** The test keys that the person gave for an app. */
+  keys?: (appId: string) => TestKey[];
   toolchains?: string[];
   limits?: Partial<Limits>;
   /** How long a result stays open. */
@@ -48,26 +66,36 @@ const steps = {
 const notHere = "The code of this ticket is not on this computer.";
 
 /** Settings that nothing here has a value for. The run makes some itself. */
-function missingOf(recipe: OpeningWork["recipe"]) {
+function missingOf(recipe: OpeningWork["recipe"], given: string[]) {
   const names = (recipe?.parts ?? []).flatMap((part) => {
     const made = [
       ...(part.needs ?? []).map((one) => one.setting),
       part.database?.setting,
     ];
-    return part.settings.filter((name) => !made.includes(name));
+    return part.settings.filter(
+      (name) => !made.includes(name) && !given.includes(name),
+    );
   });
   return [...new Set(names)].slice(0, 100);
 }
 
+/** Plays a recorded message to the app that is open. */
+type Play = (one: NonNullable<OpeningWork["play"]>) => Promise<void>;
 type Send = (one: OpeningReport) => Promise<void>;
 class NotHere extends Error {}
 
 /** Runs one opening until it is over, and takes all of it away. */
 async function open(
   work: OpeningWork,
-  options: Opening & { signal: AbortSignal; stop: () => void; last: Send },
+  options: Opening & {
+    signal: AbortSignal;
+    stop: () => void;
+    last: Send;
+    /** Hears how a message can be played, once the app is open. */
+    plays: (play: Play) => void;
+  },
 ) {
-  const { data, env, server, signal, stop, last } = options;
+  const { data, env, server, signal, stop, last, plays } = options;
   const {
     keep = 60 * 60_000,
     beat = 5000,
@@ -82,13 +110,30 @@ async function open(
   const changed = work.changed ?? work.repositories.map((one) => one.id);
   const agreements = work.agreements ?? [];
   const recipe = work.recipe && neededParts(work.recipe, changed, agreements);
-  const missing = missingOf(recipe);
+  let missing: string[] = [];
+  const keys = options.keys?.(work.repositories[0]?.appId ?? "") ?? [];
+  let mailbox: Mailbox | undefined;
+  /** An email is shown as it is, so that a link in it works. Keys are not. */
+  const withoutKeys = (one: CaughtEmail): CaughtEmail => {
+    const hide = (text: string) =>
+      keys
+        .filter(({ value }) => value.length >= 4)
+        .reduce((all, { value }) => all.replaceAll(value, covered), text);
+    return { ...one, subject: hide(one.subject), text: hide(one.text) };
+  };
+  let messages: OpeningReport["messages"];
   let standIns: string[] = [];
   const hidden = [run, root, await realpath(data)];
 
   /** Each report says which services were not real. */
-  const named = (one: OpeningReport): OpeningReport =>
-    standIns.length ? { ...one, standIns } : one;
+  const named = (one: OpeningReport): OpeningReport => ({
+    ...one,
+    ...(standIns.length ? { standIns } : {}),
+    ...(mailbox?.emails().length
+      ? { emails: mailbox.emails().map(withoutKeys) }
+      : {}),
+    ...(messages && one.reached === "open" ? { messages } : {}),
+  });
   // One after the other, so that none arrives after a later one.
   let sending: Promise<void> = Promise.resolve();
   const send = (one: OpeningReport) => {
@@ -118,22 +163,24 @@ async function open(
     const commitOf = (id: string) =>
       work.commits.find((c) => c.repositoryId === id)?.commit;
     let checkouts = 0;
+    const fetchCode = async (one: OpeningWork["repositories"][number]) => {
+      const commit = commitOf(one.id);
+      if (!commit) throw new Error(notHere);
+      const { id, place, mainBranch } = one;
+      await git.start({ id, place, mainBranch, protectedFiles: [] }, [commit]);
+      return commit;
+    };
     /** The code of these, each in a folder of its own. */
     const checkOut = async (ids: string[]) => {
       const folders: Record<string, string> = {};
       for (const one of work.repositories) {
         if (!ids.includes(one.id)) continue;
         signal.throwIfAborted();
-        const commit = commitOf(one.id);
         const at = join(run, String(checkouts++));
         const folder = join(at, folderName(one.name));
         try {
-          if (!commit) throw new Error(notHere);
-          const { id, place, mainBranch } = one;
-          await git.start({ id, place, mainBranch, protectedFiles: [] }, [
-            commit,
-          ]);
-          await git.checkOut(id, commit, folder, join(at, "index"));
+          const commit = await fetchCode(one);
+          await git.checkOut(one.id, commit, folder, join(at, "index"));
         } catch {
           signal.throwIfAborted();
           throw new NotHere(notHere);
@@ -147,6 +194,37 @@ async function open(
       end = { reached: "tests_only", reason: "There is nothing to open." };
       return;
     }
+    // The ticket may have added a setting that the recipe does not know yet.
+    const files: string[] = [];
+    for (const part of recipe.parts) {
+      const one = work.repositories.find((r) => r.id === part.repositoryId);
+      if (!one) continue;
+      const commit = await fetchCode(one).catch(() => {
+        signal.throwIfAborted();
+        throw new NotHere(notHere);
+      });
+      const paths = await git.paths(one.id, commit);
+      files.push(...paths);
+      const named = await settingsOf({
+        paths,
+        read: (path) => git.read(one.id, commit, path),
+      });
+      part.settings = [...new Set([...part.settings, ...named])];
+    }
+    const settings = [...new Set(recipe.parts.flatMap((one) => one.settings))];
+    const own = Object.fromEntries(keys.map((one) => [one.name, one.value]));
+    const signing = newSigningSecret();
+    for (const name of settings) if (signs(name)) own[name] ??= signing;
+    const values: Record<string, string> = {};
+    // Tells the page at once that an email came, or how a message was taken.
+    let again = () => {};
+    const mails = mailValues(0);
+    if (settings.some((name) => Object.hasOwn(mails, name))) {
+      mailbox = await openMailbox(() => again());
+      for (const [name, value] of Object.entries(mailValues(mailbox.port)))
+        if (!Object.hasOwn(own, name)) values[name] = value;
+    }
+    missing = missingOf(recipe, [...Object.keys(own), ...Object.keys(values)]);
     const apps = createApps({
       data: root,
       env,
@@ -162,6 +240,14 @@ async function open(
       agreements,
       signal,
       folders: checkOut,
+      given: {
+        settings: own,
+        values,
+        ports: mailbox ? [mailbox.port] : [],
+        hosts: Object.fromEntries(
+          keys.flatMap((one) => (one.host ? [[one.name, one.host]] : [])),
+        ),
+      },
       read: async (id, file) => git.read(id, commitOf(id) ?? "", file),
       replaced: (ids) => {
         standIns = ids;
@@ -200,7 +286,27 @@ async function open(
           };
       return;
     }
-    repeat(() => ({ reached: "open", address, missing }), still);
+    const isOpen = (): OpeningReport => ({ reached: "open", address, missing });
+    again = () => {
+      if (!signal.aborted) void send(isOpen());
+    };
+    if (usesPayments(settings)) {
+      const offered = { path: pathOf(files), samples };
+      messages = offered;
+      const secret = settings.find(signs);
+      plays(async ({ sample, path }) => {
+        const last = await play({
+          address,
+          path,
+          sample,
+          secret: secret ? (own[secret] as string) : signing,
+          signal,
+        });
+        messages = { ...offered, path, last };
+        again();
+      });
+    }
+    repeat(isOpen, still);
     const until = Date.now() + keep;
     while (!signal.aborted && Date.now() < until) {
       const gone = running
@@ -247,6 +353,7 @@ async function open(
     clearInterval(timer);
     // What could not be removed is found again by the next runner.
     await running?.stop().catch(() => {});
+    mailbox?.close();
     await rm(run, { recursive: true, force: true }).catch(() => {});
     await sending;
     // Over because of us or somebody else: that is all there is to say.
@@ -265,7 +372,7 @@ export async function createOpener(options: Opening) {
     log?.("What an earlier start left behind could not be removed."),
   );
   let current:
-    | { id: string; stop: AbortController; done: Promise<void> }
+    | { id: string; stop: AbortController; done: Promise<void>; play?: Play }
     | undefined;
 
   return createLoop<OpeningWork, OpeningReport>({
@@ -283,6 +390,10 @@ export async function createOpener(options: Opening) {
     ...(idle ? { idle } : {}),
     async handle(work, doing) {
       const before = current;
+      if (work.do === "play") {
+        if (before?.id === work.id && work.play) await before.play?.(work.play);
+        return;
+      }
       if (work.do === "close") {
         if (before?.id !== work.id) return;
         before.stop.abort();
@@ -299,6 +410,9 @@ export async function createOpener(options: Opening) {
           ...options,
           signal,
           stop: () => stop.abort(),
+          plays: (one) => {
+            if (current?.id === work.id) current.play = one;
+          },
           // Tried until it is there, unless this is over meanwhile.
           last: (one) =>
             Promise.race([

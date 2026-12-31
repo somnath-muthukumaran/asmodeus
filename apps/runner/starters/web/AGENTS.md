@@ -20,6 +20,13 @@ A web app with Next.js, TypeScript and PostgreSQL.
 - `migrations/`: how the database is made. Each file runs once, in the order of the names.
 - `tests/`: the tests. `journey.test.ts` goes through the running app as a person would.
 
+## Services
+
+- Every setting that the app needs is named in `.env.example`, without a value. Never write a key into the code.
+- Emails go to the address in `SMTP_URL`. While a person tries the app, they are caught there and nobody gets them.
+- Another service is called with `fetch`, also by its library where that can be chosen. While a person tries the app, only the address of a service with a test key can be reached.
+- Payments with Stripe use `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Its messages come to `app/webhooks/stripe/route.ts`, and their signature is checked.
+
 ## How to work here
 
 - Check on the server who is logged in, with `currentPerson()`, before anything is shown or changed.

@@ -404,3 +404,28 @@ fn quitting_the_app_leaves_no_program_behind() {
 fn a_crash_of_the_app_leaves_no_program_behind() {
     close_and_look(true);
 }
+
+#[test]
+fn a_line_reaches_the_runner_and_nobody_else() {
+    let folder = Folder::new("tell");
+    let heard = folder.0.join("heard");
+    let runner = script(format!(
+        "read -r line; echo 'Runner listening on http://127.0.0.1:1234'; cat >'{}'",
+        heard.display()
+    ));
+    let supervisor = Supervisor::start(
+        good("Server"),
+        runner,
+        ORIGIN.into(),
+        new_secret().unwrap(),
+        quick(),
+        |_| {},
+    );
+    reach(&supervisor, Phase::Ready);
+    assert!(supervisor.tell_runner("made-up".into()));
+    until("the line", || lines(&heard) == 1);
+    assert_eq!(std::fs::read_to_string(&heard).unwrap(), "made-up\n");
+    assert!(!format!("{:?}", supervisor.state()).contains("made-up"));
+    supervisor.stop();
+    assert!(!supervisor.tell_runner("late".into()));
+}

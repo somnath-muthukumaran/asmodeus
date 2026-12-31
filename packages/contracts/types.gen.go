@@ -2102,6 +2102,7 @@ func (e OpeningState) Valid() bool {
 const (
 	OpeningWorkDoClose OpeningWorkDo = "close"
 	OpeningWorkDoOpen  OpeningWorkDo = "open"
+	OpeningWorkDoPlay  OpeningWorkDo = "play"
 )
 
 // Valid indicates whether the value is a known member of the OpeningWorkDo enum.
@@ -2110,6 +2111,8 @@ func (e OpeningWorkDo) Valid() bool {
 	case OpeningWorkDoClose:
 		return true
 	case OpeningWorkDoOpen:
+		return true
+	case OpeningWorkDoPlay:
 		return true
 	default:
 		return false
@@ -4234,6 +4237,16 @@ type CardReminder struct {
 	// Due The time has come
 	Due      *bool  `json:"due,omitempty"`
 	PersonId string `json:"personId"`
+}
+
+// CaughtEmail An email that the app sent while it was tried. Nobody got it
+type CaughtEmail struct {
+	At      time.Time `json:"at"`
+	From    string    `json:"from"`
+	Id      string    `json:"id"`
+	SentTo  []string  `json:"sentTo"`
+	Subject string    `json:"subject"`
+	Text    string    `json:"text"`
 }
 
 // ChangeDocumentCommand defines model for ChangeDocumentCommand.
@@ -6917,8 +6930,15 @@ type Opening struct {
 	// Doing What happens now
 	Doing *string `json:"doing,omitempty"`
 
+	// Emails What the app wanted to send, the newest first
+	Emails *[]CaughtEmail `json:"emails,omitempty"`
+
 	// Lines The last that it printed
 	Lines *[]string `json:"lines,omitempty"`
+
+	// Messages Recorded messages of a payment service. It cannot reach an app on this
+	// computer, so they are played to it.
+	Messages *PaymentMessages `json:"messages,omitempty"`
 
 	// Missing Settings that have no value, so what needs them is not real
 	Missing []string `json:"missing"`
@@ -6938,10 +6958,15 @@ type Opening struct {
 
 // OpeningReport defines model for OpeningReport.
 type OpeningReport struct {
-	Address *string   `json:"address,omitempty"`
-	Doing   *string   `json:"doing,omitempty"`
-	Lines   *[]string `json:"lines,omitempty"`
-	Missing *[]string `json:"missing,omitempty"`
+	Address *string        `json:"address,omitempty"`
+	Doing   *string        `json:"doing,omitempty"`
+	Emails  *[]CaughtEmail `json:"emails,omitempty"`
+	Lines   *[]string      `json:"lines,omitempty"`
+
+	// Messages Recorded messages of a payment service. It cannot reach an app on this
+	// computer, so they are played to it.
+	Messages *PaymentMessages `json:"messages,omitempty"`
+	Missing  *[]string        `json:"missing,omitempty"`
 
 	// Reached open: it runs, and the address leads to it.
 	// ran: it is a command, and the lines show what it printed.
@@ -6969,6 +6994,7 @@ type OpeningWork struct {
 	Commits      []RepositoryCommit `json:"commits"`
 	Do           OpeningWorkDo      `json:"do"`
 	Id           string             `json:"id"`
+	Play         *PlayMessage       `json:"play,omitempty"`
 	Recipe       *RunRecipe         `json:"recipe,omitempty"`
 	Repositories []Repository       `json:"repositories"`
 }
@@ -7128,6 +7154,24 @@ type PauseCommand struct {
 	Reason    *string   `json:"reason,omitempty"`
 }
 
+// PaymentMessages Recorded messages of a payment service. It cannot reach an app on this
+// computer, so they are played to it.
+type PaymentMessages struct {
+	// Last How the app answered the last one
+	Last *struct {
+		Code   *int    `json:"code,omitempty"`
+		Reason *string `json:"reason,omitempty"`
+		Sample string  `json:"sample"`
+	} `json:"last,omitempty"`
+
+	// Path Where the app takes them, as its files show it
+	Path    string `json:"path"`
+	Samples []struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	} `json:"samples"`
+}
+
 // Permission defines model for Permission.
 type Permission struct {
 	About string        `json:"about"`
@@ -7192,6 +7236,13 @@ type PlanWindow struct {
 	Name     string     `json:"name"`
 	ResetsAt *time.Time `json:"resetsAt,omitempty"`
 	Used     float64    `json:"used"`
+}
+
+// PlayMessage defines model for PlayMessage.
+type PlayMessage struct {
+	// Path A path of the app, beginning with a slash
+	Path   string `json:"path"`
+	Sample string `json:"sample"`
 }
 
 // Point defines model for Point.
@@ -9592,6 +9643,9 @@ type ChangeTicketJSONRequestBody = TicketChange
 
 // WriteAboutTicketJSONRequestBody defines body for WriteAboutTicket for application/json ContentType.
 type WriteAboutTicketJSONRequestBody = NewItemMessage
+
+// PlayMessageJSONRequestBody defines body for PlayMessage for application/json ContentType.
+type PlayMessageJSONRequestBody = PlayMessage
 
 // CheckToolsJSONRequestBody defines body for CheckTools for application/json ContentType.
 type CheckToolsJSONRequestBody = CheckTools

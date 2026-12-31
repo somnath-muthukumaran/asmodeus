@@ -11,7 +11,9 @@ import (
 
 const (
 	// openWithin is how long a runner may stay silent while a result is open.
-	openWithin  = 2 * time.Minute
+	openWithin = 2 * time.Minute
+	// mostEmails is how many emails of an app are shown.
+	mostEmails  = 20
 	noStartText = "Nobody has said yet how this app starts."
 )
 
@@ -218,6 +220,20 @@ func (s *Service) ReportOpening(person contracts.Person, id string, body contrac
 		lines := cutAll((*body.Lines)[max(0, len(*body.Lines)-20):], 20, 500)
 		o.Lines = &lines
 	}
+	o.Emails, o.Messages = nil, nil
+	if body.Emails != nil && len(*body.Emails) > 0 {
+		// Kept in memory only, and shown as it is: a link to log in has to work.
+		emails := slices.Clone((*body.Emails)[:min(len(*body.Emails), mostEmails)])
+		for i := range emails {
+			e := &emails[i]
+			e.Id, e.From, e.Subject = startOf(e.Id, 100), startOf(e.From, 300), startOf(e.Subject, 300)
+			e.Text, e.SentTo = startOf(e.Text, 5000), cutAll(e.SentTo, 20, 300)
+		}
+		o.Emails = &emails
+	}
+	if m := body.Messages; m != nil && body.Reached == contracts.OpeningStateOpen && ownPath.MatchString(m.Path) && len(m.Samples) <= 20 {
+		o.Messages = m
+	}
 	if body.StandIns != nil {
 		if names := namesOf(o.work.Repositories, *body.StandIns); len(names) > 0 {
 			o.StandIns = &names
@@ -225,6 +241,43 @@ func (s *Service) ReportOpening(person contracts.Person, id string, body contrac
 	}
 	o.since = s.Now()
 	return nil
+}
+
+func startOf(words string, signs int) string {
+	all := []rune(words)
+	return string(all[:min(len(all), signs)])
+}
+
+// ownPath leads to a place in the app itself, never to another address.
+var ownPath = regexp.MustCompile(`^/([^/\s\\][^\s\\]{0,298})?$`)
+
+// PlayMessage plays a recorded message of a payment service to what a person has
+// open. The runner says how the app answered.
+func (s *Service) PlayMessage(person contracts.Person, ticketID string, body contracts.PlayMessage) (contracts.Opening, error) {
+	if !ownPath.MatchString(body.Path) {
+		return closedOpening(), invalid("Name a path of the app, such as /webhooks/stripe.")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o := s.openings[person.Id]
+	if o == nil || o.ticket != ticketID || o.at(s.Now()).State != contracts.OpeningStateOpen {
+		return closedOpening(), refuse(contracts.ErrorCodeWrongStep, "Open the result first.")
+	}
+	if o.Messages == nil || !slices.ContainsFunc(o.Messages.Samples, func(one struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	}) bool {
+		return one.Key == body.Sample
+	}) {
+		return closedOpening(), invalid("This message is not known.")
+	}
+	asked := *o.Messages
+	asked.Path, asked.Last = body.Path, nil
+	o.Messages = &asked
+	s.closings[person.Id] = append(s.closings[person.Id], contracts.OpeningWork{
+		Id: o.id, Do: contracts.OpeningWorkDoPlay, Play: &body, Repositories: []contracts.Repository{}, Commits: []contracts.RepositoryCommit{},
+	})
+	return o.Opening, nil
 }
 
 // namesOf are the names of those repositories that are named by an id.

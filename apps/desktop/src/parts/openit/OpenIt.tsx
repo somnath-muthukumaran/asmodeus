@@ -1,20 +1,28 @@
 // The button that starts the result of a ticket on this computer, and the dialog
 // that says how far it is. Nothing is opened in the browser without a press.
-import type { Opening } from "@asmodeus/contracts";
+import type { Opening, Ticket } from "@asmodeus/contracts";
 import { Button, Dialog, Loading, visible } from "@asmodeus/ui";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useSession } from "../../lib/session.ts";
-import { openAddress } from "../../shell/index.ts";
+import {
+  canKeepKeys,
+  lendTestKeys,
+  openAddress,
+  type TestKey,
+  testKeys,
+} from "../../shell/index.ts";
 import { plain } from "../asking.tsx";
 import type { Answers } from "../decision/types.ts";
 import styles from "./OpenIt.module.css";
+import { Emails, Messages } from "./Services.tsx";
+import { TestKeys } from "./TestKeys.tsx";
 
 /** Only an app on this computer is handed to the browser. */
 export const onThisComputer = (address: string) =>
   /^https?:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/[^\s\\]*)?$/.test(address);
 
 /** Milliseconds until it is asked again. */
-const again = { starting: 1000, open: 10_000 };
+const again = { starting: 1000, open: 10_000, trying: 2000 };
 
 /** What was not real in a result that was opened, a sentence each. */
 export const notReal = ({
@@ -74,6 +82,8 @@ export function OpenIt({
   const run = useRef(0);
   const starts = useRef(0);
   const [asked, setAsked] = useState(0);
+  /** The app of the ticket and its test keys. Only where keys can be kept. */
+  const [keys, setKeys] = useState<{ appId: string; kept: TestKey[] }>();
   const path = `/tickets/${ticketId}/open`;
   const online = connection.state === "online";
 
@@ -105,6 +115,18 @@ export function OpenIt({
     setSilent(undefined);
     setWrong(undefined);
     try {
+      if (canKeepKeys()) {
+        const { appId } = await api.request<Ticket>(`/tickets/${ticketId}`);
+        try {
+          await lendTestKeys(appId);
+          setKeys({ appId, kept: await testKeys(appId) });
+        } catch (reason) {
+          // Without its keys the app still opens, and says what is not real.
+          setKeys({ appId, kept: [] });
+          setWrong(typeof reason === "string" ? reason : plain(reason));
+        }
+        if (run.current !== mine) return;
+      }
       const next = await api.request<Opening>(path, { method: "POST" });
       if (run.current === mine) {
         take(next);
@@ -122,10 +144,27 @@ export function OpenIt({
     if (starter) starter.current = () => void start();
   });
 
+  const play = async (sample: string, to: string) => {
+    const mine = run.current;
+    setWrong(undefined);
+    try {
+      const next = await api.request<Opening>(`${path}/message`, {
+        method: "POST",
+        body: { sample, path: to },
+      });
+      if (run.current === mine) take(next);
+    } catch (reason) {
+      if (run.current === mine) setWrong(plain(reason));
+    }
+  };
+
+  const trying = !!opening?.messages || !!opening?.emails;
   const wait =
-    opening?.state === "starting" || opening?.state === "open"
-      ? again[opening.state]
-      : undefined;
+    opening?.state === "starting"
+      ? again.starting
+      : opening?.state === "open"
+        ? again[trying ? "trying" : "open"]
+        : undefined;
   // Each answer counts `asked` up, which starts the next wait.
   useEffect(() => {
     if (!shown || wait === undefined) return;
@@ -316,6 +355,21 @@ export function OpenIt({
             </div>
           )}
           {opening && notReal(opening).map((one) => <p key={one}>{one}</p>)}
+          {ready && keys && (
+            <TestKeys
+              {...keys}
+              missing={opening.missing}
+              onChanged={() => void start()}
+            />
+          )}
+          {opening?.messages && (
+            <Messages
+              messages={opening.messages}
+              disabled={!online}
+              onPlay={(sample, to) => void play(sample, to)}
+            />
+          )}
+          {opening?.emails && <Emails emails={opening.emails} />}
         </div>
       </Dialog>
     </>

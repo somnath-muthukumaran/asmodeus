@@ -97,6 +97,34 @@ export async function saveText(name: string, text: string): Promise<boolean> {
   return true;
 }
 
+/** Only the app can reach the key store of the system. */
+export const canKeepKeys = () => isTauri();
+
+/** A setting of an app that has a test key. The key itself never comes back. */
+export interface TestKey {
+  name: string;
+  host?: string;
+}
+
+export const testKeys = async (appId: string): Promise<TestKey[]> =>
+  isTauri() ? invoke<TestKey[]>("test_keys", { appId }) : [];
+
+/** Fails with a sentence, such as for a live key. */
+export const keepTestKey = (
+  appId: string,
+  name: string,
+  value: string,
+  host: string,
+) => invoke<void>("keep_test_key", { appId, name, value, host });
+
+export const forgetTestKey = (appId: string, name: string) =>
+  invoke<void>("forget_test_key", { appId, name });
+
+/** Hands the test keys of an app to the runner, for the next one it opens. */
+export async function lendTestKeys(appId: string): Promise<void> {
+  if (isTauri()) await invoke("lend_test_keys", { appId });
+}
+
 const local = /^https?:\/\/(localhost|127\.0\.0\.1):\d{1,5}(\/|$)/;
 
 /** Opens an app that runs on this computer in the browser of the system. */

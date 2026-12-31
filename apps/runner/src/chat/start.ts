@@ -101,7 +101,13 @@ export async function startAnswers(
     server,
     log,
   });
-  const opener = await createOpener({ data, env, server, log });
+  const opener = await createOpener({
+    data,
+    env,
+    server,
+    log,
+    keys: app.keys,
+  });
   const checks = createChecks({
     server: {
       toolsToCheck: server.toolsToCheck,

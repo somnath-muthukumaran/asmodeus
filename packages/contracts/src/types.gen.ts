@@ -574,6 +574,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tickets/{id}/open/message": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Plays a recorded message of a payment service to the open result */
+    post: operations["playMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/openings/take": {
     parameters: {
       query?: never;
@@ -5196,11 +5215,15 @@ export interface components {
       standIns?: string[];
       /** @description The ticket has other code by now */
       outOfDate?: boolean;
+      /** @description What the app wanted to send, the newest first */
+      emails?: components["schemas"]["CaughtEmail"][];
+      messages?: components["schemas"]["PaymentMessages"];
     };
     OpeningWork: {
       id: string;
       /** @enum {string} */
-      do: "open" | "close";
+      do: "open" | "close" | "play";
+      play?: components["schemas"]["PlayMessage"];
       repositories: components["schemas"]["Repository"][];
       /** @description One for each repository of the app */
       commits: components["schemas"]["RepositoryCommit"][];
@@ -5209,7 +5232,42 @@ export interface components {
       changed?: string[];
       agreements?: components["schemas"]["Agreement"][];
     };
+    /** @description An email that the app sent while it was tried. Nobody got it */
+    CaughtEmail: {
+      id: string;
+      /** Format: date-time */
+      at: string;
+      from: string;
+      sentTo: string[];
+      subject: string;
+      text: string;
+    };
+    /**
+     * @description Recorded messages of a payment service. It cannot reach an app on this
+     *     computer, so they are played to it.
+     */
+    PaymentMessages: {
+      /** @description Where the app takes them, as its files show it */
+      path: string;
+      samples: {
+        key: string;
+        name: string;
+      }[];
+      /** @description How the app answered the last one */
+      last?: {
+        sample: string;
+        code?: number;
+        reason?: string;
+      };
+    };
+    PlayMessage: {
+      sample: string;
+      /** @description A path of the app, beginning with a slash */
+      path: string;
+    };
     OpeningReport: {
+      emails?: components["schemas"]["CaughtEmail"][];
+      messages?: components["schemas"]["PaymentMessages"];
       reached: components["schemas"]["OpeningState"];
       doing?: string;
       address?: string;
@@ -8383,6 +8441,37 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  playMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlayMessage"];
+      };
+    };
+    responses: {
+      /** @description On its way. Look at the opening for the answer of the app */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Opening"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
     };
   };
   takeOpening: {

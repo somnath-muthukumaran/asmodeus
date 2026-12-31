@@ -694,6 +694,31 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/open/message":
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: playMessage
+      summary: Plays a recorded message of a payment service to the open result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/PlayMessage" }
+      responses:
+        "200":
+          description: On its way. Look at the opening for the answer of the app
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Opening" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/openings/take":
     post:
       operationId: takeOpening
@@ -7032,12 +7057,18 @@ components:
         outOfDate:
           type: boolean
           description: The ticket has other code by now
+        emails:
+          type: array
+          items: { "$ref": "#/components/schemas/CaughtEmail" }
+          description: What the app wanted to send, the newest first
+        messages: { "$ref": "#/components/schemas/PaymentMessages" }
       required: [state, missing]
     OpeningWork:
       type: object
       properties:
         id: { type: string }
-        do: { type: string, enum: [open, close] }
+        do: { type: string, enum: [open, close, play] }
+        play: { "$ref": "#/components/schemas/PlayMessage" }
         repositories:
           type: array
           items: { "$ref": "#/components/schemas/Repository" }
@@ -7054,9 +7085,70 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Agreement" }
       required: [id, do, repositories, commits]
+    CaughtEmail:
+      type: object
+      description: An email that the app sent while it was tried. Nobody got it
+      properties:
+        id: { type: string, maxLength: 100 }
+        at: { type: string, format: date-time }
+        from: { type: string, maxLength: 300 }
+        sentTo:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 300 }
+        subject: { type: string, maxLength: 300 }
+        text: { type: string, maxLength: 5000 }
+      required: [id, at, from, sentTo, subject, text]
+      additionalProperties: false
+    PaymentMessages:
+      type: object
+      description: |
+        Recorded messages of a payment service. It cannot reach an app on this
+        computer, so they are played to it.
+      properties:
+        path:
+          type: string
+          maxLength: 300
+          description: Where the app takes them, as its files show it
+        samples:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              key: { type: string, maxLength: 50 }
+              name: { type: string, maxLength: 200 }
+            required: [key, name]
+            additionalProperties: false
+        last:
+          type: object
+          description: How the app answered the last one
+          properties:
+            sample: { type: string, maxLength: 50 }
+            code: { type: integer }
+            reason: { type: string, maxLength: 300 }
+          required: [sample]
+          additionalProperties: false
+      required: [path, samples]
+      additionalProperties: false
+    PlayMessage:
+      type: object
+      properties:
+        sample: { type: string, maxLength: 50 }
+        path:
+          type: string
+          maxLength: 300
+          description: A path of the app, beginning with a slash
+      required: [sample, path]
+      additionalProperties: false
     OpeningReport:
       type: object
       properties:
+        emails:
+          type: array
+          maxItems: 20
+          items: { "$ref": "#/components/schemas/CaughtEmail" }
+        messages: { "$ref": "#/components/schemas/PaymentMessages" }
         reached: { "$ref": "#/components/schemas/OpeningState" }
         doing: { type: string, maxLength: 300 }
         address: { type: string, maxLength: 300 }

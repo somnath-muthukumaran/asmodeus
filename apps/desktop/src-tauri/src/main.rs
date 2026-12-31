@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError, mpsc};
 
-use asmodeus_desktop::links;
 use asmodeus_desktop::programs::{State as Engine, Supervisor, Times, new_secret, programs};
+use asmodeus_desktop::{links, testkeys};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_dialog::DialogExt;
@@ -109,6 +109,38 @@ fn open_address(address: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Keeps a test key for an app in the key store. No page gets one back.
+#[tauri::command(async)]
+fn keep_test_key(
+    app_id: String,
+    name: String,
+    value: String,
+    host: Option<String>,
+) -> Result<(), String> {
+    testkeys::keep(app_id, name, &value, host)
+}
+
+#[tauri::command(async)]
+fn forget_test_key(app_id: String, name: String) -> Result<(), String> {
+    testkeys::forget(&app_id, &name)
+}
+
+/// The names of the settings that have a test key, and where each may be used.
+#[tauri::command(async)]
+fn test_keys(app_id: String) -> Result<Vec<testkeys::Named>, String> {
+    testkeys::named(&app_id)
+}
+
+/// Gives the runner the test keys of an app that is about to be opened.
+#[tauri::command(async)]
+fn lend_test_keys(supervisor: State<'_, Supervisor>, app_id: String) -> Result<(), String> {
+    if supervisor.tell_runner(testkeys::line(&app_id)?) {
+        Ok(())
+    } else {
+        Err("The runner is not there.".into())
+    }
+}
+
 fn to_front(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WINDOW) {
         let _ = window.show();
@@ -183,7 +215,11 @@ fn main() {
             notify,
             choose_folder,
             save_text,
-            open_address
+            open_address,
+            keep_test_key,
+            forget_test_key,
+            test_keys,
+            lend_test_keys
         ])
         .setup(|app| {
             let handle = app.handle().clone();

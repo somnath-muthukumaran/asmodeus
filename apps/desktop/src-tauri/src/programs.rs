@@ -134,6 +134,10 @@ enum Order {
         start: u64,
         url: String,
     },
+    Tell {
+        line: String,
+        done: Sender<bool>,
+    },
     Retry,
     Stop,
 }
@@ -191,6 +195,14 @@ impl Supervisor {
     /// Starts both again after they stopped, and counts from the beginning.
     pub fn retry(&self) {
         let _ = self.orders.send(Order::Retry);
+    }
+
+    /// Writes a line to the runner, and waits until it is on its way. It is false
+    /// when no runner is there.
+    pub fn tell_runner(&self, line: String) -> bool {
+        let (done, told) = mpsc::channel();
+        self.orders.send(Order::Tell { line, done }).is_ok()
+            && told.recv_timeout(Duration::from_secs(5)).unwrap_or(false)
     }
 
     /// Ends both programs and waits until they are gone.
@@ -276,6 +288,18 @@ impl Watcher {
                         slot.again = 0;
                         slot.not_before = Instant::now();
                     }
+                }
+                Ok(Order::Tell { line, done }) => {
+                    let input = self.slots[1]
+                        .running
+                        .as_mut()
+                        .and_then(|r| r.input.as_mut());
+                    let told = input.is_some_and(|input| {
+                        writeln!(input, "{line}")
+                            .and_then(|()| input.flush())
+                            .is_ok()
+                    });
+                    let _ = done.send(told);
                 }
                 Ok(Order::Retry) | Err(RecvTimeoutError::Timeout) => {}
                 Ok(Order::Stop) | Err(RecvTimeoutError::Disconnected) => break,

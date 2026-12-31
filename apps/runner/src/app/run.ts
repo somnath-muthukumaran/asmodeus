@@ -109,6 +109,12 @@ export interface Asked {
   standIns?: Record<string, Record<string, unknown>>;
   /** Values the person gave. */
   settings?: Record<string, string>;
+  /** Values that are made here, such as where emails go. They are no secrets. */
+  values?: Record<string, string>;
+  /** Ports of this computer that each part may call besides its own. */
+  ports?: number[];
+  /** For a value the person gave: the one address outside it may be used at. */
+  hosts?: Record<string, string>;
   /** Ends the programs at once, also while the app is still starting. */
   signal?: AbortSignal;
   /** Hears which step of a part begins. */
@@ -205,6 +211,14 @@ export function createApps(options: {
       const reaches = (one: Part) => [
         ...(one.part.needs ?? []).map((need) => find(need.repositoryId).port),
         ...(one.database === undefined ? [] : [one.database]),
+        ...(asked.ports ?? []),
+      ];
+      const hosts = (one: Part) => [
+        ...new Set(
+          Object.keys(one.settings).flatMap(
+            (name) => asked.hosts?.[name] ?? [],
+          ),
+        ),
       ];
       const find = (id: string) =>
         parts.find((p) => p.part.repositoryId === id) as Part;
@@ -258,6 +272,9 @@ export function createApps(options: {
             if (Object.hasOwn(given, name))
               settings[name] = given[name] as string;
           const own: Record<string, string> = {};
+          for (const name of part.settings)
+            if (Object.hasOwn(asked.values ?? {}, name))
+              own[name] = asked.values?.[name] as string;
           if (part.database?.kind === "sqlite") {
             const name = part.database.name ?? "app";
             let folder = shared.get(name);
@@ -416,7 +433,7 @@ export function createApps(options: {
               part.start as string,
               limits.command,
               environment(one),
-              { reaches: reaches(one) },
+              { reaches: reaches(one), hosts: hosts(one) },
             );
             Object.assign(state, {
               state: "done",
@@ -429,7 +446,7 @@ export function createApps(options: {
             one,
             part.start as string,
             environment(one),
-            { reaches: reaches(one), listens: true },
+            { reaches: reaches(one), hosts: hosts(one), listens: true },
           );
           state.state = "running";
           void program.ended.then((code) => {

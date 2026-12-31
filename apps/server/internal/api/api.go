@@ -888,6 +888,15 @@ func (a *API) routes() {
 		found, err := s.OpenResult(person(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("POST /tickets/{id}/open/message", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.PlayMessage
+		if err := decode(w, r, &body); err != nil {
+			fail(w, err)
+			return
+		}
+		found, err := s.PlayMessage(person(r), r.PathValue("id"), body)
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("DELETE /tickets/{id}/open", see(ticket), func(w http.ResponseWriter, r *http.Request) {
 		s.CloseResult(person(r), r.PathValue("id"))
 		w.WriteHeader(http.StatusNoContent)

@@ -31,6 +31,8 @@ export interface How {
   listens?: boolean;
   /** It may install software. */
   registry?: boolean;
+  /** The addresses outside of this computer that it may call. No others. */
+  hosts?: string[];
 }
 
 export interface ProgramSpace {
@@ -108,9 +110,9 @@ export async function createProgramSpace(options: {
       await writeFile(join(dir, `sockets-${count++}`), sockets);
     }
     let port = 0;
-    if (how.registry) {
+    if (how.registry || how.hosts?.length) {
       const proxy = await startProxy({
-        hosts: registryHosts,
+        hosts: [...(how.registry ? registryHosts : []), ...(how.hosts ?? [])],
         ...(mac ? {} : { socket: join(sockets, "commands") }),
       });
       closers.push(proxy.close);

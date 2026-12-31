@@ -5,19 +5,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../app/api.ts";
 import { start } from "../../app/testserver.ts";
 import { SessionContext } from "../../lib/session.ts";
-import { openAddress } from "../../shell/index.ts";
+import {
+  canKeepKeys,
+  forgetTestKey,
+  keepTestKey,
+  lendTestKeys,
+  openAddress,
+  testKeys,
+} from "../../shell/index.ts";
 import { server } from "../decision/testing.ts";
 import { show } from "../harness.tsx";
 import { OpenIt, onThisComputer } from "./OpenIt.tsx";
 
 vi.mock("../../shell/index.ts", () => ({
   openAddress: vi.fn(async () => {}),
+  canKeepKeys: vi.fn(() => false),
+  lendTestKeys: vi.fn(async () => {}),
+  testKeys: vi.fn(async () => []),
+  keepTestKey: vi.fn(async () => {}),
+  forgetTestKey: vi.fn(async () => {}),
 }));
 
 let made = server();
 /** What the server answers about the opening, and how it was asked. */
 let now: Opening | ApiError;
 let calls: string[] = [];
+/** Paths and bodies of what was sent, without the plain questions. */
+let sent: unknown[] = [];
 const is = (state: Opening["state"], more: Partial<Opening> = {}) => {
   now = { state, missing: [], ...more };
 };
@@ -29,8 +43,16 @@ beforeEach(() => {
   made = server();
   calls = [];
   is("starting", { doing: "Installing" });
-  made.session.api.request = (async (_: string, init?: { method?: string }) => {
+  sent = [];
+  vi.mocked(canKeepKeys).mockReturnValue(false);
+  vi.mocked(testKeys).mockResolvedValue([]);
+  made.session.api.request = (async (
+    path: string,
+    init?: { method?: string; body?: unknown },
+  ) => {
+    if (path === "/tickets/t1") return { appId: "shop" };
     calls.push(init?.method ?? "GET");
+    if (init?.body) sent.push([path, init.body]);
     if (now instanceof ApiError) throw now;
     return now;
   }) as typeof made.session.api.request;
@@ -202,5 +224,130 @@ describe("Open it", () => {
     expect(
       screen.getByRole("button", { name: "Open it" }).hasAttribute("disabled"),
     ).toBe(true);
+  });
+
+  it("asks for no key where none can be kept", async () => {
+    is("open", { address: "http://localhost:3101", missing: ["PAY_KEY"] });
+    await open();
+    await press("Open it");
+    expect(screen.queryByRole("button", { name: /test key/ })).toBeNull();
+  });
+
+  it("says that an agent's code can see a test key, keeps it, and opens again", async () => {
+    vi.mocked(canKeepKeys).mockReturnValue(true);
+    is("open", {
+      address: "http://localhost:3101",
+      missing: ["STRIPE_SECRET_KEY", "OTHER"],
+    });
+    await open();
+    await press("Open it");
+    // The runner has the keys before the app starts.
+    expect(lendTestKeys).toHaveBeenCalledWith("shop");
+    await press("Add a test key for STRIPE_SECRET_KEY");
+    expect(text()).toContain("Code that an agent wrote can see this key");
+    const key = screen.getByLabelText<HTMLInputElement>("Test key");
+    expect(key.type).toBe("password");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Address of the service").value,
+    ).toBe("api.stripe.com");
+    fireEvent.change(key, { target: { value: "sk_live_x" } });
+    vi.mocked(keepTestKey).mockRejectedValueOnce("This looks like a live key.");
+    await press("Keep it and open again");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "This looks like a live key.",
+    );
+    expect(calls).toEqual(["POST"]);
+
+    fireEvent.change(key, { target: { value: "sk_test_x" } });
+    vi.mocked(testKeys).mockResolvedValue([
+      { name: "STRIPE_SECRET_KEY", host: "api.stripe.com" },
+    ]);
+    is("open", { address: "http://localhost:3101", missing: ["OTHER"] });
+    await press("Keep it and open again");
+    expect(keepTestKey).toHaveBeenLastCalledWith(
+      "shop",
+      "STRIPE_SECRET_KEY",
+      "sk_test_x",
+      "api.stripe.com",
+    );
+    expect(calls).toEqual(["POST", "POST"]);
+    expect(screen.queryByLabelText("Test key")).toBeNull();
+    expect(text()).toContain(
+      "STRIPE_SECRET_KEY has a test key, only for api.stripe.com",
+    );
+    // The server never hears of it.
+    expect(JSON.stringify(sent)).toBe("[]");
+
+    await press("Remove the test key for STRIPE_SECRET_KEY");
+    expect(forgetTestKey).toHaveBeenCalledWith("shop", "STRIPE_SECRET_KEY");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("opens also when the key store cannot be used", async () => {
+    vi.mocked(canKeepKeys).mockReturnValue(true);
+    vi.mocked(lendTestKeys).mockRejectedValueOnce("The key store is closed.");
+    is("open", { address: "http://localhost:3101" });
+    await open();
+    await press("Open it");
+    screen.getByRole("button", { name: "Open in the browser" });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The key store is closed.",
+    );
+  });
+
+  it("shows the emails as text, and says that nobody got them", async () => {
+    is("open", {
+      address: "http://localhost:3101",
+      emails: [
+        {
+          id: "1",
+          at: "2026-12-31T10:00:00Z",
+          from: "shop@example.test",
+          sentTo: ["ada@example.com"],
+          subject: "<b>Hello</b>",
+          text: "<img src=x onerror=alert(1)>",
+        },
+      ],
+    });
+    await open();
+    await press("Open it");
+    expect(text()).toContain("Nobody got them.");
+    expect(text()).toContain("<b>Hello</b> · for ada@example.com");
+    expect(text()).toContain("<img src=x onerror=alert(1)>");
+    expect(document.querySelector("img")).toBeNull();
+    // More may come at any moment.
+    await after(2000);
+    expect(calls).toEqual(["POST", "GET"]);
+  });
+
+  it("plays a message of the payment service and says how it was taken", async () => {
+    const messages = {
+      path: "/webhooks/stripe",
+      samples: [{ key: "paid", name: "A payment went through" }],
+    };
+    is("open", { address: "http://localhost:3101", messages });
+    await open();
+    await press("Open it");
+    fireEvent.change(screen.getByLabelText("Where the app takes them"), {
+      target: { value: "/api/paid" },
+    });
+    await press("A payment went through");
+    expect(sent).toEqual([
+      ["/tickets/t1/open/message", { sample: "paid", path: "/api/paid" }],
+    ]);
+    is("open", {
+      address: "http://localhost:3101",
+      messages: { ...messages, last: { sample: "paid", code: 404 } },
+    });
+    await after(2000);
+    expect(text()).toContain(
+      "The app did not take “A payment went through”. It answered with 404.",
+    );
+    is("open", {
+      address: "http://localhost:3101",
+      messages: { ...messages, last: { sample: "paid", code: 200 } },
+    });
+    await after(2000);
+    expect(text()).toContain("The app took “A payment went through”.");
   });
 });

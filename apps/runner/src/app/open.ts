@@ -40,6 +40,8 @@ export async function openNeeded(options: {
   folders: (ids: string[]) => Promise<Record<string, string>>;
   /** The text of a file at the commit that is started. */
   read: (id: string, file: string) => Promise<string | undefined>;
+  /** What the parts get beside their own, and may call. */
+  given?: Pick<Asked, "settings" | "values" | "ports" | "hosts">;
   signal?: AbortSignal;
   at?: Asked["at"];
   /** Those that were answered from their description, each time one is added. */
@@ -56,6 +58,7 @@ export async function openNeeded(options: {
         recipe,
         folders: await options.folders(ids),
         standIns,
+        ...options.given,
         ...(signal ? { signal } : {}),
         ...(at ? { at } : {}),
       });
