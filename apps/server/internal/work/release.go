@@ -145,7 +145,10 @@ func (s *step) settleRelease(id string, again bool) error {
 	if !ask {
 		return nil
 	}
-	return s.engine().askRelease(release, len(tickets))
+	if err := s.engine().askRelease(release, len(tickets)); err != nil {
+		return err
+	}
+	return s.wordByItself(release.Id)
 }
 
 // releaseCard is the card of a release that is open or counts down.
@@ -745,7 +748,7 @@ func (s *step) releaseNote(before, after contracts.Release) (string, error) {
 	if sameTickets(before, after) && !slices.Equal(before.TicketIds, after.TicketIds) {
 		said = append(said, "changed the order of the tickets")
 	}
-	if text(before.Note) != text(after.Note) {
+	if !slices.Equal(linesIn(before), linesIn(after)) {
 		said = append(said, "changed the release note")
 	}
 	if len(said) == 0 {

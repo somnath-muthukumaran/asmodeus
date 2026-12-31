@@ -686,6 +686,10 @@ func (a *API) routes() {
 		found, err := s.ReleaseHistory(r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("GET /releases/{id}/note", see(release), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.ReleaseNote(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("PATCH /releases/{id}", mayChange(release), change(anyBody[contracts.ReleaseChange], s.ChangeRelease))
 	handle("GET /tasks", need(contracts.FeatureTickets, view), a.tasks)
 	handle("GET /tickets/{id}/agreements", see(ticket), func(w http.ResponseWriter, r *http.Request) {
@@ -741,6 +745,9 @@ func (a *API) routes() {
 	handle("POST /commands/release-step", byBody, command(func(who access.Asker, c contracts.ReleaseStepCommand) error {
 		return who.See(contracts.ObjectKindRelease, c.ReleaseId)
 	}, s.StepRelease))
+	handle("POST /commands/word-note", byBody, command(func(who access.Asker, c contracts.WordNoteCommand) error {
+		return who.Change(contracts.ObjectKindRelease, c.ReleaseId)
+	}, s.WordNote))
 	handle("POST /commands/merge-order", need(contracts.FeatureReleases, edit), command(func(access.Asker, contracts.MergeOrderCommand) error {
 		return nil
 	}, s.ChangeMergeOrder))

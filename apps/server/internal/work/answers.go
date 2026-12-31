@@ -29,13 +29,13 @@ const (
 var readTimes = map[contracts.MessageStep]time.Duration{
 	contracts.MessageStepReading: 5 * time.Minute, contracts.MessageStepAnswering: 12 * time.Minute,
 	contracts.MessageStepDrawing: 32 * time.Minute, contracts.MessageStepChoosing: 5 * time.Minute,
-	contracts.MessageStepMapping: 22 * time.Minute,
+	contracts.MessageStepMapping: 22 * time.Minute, contracts.MessageStepWording: 5 * time.Minute,
 }
 
 // carefulAnswer is what an answer counts as when its price is not known.
 var carefulAnswer = map[contracts.MessageStep]float64{
 	contracts.MessageStepReading: 0.02, contracts.MessageStepAnswering: 0.3, contracts.MessageStepDrawing: 1,
-	contracts.MessageStepChoosing: 0.1, contracts.MessageStepMapping: 1,
+	contracts.MessageStepChoosing: 0.1, contracts.MessageStepMapping: 1, contracts.MessageStepWording: 0.02,
 }
 
 func stepOf(m contracts.Message) contracts.MessageStep {
@@ -139,6 +139,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if isTrue(in.ReadsCode) {
 		to, size, instructions = contracts.MessageStepMapping, contracts.ModelSizeStandard, s.agents.Mapping()
 	}
+	if in.ReleaseId != nil {
+		to, size, instructions = contracts.MessageStepWording, contracts.ModelSizeSmall, s.agents.Wording()
+	}
 	l, err := s.ledger()
 	if err != nil {
 		return nil, err
@@ -218,6 +221,14 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		}
 		work.Text = about + "\n\nThe question:\n" + m.Text
 	}
+	if in.ReleaseId != nil {
+		if work.Note, err = s.toWord(*in.ReleaseId); err != nil {
+			return nil, err
+		}
+		if work.Note == nil {
+			return nil, s.setStep(m, contracts.MessageStepDone, "")
+		}
+	}
 	if m.Document != nil {
 		if err := s.withDocument(&work, *m); err != nil {
 			return nil, err
@@ -241,7 +252,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		work.Earlier, work.Map = []contracts.EarlierMessage{}, lastMap(all)
 	}
 	work.Earlier = work.Earlier[max(0, len(work.Earlier)-earlierMessages):]
-	if to != contracts.MessageStepReading && in.AppId != nil && m.Document == nil {
+	if to != contracts.MessageStepReading && in.AppId != nil && m.Document == nil && in.ReleaseId == nil {
 		if work.Repositories, err = s.repositoriesOf(*in.AppId); err != nil {
 			return nil, err
 		}
@@ -335,6 +346,9 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 		}
 		if isTrue(in.ReadsCode) {
 			return st.takeMap(&in, &one, body)
+		}
+		if in.ReleaseId != nil {
+			return st.takeWords(*in.ReleaseId, &one, body)
 		}
 		if at == contracts.MessageStepAnswering {
 			words := ""
@@ -445,7 +459,7 @@ func (s *Service) StopMessage(ctx context.Context, person contracts.Person, id s
 		case contracts.MessageStepStopped:
 			return nil
 		case contracts.MessageStepWaiting, contracts.MessageStepReading, contracts.MessageStepAnswering,
-			contracts.MessageStepDrawing, contracts.MessageStepChoosing, contracts.MessageStepMapping:
+			contracts.MessageStepDrawing, contracts.MessageStepChoosing, contracts.MessageStepMapping, contracts.MessageStepWording:
 		default:
 			return refuse(contracts.ErrorCodeWrongStep, "No agent works on this message.")
 		}

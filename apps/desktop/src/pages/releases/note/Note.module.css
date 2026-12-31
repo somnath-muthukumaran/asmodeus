@@ -1,0 +1,107 @@
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  max-width: 52.5rem;
+  padding: 1.25rem 1.25rem 2.5rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink3);
+  font-size: 0.8125rem;
+}
+
+.warn {
+  margin: 0;
+  color: var(--amT);
+}
+
+.bad {
+  margin: 0;
+  color: var(--reT);
+}
+
+.paper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  padding: 1.625rem 1.875rem 1.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.care {
+  color: var(--amT);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  line-height: 1.5;
+}
+
+.lines li::before {
+  flex: none;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  margin-top: 0.5rem;
+  border-radius: 50%;
+  background: var(--ink3);
+  content: "";
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.number {
+  flex: none;
+  margin-top: -0.125rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink2);
+}

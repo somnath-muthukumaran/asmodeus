@@ -2815,6 +2815,49 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/releases/{id}/note":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getReleaseNote
+      summary: Reads the release note, one line for each ticket
+      description: |
+        A line that nobody wrote yet is a draft of the app, made from the ticket.
+        A ticket that leaves the release takes its line along.
+      responses:
+        "200":
+          description: The note
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ReleaseNote" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/commands/word-note":
+    post:
+      operationId: wordNote
+      summary: Lets a small model word the release note
+      description: |
+        Allowed when: the release has tickets and is not over, and somebody has said
+        yes to the first work in its app. Lines that a person wrote stay as they are.
+        The app does this by itself when all tickets of the release are in main.
+        Voids: nothing.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/WordNoteCommand" }
+      responses:
+        "200":
+          description: It is asked for, also when it was asked for before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/merge-order":
     post:
       operationId: changeMergeOrder
@@ -4729,6 +4772,10 @@ components:
               description: >-
                 An agent reads the code of the app for its first map. It is in no
                 list of chats
+            releaseId:
+              type: string
+              description: >-
+                A model words the note of this release. It is in no list of chats
             private:
               type: boolean
               description: It is in no app, so nobody else reads it
@@ -4825,6 +4872,7 @@ components:
           drawing,
           choosing,
           mapping,
+          wording,
           done,
           stopped,
           failed,
@@ -4836,6 +4884,7 @@ components:
         drawing: the Designer draws or changes screens.
         choosing: the Planner suggests how to build a new product.
         mapping: an agent reads the code of an app for its first map.
+        wording: a small model words a release note.
     WishKind:
       type: string
       enum: [question, quick_fix, exact, batch, clear_change, idea]
@@ -4978,6 +5027,10 @@ components:
         map:
           allOf: [{ "$ref": "#/components/schemas/CodeMap" }]
           description: The map that the message wants to change
+        note:
+          type: array
+          items: { "$ref": "#/components/schemas/NoteTicket" }
+          description: The tickets of a release whose note is worded
       required:
         [
           messageId,
@@ -5039,6 +5092,11 @@ components:
           maxItems: 3
           items: { "$ref": "#/components/schemas/AgentQuestion" }
           description: Only with a first map
+        note:
+          type: array
+          maxItems: 500
+          items: { "$ref": "#/components/schemas/WordedLine" }
+          description: Only for a release note
         failed:
           type: string
           description: Why there is no answer, in plain words
@@ -6314,11 +6372,78 @@ components:
               type: string
               format: date-time
               description: When a person marked it as released
-            note: { type: string }
+            noteLines:
+              type: array
+              items: { "$ref": "#/components/schemas/NoteLine" }
+              description: >-
+                What an agent or a person wrote. The note itself is read at
+                /releases/{id}/note
+            noteMessageId:
+              type: string
+              description: The message with which the last wording was asked for
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
           required:
             [number, appId, name, ownerId, ticketIds, commits, state, flags]
+    NoteKind:
+      type: string
+      enum: [care, new, fixed]
+      description: "care: somebody who uses it has to do something, or something stops working."
+    NoteLine:
+      type: object
+      properties:
+        ticketId: { type: string }
+        kind: { "$ref": "#/components/schemas/NoteKind" }
+        text: { type: string, minLength: 1, maxLength: 500 }
+        writtenBy:
+          type: string
+          enum: [app, agent, person]
+          description: Who wrote the words
+      required: [ticketId, kind, text, writtenBy]
+      additionalProperties: false
+    NoteLineText:
+      type: object
+      properties:
+        ticketId: { type: string }
+        text: { type: string, minLength: 1, maxLength: 500 }
+      required: [ticketId, text]
+      additionalProperties: false
+    ReleaseNote:
+      type: object
+      properties:
+        lines:
+          type: array
+          items: { "$ref": "#/components/schemas/NoteLine" }
+        wording:
+          type: string
+          enum: [waiting, working, failed]
+          description: Left out when no agent words it
+        failedBecause: { type: string }
+      required: [lines]
+    NoteTicket:
+      type: object
+      description: What an agent knows of a ticket when it words its line
+      properties:
+        number: { type: string }
+        title: { type: string }
+        kind: { "$ref": "#/components/schemas/NoteKind" }
+        about: { type: string }
+      required: [number, title, kind, about]
+    WordedLine:
+      type: object
+      properties:
+        number: { type: string }
+        kind: { "$ref": "#/components/schemas/NoteKind" }
+        text: { type: string, minLength: 1, maxLength: 500 }
+      required: [number, kind, text]
+      additionalProperties: false
+    WordNoteCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        releaseId: { type: string }
+      required: [commandId, releaseId]
+      additionalProperties: false
     Try:
       type: object
       description: One try of an agent, from its run
@@ -9393,7 +9518,11 @@ components:
             pattern: "^\\d{4}-\\d{2}-\\d{2}$",
             example: "2026-03-09",
           }
-        note: { type: string }
+        noteTexts:
+          type: array
+          maxItems: 500
+          items: { "$ref": "#/components/schemas/NoteLineText" }
+          description: New words of a person for lines of the release note
         ticketIds: { type: array, items: { type: string } }
       required: [revision]
       additionalProperties: false
@@ -9496,6 +9625,7 @@ components:
         - promote
         - release_step
         - merge_order
+        - word_note
         - archive
         - bring_document
         - send_idea
@@ -9553,6 +9683,7 @@ components:
         - promote
         - release_step
         - merge_order
+        - word_note
         - archive
         - bring_document
         - send_idea

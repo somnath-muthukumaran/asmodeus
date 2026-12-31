@@ -11,6 +11,7 @@ import type {
   ItemEntry,
   MergeEntry,
   Release,
+  ReleaseNote,
   RunRow,
   Task,
   Ticket,
@@ -175,6 +176,7 @@ export function world(connection: Connection["state"] = "online") {
     /** The merge queue of the app. */
     queue: [] as MergeEntry[],
     history: [] as HistoryLine[],
+    note: { lines: [] } as ReleaseNote,
     sent: [] as Sent[],
     asked: [] as string[],
     down: false,
@@ -199,6 +201,7 @@ export function world(connection: Connection["state"] = "online") {
     if (name.endsWith("/first-work")) return server.firstWork ?? [];
     if (name.endsWith("/merge-queue")) return { entries: server.queue };
     if (name.endsWith("/history")) return server.history;
+    if (/^\/releases\/.*\/note$/.test(name)) return server.note;
     if (name === "/inbox") return { cards: server.cards, news: [] };
     if (name === "/releases") return server.releases;
     if (name === "/ideas") return server.ideas;

@@ -2381,6 +2381,53 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/releases/{id}/note": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Reads the release note, one line for each ticket
+     * @description A line that nobody wrote yet is a draft of the app, made from the ticket.
+     *     A ticket that leaves the release takes its line along.
+     */
+    get: operations["getReleaseNote"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/word-note": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets a small model word the release note
+     * @description Allowed when: the release has tickets and is not over, and somebody has said
+     *     yes to the first work in its app. Lines that a person wrote stay as they are.
+     *     The app does this by itself when all tickets of the release are in main.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["wordNote"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/merge-order": {
     parameters: {
       query?: never;
@@ -3856,6 +3903,8 @@ export interface components {
       newProduct?: boolean;
       /** @description An agent reads the code of the app for its first map. It is in no list of chats */
       readsCode?: boolean;
+      /** @description A model words the note of this release. It is in no list of chats */
+      releaseId?: string;
       /** @description It is in no app, so nobody else reads it */
       private: boolean;
       /** @description It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person */
@@ -3915,6 +3964,7 @@ export interface components {
      *     drawing: the Designer draws or changes screens.
      *     choosing: the Planner suggests how to build a new product.
      *     mapping: an agent reads the code of an app for its first map.
+     *     wording: a small model words a release note.
      * @enum {string}
      */
     MessageStep:
@@ -3924,6 +3974,7 @@ export interface components {
       | "drawing"
       | "choosing"
       | "mapping"
+      | "wording"
       | "done"
       | "stopped"
       | "failed";
@@ -4026,6 +4077,8 @@ export interface components {
       drawing?: components["schemas"]["DrawingWork"];
       /** @description The map that the message wants to change */
       map?: components["schemas"]["CodeMap"];
+      /** @description The tickets of a release whose note is worded */
+      note?: components["schemas"]["NoteTicket"][];
     };
     SortedWish: {
       kind: components["schemas"]["WishKind"];
@@ -4050,6 +4103,8 @@ export interface components {
       map?: components["schemas"]["CodeMap"];
       /** @description Only with a first map */
       questions?: components["schemas"]["AgentQuestion"][];
+      /** @description Only for a release note */
+      note?: components["schemas"]["WordedLine"][];
       /** @description Why there is no answer, in plain words */
       failed?: string;
       usage: components["schemas"]["Usage"][];
@@ -4805,8 +4860,55 @@ export interface components {
        * @description When a person marked it as released
        */
       releasedAt?: string;
-      note?: string;
+      /** @description What an agent or a person wrote. The note itself is read at /releases/{id}/note */
+      noteLines?: components["schemas"]["NoteLine"][];
+      /** @description The message with which the last wording was asked for */
+      noteMessageId?: string;
       flags: components["schemas"]["Flag"][];
+    };
+    /**
+     * @description care: somebody who uses it has to do something, or something stops working.
+     * @enum {string}
+     */
+    NoteKind: "care" | "new" | "fixed";
+    NoteLine: {
+      ticketId: string;
+      kind: components["schemas"]["NoteKind"];
+      text: string;
+      /**
+       * @description Who wrote the words
+       * @enum {string}
+       */
+      writtenBy: "app" | "agent" | "person";
+    };
+    NoteLineText: {
+      ticketId: string;
+      text: string;
+    };
+    ReleaseNote: {
+      lines: components["schemas"]["NoteLine"][];
+      /**
+       * @description Left out when no agent words it
+       * @enum {string}
+       */
+      wording?: "waiting" | "working" | "failed";
+      failedBecause?: string;
+    };
+    /** @description What an agent knows of a ticket when it words its line */
+    NoteTicket: {
+      number: string;
+      title: string;
+      kind: components["schemas"]["NoteKind"];
+      about: string;
+    };
+    WordedLine: {
+      number: string;
+      kind: components["schemas"]["NoteKind"];
+      text: string;
+    };
+    WordNoteCommand: {
+      commandId: components["schemas"]["CommandId"];
+      releaseId: string;
     };
     /** @description One try of an agent, from its run */
     Try: {
@@ -6745,7 +6847,8 @@ export interface components {
       name?: string;
       /** @example 2026-03-09 */
       date?: string;
-      note?: string;
+      /** @description New words of a person for lines of the release note */
+      noteTexts?: components["schemas"]["NoteLineText"][];
       ticketIds?: string[];
     };
     TaskChange: {
@@ -6833,6 +6936,7 @@ export interface components {
       | "promote"
       | "release_step"
       | "merge_order"
+      | "word_note"
       | "archive"
       | "bring_document"
       | "send_idea"
@@ -6890,6 +6994,7 @@ export interface components {
       | "promote"
       | "release_step"
       | "merge_order"
+      | "word_note"
       | "archive"
       | "bring_document"
       | "send_idea"
@@ -11481,6 +11586,60 @@ export interface operations {
     };
     responses: {
       /** @description Done, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getReleaseNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The note */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReleaseNote"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  wordNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WordNoteCommand"];
+      };
+    };
+    responses: {
+      /** @description It is asked for, also when it was asked for before */
       200: {
         headers: {
           [name: string]: unknown;

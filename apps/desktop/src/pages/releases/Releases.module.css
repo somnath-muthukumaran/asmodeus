@@ -134,6 +134,19 @@
   margin-bottom: 0.625rem;
 }
 
+.beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.625rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
 /* Read out, and not shown. */
 .spoken {
   position: absolute;

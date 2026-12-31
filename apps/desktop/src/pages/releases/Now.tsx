@@ -6,6 +6,7 @@ import { Decision } from "../../parts/decision/Decision.tsx";
 import { useTechnical } from "../../parts/technical.tsx";
 import { count, dayOf, inLine } from "../tickets/words.ts";
 import { type Phase, type Row, titlesOf, versionOf } from "./facts.ts";
+import styles from "./Releases.module.css";
 
 export type Steps = {
   goOn: () => void;
@@ -14,6 +15,8 @@ export type Steps = {
   changeDate: () => void;
   move: (ids: string[]) => void;
   add: () => void;
+  readNote: () => void;
+  copyNote: () => void;
 };
 
 const idsOf = (rows: Row[]) => rows.map((row) => row.item.ticket.id);
@@ -28,6 +31,7 @@ export function Now({
   mayPlan,
   mayDecide,
   names,
+  noteLines,
   steps,
 }: {
   release: Release;
@@ -39,11 +43,25 @@ export function Now({
   /** About whether it is ready. */
   mayDecide: boolean;
   names: { id: string; name: string }[];
+  /** How long the release note is. */
+  noteLines: number;
   steps: Steps;
 }) {
   const { me, go, done } = useParts();
   const [technical] = useTechnical();
-  if (phase === "ask" && card) return <Decision card={card} now={Date.now()} />;
+  if (phase === "ask" && card) {
+    return (
+      <div>
+        <Decision card={card} now={Date.now()} />
+        {noteLines > 0 && (
+          <div className={styles.beside}>
+            <span>Release note · {count(noteLines, "line")}</span>
+            <Button onClick={steps.readNote}>Read it</Button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const today = new Date();
   const open = ({ item: { ticket } }: Row) =>
@@ -101,8 +119,15 @@ export function Now({
               </Button>
             ),
           })),
-          actions: mayPlan && (
-            <Button onClick={steps.released}>Mark as released</Button>
+          actions: (
+            <>
+              {mayPlan && (
+                <Button onClick={steps.released}>Mark as released</Button>
+              )}
+              {noteLines > 0 && (
+                <Button onClick={steps.copyNote}>Copy the release note</Button>
+              )}
+            </>
           ),
         };
       }

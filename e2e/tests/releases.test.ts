@@ -37,3 +37,29 @@ test("a release is made, gets a ticket, and its history says so", async ({
   await page.getByRole("tab", { name: "History" }).press("Enter");
   await expect(page.getByText("You took out Partial refunds.")).toBeVisible();
 });
+
+test("a line of the release note is written, and opens its ticket", async ({
+  as,
+}) => {
+  const { page } = await as("kavya");
+  await page.getByRole("link", { name: "Tickets" }).press("Enter");
+  await page
+    .getByRole("button", { name: "Open the release Refunds launch" })
+    .press("Enter");
+  await page.getByRole("tab", { name: "Release note" }).press("Enter");
+  const note = page.getByRole("region", { name: "Release note" });
+  await expect(note.getByRole("heading", { name: "New" })).toBeVisible();
+  await note.getByRole("button", { name: "Edit" }).press("Enter");
+  await note
+    .getByRole("textbox", { name: "Line for Partial refunds" })
+    .fill("Support can refund a part of a payment.");
+  await note.getByRole("button", { name: "Save" }).press("Enter");
+  const line = note.getByRole("listitem").filter({
+    hasText: "Support can refund a part of a payment.",
+  });
+  await expect(line).toBeVisible();
+  await line.getByRole("button").press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Partial refunds" }),
+  ).toBeVisible();
+});

@@ -566,6 +566,7 @@ const (
 	CommandNameTestByHand          CommandName = "test_by_hand"
 	CommandNameUndoDrawing         CommandName = "undo_drawing"
 	CommandNameWant                CommandName = "want"
+	CommandNameWordNote            CommandName = "word_note"
 )
 
 // Valid indicates whether the value is a known member of the CommandName enum.
@@ -664,6 +665,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameUndoDrawing:
 		return true
 	case CommandNameWant:
+		return true
+	case CommandNameWordNote:
 		return true
 	default:
 		return false
@@ -1213,6 +1216,7 @@ const (
 	EventCommandTestByHand          EventCommand = "test_by_hand"
 	EventCommandUndoDrawing         EventCommand = "undo_drawing"
 	EventCommandWant                EventCommand = "want"
+	EventCommandWordNote            EventCommand = "word_note"
 )
 
 // Valid indicates whether the value is a known member of the EventCommand enum.
@@ -1321,6 +1325,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandUndoDrawing:
 		return true
 	case EventCommandWant:
+		return true
+	case EventCommandWordNote:
 		return true
 	default:
 		return false
@@ -1938,6 +1944,7 @@ const (
 	MessageStepReading   MessageStep = "reading"
 	MessageStepStopped   MessageStep = "stopped"
 	MessageStepWaiting   MessageStep = "waiting"
+	MessageStepWording   MessageStep = "wording"
 )
 
 // Valid indicates whether the value is a known member of the MessageStep enum.
@@ -1960,6 +1967,8 @@ func (e MessageStep) Valid() bool {
 	case MessageStepStopped:
 		return true
 	case MessageStepWaiting:
+		return true
+	case MessageStepWording:
 		return true
 	default:
 		return false
@@ -2002,6 +2011,48 @@ func (e NewItemMessageKind) Valid() bool {
 	case NewItemMessageKindQuestion:
 		return true
 	case NewItemMessageKindToOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteKind.
+const (
+	NoteKindCare  NoteKind = "care"
+	NoteKindFixed NoteKind = "fixed"
+	NoteKindNew   NoteKind = "new"
+)
+
+// Valid indicates whether the value is a known member of the NoteKind enum.
+func (e NoteKind) Valid() bool {
+	switch e {
+	case NoteKindCare:
+		return true
+	case NoteKindFixed:
+		return true
+	case NoteKindNew:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteLineWrittenBy.
+const (
+	NoteLineWrittenByAgent  NoteLineWrittenBy = "agent"
+	NoteLineWrittenByApp    NoteLineWrittenBy = "app"
+	NoteLineWrittenByPerson NoteLineWrittenBy = "person"
+)
+
+// Valid indicates whether the value is a known member of the NoteLineWrittenBy enum.
+func (e NoteLineWrittenBy) Valid() bool {
+	switch e {
+	case NoteLineWrittenByAgent:
+		return true
+	case NoteLineWrittenByApp:
+		return true
+	case NoteLineWrittenByPerson:
 		return true
 	default:
 		return false
@@ -2419,6 +2470,27 @@ func (e PrototypePart) Valid() bool {
 	case PrototypePartChange:
 		return true
 	case PrototypePartKeep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseNoteWording.
+const (
+	ReleaseNoteWordingFailed  ReleaseNoteWording = "failed"
+	ReleaseNoteWordingWaiting ReleaseNoteWording = "waiting"
+	ReleaseNoteWordingWorking ReleaseNoteWording = "working"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseNoteWording enum.
+func (e ReleaseNoteWording) Valid() bool {
+	switch e {
+	case ReleaseNoteWordingFailed:
+		return true
+	case ReleaseNoteWordingWaiting:
+		return true
+	case ReleaseNoteWordingWorking:
 		return true
 	default:
 		return false
@@ -4549,7 +4621,10 @@ type Chat struct {
 
 	// ReadsCode An agent reads the code of the app for its first map. It is in no list of chats
 	ReadsCode *bool `json:"readsCode,omitempty"`
-	Removed   *bool `json:"removed,omitempty"`
+
+	// ReleaseId A model words the note of this release. It is in no list of chats
+	ReleaseId *string `json:"releaseId,omitempty"`
+	Removed   *bool   `json:"removed,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
@@ -6862,6 +6937,9 @@ type MessageAnswer struct {
 	// Map Only after reading the code of an app
 	Map *CodeMap `json:"map,omitempty"`
 
+	// Note Only for a release note
+	Note *[]WordedLine `json:"note,omitempty"`
+
 	// Questions Only with a first map
 	Questions *[]AgentQuestion `json:"questions,omitempty"`
 
@@ -6888,6 +6966,7 @@ type MessageChange struct {
 // drawing: the Designer draws or changes screens.
 // choosing: the Planner suggests how to build a new product.
 // mapping: an agent reads the code of an app for its first map.
+// wording: a small model words a release note.
 type MessageStep string
 
 // MessageText defines model for MessageText.
@@ -6935,6 +7014,9 @@ type MessageWork struct {
 	MessageId string   `json:"messageId"`
 	Model     string   `json:"model"`
 
+	// Note The tickets of a release whose note is worded
+	Note *[]NoteTicket `json:"note,omitempty"`
+
 	// Repositories Only to read, and only for a question in an app
 	Repositories []Repository `json:"repositories"`
 	Size         ModelSize    `json:"size"`
@@ -6945,6 +7027,7 @@ type MessageWork struct {
 	// drawing: the Designer draws or changes screens.
 	// choosing: the Planner suggests how to build a new product.
 	// mapping: an agent reads the code of an app for its first map.
+	// wording: a small model words a release note.
 	Step  MessageStep `json:"step"`
 	Text  string      `json:"text"`
 	Token string      `json:"token"`
@@ -7180,6 +7263,29 @@ type Note struct {
 	Where     string       `json:"where"`
 }
 
+// NoteKind care: somebody who uses it has to do something, or something stops working.
+type NoteKind string
+
+// NoteLine defines model for NoteLine.
+type NoteLine struct {
+	// Kind care: somebody who uses it has to do something, or something stops working.
+	Kind     NoteKind `json:"kind"`
+	Text     string   `json:"text"`
+	TicketId string   `json:"ticketId"`
+
+	// WrittenBy Who wrote the words
+	WrittenBy NoteLineWrittenBy `json:"writtenBy"`
+}
+
+// NoteLineWrittenBy Who wrote the words
+type NoteLineWrittenBy string
+
+// NoteLineText defines model for NoteLineText.
+type NoteLineText struct {
+	Text     string `json:"text"`
+	TicketId string `json:"ticketId"`
+}
+
 // NoteText defines model for NoteText.
 type NoteText struct {
 	HowToCheck string `json:"howToCheck"`
@@ -7190,6 +7296,16 @@ type NoteText struct {
 	// Text What is wrong or wanted
 	Text  string `json:"text"`
 	Where string `json:"where"`
+}
+
+// NoteTicket What an agent knows of a ticket when it words its line
+type NoteTicket struct {
+	About string `json:"about"`
+
+	// Kind care: somebody who uses it has to do something, or something stops working.
+	Kind   NoteKind `json:"kind"`
+	Number string   `json:"number"`
+	Title  string   `json:"title"`
 }
 
 // NotificationDefaults defines model for NotificationDefaults.
@@ -7712,7 +7828,12 @@ type Release struct {
 	Flags []Flag  `json:"flags"`
 	Id    string  `json:"id"`
 	Name  string  `json:"name"`
-	Note  *string `json:"note,omitempty"`
+
+	// NoteLines What an agent or a person wrote. The note itself is read at /releases/{id}/note
+	NoteLines *[]NoteLine `json:"noteLines,omitempty"`
+
+	// NoteMessageId The message with which the last wording was asked for
+	NoteMessageId *string `json:"noteMessageId,omitempty"`
 
 	// Number Example: PAY-R4
 	Number  ReleaseNumber `json:"number"`
@@ -7733,12 +7854,14 @@ type Release struct {
 // ReleaseChange defines model for ReleaseChange.
 type ReleaseChange struct {
 	// Date Example: 2026-03-09
-	Date      *string   `json:"date,omitempty"`
-	Name      *string   `json:"name,omitempty"`
-	Note      *string   `json:"note,omitempty"`
-	OwnerId   *string   `json:"ownerId,omitempty"`
-	Revision  int       `json:"revision"`
-	TicketIds *[]string `json:"ticketIds,omitempty"`
+	Date *string `json:"date,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// NoteTexts New words of a person for lines of the release note
+	NoteTexts *[]NoteLineText `json:"noteTexts,omitempty"`
+	OwnerId   *string         `json:"ownerId,omitempty"`
+	Revision  int             `json:"revision"`
+	TicketIds *[]string       `json:"ticketIds,omitempty"`
 }
 
 // ReleaseNew defines model for ReleaseNew.
@@ -7752,6 +7875,18 @@ type ReleaseNew struct {
 	Date *string `json:"date,omitempty"`
 	Name string  `json:"name"`
 }
+
+// ReleaseNote defines model for ReleaseNote.
+type ReleaseNote struct {
+	FailedBecause *string    `json:"failedBecause,omitempty"`
+	Lines         []NoteLine `json:"lines"`
+
+	// Wording Left out when no agent words it
+	Wording *ReleaseNoteWording `json:"wording,omitempty"`
+}
+
+// ReleaseNoteWording Left out when no agent words it
+type ReleaseNoteWording string
 
 // ReleaseNumber Example: PAY-R4
 type ReleaseNumber = string
@@ -9558,6 +9693,23 @@ type WishPlace struct {
 // answered: a question. Nothing was changed.
 type WishState string
 
+// WordNoteCommand defines model for WordNoteCommand.
+type WordNoteCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	ReleaseId string    `json:"releaseId"`
+}
+
+// WordedLine defines model for WordedLine.
+type WordedLine struct {
+	// Kind care: somebody who uses it has to do something, or something stops working.
+	Kind   NoteKind `json:"kind"`
+	Number string   `json:"number"`
+	Text   string   `json:"text"`
+}
+
 // WorkOfSize defines model for WorkOfSize.
 type WorkOfSize struct {
 	Model      string    `json:"model"`
@@ -9920,6 +10072,9 @@ type UndoDrawingJSONRequestBody = UndoDrawingCommand
 
 // WantIdeaJSONRequestBody defines body for WantIdea for application/json ContentType.
 type WantIdeaJSONRequestBody = WantCommand
+
+// WordNoteJSONRequestBody defines body for WordNote for application/json ContentType.
+type WordNoteJSONRequestBody = WordNoteCommand
 
 // ConnectCodeJSONRequestBody defines body for ConnectCode for application/json ContentType.
 type ConnectCodeJSONRequestBody = ConnectCode

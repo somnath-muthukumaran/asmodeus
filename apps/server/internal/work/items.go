@@ -503,13 +503,17 @@ func (s *Service) ChangeRelease(ctx context.Context, person contracts.Person, id
 		before := release
 		set(&release.Name, c.Name)
 		setOptional(&release.Date, c.Date)
-		setOptional(&release.Note, c.Note)
 		owner := release.OwnerId
 		if err := st.setOwner(&release.OwnerId, c.OwnerId); err != nil {
 			return err
 		}
 		if c.TicketIds != nil && !slices.Equal(*c.TicketIds, release.TicketIds) {
 			if err := st.setTickets(&release, *c.TicketIds); err != nil {
+				return err
+			}
+		}
+		if c.NoteTexts != nil {
+			if err := st.writeLines(&release, *c.NoteTexts); err != nil {
 				return err
 			}
 		}

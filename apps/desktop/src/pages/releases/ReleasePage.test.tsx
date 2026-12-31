@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Release, Ticket } from "@asmodeus/contracts";
+import type { NoteKind, NoteLine, Release, Ticket } from "@asmodeus/contracts";
 import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -201,6 +201,14 @@ describe("what it needs now", () => {
       afterYes: "Your own pipeline takes it from here.",
     });
     world.server.cards = [asked];
+    world.server.note.lines = [
+      {
+        ticketId: "t1",
+        kind: "new",
+        text: "Refund a part.",
+        writtenBy: "agent",
+      },
+    ];
     await open();
     expect(screen.getByRole("banner").textContent).toContain(
       "Waiting for a yes",
@@ -212,6 +220,9 @@ describe("what it needs now", () => {
       body: { decisionId: "d1", answer: "yes" },
     });
     button("Hold");
+    screen.getByText("Release note · 1 line");
+    await press("Read it");
+    screen.getByText("Refund a part.");
   });
 
   it("shows who holds it and why, until somebody goes on", async () => {
@@ -494,5 +505,153 @@ describe("without a connection or the right", () => {
     ]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
+  });
+});
+
+describe("the release note", () => {
+  const line = (n: number, kind: NoteKind, text: string): NoteLine => ({
+    ticketId: `t${n}`,
+    kind,
+    text,
+    writtenBy: "agent",
+  });
+  const note = async () => {
+    await user.click(screen.getByRole("tab", { name: "Release note" }));
+    await wait();
+    return within(screen.getByRole("region", { name: "Release note" }));
+  };
+  beforeEach(() => {
+    holds(
+      ticket(1, { releaseId: "r1" }),
+      ticket(2, { releaseId: "r1" }),
+      ticket(3, { releaseId: "r1" }),
+    );
+    world.server.note = {
+      lines: [
+        line(1, "fixed", "One message for each refund."),
+        line(2, "care", "Version 1 is gone."),
+        line(3, "new", "Refund a part."),
+      ],
+    };
+  });
+
+  it("has three headings in their order, and each line opens its ticket", async () => {
+    await open();
+    const page = await note();
+    expect(
+      page.getAllByRole("heading", { level: 3 }).map((one) => one.textContent),
+    ).toEqual(["Take care", "New", "Fixed"]);
+    page.getByText("Planned for 20 Mar · Green Apples");
+    expect(page.getAllByRole("listitem").map((one) => one.textContent)).toEqual(
+      [
+        "Version 1 is gone.GA-2",
+        "Refund a part.GA-3",
+        "One message for each refund.GA-1",
+      ],
+    );
+    await press("GA-3");
+    expect(location.pathname).toBe("/tickets/GA-3");
+  });
+
+  it("is copied as text, without numbers", async () => {
+    await open();
+    await note();
+    await press("Copy");
+    expect(await navigator.clipboard.readText()).toBe(
+      "Refunds\n\nTake care\n- Version 1 is gone.\n\nNew\n- Refund a part.\n\nFixed\n- One message for each refund.",
+    );
+    screen.getByText("Release note copied.");
+  });
+
+  it("is edited, and only what changed is sent", async () => {
+    await open();
+    const page = await note();
+    await press("Edit");
+    const box = page.getByRole("textbox", { name: "Line for Ticket 3" });
+    await user.clear(box);
+    await press("Save");
+    expect(page.getByRole("alert").textContent).toBe(
+      "Each ticket needs a line.",
+    );
+    expect(world.server.sent).toEqual([]);
+    await user.type(box, "Support refunds a part.");
+    // Another tab does not lose the words.
+    await user.click(screen.getByRole("tab", { name: "History" }));
+    await note();
+    world.server.no = new ApiError("conflict", "It was changed.");
+    await press("Save");
+    expect(screen.getByRole("alert").textContent).toContain("changed");
+    await press("Save");
+    expect(world.server.sent.at(-1)).toEqual({
+      method: "PATCH",
+      path: "/releases/r1",
+      body: {
+        noteTexts: [{ ticketId: "t3", text: "Support refunds a part." }],
+        revision: 1,
+      },
+    });
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("lets an agent word drafts, and says when it could not", async () => {
+    const [one, ...others] = world.server.note.lines;
+    world.server.note = {
+      lines: [{ ...(one as NoteLine), writtenBy: "app" }, ...others],
+      wording: "failed",
+      failedBecause: "No coding tool can answer now.",
+    };
+    const view = await open();
+    const page = await note();
+    page.getByText(/No coding tool can answer now/);
+    await press("Put it into plain words");
+    expect(world.server.sent.at(-1)).toMatchObject({
+      path: "/commands/word-note",
+      body: { releaseId: "r1" },
+    });
+    view.unmount();
+    world.server.note = { ...world.server.note, wording: "working" };
+    await open();
+    await note();
+    screen.getByText("An agent is putting it into plain words.");
+    expect(screen.queryByText("Put it into plain words")).toBeNull();
+  });
+
+  it("is only read without the right, and when the release is out", async () => {
+    const view = await open(
+      person(["developer"], {
+        id: "p9",
+        access: { ...developer.access, releases: { all: "view" } },
+      }),
+    );
+    await note();
+    button("Copy");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    view.unmount();
+    Object.assign(first(), {
+      state: "released",
+      releasedAt: today.toISOString(),
+    });
+    await open();
+    const page = await note();
+    page.getByText("Closed with the release.");
+    page.getByText(/^Released /);
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("is empty without tickets, and says when it cannot be loaded", async () => {
+    holds();
+    world.server.note = { lines: [] };
+    await open();
+    const page = await note();
+    page.getByText("The note is written when the release has tickets.");
+    expect(page.queryByRole("button")).toBeNull();
+  });
+
+  it("is offered with the question, and when the release is ready", async () => {
+    holds(inMain(1));
+    first().state = "ready_to_release";
+    await open();
+    await press("Copy the release note");
+    expect(await navigator.clipboard.readText()).toContain("Take care");
   });
 });

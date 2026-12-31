@@ -10,6 +10,7 @@ import {
   may,
   type PersonShort,
   type Release,
+  type ReleaseNote,
   type ReleaseStep,
   type Ticket,
   type TicketProgress,
@@ -52,6 +53,7 @@ import {
 } from "./facts.ts";
 import { EditRelease } from "./NameAndDate.tsx";
 import { mayDecideRelease, Now } from "./Now.tsx";
+import { type Draft, Note, useCopyNote } from "./note/Note.tsx";
 import { Queue } from "./Queue.tsx";
 import styles from "./Releases.module.css";
 import { ReleaseTickets } from "./ReleaseTickets.tsx";
@@ -158,6 +160,13 @@ function Full({
   ]);
   const inbox = useLoaded<Inbox>("/inbox", ["decision", "ticket", "release"]);
   const people = useLoaded<PersonShort[]>("/people", ["person"]).data ?? none;
+  const note = useLoaded<ReleaseNote>(`/releases/${release.id}/note`, [
+    "release",
+    "ticket",
+    "message",
+  ]);
+  const copyNote = useCopyNote(release, note.data);
+  const [draft, setDraft] = useState<Draft>();
   const [dialog, setDialog] = useState<Open>();
   const [tab, setTab] = useState("tickets");
 
@@ -196,7 +205,7 @@ function Full({
   const open = !closed && phase !== "ready";
 
   const reload = () => {
-    for (const one of [releases, tickets, queue, progress, inbox])
+    for (const one of [releases, tickets, queue, progress, inbox, note])
       one?.reload();
   };
   const step = async (next: ReleaseStep, what: string, reason?: string) => {
@@ -234,6 +243,8 @@ function Full({
     changeDate: () => setDialog({ kind: "edit" }),
     move: (ids: string[]) => setDialog({ kind: "move", ids }),
     add: () => setDialog({ kind: "add" }),
+    readNote: () => setTab("note"),
+    copyNote: () => void copyNote(),
   };
 
   const loading = [tickets, queue, progress, inbox].some((one) => one?.loading);
@@ -312,6 +323,7 @@ function Full({
                     mayPlan={plans}
                     mayDecide={decides}
                     names={[...people]}
+                    noteLines={note.data?.lines.length ?? 0}
                     steps={steps}
                   />
                   <ReleaseTickets
@@ -333,6 +345,23 @@ function Full({
                     reload={reload}
                   />
                 </div>
+              ),
+            },
+            {
+              value: "note",
+              label: "Release note",
+              content: (
+                <Note
+                  release={release}
+                  note={note}
+                  tickets={tickets?.data ?? none}
+                  app={app?.name}
+                  mayPlan={plans}
+                  closed={closed}
+                  draft={draft}
+                  onDraft={setDraft}
+                  reload={reload}
+                />
               ),
             },
             {
