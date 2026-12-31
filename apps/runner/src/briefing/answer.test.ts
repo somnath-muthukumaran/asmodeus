@@ -90,6 +90,20 @@ describe("the answer of an agent", () => {
     expect(result.kind === "done" && result.documents[0]?.type).toBe(type);
   });
 
+  it("of a plan names what each task does", () => {
+    const named = { ...task, title: "Write the ledger entries" };
+    expect(shape(asked("plan"))).toContain('"title"');
+    expect(
+      resultOf(asked("plan"), { content: "Text", tasks: [named, task] }),
+    ).toMatchObject({ tasks: [named, task] });
+    expect(
+      problemOf(asked("plan"), {
+        content: "Text",
+        tasks: [{ ...task, title: 3 }],
+      }),
+    ).toContain("title");
+  });
+
   it("of a build names its new tests, or why there is none", () => {
     expect(
       resultOf(asked("build"), {

@@ -14,6 +14,20 @@ function read<T>(key: string, empty: T): T {
   }
 }
 
+/** Starts a text for a place that is opened next. What stands there stays. */
+export function addToDraft(person: string, place: string, text: string) {
+  const key = keyOf(person, place);
+  const before = read(key, "").trimEnd();
+  try {
+    localStorage.setItem(
+      key,
+      JSON.stringify(before ? `${before}\n\n${text}` : text),
+    );
+  } catch {
+    // The place opens without it.
+  }
+}
+
 /**
  * `place` names the page and the item, for example "ticket/t1/note". `empty` is
  * what stands there without a draft: a text, or the fields of a form.

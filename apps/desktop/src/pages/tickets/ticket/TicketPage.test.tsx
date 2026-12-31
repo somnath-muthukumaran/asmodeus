@@ -160,7 +160,7 @@ describe("the tabs", () => {
     ]);
     await userEvent.click(tab(/^Work graph/));
     expect(location.search).toBe("?tab=graph");
-    screen.getByText("The work graph is not built yet.");
+    screen.getByRole("region", { name: "Parts of the ticket" });
   });
 
   it("opens the tab of the address", async () => {

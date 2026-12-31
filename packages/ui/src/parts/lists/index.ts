@@ -65,3 +65,8 @@ export {
   type ScreenTextsProps,
 } from "./ScreenTexts.tsx";
 export { Tree, type TreeNode, type TreeProps } from "./Tree.tsx";
+export {
+  WorkGraph,
+  type WorkGraphBox,
+  type WorkGraphProps,
+} from "./WorkGraph.tsx";

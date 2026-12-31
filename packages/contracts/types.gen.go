@@ -5655,6 +5655,9 @@ type HandedTask struct {
 	// Example: BE
 	Part         PartName `json:"part"`
 	RepositoryId string   `json:"repositoryId"`
+
+	// Title What it does, in a few plain words
+	Title *string `json:"title,omitempty"`
 }
 
 // HandedTicket One ticket of a split
@@ -8260,9 +8263,12 @@ type Task struct {
 	RepositoryId string   `json:"repositoryId"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int       `json:"revision"`
-	State     TaskState `json:"state"`
-	TicketId  string    `json:"ticketId"`
+	Revision int       `json:"revision"`
+	State    TaskState `json:"state"`
+	TicketId string    `json:"ticketId"`
+
+	// Title What it does, in a few plain words. Left out when the plan did not say it
+	Title     *string   `json:"title,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 

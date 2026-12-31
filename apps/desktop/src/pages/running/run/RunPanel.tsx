@@ -307,7 +307,15 @@ function Run({
               title={`${count(told.length, "entry", "entries")} from Knowledge and the ${word}`}
               {...(seen && {
                 end: (
-                  <Button onClick={() => go(path)}>
+                  <Button
+                    onClick={() =>
+                      go(
+                        run.taskNumber
+                          ? `${path}?tab=graph&task=${encodeURIComponent(run.taskNumber)}`
+                          : path,
+                      )
+                    }
+                  >
                     Open the {run.taskId ? "task" : word}
                   </Button>
                 ),

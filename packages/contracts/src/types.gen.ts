@@ -1203,6 +1203,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tickets/{id}/agreements": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Lists the agreements between repositories that the tasks of a ticket are built to */
+    get: operations["listTicketAgreements"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tasks/{id}": {
     parameters: {
       query?: never;
@@ -1219,7 +1238,12 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Changes fields of a task */
+    /**
+     * Changes fields of a task
+     * @description Allowed when: no agent has begun the task. Two tasks that change the same file
+     *     have to wait for one another, no task waits for itself, and the task that
+     *     settles an agreement comes first.
+     */
     patch: operations["changeTask"];
     trace?: never;
   };
@@ -4169,6 +4193,8 @@ export interface components {
     Task: components["schemas"]["Stored"] & {
       number: components["schemas"]["TaskNumber"];
       ticketId: string;
+      /** @description What it does, in a few plain words. Left out when the plan did not say it */
+      title?: string;
       part: components["schemas"]["PartName"];
       repositoryId: string;
       /** @description Files the task may change */
@@ -5556,6 +5582,8 @@ export interface components {
     /** @description One task of a ticket plan */
     HandedTask: {
       key: string;
+      /** @description What it does, in a few plain words */
+      title?: string;
       part: components["schemas"]["PartName"];
       repositoryId: string;
       /** @description Files the task may change */
@@ -9234,6 +9262,31 @@ export interface operations {
         };
       };
       400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listTicketAgreements: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The agreements */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Agreement"][];
+        };
+      };
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];

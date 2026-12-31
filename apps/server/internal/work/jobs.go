@@ -163,6 +163,11 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if held || withPerson(job) {
 			continue
 		}
+		if waits, err := s.taskWaits(job, run); err != nil {
+			return nil, err
+		} else if waits {
+			continue
+		}
 		paused, err := s.jobPaused(job, it)
 		if err != nil {
 			return nil, err

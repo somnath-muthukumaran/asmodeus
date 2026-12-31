@@ -1,5 +1,7 @@
 // A made-up server with one ticket, for the tests of its page.
 import type {
+  Agreement,
+  Briefing,
   Decision,
   Document,
   Event,
@@ -131,6 +133,8 @@ export function world(connection: Connection["state"] = "online") {
       },
     ] as TicketProgress[],
     tasks: [] as Task[],
+    agreements: [] as Agreement[],
+    briefings: [] as Briefing[],
     changes: {
       state: "none",
       findings: [],
@@ -182,6 +186,8 @@ export function world(connection: Connection["state"] = "online") {
       return server.file(new URLSearchParams(query));
     }
     if (name === "/tasks") return server.tasks;
+    if (name.endsWith("/agreements")) return server.agreements;
+    if (name.endsWith("/briefings")) return server.briefings;
     if (name.endsWith("/first-work")) return server.firstWork ?? [];
     if (name === "/inbox") return { cards: server.cards, news: [] };
     if (name === "/releases") return server.releases;

@@ -1,0 +1,116 @@
+.graph {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 2.5rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.8125rem;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.625rem 0.875rem;
+  margin: 0;
+  border-radius: var(--radius-10);
+  background: var(--amTint);
+  color: var(--amT);
+  font-size: 0.8125rem;
+}
+
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.panel:focus {
+  outline: 0;
+}
+
+.panel > * {
+  flex: 1 0 auto;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.why {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.told {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  max-height: 14rem;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  margin-bottom: 0.375rem;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wrong {
+  margin: 0;
+  color: var(--reT);
+  font-size: 0.8125rem;
+}

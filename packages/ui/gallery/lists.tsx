@@ -23,6 +23,7 @@ import {
   ScreenTexts,
   Tree,
   type TreeNode,
+  WorkGraph,
 } from "../src/index.ts";
 import styles from "./lists.module.css";
 import { Section } from "./section.tsx";
@@ -35,6 +36,69 @@ const many = <T,>(count: number, make: (index: number) => T) =>
 
 const shed =
   "<style>body { margin: 40px; font: 28px sans-serif } b { color: rgb(200, 0, 0) }</style><h1 style='letter-spacing: 4px'>The shed</h1><p>Open <b>daily</b></p><p>Closed <b>daily</b></p><script>document.body.remove()</script>";
+
+function Graph() {
+  const [current, setCurrent] = useState<string>();
+  return (
+    <WorkGraph
+      label="The garden in spring"
+      current={current}
+      onSelect={setCurrent}
+      columns={[
+        {
+          title: "Step 1",
+          boxes: [
+            {
+              id: "soil",
+              name: "Soil",
+              note: "Fixed",
+              base: true,
+              tone: "info",
+            },
+          ],
+        },
+        {
+          title: "Step 2",
+          boxes: [
+            { id: "dig", name: "Dig the bed", note: "Done", tone: "good" },
+            {
+              id: "fence",
+              name: "Mend the fence",
+              note: "Stuck",
+              tone: "bad",
+              code: "F2",
+            },
+            {
+              id: "water",
+              name: "Lay the pipes",
+              note: "Working",
+              working: true,
+            },
+          ],
+        },
+        {
+          title: "Step 3",
+          boxes: [
+            {
+              id: "sow",
+              name: long,
+              note: `Waits for ${long}`,
+              idle: true,
+              code: "S1",
+            },
+          ],
+        },
+      ]}
+      lines={[
+        { from: "soil", to: "dig" },
+        { from: "soil", to: "fence" },
+        { from: "soil", to: "water" },
+        { from: "dig", to: "sow" },
+        { from: "fence", to: "sow", bad: true },
+      ]}
+    />
+  );
+}
 
 function Texts() {
   const [html, setHtml] = useState(shed);
@@ -636,6 +700,10 @@ export function Lists() {
             empty="No place has been named."
           />
         </div>
+      </Section>
+
+      <Section title="Work graph">
+        <Graph />
       </Section>
 
       <Section title="Place list">

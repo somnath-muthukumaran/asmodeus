@@ -1472,6 +1472,24 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
       parameters: [{ "$ref": "#/components/parameters/ticketId" }]
+  "/tickets/{id}/agreements":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: listTicketAgreements
+      summary: Lists the agreements between repositories that the tasks of a ticket are built to
+      responses:
+        "200":
+          description: The agreements
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { "$ref": "#/components/schemas/Agreement" },
+                }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/tasks/{id}":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -1491,6 +1509,10 @@ paths:
     patch:
       operationId: changeTask
       summary: Changes fields of a task
+      description: |
+        Allowed when: no agent has begun the task. Two tasks that change the same file
+        have to wait for one another, no task waits for itself, and the task that
+        settles an agreement comes first.
       requestBody:
         required: true
         content:
@@ -5434,6 +5456,9 @@ components:
           properties:
             number: { "$ref": "#/components/schemas/TaskNumber" }
             ticketId: { type: string }
+            title:
+              type: string
+              description: What it does, in a few plain words. Left out when the plan did not say it
             part: { "$ref": "#/components/schemas/PartName" }
             repositoryId: { type: string }
             files:
@@ -7630,6 +7655,9 @@ components:
       description: One task of a ticket plan
       properties:
         key: { type: string }
+        title:
+          type: string
+          description: What it does, in a few plain words
         part: { "$ref": "#/components/schemas/PartName" }
         repositoryId: { type: string }
         files:

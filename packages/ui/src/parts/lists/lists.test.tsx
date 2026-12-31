@@ -22,6 +22,7 @@ import {
   ScreenTexts,
   Tree,
   type TreeNode,
+  WorkGraph,
 } from "./index.ts";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -998,5 +999,46 @@ describe("ScreenTexts", () => {
       screen.getAllByRole("button", { name: "Save" })[1] as Element,
     );
     expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Save");
+  });
+});
+
+describe("WorkGraph", () => {
+  const boxes = {
+    dig: { id: "dig", name: "Dig the bed", note: "Done", tone: "good" },
+    sow: { id: "sow", name: "Sow", note: "Waits for Dig the bed", idle: true },
+    fence: { id: "fence", name: "Fence", note: "Stuck", tone: "bad" },
+  } as const;
+
+  it("draws what waits for what, and opens a box", async () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <WorkGraph
+        label="The garden"
+        columns={[
+          { title: "Step 1", boxes: [boxes.dig, boxes.fence] },
+          { title: "Step 2", boxes: [boxes.sow] },
+        ]}
+        lines={[
+          { from: "dig", to: "sow" },
+          { from: "fence", to: "sow", bad: true },
+          { from: "nobody", to: "sow" },
+        ]}
+        current="sow"
+        onSelect={onSelect}
+      />,
+    );
+    screen.getByRole("region", { name: "The garden" });
+    expect(container.querySelectorAll("path")).toHaveLength(2);
+    const sow = screen.getByRole("button", {
+      name: "Sow Waits for Dig the bed",
+    });
+    expect(sow.getAttribute("aria-pressed")).toBe("true");
+    // Between the two that it waits for.
+    const top = (name: RegExp) =>
+      Number.parseFloat(screen.getByRole("button", { name }).style.top);
+    expect(top(/^Sow/)).toBe((top(/^Dig/) + top(/^Fence/)) / 2);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("dig");
   });
 });

@@ -93,7 +93,7 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   screens: `The key screens, drawn in their main state with the real words, and a text about them. In one line each, also with the real words and what one can do next: what they show when they are empty, load, fail, or may only be looked at. Those are drawn after the yes.${noState}`,
   slicing:
     "The screens are drawn at the same time, so a map that is not signed yet is no reason to wait: a changed screen is split again. The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
-  plan: "The tasks of this ticket with the files of each. One task changes one repository, and its files are named as seen from the folder of that repository. Its part is BE for a service, WEB for pages in a browser, APP for an app on a computer or phone. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
+  plan: "The tasks of this ticket with the files of each. The title of a task says in at most six plain words what it does, for people who do not read code. Two tasks never change the same file at the same time: let one wait for the other, or make them one. One task changes one repository, and its files are named as seen from the folder of that repository. Its part is BE for a service, WEB for pages in a browser, APP for an app on a computer or phone. When a file of an agreement between two repositories changes, one task settles it, with its tests, and the tasks on both sides wait for that one. Each step works with the old and the new version of the other side: add the new, then move those that call it. Removing the old is a later ticket.",
   tests:
     "One test for each check that belongs to this repository. Each fails now for the expected reason. When an older test demands what this ticket changes, correct it in this step: nobody after you may change these files. Write only tests: the change itself is built after you, by somebody else.",
   build:
@@ -535,7 +535,9 @@ function parts(
   part({
     key: "files",
     title: "Files you may change",
-    source: task ? `Task ${task.number}` : "The plan of the ticket",
+    source: task
+      ? `Task ${task.number}${task.title ? `: ${task.title}` : ""}`
+      : "The plan of the ticket",
     most: limit.files,
     text: list(task?.files ?? []),
   });

@@ -155,7 +155,7 @@ function fields(asked: Wanted): string[] {
     ],
     plan: [
       content,
-      `"tasks": [{"key": "a", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
+      `"tasks": [{"key": "a", "title": "...", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
     ],
     tests: [
       `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output, that show the expected reason", "check": "AC1"}]`,
@@ -383,6 +383,7 @@ const aTask = (value: unknown, at: string): HandedTask => {
     throw new Wrong(`“${at}.part” has to be 2 to 4 capital letters.`);
   return {
     key: text(one.key, `${at}.key`),
+    ...(one.title !== undefined && { title: text(one.title, `${at}.title`) }),
     part,
     repositoryId: text(one.repositoryId, `${at}.repositoryId`),
     files: texts(one.files, `${at}.files`),

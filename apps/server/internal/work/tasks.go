@@ -2,6 +2,7 @@ package work
 
 import (
 	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,20 @@ const sideBySide = 3
 // tasksOf lists the tasks of a ticket that are part of its work.
 func (s *step) tasksOf(ticketID string) ([]contracts.Task, error) {
 	return store.List[contracts.Task](s, of(contracts.ItemKindTicket, ticketID))
+}
+
+// AgreementsOfTicket lists the agreements that the tasks of a ticket are built to.
+func (s *Service) AgreementsOfTicket(ticketID string) ([]contracts.Agreement, error) {
+	tasks, err := store.List[contracts.Task](s.Store, of(contracts.ItemKindTicket, ticketID))
+	if err != nil {
+		return nil, err
+	}
+	all, err := store.List[contracts.Agreement](s.Store, store.Of{})
+	return append([]contracts.Agreement{}, slices.DeleteFunc(all, func(a contracts.Agreement) bool {
+		return !slices.ContainsFunc(tasks, func(t contracts.Task) bool {
+			return t.State != contracts.TaskStateStopped && slices.Contains(t.AgreementIds, a.Id)
+		})
+	})...), err
 }
 
 // circle names a key that depends on itself, or one that is not known.
@@ -80,19 +95,81 @@ func checkTasks(tasks []contracts.HandedTask, ticket contracts.Ticket, agreement
 	if problem, bad := circle(needs); bad {
 		return append(found, problem)
 	}
+	found = append(found, clashes(tasks, needs)...)
+	return append(found, agreementsFirst(tasks, needs, agreements)...)
+}
+
+// clashes names the files that two tasks would change at the same time.
+func clashes(tasks []contracts.HandedTask, needs map[string][]string) []string {
+	var found []string
 	for i, a := range tasks {
 		for _, b := range tasks[i+1:] {
 			if a.RepositoryId != b.RepositoryId || reaches(needs, a.Key, b.Key) || reaches(needs, b.Key, a.Key) {
 				continue
 			}
 			for _, file := range a.Files {
-				if slices.Contains(b.Files, file) {
+				if slices.ContainsFunc(b.Files, func(other string) bool { return sameFile(file, other) }) {
 					found = append(found, "Tasks “"+a.Key+"” and “"+b.Key+"” would both change “"+file+"” at the same time.")
 				}
 			}
 		}
 	}
-	return append(found, agreementsFirst(tasks, needs, agreements)...)
+	return found
+}
+
+// sameFile also finds a file in a folder that is named as a whole, such as
+// src/ or src/**.
+func sameFile(a, b string) bool {
+	plain := func(name string) string { return path.Clean("/" + strings.TrimRight(name, "*")) }
+	a, b = plain(a), plain(b)
+	inside := func(file, folder string) bool { return folder == "/" || strings.HasPrefix(file, folder+"/") }
+	return a == b || inside(a, b) || inside(b, a)
+}
+
+// checkPlanWith refuses a change of one task that breaks what holds for a plan.
+// Tasks that are done do not stand in its way.
+func (s *step) checkPlanWith(changed contracts.Task) error {
+	all, err := s.tasksOf(changed.TicketId)
+	if err != nil {
+		return err
+	}
+	number := map[string]string{}
+	for _, t := range all {
+		number[t.Id] = string(t.Number)
+	}
+	needs := map[string][]string{}
+	var open []contracts.HandedTask
+	for _, t := range all {
+		if t.Id == changed.Id {
+			t = changed
+		}
+		one := contracts.HandedTask{Key: string(t.Number), RepositoryId: t.RepositoryId, Files: t.Files}
+		for _, id := range t.DependsOnIds {
+			one.DependsOn = append(one.DependsOn, number[id])
+		}
+		needs[one.Key] = one.DependsOn
+		if t.State != contracts.TaskStateDone && t.State != contracts.TaskStateStopped {
+			open = append(open, one)
+		}
+	}
+	if problem, bad := circle(needs); bad {
+		return invalid(problem)
+	}
+	if found := clashes(open, needs); len(found) > 0 {
+		return invalid(found[0] + " Let one wait for the other.")
+	}
+	ticket, err := store.Get[contracts.Ticket](s, changed.TicketId)
+	if err != nil {
+		return err
+	}
+	_, agreements, err := s.readBy(ticket.AppId)
+	if err != nil {
+		return err
+	}
+	if found := agreementsFirst(open, needs, agreements); len(found) > 0 {
+		return invalid(found[0])
+	}
+	return nil
 }
 
 // agreementsFirst says which tasks would be built before the agreement that they
@@ -209,6 +286,7 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 		}
 		made[i] = contracts.Task{
 			Number: taskNumber, TicketId: it.ticket.Id, Part: h.Part, RepositoryId: h.RepositoryId,
+			Title: optionalText(cover(strings.TrimSpace(plainTitle(text(h.Title))))),
 			Files: append([]string{}, h.Files...), DependsOnIds: []string{}, AgreementIds: []string{},
 			Flags: []contracts.Flag{}, State: contracts.TaskStateNotStarted,
 		}
@@ -285,6 +363,46 @@ func (s *step) scheduleTasks(it item, run contracts.StageRun) error {
 		open++
 	}
 	return nil
+}
+
+// taskWaits says whether a job that nobody has begun must not begin yet: its task
+// waits for another one, or another one is changing the same file. The plan may
+// have been changed since the job was made.
+func (s *step) taskWaits(job contracts.Job, run contracts.StageRun) (bool, error) {
+	if job.TaskId == nil || job.Computer != nil || run.Stage != contracts.StageKeyBuild {
+		return false, nil
+	}
+	tasks, err := s.tasksOf(run.ItemId)
+	if err != nil {
+		return false, err
+	}
+	built, _, _, err := s.buildState(run)
+	if err != nil {
+		return false, err
+	}
+	jobs, err := jobsOf(s, run.Id)
+	if err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(tasks, func(t contracts.Task) bool { return t.Id == *job.TaskId })
+	if i < 0 {
+		return false, nil
+	}
+	own := tasks[i]
+	return slices.ContainsFunc(tasks, func(t contracts.Task) bool {
+		if t.Id == own.Id || t.State == contracts.TaskStateStopped {
+			return false
+		}
+		if slices.Contains(own.DependsOnIds, t.Id) && !built[t.Id] {
+			return true
+		}
+		begun := slices.ContainsFunc(jobs, func(j contracts.Job) bool {
+			return j.End == nil && j.Computer != nil && j.TaskId != nil && *j.TaskId == t.Id
+		})
+		return begun && t.RepositoryId == own.RepositoryId && slices.ContainsFunc(own.Files, func(a string) bool {
+			return slices.ContainsFunc(t.Files, func(b string) bool { return sameFile(a, b) })
+		})
+	}), nil
 }
 
 // buildComplete schedules what can be built and says whether nothing is missing.

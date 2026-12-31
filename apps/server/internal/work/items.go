@@ -334,7 +334,7 @@ func (s *Service) ChangeIdea(ctx context.Context, person contracts.Person, id st
 	return idea, err
 }
 
-// ChangeTask changes the given fields.
+// ChangeTask changes the plan of a task that no agent has begun.
 func (s *Service) ChangeTask(ctx context.Context, person contracts.Person, id string, c contracts.TaskChange) (task contracts.Task, err error) {
 	err = s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
 		if task, err = store.Get[contracts.Task](st, id); err != nil {
@@ -342,6 +342,9 @@ func (s *Service) ChangeTask(ctx context.Context, person contracts.Person, id st
 		}
 		if err := checkRevision(c.Revision, task.Revision, c, task); err != nil {
 			return err
+		}
+		if task.State != contracts.TaskStateNotStarted {
+			return refuse(contracts.ErrorCodeWrongStep, "The work on this task has begun, so its plan stays as it is.")
 		}
 		if c.DependsOnIds != nil {
 			for _, other := range *c.DependsOnIds {
@@ -355,8 +358,23 @@ func (s *Service) ChangeTask(ctx context.Context, person contracts.Person, id st
 			}
 		}
 		set(&task.DependsOnIds, c.DependsOnIds)
-		set(&task.Files, c.Files)
-		return st.save(&task)
+		if c.Files != nil {
+			files := []string{}
+			for _, file := range *c.Files {
+				if file = strings.TrimSpace(file); file != "" && !slices.Contains(files, file) {
+					files = append(files, file)
+				}
+			}
+			task.Files = files
+		}
+		if err := st.checkPlanWith(task); err != nil {
+			return err
+		}
+		if err := st.save(&task); err != nil {
+			return err
+		}
+		// What waited may begin now.
+		return st.advance(contracts.ItemKindTicket, task.TicketId)
 	})
 	return task, err
 }

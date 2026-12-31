@@ -96,4 +96,8 @@ export const lists: Record<string, string[]> = {
   "parts/lists/EntryCards.module.css .kind .age": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .text, .line": ["bg", "panel"],
   "parts/lists/EntryCards.module.css .id": ["bg", "panel"],
+  "parts/lists/WorkGraph.module.css .title": ["bg", "panel"],
+  "parts/lists/WorkGraph.module.css .box": ["panel", "hover", "blTint"],
+  "parts/lists/WorkGraph.module.css .code": ["panel", "hover"],
+  "parts/lists/WorkGraph.module.css .note": ["panel", "hover", "blTint"],
 };

@@ -645,6 +645,10 @@ func (a *API) routes() {
 	handle("GET /releases/{id}", see(release), one[contracts.Release](a))
 	handle("PATCH /releases/{id}", mayChange(release), change(anyBody[contracts.ReleaseChange], s.ChangeRelease))
 	handle("GET /tasks", need(contracts.FeatureTickets, view), a.tasks)
+	handle("GET /tickets/{id}/agreements", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		list, err := s.AgreementsOfTicket(r.PathValue("id"))
+		answer(w, http.StatusOK, list, err)
+	})
 	handle("GET /tasks/{id}", see(task), one[contracts.Task](a))
 	handle("PATCH /tasks/{id}", mayChange(task), change(anyBody[contracts.TaskChange], s.ChangeTask))
 

@@ -1,5 +1,6 @@
 // The page of one ticket: its head, the tabs and the panel beside them.
 import {
+  type Agreement,
   type Document,
   type Idea,
   type Inbox,
@@ -15,6 +16,7 @@ import {
 import { Button, EmptyState, IconButton, PageState, Tabs } from "@asmodeus/ui";
 import { useState } from "react";
 import { pages, sees } from "../../../app/pages.ts";
+import { addToDraft } from "../../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../../lib/session.ts";
 import { useApps } from "../../../parts/apps.ts";
 import { useParts } from "../../../parts/context.ts";
@@ -43,6 +45,9 @@ import {
   type Tab,
   type Target,
 } from "./facts.ts";
+import { planOf } from "./graph/facts.ts";
+import { agreed, Graph, type Shown } from "./graph/Graph.tsx";
+import { AgreementsPanel, TaskPanel } from "./graph/TaskPanel.tsx";
 import { Head } from "./Head.tsx";
 import { Overview } from "./Overview.tsx";
 import { Side } from "./Side.tsx";
@@ -200,6 +205,10 @@ function Full({
     "task",
     "ticket",
   ]);
+  const agreements = useLoaded<Agreement[]>(
+    `/tickets/${ticket.id}/agreements`,
+    ["task", "ticket", "agreement"],
+  );
   const talk = useLoaded<ItemConversation>(
     `/tickets/${ticket.id}/conversation`,
     [
@@ -234,19 +243,36 @@ function Full({
   const parts = partsOf(at?.parts ?? [], all, tasks.data ?? [], technical);
   const read = [...(ofIdea?.data ?? []), ...(documents.data ?? [])];
 
-  const asked = new URLSearchParams(address.split("?", 2)[1] ?? "").get("tab");
+  const query = new URLSearchParams(address.split("?", 2)[1] ?? "");
+  const asked = query.get("tab");
   const tab = tabs.find((t) => t === asked) ?? "conversation";
   // Back leaves the ticket, and does not step through its tabs.
   const show = (next: Tab) => {
     const query = new URLSearchParams(location.search);
-    query.delete("file");
+    for (const own of ["file", "part", "task"]) query.delete(own);
     if (next === "conversation") query.delete("tab");
     else query.set("tab", next);
     const text = query.toString();
     go(`${location.pathname}${text && `?${text}`}`, true);
   };
+  const plan = planOf(ticket, tasks.data ?? []);
+  // A task goes by its number, so that a link to it can be read.
+  const task = plan.find((t) => t.number === query.get("task"));
+  const shown: Shown = {
+    part: task?.part ?? query.get("part") ?? undefined,
+    open: task?.id ?? (query.get("task") === agreed ? agreed : undefined),
+  };
+  const showInGraph = ({ part, open }: Shown) => {
+    const next = new URLSearchParams({ tab: "graph" });
+    if (part) next.set("part", part);
+    const number = plan.find((t) => t.id === open)?.number ?? open;
+    if (number) next.set("task", number);
+    go(`${location.pathname}?${next}`, true);
+  };
+  const repositories = appOf(ticket.appId)?.repositories ?? [];
   const reload = () => {
-    for (const one of [tickets, talk, runs, progress, inbox]) one?.reload();
+    for (const one of [tickets, talk, runs, progress, inbox, tasks])
+      one?.reload();
   };
   const commands = useCommands(ticket, reload);
   const follow = (to: Target) => {
@@ -292,7 +318,7 @@ function Full({
   const failed = talk.error ?? progress.error ?? inbox.error;
   const open = openCards(cards).length;
   const checks = at?.checks;
-  const later = (words: string) => <EmptyState title={words} />;
+  const inGraph = tab === "graph" ? shown.open : undefined;
 
   return (
     <div className={styles.page}>
@@ -363,7 +389,35 @@ function Full({
             </>
           }
           beside={
-            panel && (
+            inGraph && task ? (
+              <TaskPanel
+                key={task.id}
+                task={task}
+                tasks={plan}
+                ticket={ticket}
+                runs={all}
+                repository={
+                  repositories.find((r) => r.id === task.repositoryId)?.name
+                }
+                onAsk={(name) => {
+                  addToDraft(
+                    me.person.id,
+                    `ticket/${ticket.id}`,
+                    `About ${name}: `,
+                  );
+                  show("conversation");
+                }}
+                onFlag={follow}
+                onClose={() => showInGraph({ part: shown.part })}
+                reload={reload}
+              />
+            ) : inGraph && agreements.data?.length ? (
+              <AgreementsPanel
+                agreements={agreements.data}
+                repositories={repositories}
+                onClose={() => showInGraph({})}
+              />
+            ) : panel ? (
               <Side
                 ticket={ticket}
                 tickets={tickets.data ?? []}
@@ -375,7 +429,7 @@ function Full({
                 names={names}
                 onFlag={follow}
               />
-            )
+            ) : undefined
           }
           onValueChange={(next) => show(next as Tab)}
           tabs={[
@@ -427,7 +481,22 @@ function Full({
             {
               value: "graph",
               label: "Work graph",
-              content: later("The work graph is not built yet."),
+              content: (
+                <Graph
+                  ticket={ticket}
+                  tasks={tasks.data ?? []}
+                  loading={tasks.loading}
+                  error={tasks.error}
+                  onRetry={tasks.reload}
+                  agreements={agreements.data ?? []}
+                  parts={parts}
+                  runs={all}
+                  repositories={repositories}
+                  shown={shown}
+                  onShow={showInGraph}
+                  onFlag={follow}
+                />
+              ),
             },
             {
               value: "changes",
@@ -438,7 +507,7 @@ function Full({
                   ticket={ticket}
                   changes={changes}
                   tasks={tasks.data ?? []}
-                  repositories={appOf(ticket.appId)?.repositories ?? []}
+                  repositories={repositories}
                   cards={cards}
                 />
               ),

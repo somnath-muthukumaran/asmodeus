@@ -154,10 +154,10 @@ describe("what a run shows", () => {
     expect(frame.address).toBe("/tickets/GA-1?tab=changes");
   });
 
-  it("opens the ticket from what it was told", async () => {
+  it("opens the task from what it was told", async () => {
     await open();
     await press("Open the task");
-    expect(frame.address).toBe("/tickets/GA-1");
+    expect(frame.address).toBe("/tickets/GA-1?tab=graph&task=GA-1-BE.T3");
   });
 
   it("never says $0 for a price that is not known", async () => {

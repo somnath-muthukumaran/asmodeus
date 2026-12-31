@@ -91,6 +91,39 @@ type ticketData struct {
 	tracks                     []track
 }
 
+// planned is what the plan of a ticket says about one task. After names the
+// tasks that come before it, by their part and number.
+type planned struct {
+	title string
+	files []string
+	after []string
+}
+
+// plans are the tasks of the tickets that have a plan to look at.
+var plans = map[string]map[string][]planned{
+	"PAY-131": {
+		"BE": {
+			{"Schema migration", []string{"db/migrations/0042_partial_refunds.sql"}, nil},
+			{"Ledger entries", []string{"src/ledger/entries.ts", "src/ledger/entries.test.ts"}, nil},
+			{"Refund service", []string{"src/refunds/service.ts"}, []string{"BE1"}},
+			{"Refund endpoint", []string{"src/refunds/endpoint.ts", "src/ledger/entries.ts"}, []string{"BE1", "BE2"}},
+			{"Refund webhooks", []string{"src/webhooks/refunds.ts"}, []string{"BE3", "BE4"}},
+			{"Agreement tests", []string{"tests/contract/refunds.spec.ts"}, []string{"BE4"}},
+		},
+		"FE": {
+			{"Refund form", []string{"src/refunds/RefundForm.tsx"}, nil},
+			{"Partial amount input", []string{"src/refunds/AmountInput.tsx"}, []string{"FE1"}},
+			{"Refund status in the list", []string{"src/payments/StatusBadge.tsx"}, []string{"FE2"}},
+		},
+		"QA": {
+			{"Test plan", []string{"tests/plans/refunds.md"}, nil},
+			{"API tests", []string{"tests/api/refunds.partial.spec.ts"}, []string{"QA1", "BE4"}},
+			{"UI tests", []string{"tests/ui/refund-form.spec.ts"}, []string{"QA1", "FE2"}},
+			{"Evidence pack", []string{"tests/evidence/refunds.md"}, []string{"QA2", "QA3"}},
+		},
+	},
+}
+
 const (
 	idle    = contracts.TaskStateNotStarted
 	working = contracts.TaskStateWorking
@@ -175,6 +208,8 @@ type sampled struct {
 	documents map[string]*contracts.Document
 	// jobs hold the ones that wait for a card, by the number of their item.
 	jobs map[string]*contracts.Job
+	// agreements are the ids of those in the payments app.
+	agreements []string
 	// working counts the agents that are at work.
 	working int
 }
@@ -273,6 +308,17 @@ func (s *sampled) organisation() {
 			repository.LastGoodCommit = &commit
 			s.change(store.Change{Object: repository}, start)
 			s.repos[data.key] = append(s.repos[data.key], repository)
+		}
+	}
+	if all := s.repos["PAY"]; len(all) > 2 {
+		for _, one := range []*contracts.Agreement{
+			{FromRepositoryId: all[1].Id, ToRepositoryId: all[0].Id, Kind: contracts.AgreementKindOpenapi, File: "docs/contracts/payments-api.yaml",
+				Names: &[]string{"payments-api"}, Version: 2, Tests: []string{"tests/contract/refunds.spec.ts"}},
+			{FromRepositoryId: all[2].Id, ToRepositoryId: all[0].Id, Kind: contracts.AgreementKindEvents, File: "docs/contracts/ledger-events.yaml",
+				Names: &[]string{"ledger-events"}, Version: 2, Tests: []string{"tests/contract/ledger.spec.ts"}},
+		} {
+			s.change(store.Change{Object: one}, start)
+			s.agreements = append(s.agreements, one.Id)
 		}
 	}
 	for _, p := range people {
@@ -827,6 +873,7 @@ func (s *sampled) tasks(d ticketData, ticket *contracts.Ticket, run *contracts.S
 	var ticketNumber int
 	_, err := fmt.Sscan(number, &ticketNumber)
 	check(err)
+	made := map[string]*contracts.Task{}
 	for _, t := range d.tracks {
 		repository := s.repository(d.number, t.part)
 		for i := range t.total {
@@ -849,6 +896,13 @@ func (s *sampled) tasks(d ticketData, ticket *contracts.Ticket, run *contracts.S
 			task := &contracts.Task{
 				Number: n, TicketId: ticket.Id, Part: t.part, RepositoryId: repository.Id, Files: []string{},
 				DependsOnIds: []string{}, AgreementIds: []string{}, Flags: []contracts.Flag{},
+			}
+			if plan := plans[d.number][t.part]; plan != nil {
+				task.Title, task.Files, task.AgreementIds = &plan[i].title, plan[i].files, s.agreements
+				for _, before := range plan[i].after {
+					task.DependsOnIds = append(task.DependsOnIds, made[before].Id)
+				}
+				made[fmt.Sprint(t.part, i+1)] = task
 			}
 			s.task(task, state, when)
 			if state == idle {
