@@ -85,6 +85,33 @@ func TestHandIn(t *testing.T) {
 	}
 }
 
+func TestARoundOfQuestions(t *testing.T) {
+	e := newEnv(t)
+	idea := e.idea("Pay later")
+	e.begin(contracts.ItemKindIdea, idea.Id)
+	taken := e.take("mac")
+	card := e.twice("/commands/ask", contracts.AskCommand{
+		CommandId: id(), JobId: taken.Job.Id, Delivery: 1, Question: "Which bank? How long?", Reason: "It touches money",
+		Questions: &[]contracts.AgentQuestion{{Text: "Which\nbank?", Answers: []string{"Blue", "Red"}}, {Text: "How long?", Answers: []string{}}},
+	}, "Job-Token", taken.Token).Decision
+	if card.Question != "Answer 2 questions about Pay later" || (*card.Questions)[0].Text != "Which bank?" || (*card.Questions)[0].Answers[1] != "Red" {
+		t.Fatalf("card %+v", card)
+	}
+	decide := seen(*card)
+	for _, half := range []string{"Blue", "Blue\n ", "Blue\n30 days\nmore"} {
+		decide.CommandId, decide.Answer = id(), half
+		refused(t, e.send("POST", "/commands/decide", decide), 400, contracts.ErrorCodeInvalid)
+	}
+	decide.CommandId, decide.Answer = id(), "Blue\n30 days"
+	want[contracts.CommandAnswer](t, e.send("POST", "/commands/decide", decide), 200)
+	e.startNow(card.Id)
+	// The agent reads each answer beside its question.
+	got := e.material(e.take("mac")).Answers
+	if len(got) != 2 || got[0] != (contracts.AnsweredQuestion{Question: "Which bank?", Answer: "Blue"}) || got[1].Answer != "30 days" {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestAskAndBlocked(t *testing.T) {
 	e := newEnv(t)
 	idea := e.idea("Pay later")

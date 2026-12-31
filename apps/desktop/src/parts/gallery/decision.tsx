@@ -41,7 +41,15 @@ function cardOf(state: State, me: string): InboxCard {
         { key: "skip", text: "Skip it" },
       ],
     }),
-    ...(state === "questions" && { facts: ["Which bed?", "How many plants?"] }),
+    ...(state === "questions" && {
+      questions: [
+        {
+          text: "Which bed?",
+          answers: ["The sunny one", "The one by the wall"],
+        },
+        { text: "How many plants?", answers: [] },
+      ],
+    }),
     ...(state === "budget" && {
       money: { limit: 8, spent: 8, needed: 3, proposed: 11 },
     }),

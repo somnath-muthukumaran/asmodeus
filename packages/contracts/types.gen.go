@@ -3498,6 +3498,13 @@ type AgentPermissions struct {
 	Write   *PermissionAnswer `json:"write,omitempty"`
 }
 
+// AgentQuestion defines model for AgentQuestion.
+type AgentQuestion struct {
+	// Answers To choose from. A person can always write another one
+	Answers []string `json:"answers"`
+	Text    string   `json:"text"`
+}
+
 // AgentSize defines model for AgentSize.
 type AgentSize string
 
@@ -3669,6 +3676,9 @@ type AskCommand struct {
 	Delivery  int       `json:"delivery"`
 	JobId     string    `json:"jobId"`
 	Question  string    `json:"question"`
+
+	// Questions All that the agent asks in this round. Left out for one plain question
+	Questions *[]AgentQuestion `json:"questions,omitempty"`
 
 	// Reason Why the agent cannot go on without an answer
 	Reason string `json:"reason"`
@@ -4686,12 +4696,15 @@ type Decision struct {
 	NotReadyBecause *string        `json:"notReadyBecause,omitempty"`
 
 	// Options What can be answered. Left out when it is a yes, or free text for questions
-	Options    *[]DecisionOption `json:"options,omitempty"`
-	PassedOn   *[]PassedOn       `json:"passedOn,omitempty"`
-	Question   string            `json:"question"`
-	Reason     string            `json:"reason"`
-	RemindedAt *time.Time        `json:"remindedAt,omitempty"`
-	Reminders  *[]CardReminder   `json:"reminders,omitempty"`
+	Options  *[]DecisionOption `json:"options,omitempty"`
+	PassedOn *[]PassedOn       `json:"passedOn,omitempty"`
+	Question string            `json:"question"`
+
+	// Questions What an agent asks, when it is more than the question of the card. The answer has one line for each
+	Questions  *[]AgentQuestion `json:"questions,omitempty"`
+	Reason     string           `json:"reason"`
+	RemindedAt *time.Time       `json:"remindedAt,omitempty"`
+	Reminders  *[]CardReminder  `json:"reminders,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int          `json:"revision"`

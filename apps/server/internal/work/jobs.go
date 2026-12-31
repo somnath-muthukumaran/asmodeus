@@ -7,8 +7,10 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
@@ -718,6 +720,9 @@ func (s *step) record(run contracts.StageRun, job contracts.Job, cmd contracts.H
 func (s *Service) Ask(ctx context.Context, person contracts.Person, token string, cmd contracts.AskCommand) (contracts.CommandAnswer, error) {
 	return s.run(ctx, person, contracts.CommandNameAsk, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
 		card := contracts.Decision{Kind: contracts.DecisionKindQuestions, Question: cmd.Question, Reason: cmd.Reason}
+		if cmd.Questions != nil {
+			card.Questions = askedOf(*cmd.Questions)
+		}
 		texts := questionText
 		if cmd.Access != nil {
 			card.Kind, texts = contracts.DecisionKindAccess, accessText
@@ -737,6 +742,19 @@ func (s *Service) Ask(ctx context.Context, person contracts.Person, token string
 		}
 		return answer, st.KeepReport(wishKey(answer.Id), 0, wish)
 	})
+}
+
+// askedOf are the questions of an agent without secrets, each in one line.
+func askedOf(questions []contracts.AgentQuestion) *[]contracts.AgentQuestion {
+	line := func(text string) string { return strings.Join(strings.Fields(cover(text)), " ") }
+	all := make([]contracts.AgentQuestion, len(questions))
+	for i, q := range questions {
+		all[i] = contracts.AgentQuestion{Text: line(q.Text), Answers: make([]string, len(q.Answers))}
+		for j, a := range q.Answers {
+			all[i].Answers[j] = line(a)
+		}
+	}
+	return &all
 }
 
 // Blocked opens a card that says an agent cannot go on.
@@ -775,6 +793,9 @@ func (s *step) jobCard(jobID string, number int, token string, task contracts.Ta
 		return none, err
 	}
 	card.JobId = &job.Id
+	if card.Questions != nil && len(*card.Questions) > 1 {
+		card.Question = fmt.Sprintf("Answer %d questions about %s", len(*card.Questions), it.title())
+	}
 	// The list of what was tried is shown as tries. The agent gets it back whole.
 	told := append([]string{}, card.Facts...)
 	if card.Kind == contracts.DecisionKindStuck {

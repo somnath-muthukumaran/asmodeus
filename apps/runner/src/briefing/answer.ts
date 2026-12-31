@@ -85,8 +85,8 @@ const documents: Partial<Record<StageKey, DocumentType>> = {
   review: "findings",
   testing: "proof",
 };
-/** Stages whose document the agent writes itself. */
-const writes: StageKey[] = [
+/** Stages whose document the agent writes itself. It changes no file. */
+export const writes: StageKey[] = [
   "discovery",
   "prd",
   "map",
@@ -107,6 +107,8 @@ const risks = [
 const changes = ["new", "changed"] as const;
 const trusts = ["confirmed", "sourced", "assumed"] as const;
 const outcomes = ["passed", "failed", "not_run"] as const;
+/** Asked for are 500. */
+const mostInABrief = 800;
 
 const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "blocks": true}`;
 
@@ -206,7 +208,7 @@ export function shape(asked: Wanted): string {
     `{\n  ${all.join(",\n  ")}\n}`,
     "```",
     "That message is your document and your handover. Write no file for them.",
-    `If you cannot go on without an answer of a person, the block is {"ask": {"question": "...", "reason": "..."${file}}}. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
+    `If you cannot go on without an answer of a person, the block is {"ask": {"questions": [{"text": "one short question in plain words", "answers": ["two or three answers to choose from"]}], "reason": "why you cannot go on"${file}}}. Ask everything at once, at most five questions. If something stops you for good, it is {"blocked": {"reason": "...", "tried": ["..."]}}.`,
   ].join("\n");
 }
 
@@ -396,6 +398,31 @@ function contested(value: unknown, failures: Failure[]): Contested[] {
   });
 }
 
+/** All questions of a round, or one in plain words. */
+function asks(ask: Record_) {
+  if (ask.questions === undefined)
+    return { question: text(ask.question, "ask.question") };
+  const questions = list(ask.questions, "ask.questions", (value, at) => {
+    const one = object(value, at);
+    return {
+      text: text(one.text, `${at}.text`),
+      answers: texts(one.answers ?? [], `${at}.answers`),
+    };
+  });
+  if (!questions.length || questions.length > 5)
+    throw new Wrong("“ask.questions” has to have one to five questions.");
+  for (const { text: words, answers } of questions)
+    if (
+      words.length > 500 ||
+      answers.length > 4 ||
+      answers.some((a) => a.length > 200)
+    )
+      throw new Wrong(
+        "Each question is at most 500 characters long, with at most four short answers to choose from.",
+      );
+  return { question: questions.map((one) => one.text).join(" "), questions };
+}
+
 function build(given: Record_, asked: Wanted): Result {
   const { stage, second, own } = asked;
   if (given.ask !== undefined) {
@@ -405,7 +432,7 @@ function build(given: Record_, asked: Wanted): Result {
       : undefined;
     return {
       kind: "ask",
-      question: text(ask.question, "ask.question"),
+      ...asks(ask),
       reason: text(ask.reason, "ask.reason"),
       ...(file ? { access: { kind: "file", what: file } } : {}),
     };
@@ -464,6 +491,23 @@ function build(given: Record_, asked: Wanted): Result {
           : (maybe(given, "content", text).content ?? summary()),
       facts: !second && writes.includes(stage) ? (facts ?? []) : [],
     };
+    // Finished sections of an earlier try stay as they are.
+    const words = document.content.trim().split(/\s+/).length;
+    const read = type === "brief" || type === "requirements";
+    // People jump from section to section, and follow the one being written.
+    if (read && !own && !asked.draft && words > 150) {
+      const headings = document.content.match(/^#{1,6} +\S/gm) ?? [];
+      if (headings.length < 3)
+        throw new Wrong(
+          "“content” has no headings. Put each part under a line of its own that begins with “## ”.",
+        );
+    }
+    if (type === "brief" && !own && !asked.draft) {
+      if (words > mostInABrief)
+        throw new Wrong(
+          `The brief has ${words} words, and a person reads one page. Shorten “content” to 500 words: leave out points, checks and details of screens, and keep every open question.`,
+        );
+    }
     if (!second && stage === "prd")
       document.points = list(given.points, "points", (each, at) => {
         const point = object(each, at);

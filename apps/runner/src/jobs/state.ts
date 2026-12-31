@@ -6,6 +6,7 @@ import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
   AccessWish,
+  AgentQuestion,
   AskCommand,
   BlockedCommand,
   BreakReason,
@@ -27,7 +28,13 @@ export type Made = Omit<
 export type Result =
   /** `commit` is only set by a merge, when it has moved main. */
   | ({ kind: "done"; commit?: string } & Made)
-  | { kind: "ask"; question: string; reason: string; access?: AccessWish }
+  | {
+      kind: "ask";
+      question: string;
+      questions?: AgentQuestion[];
+      reason: string;
+      access?: AccessWish;
+    }
   | { kind: "blocked"; reason: string; tried: string[] };
 
 export interface Working {

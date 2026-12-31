@@ -199,12 +199,13 @@ function Text({
   }, []);
 
   // A link to words opens the text there.
-  const wanted = new URLSearchParams(address.split("?", 2)[1] ?? "").get(
-    "part",
-  );
+  const query = new URLSearchParams(address.split("?", 2)[1] ?? "");
+  const wanted = query.get("part");
+  const news = query.get("show") === "suggestion";
   useEffect(() => {
     if (wanted) goTo(`[data-part="${CSS.escape(wanted)}"]`);
-  }, [wanted, goTo]);
+    else if (news) goTo("[data-suggestion]");
+  }, [wanted, news, goTo]);
 
   /** The last heading that has passed the top is the section that is read. */
   const follow = () => {

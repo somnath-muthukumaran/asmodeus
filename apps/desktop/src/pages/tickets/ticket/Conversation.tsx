@@ -117,6 +117,7 @@ export function Conversation(props: Props) {
 function Entry({ entry, item, cards, names }: Props & { entry: ItemEntry }) {
   const { at, message, instruction, report, event, decision } = entry;
   const [technical] = useTechnical();
+  const { go } = useParts();
   const now = new Date();
   const time = when(new Date(at), now);
 
@@ -222,6 +223,15 @@ function Entry({ entry, item, cards, names }: Props & { entry: ItemEntry }) {
       {message.personId ? message.text : <Written text={message.text} />}
       {message.noAnswerBecause && (
         <p className={styles.quiet}>No answer: {message.noAnswerBecause}</p>
+      )}
+      {!!message.suggested && item.kind === "idea" && (
+        <Button
+          onClick={() =>
+            go(`/ideas/${item.number}?tab=requirements&show=suggestion`)
+          }
+        >
+          Show it in the text
+        </Button>
       )}
       {message.noAnswerBecause === sayYesFirst && (
         <SeeWhatWorks appId={item.appId} />

@@ -3764,6 +3764,8 @@ export interface components {
       rule: components["schemas"]["DecisionRule"];
       mayDecide: components["schemas"]["Role"][];
       signatures: components["schemas"]["Signature"][];
+      /** @description What an agent asks, when it is more than the question of the card. The answer has one line for each */
+      questions?: components["schemas"]["AgentQuestion"][];
       /** @description What can be answered. Left out when it is a yes, or free text for questions */
       options?: components["schemas"]["DecisionOption"][];
       answer?: string;
@@ -4050,6 +4052,11 @@ export interface components {
     AnsweredWish: {
       wish: components["schemas"]["AccessWish"];
       allowed: boolean;
+    };
+    AgentQuestion: {
+      text: string;
+      /** @description To choose from. A person can always write another one */
+      answers: string[];
     };
     AnsweredQuestion: {
       question: string;
@@ -5366,6 +5373,8 @@ export interface components {
       jobId: string;
       delivery: number;
       question: string;
+      /** @description All that the agent asks in this round. Left out for one plain question */
+      questions?: components["schemas"]["AgentQuestion"][];
       /** @description Why the agent cannot go on without an answer */
       reason: string;
       /** @description Set when the agent asks for a permission */

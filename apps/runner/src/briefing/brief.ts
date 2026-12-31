@@ -16,6 +16,7 @@ import {
 import type { ToolKey } from "../providers/types.ts";
 import { noteFromOutside } from "../sandbox/outside.ts";
 import { cover } from "../sandbox/secrets.ts";
+import { writes } from "./answer.ts";
 import { readAttached } from "./attached.ts";
 import { buildBriefing, confirmsOf, type More } from "./build.ts";
 
@@ -181,6 +182,7 @@ export function createBrief(options: MakingBriefs) {
         packages,
         allowed: wishes(true),
         refused: wishes(false),
+        ...(writes.includes(stageRun.stage) ? { textOnly: true } : {}),
       },
       async describe(wish, ecosystem, why) {
         const found =

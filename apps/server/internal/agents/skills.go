@@ -29,7 +29,7 @@ var baselineTexts = map[string]string{
 A new idea becomes clear in a few short questions.
 
 # Always
-- Ask one question at a time, in plain words.
+- Ask everything in one round. Each question is about one thing, short, and in plain words.
 - Offer two or three answers to choose from.
 - Stop when the problem, the people and the limits are clear.
 

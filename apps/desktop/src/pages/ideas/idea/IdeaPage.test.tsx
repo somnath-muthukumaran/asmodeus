@@ -468,6 +468,24 @@ describe("an idea on which nothing goes on", () => {
   });
 });
 
+it("leads from an answer to the suggestions it made", async () => {
+  entries = [
+    {
+      at,
+      message: {
+        id: "m1",
+        revision: 1,
+        chatId: "ch",
+        text: "I suggested a change in the text.",
+        suggested: 1,
+      },
+    } as unknown as ItemEntry,
+  ];
+  await open(owner, "?tab=conversation");
+  await press("Show it in the text");
+  expect(window.location.search).toBe("?tab=requirements&show=suggestion");
+});
+
 describe("requirements that an agent writes", () => {
   const draft = { text: "## Goal\n\nPay later", section: "Checks" };
   const writing = (part: Partial<StageRun> = {}) => {

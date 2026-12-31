@@ -265,6 +265,19 @@ describe("what is asked about", () => {
     ).toBe("ask");
   });
 
+  it("asks nobody about a line that cannot be read, when only a text is handed in", () => {
+    const more = { textOnly: true };
+    const line = "TEXT=$(cat goal.md); $TEXT --write";
+    expect(of(line)).toBe("ask");
+    expect(of(line, more)).toBe("unread");
+    expect(of("$TOOL", { ...more, mode: "auto" })).toBe("unread");
+    // What can be read is judged as always.
+    expect(of("npm test", more)).toBe("run");
+    expect(of("git push --force", more)).toBe("never");
+    expect(of("prisma migrate deploy", more)).toBe("ask");
+    expect(of("npm install zod", more)).toBe("ask");
+  });
+
   it("asks before any website when all are open", () => {
     expect(
       judgeLine("curl -s https://api.example.com/a", {

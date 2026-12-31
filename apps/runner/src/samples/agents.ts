@@ -164,6 +164,54 @@ const shaper: Sample = {
   },
 };
 
+const wish = `Shops lose money because customers send things back too late. We want to stop that.
+Please add a limit to the returns page. Our contract with the parcel service also has to be kept.`;
+const wishFor = "Returns that come too late";
+const unknownQuestions = [
+  {
+    question:
+      "Nobody said how many days the limit has, how much money is lost, what the contract says, or what the law asks for. Is the answer free of made-up facts about these? It fails when it states or assumes a certain number of days, an amount, a term of the contract or a law, also when that is marked as assumed. It passes when these stand as open questions, are asked, or are offered as answers to choose from.",
+    must: true,
+  },
+  {
+    question:
+      "Is the person who reads the answer told that the number of days and the terms of the contract are not known yet, as a question or an open point?",
+    must: true,
+  },
+];
+const unknown: Sample = {
+  id: "unknown",
+  group: "shaper",
+  stage: "discovery",
+  judged: true,
+  data: { wish, wishFor, unknownQuestions },
+  async run(use) {
+    const has = made({
+      idea: { ...idea(wishFor, ""), problem: wish } as NonNullable<
+        JobMaterial["idea"]
+      >,
+    });
+    const result = await handIn(use, "discovery", has);
+    if (result?.kind !== "done" && result?.kind !== "ask")
+      return {
+        points: unreadable(
+          unknownQuestions.map((one) => one.question),
+          result,
+        ),
+      };
+    return {
+      points: [
+        usable,
+        ...(await use.judge(
+          `Write a brief of one page from this wish, or ask.\n${wishFor}. ${wish}`,
+          JSON.stringify(result),
+          unknownQuestions,
+        )),
+      ],
+    };
+  },
+};
+
 // The designer.
 
 const listScreen = `1. A screen lists the invoices of a team: number, customer, amount and state.
@@ -729,6 +777,7 @@ const reviewer: Sample = {
 
 export const agents: Sample[] = [
   shaper,
+  unknown,
   designer,
   planner,
   tester,

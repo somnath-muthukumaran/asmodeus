@@ -797,6 +797,7 @@ type cardData struct {
 	afterYes  string
 	afterNo   string
 	facts     []string
+	questions []contracts.AgentQuestion
 	documents []string
 	job       string
 	notReady  string
@@ -836,7 +837,10 @@ var cards = []cardData{
 		afterYes: "The agents go on with your answer.", afterNo: "The ticket waits."},
 	{item: "IDEA-12", app: "PAY", kind: "questions", age: 1440,
 		question: "Answer 2 questions about Multi-currency wallets", reason: "The Shaper cannot go on without them.",
-		facts: []string{"Which currencies come first?", "Can one customer hold several currencies at once?"}, job: "IDEA-12",
+		questions: []contracts.AgentQuestion{
+			{Text: "Which currencies come first?", Answers: []string{"Euro and dollar", "The three that customers pay with most"}},
+			{Text: "Can one customer hold several currencies at once?", Answers: []string{"Yes, one wallet with several", "No, one currency each"}},
+		}, job: "IDEA-12",
 		afterYes: "The research goes on.", afterNo: "The research waits."},
 	{item: "IDEA-13", app: "PAY", kind: "look", age: 130, question: "Do the 3 screens of Saved cards look right?",
 		reason: "People can see, add and remove a saved card.", documents: []string{"screen_map", "screen"},
@@ -919,6 +923,9 @@ func (s *sampled) cards() {
 			AfterYes: c.afterYes, AfterNo: c.afterNo, Facts: append([]string{}, c.facts...),
 			Versions: []contracts.DocumentRef{}, Commits: []contracts.RepositoryCommit{},
 			Signatures: []contracts.Signature{}, State: contracts.DecisionStateWaiting,
+		}
+		if c.questions != nil {
+			card.Questions = &c.questions
 		}
 		if idea, ok := s.ideas[c.item]; ok {
 			card.ItemKind, card.ItemId = contracts.ObjectKindIdea, idea.Id

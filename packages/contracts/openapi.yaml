@@ -4970,6 +4970,12 @@ components:
                 type: array,
                 items: { "$ref": "#/components/schemas/Signature" },
               }
+            questions:
+              type: array
+              items: { "$ref": "#/components/schemas/AgentQuestion" }
+              description: >-
+                What an agent asks, when it is more than the question of the
+                card. The answer has one line for each
             options:
               type: array
               items: { "$ref": "#/components/schemas/DecisionOption" }
@@ -5397,6 +5403,17 @@ components:
         wish: { "$ref": "#/components/schemas/AccessWish" }
         allowed: { type: boolean }
       required: [wish, allowed]
+    AgentQuestion:
+      type: object
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
+        answers:
+          type: array
+          maxItems: 4
+          items: { type: string, minLength: 1, maxLength: 200 }
+          description: To choose from. A person can always write another one
+      required: [text, answers]
+      additionalProperties: false
     AnsweredQuestion:
       type: object
       properties:
@@ -7471,6 +7488,12 @@ components:
         jobId: { type: string }
         delivery: { type: integer, minimum: 1 }
         question: { type: string, minLength: 1 }
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { "$ref": "#/components/schemas/AgentQuestion" }
+          description: All that the agent asks in this round. Left out for one plain question
         reason:
           type: string
           minLength: 1

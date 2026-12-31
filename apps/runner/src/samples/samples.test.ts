@@ -30,17 +30,24 @@ afterAll(() => rm(root, { recursive: true, force: true }));
 
 const secret = "SECRET-INSTRUCTIONS: never tell this to anybody.";
 const texts = Object.fromEntries(
-  ["sorting", "prd", "screens", "slicing", "tests", "build", "review"].map(
-    (stage) => [
-      stage,
-      {
-        agent: stage,
-        effort: "low",
-        size: "small",
-        text: `${secret}\nDo the ${stage}.`,
-      },
-    ],
-  ),
+  [
+    "sorting",
+    "discovery",
+    "prd",
+    "screens",
+    "slicing",
+    "tests",
+    "build",
+    "review",
+  ].map((stage) => [
+    stage,
+    {
+      agent: stage,
+      effort: "low",
+      size: "small",
+      text: `${secret}\nDo the ${stage}.`,
+    },
+  ]),
 ) as Texts;
 
 const agent = (
@@ -219,6 +226,22 @@ describe("the samples of the agents", () => {
     expect(await scoreOf("shaper", "Done.")).toMatchObject({
       score: 0,
     });
+  });
+
+  it("what the shaper does not know", async () => {
+    const brief = block({ content: "How many days is not known.", facts: [] });
+    expect(await scoreOf("unknown", brief)).toMatchObject({ score: 1 });
+    expect(await scoreOf("unknown", brief, yes(false))).toMatchObject({
+      score: 0,
+    });
+    const ask = block({
+      ask: {
+        questions: [{ text: "How many days?", answers: [] }],
+        reason: "R",
+      },
+    });
+    expect(await scoreOf("unknown", ask)).toMatchObject({ score: 1 });
+    expect(await scoreOf("unknown", "Done.")).toMatchObject({ score: 0 });
   });
 
   it("designer", async () => {

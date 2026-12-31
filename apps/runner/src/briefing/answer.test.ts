@@ -164,6 +164,74 @@ describe("the answer of an agent", () => {
     ).toEqual({ result: { kind: "blocked", reason: "R", tried: ["a"] } });
   });
 
+  it("takes a long text only with headings", () => {
+    const long = (heading: string) =>
+      block({
+        content: ["Goal", "Problem", "Open questions"]
+          .map((name) => `${heading}${name}\n\n${"word ".repeat(60)}`)
+          .join("\n\n"),
+        points: [],
+        done: [],
+        open: [],
+        needs: [],
+      });
+    for (const stage of ["discovery", "prd"] as const) {
+      expect(parse(long("## "), asked(stage))).toHaveProperty("result");
+      expect(parse(long(""), asked(stage))).toMatchObject({
+        problem: expect.stringContaining("no headings"),
+      });
+    }
+    expect(parse(long(""), asked("screens"))).toHaveProperty("result");
+  });
+
+  it("takes a brief of one page only", () => {
+    const brief = (words: number) =>
+      block({
+        content: `# A\n# B\n# C\n${"word ".repeat(words - 6)}`,
+        done: [],
+        open: [],
+        needs: [],
+      });
+    expect(parse(brief(800), asked("discovery"))).toHaveProperty("result");
+    expect(parse(brief(801), asked("discovery"))).toMatchObject({
+      problem: expect.stringContaining("801 words"),
+    });
+    expect(
+      parse(brief(801), { ...asked("discovery"), draft: "# Kept" }),
+    ).toHaveProperty("result");
+    expect(parse(brief(801), asked("screens"))).toHaveProperty("result");
+  });
+
+  it("asks everything in one round, with answers to choose from", () => {
+    const questions = [
+      { text: "Who pays?", answers: ["The shop", "The customer"] },
+      { text: "How long is it kept?", answers: [] },
+    ];
+    const round = (all: unknown) =>
+      parse(block({ ask: { questions: all, reason: "R" } }), asked("prd"));
+    expect(round(questions)).toEqual({
+      result: {
+        kind: "ask",
+        question: "Who pays? How long is it kept?",
+        questions,
+        reason: "R",
+      },
+    });
+    expect(round([{ text: "Who pays?" }])).toMatchObject({
+      result: { questions: [{ text: "Who pays?", answers: [] }] },
+    });
+    const one = questions[0];
+    for (const wrong of [
+      [],
+      Array(6).fill(one),
+      [{ text: "?".repeat(501) }],
+      [{ ...one, answers: ["a", "b", "c", "d", "e"] }],
+      [{ ...one, answers: ["a".repeat(201)] }],
+      ["Who pays?"],
+    ])
+      expect(round(wrong)).toHaveProperty("problem");
+  });
+
   it("names a closed file only where files are changed, and only as a path", () => {
     const ask = (file: string) =>
       block({ ask: { question: "Is it signed?", reason: "R", file } });

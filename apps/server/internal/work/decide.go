@@ -69,6 +69,24 @@ func cardAnswer(effect contracts.Effect, card contracts.Decision) contracts.Comm
 	}
 }
 
+// eachAnswer puts the lines of an answer beside the questions of a card.
+func eachAnswer(card contracts.Decision, answer string) (all []contracts.AnsweredQuestion, whole bool) {
+	if card.Questions == nil {
+		return []contracts.AnsweredQuestion{{Question: card.Question, Answer: answer}}, true
+	}
+	lines := strings.Split(answer, "\n")
+	if len(lines) != len(*card.Questions) {
+		return nil, false
+	}
+	for i, q := range *card.Questions {
+		if strings.TrimSpace(lines[i]) == "" {
+			return nil, false
+		}
+		all = append(all, contracts.AnsweredQuestion{Question: q.Text, Answer: lines[i]})
+	}
+	return all, true
+}
+
 // Decide signs a card.
 func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contracts.DecideCommand) (contracts.CommandAnswer, error) {
 	return s.run(ctx, person, contracts.CommandNameDecide, cmd.CommandId, cmd, func(st *step) (contracts.CommandAnswer, error) {
@@ -84,6 +102,9 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 		}
 		if card.Options != nil && !slices.ContainsFunc(*card.Options, func(o contracts.DecisionOption) bool { return o.Key == cmd.Answer }) {
 			return none, invalid("Choose one of the answers on the card.")
+		}
+		if _, whole := eachAnswer(card, cmd.Answer); !whole {
+			return none, invalid("Answer each question.")
 		}
 		starts := card.Kind == contracts.DecisionKindAccept || card.Kind == contracts.DecisionKindBug || card.Kind == contracts.DecisionKindPlanPrice
 		if starts && card.ItemKind == contracts.ObjectKindTicket {

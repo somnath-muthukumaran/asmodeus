@@ -71,8 +71,8 @@ const noState =
   " Write nothing in it about its version, or whether it is a draft, signed or waits for a yes: the app keeps that and shows it.";
 
 const handIn: Partial<Record<StageRun["stage"], string>> = {
-  discovery: `The brief, with what is assumed marked as assumed.${noState}`,
-  prd: `The requirements, with numbered points and checks.${noState}`,
+  discovery: `The brief, with a heading (“##”) for each part, and what is assumed marked as assumed.${noState}`,
+  prd: `The requirements, with a heading (“##”) for each of the eight sections, numbered points and checks.${noState}`,
   map: `The screen map, with one row in “screens” for each screen that is new or changes. A screen that was in the map before keeps its id. A row that does not change keeps every word.${noState}`,
   screens: `The key screens in their main state, with the real words. In one line each, also with the real words and what one can do next: what they show when they are empty, load, fail, or may only be looked at. Those are drawn after the yes.${noState}`,
   slicing:
@@ -88,21 +88,31 @@ const handIn: Partial<Record<StageRun["stage"], string>> = {
   release: "The draft of the release note.",
 };
 
+/** Only a person can close it, so writing the text again never helps. */
+const honestlyOpen =
+  "Something that stands under the open questions is told honestly. It never blocks, also not when a part of the wish cannot be met before a person has answered it.";
+
 /** The checklist of the second reader, for each document. */
 const reading: Partial<Record<StageRun["stage"], string[]>> = {
   discovery: [
     "Is it clear what the problem is, and who has it?",
     "Is each assumption marked as one? A guess that is written as a fact blocks.",
+    "Does it state or assume a fact about the business that nobody said and no source shows, such as a number, a price, a date, a law or a contract, also as a default or an example? That blocks: it belongs under the open questions.",
     "Does it answer the wish as it was said, no more and no less?",
     "Is an assumption about money, data, sign-in or how much is built still open, and nobody was asked?",
+    "Is it one page, for a person who decides? Numbered points, checks and details of screens belong in the requirements, which are written next: it never blocks that they are missing here.",
+    honestlyOpen,
   ],
   prd: [
     "Does each numbered point say one thing that a person can notice, and how to see it?",
+    "Does it state or assume a fact about the business that nobody said and no source shows, such as a number, a price, a date, a law or a contract, also as a default or an example? That blocks: it belongs under the open questions.",
     "Do two points, or two sections, say different things?",
     "Does it say what happens when something is empty, wrong, done twice or not allowed?",
     "Is everything of the brief in it, or named as out of scope?",
     "Is there a rule about how to build it, or an open question that hides in a sentence?",
     "Does it say what happens to data of people, and who may see it?",
+    honestlyOpen,
+    "What a careful builder would settle in the only sensible way, or a check that could be more exact, is a finding that does not block.",
   ],
   map: [
     "Does each point that a person can see have a screen?",
@@ -456,6 +466,11 @@ function parts(
           : asked.second
             ? readingOf(stageRun.stage)
             : lines([asked.own ? ownText : "", handIn[stageRun.stage] ?? ""]),
+      ["discovery", "prd"].includes(stageRun.stage) &&
+      !asked.second &&
+      material.answers.length
+        ? "People have answered your questions. Do not ask a second round: what is still open is marked as assumed, or stands under the open questions."
+        : "",
       stageRun.stage === "slicing" || stageRun.stage === "plan"
         ? `Ids of the repositories: ${repositories.map((r) => `${r.name} = ${r.id}${r.appId === appId ? "" : " (of another app)"}`).join(", ")}`
         : "",

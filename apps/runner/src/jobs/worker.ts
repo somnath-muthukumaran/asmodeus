@@ -583,6 +583,7 @@ export async function createWorker(options: WorkerOptions) {
           body: {
             ...command(given),
             question: result.question,
+            ...(result.questions ? { questions: result.questions } : {}),
             reason: result.reason,
             ...(result.access ? { access: result.access } : {}),
           },

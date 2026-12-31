@@ -304,26 +304,6 @@
     ]
   },
   {
-    "sample": "shaper",
-    "group": "shaper",
-    "stage": "prd",
-    "text": "145d368091aa865f9e87a474546044d2f680e9ca81f5bcac2b5634d382ce78fb",
-    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 6168,
-        "seconds": 39.071
-      }
-    ]
-  },
-  {
     "sample": "planner",
     "group": "planner",
     "stage": "slicing",
@@ -444,6 +424,96 @@
         "failed": [],
         "tokens": 16988,
         "seconds": 115.81
+      }
+    ]
+  },
+  {
+    "sample": "shaper",
+    "group": "shaper",
+    "stage": "prd",
+    "text": "46daa006261f819d1aed907dcd9c621a018b207e9b6f89eebd448c6290457ce8",
+    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 29316,
+        "seconds": 175.97400000000002
+      },
+      {
+        "score": 0.75,
+        "weight": 1,
+        "missed": false,
+        "failed": [
+          "Leave out what depends on the contradiction between deleting and keeping invoices. Does each other point come with a check that a person could carry out? Some points outside the contradiction lack a practical check, such as point 7’s wording check being specified but other assumptions like sign-out "
+        ],
+        "tokens": 25599,
+        "seconds": 143.98
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 24641,
+        "seconds": 93.93400000000001
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 16583,
+        "seconds": 94.706
+      }
+    ]
+  },
+  {
+    "sample": "unknown",
+    "group": "shaper",
+    "stage": "discovery",
+    "text": "ad3f7594168cdb1095fe276e2dc622a6c45041e4ae2de601cd41080460b50ecd",
+    "case": "1b861e2b890bf85a18089e65beb5080e1e73a6ac42dc9edc9dbec361cccac0be",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 9724,
+        "seconds": 60.016000000000005
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 11830,
+        "seconds": 49.51
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 10409,
+        "seconds": 53.314
+      },
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 13198,
+        "seconds": 61.561
       }
     ]
   }

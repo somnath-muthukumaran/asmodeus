@@ -381,7 +381,8 @@ func (s *step) answered(m *contracts.JobMaterial, it item) error {
 			continue
 		}
 		if card.Kind == contracts.DecisionKindQuestions && done {
-			m.Answers = append(m.Answers, contracts.AnsweredQuestion{Question: card.Question, Answer: *card.Answer})
+			each, _ := eachAnswer(card, *card.Answer)
+			m.Answers = append(m.Answers, each...)
 		}
 		if card.Kind != contracts.DecisionKindAccess && card.Kind != contracts.DecisionKindFile {
 			continue

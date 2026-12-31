@@ -153,7 +153,7 @@ describe("the card", () => {
         }),
       );
       if (key === "questions") {
-        screen.getByRole("textbox", { name: `About ${key}` });
+        screen.getByRole("textbox", { name: `Question ${key}?` });
       } else {
         screen.getByText(`About ${key}`);
       }
@@ -460,7 +460,14 @@ describe("other kinds", () => {
   });
 
   it("needs an answer to every question", async () => {
-    await open(card("c1", "questions", ticket, { facts: ["One?", "Two?"] }));
+    await open(
+      card("c1", "questions", ticket, {
+        questions: [
+          { text: "One?", answers: [] },
+          { text: "Two?", answers: ["No", "Later"] },
+        ],
+      }),
+    );
     await type("One?", "Yes");
     await press("Send answers");
     screen.getByText("Write an answer.");
@@ -469,13 +476,19 @@ describe("other kinds", () => {
     );
     expect(sent()).toEqual([]);
     expect(localStorage.length).toBe(1);
-    await type("Two?", "No");
+    // An answer to choose from fills the field, and can still be changed.
+    await press("Later");
+    await press("No");
+    expect(screen.getByRole("textbox", { name: "Two?" })).toHaveProperty(
+      "value",
+      "No",
+    );
     await press("Send answers");
     expect(sent()[0]?.body.answer).toBe("Yes\nNo");
     no("Ask for changes");
   });
 
-  it("asks one question without facts", async () => {
+  it("asks one plain question", async () => {
     await open(card("c1", "questions", ticket));
     screen.getByRole("textbox", { name: "Question c1?" });
   });

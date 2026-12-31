@@ -29,6 +29,8 @@ export interface Rules {
   refused: Wish[];
   /** What cannot be read is let through: the tool itself asks about it. */
   lenient?: boolean;
+  /** The agent hands in a text and nothing else. No person is asked about a line that cannot be read. */
+  textOnly?: boolean;
 }
 
 export type Ecosystem = "npm" | "pypi" | "go" | "cargo";
@@ -39,6 +41,8 @@ export type Verdict =
   | { verdict: "never"; what: string }
   /** A person has said no to this. */
   | { verdict: "no"; what: string }
+  /** It cannot be read, and this agent does not need it. */
+  | { verdict: "unread"; what: string }
   | { verdict: "ask"; wish: Wish; ecosystem?: Ecosystem; unclear?: boolean };
 
 /** The same words for two files that ask in a different way. */
@@ -750,6 +754,8 @@ function verdict(found: Found): Verdict {
       // By itself only for a command that is written out on the list.
       !(mode === "auto" && one.wish.kind === "command" && !one.unclear),
   );
+  if (open?.unclear && found.rules.textOnly)
+    return { verdict: "unread", what: open.wish.what };
   return open ?? { verdict: "run" };
 }
 
@@ -795,5 +801,7 @@ export function refusal(one: Exclude<Verdict, { verdict: "run" }>): string {
     return `Not allowed here: “${one.what}”. It cannot run, in no way. Go on without it.`;
   if (one.verdict === "no")
     return `A person has said no to “${one.what}”. Go on without it.`;
+  if (one.verdict === "unread")
+    return "This line does not run, because it cannot be read before it does. Use one plain command to look at something. Nothing has to be written or put together with a command: your last message is the document.";
   return `“${one.wish.what}” needs a yes from a person first. It is being asked for now. End your work.`;
 }
