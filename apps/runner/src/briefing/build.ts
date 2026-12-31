@@ -33,6 +33,8 @@ export interface More {
   drawing?: { rules: string } | { files: string[] };
   /** The files of the tests that were written before the code. */
   writtenFiles?: string[];
+  /** The code of the prototype that becomes a product, and its change as a file. */
+  prototype?: { repository: string; folder: string; patch: string }[];
 }
 
 /** What a review of this has to confirm. */
@@ -52,6 +54,7 @@ export const confirmsOf = (
   ...(!material.ticket && material.idea?.ownDocuments?.length
     ? { own: material.idea.ownDocuments }
     : {}),
+  ...(material.idea?.promotes ? { promotes: true } : {}),
   ...(material.menu ? { menu: material.menu } : {}),
   noTest: !!material.noTest,
   looksTheSame: !!material.looksTheSame,
@@ -208,6 +211,46 @@ function todayOf({ menu }: JobMaterial) {
     : "The app has no screens today.";
 }
 
+/** What each stage does with the prototype that becomes a product. */
+const withPrototype: Partial<Record<StageRun["stage"], string>> = {
+  prd: "Write the requirements from what this code does and from what people said about it, which stands in the note. Describe what a person can notice, not how the code does it. What the code does was tried once and never checked: it may be a shortcut, or wrong. So everything that you read out of the code, and nobody said, is a fact with the trust “assumed”, with the file as its source. What a product needs and the prototype left out, such as what happens when something fails, is a point as well. Leave out what was only there to show it.",
+  map: "The screens of the prototype are not in the app yet, so they are new. Take their names from it.",
+  screens:
+    "People have tried these screens. Keep what they know, and add what was left out.",
+  slicing:
+    "Look at each part of this code and propose for each ticket in “fromPrototype” what happens to it: “keep” when the code is right as it is, “change” when it is a good start, “again” when building it anew is cheaper or safer. Say why in one plain line for each in the document, and what it costs in “range”. Tests, a review and a person trying it come on top in every case, so nothing is free.",
+  plan: "The ticket says what happens to this part of the code: “keep” takes the files over as they are, “change” takes them over and changes them, “again” builds it anew. Name the files that are taken over in the task.",
+  tests:
+    "Test what the checks ask for, not what this code happens to do. None of it is in your folder, so each test fails there now.",
+  build:
+    "The ticket says what happens to this part of the code. “keep”: copy its files into your folder as they are. “change”: copy them and change what the checks ask for. “again”: build it anew, and look here only to see what is meant. Take only what belongs to this ticket. Keys, made-up data and shortcuts of the prototype stay out.",
+};
+
+const prototypeOf = (
+  { idea, ticket }: JobMaterial,
+  stage: StageRun["stage"],
+  code: NonNullable<More["prototype"]>,
+  second: boolean,
+) => {
+  const told = second
+    ? "The document was written from this code and from what people said, which stands in the note. A fact that was only read out of the code and is not marked as assumed blocks."
+    : withPrototype[stage];
+  if (!idea?.promotes || !told || !code.length) return "";
+  return lines([
+    "This was built once to try the idea. It is in no main branch, and nobody has reviewed it.",
+    list(
+      code.map(
+        (one) =>
+          `${one.repository}: all files in ${one.folder}, and only what the prototype changed in ${one.patch}`,
+      ),
+    ),
+    told,
+    ticket?.fromPrototype
+      ? `For this ticket it is “${ticket.fromPrototype}”.`
+      : "",
+  ]);
+};
+
 /** Tickets of an earlier split that are not split again. */
 function staysOf({ stays, documents }: JobMaterial) {
   if (!stays?.length) return "";
@@ -293,6 +336,17 @@ function parts(
     confirmsOf(material),
     material.draft,
   );
+  part({
+    key: "prototype",
+    title: "The prototype that becomes a product",
+    source: "Its own branch, to read only",
+    text: prototypeOf(
+      material,
+      stageRun.stage,
+      more.prototype ?? [],
+      asked.second,
+    ),
+  });
   const contests = stageRun.stage === "build" && job.failures.some(mayContest);
   const changes = material.asked ?? [];
   const said = (kinds: AskedChange["kind"][]) =>

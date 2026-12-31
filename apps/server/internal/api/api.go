@@ -726,6 +726,9 @@ func (a *API) routes() {
 	handle("POST /commands/reopen", byBody, command(func(who access.Asker, c contracts.ReopenCommand) error {
 		return mayStartIdea(who, c.IdeaId)
 	}, s.Reopen))
+	handle("POST /commands/promote", need(contracts.FeatureIdeas, view), command(func(who access.Asker, c contracts.PromoteCommand) error {
+		return who.See(contracts.ObjectKind(c.ItemKind), c.ItemId)
+	}, s.Promote))
 	handle("POST /commands/archive", byBody, command(func(who access.Asker, c contracts.ArchiveCommand) error {
 		return who.Change(contracts.ObjectKindIdea, c.IdeaId)
 	}, s.Archive))

@@ -57,6 +57,8 @@ export interface Confirms {
   asked?: string[];
   /** The documents that a person wrote. */
   own?: OwnDocument[];
+  /** The split says what happens to each part of a prototype. */
+  promotes?: boolean;
   /** The screens of the app today. Left out when nobody knows them yet. */
   menu?: MenuScreen[];
 }
@@ -112,6 +114,7 @@ const risks = [
   "breaks_agreement",
 ] as const;
 const changes = ["new", "changed"] as const;
+const fromPrototype = ["keep", "change", "again"] as const;
 const trusts = ["confirmed", "sourced", "assumed"] as const;
 const outcomes = ["passed", "failed", "not_run"] as const;
 /** Asked for are 500. */
@@ -151,7 +154,7 @@ function fields(asked: Wanted): string[] {
     screens: [content],
     slicing: [
       content,
-      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1, 2], "screenIds": ["S1"], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}}]`,
+      `"tickets": [{"key": "a", "title": "...", "kind": "${oneOf(kinds)}", "points": [1, 2], "screenIds": ["S1"], "needs": [], "repositoryIds": ["..."], "size": "${oneOf(sizes)}", "sizeReason": "...", "risks": ["${oneOf(risks)}"], "range": {"low": 1, "high": 2}${confirms.promotes ? `, "fromPrototype": "${oneOf(fromPrototype)}"` : ""}}]`,
     ],
     plan: [
       content,
@@ -320,6 +323,12 @@ const aTicket = (value: unknown, at: string): HandedTicket => {
     sizeReason: text(one.sizeReason, `${at}.sizeReason`),
     risks: list(one.risks, `${at}.risks`, (v, a) => oneOf(v, risks, a)),
     ...maybe(one, "range", range, `${at}.`),
+    ...maybe(
+      one,
+      "fromPrototype",
+      (v, a) => oneOf(v, fromPrototype, a),
+      `${at}.`,
+    ),
   };
 };
 const aRow = (value: unknown, at: string): MapRow => {
@@ -585,8 +594,15 @@ function build(given: Record_, asked: Wanted): Result {
 
   if (stage === "prd")
     Object.assign(result, maybe(given, "screensChange", boolean));
-  if (stage === "slicing")
+  if (stage === "slicing") {
     result.tickets = list(given.tickets, "tickets", aTicket);
+    if (asked.confirms.promotes)
+      for (const [i, one] of result.tickets.entries())
+        if (!one.fromPrototype || !one.range)
+          throw new Wrong(
+            `“tickets[${i}]” needs “fromPrototype” (${fromPrototype.join(", ")}) and “range”.`,
+          );
+  }
   if (stage === "plan") result.tasks = list(given.tasks, "tasks", aTask);
   if (stage === "tests" || stage === "build")
     Object.assign(

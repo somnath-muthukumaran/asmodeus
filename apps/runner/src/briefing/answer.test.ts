@@ -530,3 +530,14 @@ describe("the number of a check", () => {
     ]);
   });
 });
+
+it("wants to know what happens to each part of a prototype", () => {
+  const wanted = asked("slicing", { confirms: { promotes: true } });
+  const of = (more: object) =>
+    problemOf(wanted, { content: "Text", tickets: [{ ...ticket, ...more }] });
+  const range = { low: 1, high: 2 };
+  expect(of({ range })).toContain("fromPrototype");
+  expect(of({ fromPrototype: "keep" })).toContain("range");
+  expect(of({ fromPrototype: "burn", range })).toContain("keep, change, again");
+  expect(of({ fromPrototype: "keep", range })).toBeUndefined();
+});

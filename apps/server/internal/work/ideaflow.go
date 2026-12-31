@@ -65,7 +65,8 @@ func ideaStageOn(idea contracts.Idea, strategy contracts.Strategy, stage contrac
 	case strategy.Note:
 		return false
 	case stage == contracts.StageKeyDiscovery:
-		return !clear && !requirements && strategy.Stages.Discovery != off
+		// What a prototype is for is known. Its requirements come from the code.
+		return idea.Promotes == nil && !clear && !requirements && strategy.Stages.Discovery != off
 	case stage == contracts.StageKeyPrd:
 		return (!clear || requirements) && strategy.Stages.Prd != off
 	case stage == contracts.StageKeySlicing:
@@ -79,6 +80,9 @@ func ideaStageOn(idea contracts.Idea, strategy contracts.Strategy, stage contrac
 func (s *step) strategyFor(it item, runs []contracts.StageRun, stage contracts.StageKey) (string, contracts.Strategy, error) {
 	if len(runs) > 0 && stage != contracts.StageKeySlicing {
 		return runs[0].StrategyKey, runs[0].Strategy, nil
+	}
+	if it.idea != nil && it.idea.Promotes != nil {
+		return s.strategyNamed(it.idea.Promotes.Strategy)
 	}
 	appID, err := it.appID(s)
 	if err != nil {

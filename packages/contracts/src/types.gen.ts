@@ -2282,6 +2282,33 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/promote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Makes a product of a prototype
+     * @description Allowed when: the idea or ticket is finished, its code stays on its own
+     *     branch, and nobody has promoted it yet. For who may see it and write
+     *     ideas. It becomes a new idea, which goes the way of the strategy: the
+     *     requirements are written from the code, and nothing gets into main before
+     *     its tests, its review and a yes of a person.
+     *     Who may start work starts it. For everybody else it becomes a suggestion.
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["promote"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/archive": {
     parameters: {
       query?: never;
@@ -3410,6 +3437,23 @@ export interface components {
     /** @enum {string} */
     FlagKind: "paused" | "late" | "stuck" | "out_of_date";
     /**
+     * @description What happens to a part of a prototype on its way to a product.
+     *     keep: its code is taken as it is.
+     *     change: its code is taken and changed.
+     *     again: it is built again, and the prototype only shows what is meant.
+     * @enum {string}
+     */
+    PrototypePart: "keep" | "change" | "again";
+    /** @description The prototype that an idea makes a product of */
+    Promotes: {
+      ideaId?: string;
+      ticketIds: string[];
+      /** @description The strategy that it goes on with */
+      strategy: string;
+      /** @description What was built. It stays on its own branch */
+      code: components["schemas"]["RepositoryCommit"][];
+    };
+    /**
      * @description idea: starts with a brief. Something is new or not clear yet.
      *     clear_change: starts with a note that has numbered points.
      * @enum {string}
@@ -4036,6 +4080,7 @@ export interface components {
       screensChange?: boolean;
       /** @description Written by a person and handed in. The agent of the stage checks them and does not write them again */
       ownDocuments?: components["schemas"]["OwnDocument"][];
+      promotes?: components["schemas"]["Promotes"];
       /** @description People who want this too */
       wantedByIds: string[];
       /** @description Its draft was deleted. No answer holds it */
@@ -4481,6 +4526,8 @@ export interface components {
       size?: components["schemas"]["ModelSize"];
       /** @description Left out until the ticket is planned, like the size */
       sizeReason?: string;
+      /** @description Only for a ticket that brings a part of a prototype into main */
+      fromPrototype?: components["schemas"]["PrototypePart"];
       howBad?: components["schemas"]["HowBad"];
       /** @description It goes before all other work. No check is left out */
       urgent?: boolean;
@@ -5960,6 +6007,8 @@ export interface components {
       sizeReason: string;
       risks: components["schemas"]["RiskKind"][];
       range?: components["schemas"]["PriceRange"];
+      /** @description Needed when the idea makes a product of a prototype */
+      fromPrototype?: components["schemas"]["PrototypePart"];
     };
     /** @description One task of a ticket plan */
     HandedTask: {
@@ -6325,6 +6374,13 @@ export interface components {
       commentId: string;
       text: string;
     };
+    PromoteCommand: {
+      commandId: components["schemas"]["CommandId"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+      /** @description The strategy that it goes on with. Its work goes into main */
+      strategy: string;
+    };
     WantCommand: {
       commandId: components["schemas"]["CommandId"];
       ideaId: string;
@@ -6636,6 +6692,7 @@ export interface components {
       | "want"
       | "decline"
       | "reopen"
+      | "promote"
       | "archive"
       | "bring_document"
       | "send_idea"
@@ -6690,6 +6747,7 @@ export interface components {
       | "want"
       | "decline"
       | "reopen"
+      | "promote"
       | "archive"
       | "bring_document"
       | "send_idea"
@@ -11173,6 +11231,35 @@ export interface operations {
     };
     responses: {
       /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  promote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PromoteCommand"];
+      };
+    };
+    responses: {
+      /** @description The new idea, also when it was sent before */
       200: {
         headers: {
           [name: string]: unknown;

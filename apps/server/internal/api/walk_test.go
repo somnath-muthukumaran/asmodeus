@@ -90,6 +90,11 @@ func (w *walker) runJob() {
 		if w.chance(5) {
 			cmd.Risks = &[]contracts.RiskKind{contracts.RiskKindMoney}
 		}
+		if cmd.Tickets != nil && w.chance(90) {
+			for i := range *cmd.Tickets {
+				(*cmd.Tickets)[i].FromPrototype, (*cmd.Tickets)[i].Range = ptr(contracts.PrototypePartChange), &contracts.PriceRange{Low: 1, High: 2}
+			}
+		}
 		w.proof(d, &cmd)
 		if w.chance(20) {
 			w.post("/commands/change-document", w.change())
@@ -185,6 +190,10 @@ func (w *walker) step() {
 			w.post("/commands/take-back", contracts.TakeBackCommand{CommandId: id(), TicketId: &ticket.Id})
 		}
 	case n < 81:
+		if kind, item, ok := w.item(); ok && w.chance(40) {
+			w.post("/commands/promote", promote(kind, item, "mvp"))
+			return
+		}
 		if w.chance(50) {
 			idea := w.idea("More")
 			cmd := startCommand(contracts.ItemKindIdea, idea.Id)
@@ -255,6 +264,9 @@ func (w *walker) rules() {
 	}
 	tickets := w.tickets()
 	for _, t := range tickets {
+		if own := byItem[t.Id]; len(own) > 0 && own[0].Strategy.Lands != contracts.LandsMain && mergedTicket(t) {
+			fail("%s reached main, and it is a prototype", t.Number)
+		}
 		facts := contracts.ItemFacts{
 			Kind: contracts.ItemKindTicket, Runs: byItem[t.Id], WaitsForScreens: t.State == contracts.TicketStateWaitingForScreens,
 		}

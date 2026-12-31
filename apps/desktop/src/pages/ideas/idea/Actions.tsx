@@ -1,6 +1,6 @@
 // What can be done with an idea that has started. What a person may not do is
 // not shown.
-import { type Horizon, type Idea, may } from "@asmodeus/contracts";
+import { type Horizon, type Idea, may, type Ticket } from "@asmodeus/contracts";
 import {
   Button,
   Choice,
@@ -16,6 +16,7 @@ import { plain } from "../../../parts/asking.tsx";
 import { useParts } from "../../../parts/context.ts";
 import { FormDialog } from "../../../parts/FormDialog.tsx";
 import { useFirstWork } from "../../../parts/first-work/FirstWork.tsx";
+import { Promote, staysOut } from "../../../parts/promote/Promote.tsx";
 import { later, useRun } from "../../home/useRun.ts";
 import styles from "../../tickets/ticket/Ticket.module.css";
 import { horizons } from "../words.ts";
@@ -86,12 +87,15 @@ export function useCommands(idea: Idea, reload: () => void) {
 
 export function Actions({
   idea,
+  tickets,
   goals,
   stops,
   commands,
   reload,
 }: {
   idea: Idea;
+  /** Its own. */
+  tickets: Ticket[];
   /** The ones that were used before in this app. */
   goals: string[];
   /** What ends when it is cancelled, in words. */
@@ -100,7 +104,7 @@ export function Actions({
   reload: () => void;
 }) {
   const { me, done } = useParts();
-  const [form, setForm] = useState<"edit" | "cancel">();
+  const [form, setForm] = useState<"edit" | "cancel" | "promote">();
   const edit = may(me, "ideas", "edit", idea.ownerId);
   const steer = may(me, "running", "edit", idea.ownerId);
   const started = !["draft", "new", "declined"].includes(idea.state);
@@ -123,6 +127,11 @@ export function Actions({
   ];
   const add = (when: boolean, item: MenuItem) => when && items.push(item);
   add(edit, { label: "Edit title and goal", onSelect: () => setForm("edit") });
+  add(idea.state === "done" && staysOut(tickets), {
+    label: "Make it a product",
+    note: "prototype",
+    onSelect: () => setForm("promote"),
+  });
   add(
     steer && started && !archived && !isOver(idea),
     paused
@@ -171,6 +180,12 @@ export function Actions({
           goals={goals}
           onClose={() => setForm(undefined)}
           reload={reload}
+        />
+      )}
+      {form === "promote" && (
+        <Promote
+          item={{ ...idea, kind: "idea" }}
+          onClose={() => setForm(undefined)}
         />
       )}
       {form === "cancel" && (

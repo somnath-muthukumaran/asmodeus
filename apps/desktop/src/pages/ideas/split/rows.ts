@@ -15,6 +15,7 @@ import type {
   RowListRow,
 } from "@asmodeus/ui";
 import { range } from "../../../parts/decision/money.ts";
+import { partWords } from "../../../parts/promote/Promote.tsx";
 import { riskWords } from "../../home/wishWords.ts";
 import { count, listed } from "../../tickets/words.ts";
 
@@ -90,6 +91,7 @@ export function groupsOf(
           ),
         ),
         what && `covers ${what}`,
+        one.fromPrototype && partWords[one.fromPrototype].toLowerCase(),
         waits.screens.length > 0 &&
           `waits for the ${waits.screens.length > 1 ? "screens" : "screen"} ${listed(waits.screens)}`,
         waits.tickets.length > 0 && `waits for ${listed(waits.tickets)}`,

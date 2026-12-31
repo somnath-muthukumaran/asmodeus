@@ -1,7 +1,7 @@
 // The brief of a job, made from what the server has for it: which tool, what it
 // is told, and what it may do. The briefing is kept on the server before the
 // agent starts.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { JobDelivery, JobMaterial, ToolsHere } from "@asmodeus/contracts";
 import { layOut, rulesOf } from "../design/draw.ts";
@@ -114,6 +114,46 @@ async function changeOf(
   return patches;
 }
 
+const awayText =
+  "The code of the prototype is not on this computer. It was built on another one.";
+
+/** The code of the prototype that becomes a product, and what it changed. */
+async function prototypeIn(
+  git: Git,
+  job: JobDelivery["job"],
+  material: JobMaterial,
+  folder: string,
+) {
+  const code: NonNullable<More["prototype"]> = [];
+  // A new delivery finds what the last one left.
+  await rm(folder, { recursive: true, force: true });
+  const all = material.idea?.promotes?.code ?? [];
+  if (all.length) await mkdir(folder, { recursive: true, mode: 0o700 });
+  for (const [i, { repositoryId, commit }] of all.entries()) {
+    const known = material.repositories.find((r) => r.id === repositoryId);
+    const name = known?.name ?? repositoryId;
+    const at = join(folder, `${i + 1}-${folderName(name)}`);
+    await git.checkOut(repositoryId, commit, at, `${at}.index`);
+    await rm(`${at}.index`, { force: true });
+    const start = job.startCommits.find((s) => s.repositoryId === repositoryId);
+    const patch = `${at}.patch`;
+    await writeFile(
+      patch,
+      cover(
+        await git.patch(
+          repositoryId,
+          start?.commit ?? commit,
+          commit,
+          "branch point",
+        ),
+      ),
+      { mode: 0o600 },
+    );
+    code.push({ repository: name, folder: at, patch });
+  }
+  return code;
+}
+
 /** The names of the files of the tests that were written before the code. */
 async function writtenIn(git: Git, material: JobMaterial) {
   const names: string[] = [];
@@ -158,6 +198,9 @@ export function createBrief(options: MakingBriefs) {
     const here = { tools: await options.tools() };
     const material = await reach(() => server.material(job.id, token, here));
     if (material.waits) throw new Waits(material.waits);
+    for (const one of material.idea?.promotes?.code ?? [])
+      if (!(await git.find(one.repositoryId, one.commit)))
+        throw new Waits(awayText);
     const { packages, rules } = await atStart(git, given, material);
     const { toolRules } = material;
     const wishes = (allowed: boolean) =>
@@ -232,6 +275,12 @@ export function createBrief(options: MakingBriefs) {
           places: place.folders ?? {},
           patches: await changeOf(git, given, material, folder),
           writtenFiles: await writtenIn(git, material),
+          prototype: await prototypeIn(
+            git,
+            job,
+            material,
+            join(folder, "prototype"),
+          ),
           ...(drawing
             ? { drawing: { rules: rulesOf(drawing, place.folder) } }
             : drawn?.length

@@ -2719,6 +2719,35 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/promote":
+    post:
+      operationId: promote
+      summary: Makes a product of a prototype
+      description: |
+        Allowed when: the idea or ticket is finished, its code stays on its own
+        branch, and nobody has promoted it yet. For who may see it and write
+        ideas. It becomes a new idea, which goes the way of the strategy: the
+        requirements are written from the code, and nothing gets into main before
+        its tests, its review and a yes of a person.
+        Who may start work starts it. For everybody else it becomes a suggestion.
+        Voids: nothing.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/PromoteCommand" }
+      responses:
+        "200":
+          description: The new idea, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/archive":
     post:
       operationId: archiveIdea
@@ -4055,6 +4084,29 @@ components:
         this gate, and can go on later
     Effort: { type: string, enum: [low, medium, high] }
     FlagKind: { type: string, enum: [paused, late, stuck, out_of_date] }
+    PrototypePart:
+      type: string
+      enum: [keep, change, again]
+      description: |
+        What happens to a part of a prototype on its way to a product.
+        keep: its code is taken as it is.
+        change: its code is taken and changed.
+        again: it is built again, and the prototype only shows what is meant.
+    Promotes:
+      type: object
+      description: The prototype that an idea makes a product of
+      properties:
+        ideaId: { type: string }
+        ticketIds: { type: array, items: { type: string } }
+        strategy:
+          type: string
+          description: The strategy that it goes on with
+        code:
+          type: array
+          items: { "$ref": "#/components/schemas/RepositoryCommit" }
+          description: What was built. It stays on its own branch
+      required: [ticketIds, strategy, code]
+      additionalProperties: false
     IdeaPath:
       type: string
       enum: [idea, clear_change]
@@ -5095,6 +5147,7 @@ components:
               description: >-
                 Written by a person and handed in. The agent of the stage checks
                 them and does not write them again
+            promotes: { "$ref": "#/components/schemas/Promotes" }
             wantedByIds:
               type: array
               items: { type: string }
@@ -5853,6 +5906,9 @@ components:
             sizeReason:
               type: string
               description: Left out until the ticket is planned, like the size
+            fromPrototype:
+              allOf: [{ "$ref": "#/components/schemas/PrototypePart" }]
+              description: Only for a ticket that brings a part of a prototype into main
             howBad: { "$ref": "#/components/schemas/HowBad" }
             urgent:
               type: boolean
@@ -8201,6 +8257,9 @@ components:
         risks:
           { type: array, items: { "$ref": "#/components/schemas/RiskKind" } }
         range: { "$ref": "#/components/schemas/PriceRange" }
+        fromPrototype:
+          allOf: [{ "$ref": "#/components/schemas/PrototypePart" }]
+          description: Needed when the idea makes a product of a prototype
       required:
         [
           key,
@@ -8762,6 +8821,17 @@ components:
         text: { type: string, minLength: 1, maxLength: 5000 }
       required: [commandId, commentId, text]
       additionalProperties: false
+    PromoteCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        strategy:
+          type: string
+          description: The strategy that it goes on with. Its work goes into main
+      required: [commandId, itemKind, itemId, strategy]
+      additionalProperties: false
     WantCommand:
       type: object
       properties:
@@ -9266,6 +9336,7 @@ components:
         - want
         - decline
         - reopen
+        - promote
         - archive
         - bring_document
         - send_idea
@@ -9320,6 +9391,7 @@ components:
         - want
         - decline
         - reopen
+        - promote
         - archive
         - bring_document
         - send_idea

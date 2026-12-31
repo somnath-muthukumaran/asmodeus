@@ -120,6 +120,9 @@ func (s *step) takeSplit(it item, run contracts.StageRun, reports []report) ([]s
 		}
 	}
 	waits := maps.Clone(needs)
+	if found := partsNamed(*it.idea, handed); len(found) > 0 {
+		return found, nil
+	}
 	if found := checkSplit(handed, stays, needs, points, rows, repositories); len(found) > 0 {
 		return found, nil
 	}
@@ -137,8 +140,9 @@ func (s *step) takeSplit(it item, run contracts.StageRun, reports []report) ([]s
 	for i, h := range handed {
 		made[i] = contracts.Ticket{
 			Title: plainTitle(h.Title), Kind: h.Kind, Size: &h.Size, SizeReason: &h.SizeReason, Range: h.Range,
-			Risks:  append([]contracts.RiskKind{}, h.Risks...),
-			Covers: contracts.TicketCovers{Points: append([]int{}, h.Points...), ScreenIds: append([]string{}, h.ScreenIds...)},
+			FromPrototype: h.FromPrototype,
+			Risks:         append([]contracts.RiskKind{}, h.Risks...),
+			Covers:        contracts.TicketCovers{Points: append([]int{}, h.Points...), ScreenIds: append([]string{}, h.ScreenIds...)},
 		}
 		if len(h.ScreenIds) > 0 {
 			made[i].State = contracts.TicketStateWaitingForScreens

@@ -17,6 +17,7 @@ import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded } from "../../lib/session.ts";
 import { coverageOf, pointsOf } from "../../pages/ideas/split/rows.ts";
 import { useParts } from "../context.ts";
+import { partWords } from "../promote/Promote.tsx";
 import { useTechnical } from "../technical.tsx";
 import { Card } from "./Card.tsx";
 import styles from "./Decision.module.css";
@@ -64,6 +65,14 @@ function rowsOf(all: Ticket[]) {
       return {
         id: t.id,
         label: t.title,
+        ...(t.fromPrototype && {
+          line: [
+            partWords[t.fromPrototype],
+            t.range && rangeOf(t.range.low, t.range.high),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }),
         state: {
           tone:
             word === "Starts now" ? ("good" as const) : ("neutral" as const),

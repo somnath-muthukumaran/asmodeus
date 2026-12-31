@@ -60,7 +60,8 @@ func (w ticketWork) stageOn(stage contracts.StageKey) bool {
 // personTries says whether the ticket waits for a person. What can be seen, and
 // what no test can prove, never gets into main by itself.
 func (w ticketWork) personTries(same bool) bool {
-	return quickPath(*w.ticket) || w.rules.PersonTries || w.strategy.Lands == contracts.LandsMain && (w.untested || !same)
+	// Nobody has checked a prototype before, so each part of it waits.
+	return quickPath(*w.ticket) || w.rules.PersonTries || w.idea != nil && w.idea.Promotes != nil || w.strategy.Lands == contracts.LandsMain && (w.untested || !same)
 }
 
 // ticketWork loads a ticket with its idea and works out its rules.
@@ -100,6 +101,10 @@ func (s *step) ticketWork(id string) (ticketWork, error) {
 	// A ticket in another app than its idea follows the rules of that app.
 	case splitDone && finishedRun(split) && w.idea.AppId == w.ticket.AppId:
 		w.key, w.strategy = split.StrategyKey, split.Strategy
+	case w.idea != nil && w.idea.Promotes != nil:
+		if w.key, w.strategy, err = s.strategyNamed(w.idea.Promotes.Strategy); err != nil {
+			return w, err
+		}
 	default:
 		app, err := store.Get[contracts.App](s, w.ticket.AppId)
 		if err != nil {

@@ -403,6 +403,54 @@ describe("more actions", () => {
     expect(paths()).toEqual(["/commands/cancel", "/commands/reopen"]);
   });
 
+  it("make a product of a finished prototype", async () => {
+    const code = { repositoryId: "r1", branch: "GA-1", commit: "c1" };
+    const finished = (merged: boolean) => {
+      world.server.ideas = [idea({ state: "done" })];
+      world.server.tickets = [
+        ticket(1, {
+          ideaId: "i7",
+          state: "ready_to_release",
+          repositories: [{ ...code, merged }],
+        }),
+      ];
+    };
+    finished(true);
+    const first = await open();
+    expect((await more()).join()).not.toContain("Make it a product");
+    first.unmount();
+    finished(false);
+    await open();
+    await more();
+    await choose(/Make it a product/);
+    const dialog = screen.getByRole("dialog", {
+      name: "Make IDEA-7 a product?",
+    });
+    // Only what goes into main can be chosen.
+    expect(
+      within(dialog)
+        .getAllByRole("radio")
+        .map((one) => (one as HTMLButtonElement).value),
+    ).toEqual(["production", "mvp"]);
+    await userEvent.click(
+      within(dialog).getByRole("radio", { name: /Production/ }),
+    );
+    refuses = new ApiError(
+      "wrong_step",
+      "This is becoming a product already, with IDEA-8.",
+    );
+    await press("Make it a product");
+    expect(dialog.textContent).toContain("already, with IDEA-8");
+    refuses = undefined;
+    await press("Make it a product");
+    expect(sent).toMatchObject([
+      {
+        path: "/commands/promote",
+        body: { itemKind: "idea", itemId: "i7", strategy: "production" },
+      },
+    ]);
+  });
+
   it("keep the question open when a cancel is refused", async () => {
     await open();
     await more();

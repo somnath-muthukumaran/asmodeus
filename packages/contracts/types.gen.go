@@ -547,6 +547,7 @@ const (
 	CommandNamePassOn              CommandName = "pass_on"
 	CommandNamePause               CommandName = "pause"
 	CommandNamePauseAll            CommandName = "pause_all"
+	CommandNamePromote             CommandName = "promote"
 	CommandNameRemind              CommandName = "remind"
 	CommandNameReopen              CommandName = "reopen"
 	CommandNameRequestScreenChange CommandName = "request_screen_change"
@@ -623,6 +624,8 @@ func (e CommandName) Valid() bool {
 	case CommandNamePause:
 		return true
 	case CommandNamePauseAll:
+		return true
+	case CommandNamePromote:
 		return true
 	case CommandNameRemind:
 		return true
@@ -1184,6 +1187,7 @@ const (
 	EventCommandPassOn              EventCommand = "pass_on"
 	EventCommandPause               EventCommand = "pause"
 	EventCommandPauseAll            EventCommand = "pause_all"
+	EventCommandPromote             EventCommand = "promote"
 	EventCommandRemind              EventCommand = "remind"
 	EventCommandReopen              EventCommand = "reopen"
 	EventCommandRequestScreenChange EventCommand = "request_screen_change"
@@ -1269,6 +1273,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandPause:
 		return true
 	case EventCommandPauseAll:
+		return true
+	case EventCommandPromote:
 		return true
 	case EventCommandRemind:
 		return true
@@ -2359,6 +2365,27 @@ func (e ProposedRuleChangeState) Valid() bool {
 	case ProposedRuleChangeStateInCode:
 		return true
 	case ProposedRuleChangeStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrototypePart.
+const (
+	PrototypePartAgain  PrototypePart = "again"
+	PrototypePartChange PrototypePart = "change"
+	PrototypePartKeep   PrototypePart = "keep"
+)
+
+// Valid indicates whether the value is a known member of the PrototypePart enum.
+func (e PrototypePart) Valid() bool {
+	switch e {
+	case PrototypePartAgain:
+		return true
+	case PrototypePartChange:
+		return true
+	case PrototypePartKeep:
 		return true
 	default:
 		return false
@@ -5941,6 +5968,9 @@ type HandedTask struct {
 
 // HandedTicket One ticket of a split
 type HandedTicket struct {
+	// FromPrototype Needed when the idea makes a product of a prototype
+	FromPrototype *PrototypePart `json:"fromPrototype,omitempty"`
+
 	// Key Made up by the agent. Other tickets of the split name it
 	Key  string     `json:"key"`
 	Kind TicketKind `json:"kind"`
@@ -6029,6 +6059,9 @@ type Idea struct {
 	// PriceNotKnown Some of the work has no known price, so the amount is too low or left out
 	PriceNotKnown *bool   `json:"priceNotKnown,omitempty"`
 	Problem       *string `json:"problem,omitempty"`
+
+	// Promotes The prototype that an idea makes a product of
+	Promotes *Promotes `json:"promotes,omitempty"`
 
 	// Range Left out for people who may not see costs
 	Range *PriceRange `json:"range,omitempty"`
@@ -7446,6 +7479,30 @@ type ProductToMake struct {
 	Starter bool     `json:"starter"`
 }
 
+// PromoteCommand defines model for PromoteCommand.
+type PromoteCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	ItemId    string    `json:"itemId"`
+	ItemKind  ItemKind  `json:"itemKind"`
+
+	// Strategy The strategy that it goes on with. Its work goes into main
+	Strategy string `json:"strategy"`
+}
+
+// Promotes The prototype that an idea makes a product of
+type Promotes struct {
+	// Code What was built. It stays on its own branch
+	Code   []RepositoryCommit `json:"code"`
+	IdeaId *string            `json:"ideaId,omitempty"`
+
+	// Strategy The strategy that it goes on with
+	Strategy  string   `json:"strategy"`
+	TicketIds []string `json:"ticketIds"`
+}
+
 // ProposedChange What an agent wants to change in a text. A person decides on each
 type ProposedChange struct {
 	Kind   SuggestionKind `json:"kind"`
@@ -7476,6 +7533,12 @@ type ProtectedChange struct {
 	Path         string `json:"path"`
 	RepositoryId string `json:"repositoryId"`
 }
+
+// PrototypePart What happens to a part of a prototype on its way to a product.
+// keep: its code is taken as it is.
+// change: its code is taken and changed.
+// again: it is built again, and the prototype only shows what is meant.
+type PrototypePart string
 
 // Provider defines model for Provider.
 type Provider struct {
@@ -8818,10 +8881,13 @@ type Ticket struct {
 	Covers        TicketCovers `json:"covers"`
 	CreatedAt     time.Time    `json:"createdAt"`
 	Flags         []Flag       `json:"flags"`
-	HowBad        *HowBad      `json:"howBad,omitempty"`
-	Id            string       `json:"id"`
-	IdeaId        *string      `json:"ideaId,omitempty"`
-	Kind          TicketKind   `json:"kind"`
+
+	// FromPrototype Only for a ticket that brings a part of a prototype into main
+	FromPrototype *PrototypePart `json:"fromPrototype,omitempty"`
+	HowBad        *HowBad        `json:"howBad,omitempty"`
+	Id            string         `json:"id"`
+	IdeaId        *string        `json:"ideaId,omitempty"`
+	Kind          TicketKind     `json:"kind"`
 
 	// Limit Left out for people who may not see costs
 	Limit *float64 `json:"limit,omitempty"`
@@ -9677,6 +9743,9 @@ type PauseJSONRequestBody = PauseCommand
 
 // PauseAllJSONRequestBody defines body for PauseAll for application/json ContentType.
 type PauseAllJSONRequestBody = PauseAllCommand
+
+// PromoteJSONRequestBody defines body for Promote for application/json ContentType.
+type PromoteJSONRequestBody = PromoteCommand
 
 // RemindJSONRequestBody defines body for Remind for application/json ContentType.
 type RemindJSONRequestBody = RemindCommand

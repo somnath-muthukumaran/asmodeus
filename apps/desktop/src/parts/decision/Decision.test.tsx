@@ -13,6 +13,7 @@ import { ApiError } from "../../app/api.ts";
 import { person, start, table } from "../../app/testserver.ts";
 import { SessionContext } from "../../lib/session.ts";
 import { card, now, signed, thing } from "../../pages/inbox/testing.ts";
+import { ticket as aTicket } from "../../pages/tickets/testing.ts";
 import { show, wait } from "../harness.tsx";
 import { Decision, type DecisionProps } from "./Decision.tsx";
 import { server } from "./testing.ts";
@@ -139,6 +140,19 @@ describe("the card", () => {
     const steps = screen.getByRole("list", { name: "Steps" }).textContent;
     expect(steps).toContain("What, done");
     expect(steps).toContain("Look, left out");
+  });
+
+  it("says what happens to each part of a prototype", async () => {
+    made.world.answers["/tickets"] = [
+      aTicket(1, {
+        ideaId: idea.id,
+        title: "Sign in",
+        fromPrototype: "again",
+        range: { low: 1, high: 3 },
+      }),
+    ];
+    await open(card("c1", "plan_price", idea));
+    screen.getByText("Build again · $1 to $3");
   });
 
   it("has a preview and answers for every kind", async () => {

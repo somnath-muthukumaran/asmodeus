@@ -286,6 +286,44 @@ describe("the stages of an idea", () => {
     expect(told("map", { menu: [] })).toContain("has no screens today");
   });
 
+  it("say what a prototype is for on its way to a product", () => {
+    const prototype = [
+      { repository: "web", folder: "/b/1-web", patch: "/b/1-web.patch" },
+    ];
+    const of = (
+      stage: (typeof stageRun)["stage"],
+      more: object = {},
+      copy?: string,
+    ) =>
+      byKey(
+        buildBriefing(
+          {
+            ...rest,
+            idea: { ...(idea as object), promotes: { code: [] } } as never,
+            ...more,
+          },
+          job(copy ? { copy } : {}),
+          { ...stageRun, stage },
+          { prototype },
+        ),
+      );
+    expect(of("prd").prototype?.text).toContain("“assumed”");
+    expect(of("prd").prototype?.text).toContain("/b/1-web.patch");
+    expect(of("prd", {}, "Second reader").prototype?.text).not.toContain(
+      "Write the requirements",
+    );
+    expect(of("slicing")["hand-in"]?.text).toContain(
+      '"fromPrototype": "keep|change|again"',
+    );
+    expect(told("slicing")).not.toContain("fromPrototype");
+    const part = { ...material().ticket, fromPrototype: "keep" };
+    expect(of("build", { ticket: part }).prototype?.text).toContain(
+      "For this ticket it is “keep”.",
+    );
+    // A reviewer gets the change of the ticket, and nothing to compare it with.
+    expect(of("review", { ticket: part }).prototype).toBeUndefined();
+  });
+
   it("say what is signed, and keep that out of the text", () => {
     const parts = buildBriefing(
       {

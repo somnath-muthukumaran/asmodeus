@@ -469,6 +469,7 @@ function Full({
               <ViewOptions view={view} />
               <Actions
                 idea={idea}
+                tickets={own}
                 goals={goals}
                 stops={stopsWith(
                   idea,

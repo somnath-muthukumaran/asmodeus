@@ -21,6 +21,7 @@ import { plain } from "../../../parts/asking.tsx";
 import { useParts } from "../../../parts/context.ts";
 import { FormDialog } from "../../../parts/FormDialog.tsx";
 import { useFirstWork } from "../../../parts/first-work/FirstWork.tsx";
+import { Promote, staysOut } from "../../../parts/promote/Promote.tsx";
 import { later, useRun } from "../../home/useRun.ts";
 import { isOver, isPaused } from "./facts.ts";
 import styles from "./Ticket.module.css";
@@ -74,6 +75,7 @@ export function Actions({
 }) {
   const { me, ask, done } = useParts();
   const [field, setField] = useState<Field>();
+  const [promoting, setPromoting] = useState(false);
 
   const edit = may(me, "tickets", "edit", ticket.ownerId);
   const steer = may(me, "running", "edit", ticket.ownerId);
@@ -115,6 +117,11 @@ export function Actions({
     label: "Change the limit",
     onSelect: open("limit"),
   });
+  add(staysOut([ticket]) && may(me, "ideas", "view"), {
+    label: "Make it a product",
+    note: "prototype",
+    onSelect: () => setPromoting(true),
+  });
   add(
     steer && !isOver(ticket),
     isPaused(ticket)
@@ -141,6 +148,12 @@ export function Actions({
         items={items}
         trigger={<IconButton icon="more" label="More actions" />}
       />
+      {promoting && (
+        <Promote
+          item={{ ...ticket, kind: "ticket" }}
+          onClose={() => setPromoting(false)}
+        />
+      )}
       {field && (
         <Change
           field={field}

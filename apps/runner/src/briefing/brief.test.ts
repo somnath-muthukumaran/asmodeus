@@ -233,6 +233,87 @@ describe("a delivery", () => {
     expect(world.starts[0]?.options.text).toContain("screens/pay/default.html");
   });
 
+  describe("a prototype that becomes a product", () => {
+    const promoted = (commit: string): Partial<JobMaterial> => ({
+      idea: {
+        ...material().idea,
+        promotes: {
+          ticketIds: ["t9"],
+          strategy: "mvp",
+          code: [{ repositoryId: "r1", commit }],
+        },
+      } as NonNullable<JobMaterial["idea"]>,
+    });
+
+    it("lies beside the work, only to read", async () => {
+      let code = "";
+      let patch = "";
+      const world = await deliver(
+        (repos) => {
+          const git = (...args: string[]) =>
+            execFileSync(
+              "git",
+              [
+                "-C",
+                repos.r1.folder,
+                "-c",
+                "user.name=T",
+                "-c",
+                "user.email=t@t",
+                ...args,
+              ],
+              { encoding: "utf8" },
+            ).trim();
+          git("checkout", "-q", "-b", "try");
+          writeFileSync(
+            join(repos.r1.folder, "sum.js"),
+            "export const sum = 1;\n",
+          );
+          git("add", "-A");
+          git("commit", "-q", "-m", "Try");
+          const commit = git("rev-parse", "HEAD");
+          git("checkout", "-q", "main");
+          execFileSync("git", [
+            "init",
+            "-q",
+            "--bare",
+            join(repos.root, "runner/repositories/r1.git"),
+          ]);
+          execFileSync("git", [
+            "-C",
+            join(repos.root, "runner/repositories/r1.git"),
+            "fetch",
+            "-q",
+            repos.r1.folder,
+            "try:refs/heads/work/t9",
+          ]);
+          return promoted(commit);
+        },
+        (_chat, _turn, { reach }) => ({
+          does: async () => {
+            const folder = join(reach.readOnly.at(-1) as string, "prototype");
+            code = await readFile(join(folder, "1-web/sum.js"), "utf8");
+            patch = await readFile(join(folder, "1-web.patch"), "utf8");
+          },
+        }),
+      );
+      expect(code).toContain("sum = 1");
+      expect(patch).toContain("+export const sum = 1;");
+      expect(patch).not.toContain("Web rule");
+      const told = world.starts[0]?.options.text;
+      expect(told).toContain("nobody has reviewed it");
+      expect(told).toContain("prototype/1-web");
+    });
+
+    it("waits when its code is not on this computer", async () => {
+      const world = await deliver(promoted("a".repeat(40)));
+      expect(world.starts).toHaveLength(0);
+      expect(JSON.stringify(world.server.sent)).toContain(
+        "built on another one",
+      );
+    });
+  });
+
   it("keeps the briefing before the agent starts, with the rules of both repositories", async () => {
     let kept = 0;
     let folder = "";
