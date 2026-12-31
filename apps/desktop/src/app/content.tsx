@@ -10,6 +10,7 @@ import { Inbox } from "../pages/inbox/Inbox.tsx";
 import { NewApp } from "../pages/new-app/NewApp.tsx";
 import { RunLog } from "../pages/running/log/RunLog.tsx";
 import { Running } from "../pages/running/Running.tsx";
+import { FirstMap } from "../pages/setup/FirstMap.tsx";
 import { Setup } from "../pages/setup/Setup.tsx";
 import { Tickets } from "../pages/tickets/Tickets.tsx";
 import { TicketPage } from "../pages/tickets/ticket/TicketPage.tsx";
@@ -23,6 +24,7 @@ export const content: Record<string, ComponentType> = {
   "/ideas/*": IdeaPage,
   "/setup": Setup,
   "/new-app": NewApp,
+  "/first-map": FirstMap,
   "/running": Running,
   "/running/*": RunLog,
   "/tickets": Tickets,

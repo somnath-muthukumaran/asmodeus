@@ -1,7 +1,7 @@
 // Takes the messages that wait, lets `think` work on each, and hands in what it
 // found. Nothing here starts a coding tool by itself.
 import { setTimeout as sleep } from "node:timers/promises";
-import type { ToolHere } from "@asmodeus/contracts";
+import type { ReadSoFar, ToolHere } from "@asmodeus/contracts";
 import { Away, Refused } from "../jobs/server.ts";
 import type { MessageClient } from "./client.ts";
 import type { MessageAnswer, MessageWork } from "./types.ts";
@@ -12,6 +12,7 @@ export const tookTooLong = "It took too long.";
 export type Think = (
   work: MessageWork,
   signal: AbortSignal,
+  found?: (soFar: ReadSoFar) => void,
 ) => Promise<MessageAnswer>;
 
 /** Messages that are worked on at the same time. */
@@ -25,7 +26,12 @@ export function createAnswers(options: {
   /** How long to wait when nothing waits. */
   idle?: number;
   longest?: number;
-  limits?: { reading: number; answering: number; drawing: number };
+  limits?: {
+    reading: number;
+    answering: number;
+    drawing: number;
+    mapping: number;
+  };
   /** How long `think` may take to end after its time is over. */
   grace?: number;
 }) {
@@ -34,6 +40,7 @@ export function createAnswers(options: {
     reading: 180_000,
     answering: 600_000,
     drawing: 1_500_000,
+    mapping: 1_200_000,
   };
   const grace = options.grace ?? 10_000;
   const log = options.log ?? (() => {});
@@ -63,7 +70,9 @@ export function createAnswers(options: {
         ? limits.reading
         : work.step === "drawing"
           ? limits.drawing
-          : limits.answering;
+          : work.step === "mapping"
+            ? limits.mapping
+            : limits.answering;
     const stop = new AbortController();
     let late = false;
     const timer = setTimeout(() => {
@@ -83,7 +92,9 @@ export function createAnswers(options: {
     );
     try {
       const result = await Promise.race([
-        think(work, stop.signal).catch(
+        think(work, stop.signal, (soFar) => {
+          server.progress(work.messageId, work.token, soFar).catch(() => {});
+        }).catch(
           (): MessageAnswer => ({
             failed: "The coding tool could not answer. Try it again.",
             usage: [],

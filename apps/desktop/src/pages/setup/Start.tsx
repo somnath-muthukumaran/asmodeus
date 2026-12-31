@@ -30,6 +30,11 @@ export function Start({
             Agents read your code first. They change nothing until you ask for
             something.
           </p>
+          <ol className={styles.text}>
+            <li>Choose the folder of your code, or paste its web address.</li>
+            <li>Agents read the code and draw a map of what exists.</li>
+            <li>You answer three questions and save the map.</li>
+          </ol>
           <div className={styles.buttons}>
             <Button variant="main" onClick={onCode}>
               We already have software

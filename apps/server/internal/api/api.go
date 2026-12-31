@@ -568,6 +568,14 @@ func (a *API) routes() {
 	}))
 	// It is what lets work start, so it asks for the same right.
 	handle("POST /apps/{id}/first-work", need(contracts.FeatureStart, contracts.LevelOn), change(anyBody[contracts.AgreeFirstWork], s.AgreeFirstWork))
+	// It is a step of adding an app, so it asks for the same right.
+	addsApps := need(contracts.FeatureApps, contracts.LevelOn)
+	handle("GET /apps/{id}/map", addsApps, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.CodeReading(person(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /apps/{id}/map", addsApps, change(anyBody[contracts.KeepCodeMap], s.KeepCodeMap))
+	handle("POST /apps/{id}/map/read", addsApps, change(anyBody[contracts.ReadCode], s.ReadCode))
 	// The place is a folder of somebody, so only those who see apps read it.
 	handle("GET /repositories", need(contracts.FeatureTickets, view), all(a, everyOne[contracts.Repository]))
 	handle("GET /repositories/{id}", need(contracts.FeatureTickets, view), one[contracts.Repository](a))
@@ -997,6 +1005,18 @@ func (a *API) routes() {
 	handle("GET /messages/waiting", everybody, func(w http.ResponseWriter, r *http.Request) {
 		waiting, err := s.MessageWaits(person(r))
 		answer(w, http.StatusOK, contracts.MessageWaits{Waiting: waiting}, err)
+	})
+	handle("PUT /messages/{id}/progress", mayChange(message), func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.ReadSoFar
+		err := decode(w, r, &body)
+		if err == nil {
+			err = s.ReportReading(r.Context(), person(r), r.PathValue("id"), r.Header.Get("Job-Token"), body)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	handle("POST /messages/{id}/answer", mayChange(message), in(http.StatusOK, anyBody[contracts.MessageAnswer],
 		func(r *http.Request, body contracts.MessageAnswer) (contracts.Message, error) {

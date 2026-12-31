@@ -29,12 +29,13 @@ const (
 var readTimes = map[contracts.MessageStep]time.Duration{
 	contracts.MessageStepReading: 5 * time.Minute, contracts.MessageStepAnswering: 12 * time.Minute,
 	contracts.MessageStepDrawing: 32 * time.Minute, contracts.MessageStepChoosing: 5 * time.Minute,
+	contracts.MessageStepMapping: 22 * time.Minute,
 }
 
 // carefulAnswer is what an answer counts as when its price is not known.
 var carefulAnswer = map[contracts.MessageStep]float64{
 	contracts.MessageStepReading: 0.02, contracts.MessageStepAnswering: 0.3, contracts.MessageStepDrawing: 1,
-	contracts.MessageStepChoosing: 0.1,
+	contracts.MessageStepChoosing: 0.1, contracts.MessageStepMapping: 1,
 }
 
 func stepOf(m contracts.Message) contracts.MessageStep {
@@ -135,6 +136,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if isTrue(in.NewProduct) {
 		to, size, instructions = contracts.MessageStepChoosing, contracts.ModelSizeStandard, s.agents.Choosing()
 	}
+	if isTrue(in.ReadsCode) {
+		to, size, instructions = contracts.MessageStepMapping, contracts.ModelSizeStandard, s.agents.Mapping()
+	}
 	l, err := s.ledger()
 	if err != nil {
 		return nil, err
@@ -232,6 +236,10 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 			work.Earlier = append(work.Earlier, contracts.EarlierMessage{FromPerson: before.PersonId != nil, Text: said})
 		}
 	}
+	if isTrue(in.ReadsCode) {
+		// What the agent said is in the map, which it gets as it is.
+		work.Earlier, work.Map = []contracts.EarlierMessage{}, lastMap(all)
+	}
 	work.Earlier = work.Earlier[max(0, len(work.Earlier)-earlierMessages):]
 	if to != contracts.MessageStepReading && in.AppId != nil && m.Document == nil {
 		if work.Repositories, err = s.repositoriesOf(*in.AppId); err != nil {
@@ -324,6 +332,9 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 		}
 		if isTrue(in.NewProduct) {
 			return st.takeSuggestion(&in, &one, body)
+		}
+		if isTrue(in.ReadsCode) {
+			return st.takeMap(&in, &one, body)
 		}
 		if at == contracts.MessageStepAnswering {
 			words := ""
@@ -434,7 +445,7 @@ func (s *Service) StopMessage(ctx context.Context, person contracts.Person, id s
 		case contracts.MessageStepStopped:
 			return nil
 		case contracts.MessageStepWaiting, contracts.MessageStepReading, contracts.MessageStepAnswering,
-			contracts.MessageStepDrawing, contracts.MessageStepChoosing:
+			contracts.MessageStepDrawing, contracts.MessageStepChoosing, contracts.MessageStepMapping:
 		default:
 			return refuse(contracts.ErrorCodeWrongStep, "No agent works on this message.")
 		}

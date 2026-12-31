@@ -123,6 +123,7 @@ test.each(["reading", "answering", "drawing"] as const)(
       reading: 60_000,
       answering: 60_000,
       drawing: 60_000,
+      mapping: 60_000,
       [step]: 10,
     };
     const { server } = await start(forever, [work({ step })], { limits });
@@ -136,7 +137,7 @@ test.each(["reading", "answering", "drawing"] as const)(
 
 test("one that does not end after its time is given up", async () => {
   const { server } = await start(() => new Promise(() => {}), [work()], {
-    limits: { reading: 5, answering: 5, drawing: 5 },
+    limits: { reading: 5, answering: 5, drawing: 5, mapping: 5 },
     grace: 5,
   });
   await vi.waitFor(() => expect(server.answers()).toHaveLength(1), wait);

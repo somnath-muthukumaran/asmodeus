@@ -620,6 +620,8 @@ describe("strategy and review", () => {
       },
     });
     expect(title()).toBe("Billing is ready");
+    // Reading the code is offered, and does not begin by itself.
+    screen.getByRole("button", { name: "Let agents read the code" });
     await press("Open it");
     expect(location.pathname).toBe("/");
     const prefs = JSON.parse(localStorage.getItem("asmodeus.prefs.p1") ?? "{}");

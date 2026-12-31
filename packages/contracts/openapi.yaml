@@ -494,6 +494,25 @@ paths:
             application/json:
               schema: { "$ref": "#/components/schemas/MessageWaits" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/messages/{id}/progress":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    put:
+      operationId: reportReading
+      summary: Says what an agent has found so far in the code
+      description: |
+        With the token of the message, while the agent reads.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ReadSoFar" }
+      responses:
+        "204": { description: Shown }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/messages/{id}/answer":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     post:
@@ -974,6 +993,62 @@ paths:
           content:
             application/json:
               schema: { "$ref": "#/components/schemas/Error" }
+  "/apps/{id}/map":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getCodeMap
+      summary: Says what reading the code would take, and what is known of it
+      responses:
+        "200":
+          description: What a person is shown before the reading
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CodeReading" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    post:
+      operationId: keepCodeMap
+      summary: Says yes to a map, and keeps it for every agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/KeepCodeMap" }
+      responses:
+        "200":
+          description: As it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CodeReading" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/map/read":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: readCode
+      summary: Lets an agent read the code of an app for a first map
+      description: |
+        It answers in a chat of its own. Nothing is kept before a yes to the map.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ReadCode" }
+      responses:
+        "200":
+          description: The chat
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Chat" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/repositories":
     get:
       operationId: listRepositories
@@ -4106,6 +4181,7 @@ components:
               type: integer
               minimum: 0
               description: Highest number of a screen ever given
+            map: { "$ref": "#/components/schemas/AppMap" }
           required: [name, key, strategy, peopleIds, archived]
     RoleRule:
       type: object
@@ -4316,6 +4392,102 @@ components:
           needs,
         ]
       additionalProperties: false
+    ReadSoFar:
+      type: object
+      description: Counts of what was found. One is left out until it is known
+      properties:
+        repositories: { type: integer, minimum: 0 }
+        files: { type: integer, minimum: 0 }
+        parts: { type: integer, minimum: 0 }
+        agreements: { type: integer, minimum: 0 }
+        screens: { type: integer, minimum: 0 }
+        areas: { type: integer, minimum: 0 }
+      additionalProperties: false
+    MapPart:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        about: { type: string, maxLength: 300, description: One plain sentence }
+        place:
+          type: string
+          maxLength: 300
+          description: The folder of the code that it is in
+      required: [name, about]
+      additionalProperties: false
+    CodeMap:
+      type: object
+      description: What an app consists of, as an agent read it from the code
+      properties:
+        parts:
+          type: array
+          maxItems: 100
+          items: { "$ref": "#/components/schemas/MapPart" }
+          description: The programs and services
+        areas:
+          type: array
+          maxItems: 30
+          items: { "$ref": "#/components/schemas/MapPart" }
+          description: What the software is about, in words of the people who use it
+        screens:
+          type: array
+          maxItems: 300
+          items: { "$ref": "#/components/schemas/MenuScreen" }
+        found: { "$ref": "#/components/schemas/ReadSoFar" }
+      required: [parts, areas, screens, found]
+      additionalProperties: false
+    AppMap:
+      type: object
+      description: The map that a person said yes to
+      properties:
+        parts:
+          type: array
+          items: { "$ref": "#/components/schemas/MapPart" }
+        areas:
+          type: array
+          items: { "$ref": "#/components/schemas/MapPart" }
+        answers:
+          type: array
+          items: { "$ref": "#/components/schemas/AnsweredQuestion" }
+        personId: { type: string }
+        at: { type: string, format: date-time }
+      required: [parts, areas, answers, personId, at]
+    CodeReading:
+      type: object
+      properties:
+        needed:
+          type: boolean
+          description: Nobody has said yes yet to the first work in this app
+        waits: { type: string, description: Why nothing could read it now }
+        work:
+          allOf: [{ "$ref": "#/components/schemas/WorkOfSize" }]
+          description: What would read it
+        readPrice:
+          allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+          description: >-
+            What it will probably cost. Left out for people who may not see costs
+        chatId:
+          type: string
+          description: The own reading that goes on, or whose map waits for a yes
+        map: { "$ref": "#/components/schemas/AppMap" }
+      required: [needed]
+    ReadCode:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+      required: [commandId]
+      additionalProperties: false
+    KeepCodeMap:
+      type: object
+      properties:
+        messageId:
+          type: string
+          description: The message with the map that the person saw
+        answers:
+          type: array
+          maxItems: 3
+          items: { "$ref": "#/components/schemas/AnsweredQuestion" }
+      required: [messageId, answers]
+      additionalProperties: false
     BeginProduct:
       type: object
       properties:
@@ -4360,6 +4532,11 @@ components:
               description: >-
                 It is about a product that does not exist yet. The Planner answers
                 with a suggestion how to build it. It is in no list of chats
+            readsCode:
+              type: boolean
+              description: >-
+                An agent reads the code of the app for its first map. It is in no
+                list of chats
             private:
               type: boolean
               description: It is in no app, so nobody else reads it
@@ -4437,17 +4614,36 @@ components:
               items: { "$ref": "#/components/schemas/Wish" }
               description: What was understood. Nothing exists before a yes
             suggestion: { "$ref": "#/components/schemas/ProductSuggestion" }
+            readSoFar:
+              allOf: [{ "$ref": "#/components/schemas/ReadSoFar" }]
+              description: What the agent that reads the code for it has found
+            map: { "$ref": "#/components/schemas/CodeMap" }
+            questions:
+              type: array
+              items: { "$ref": "#/components/schemas/AgentQuestion" }
+              description: What the agent asks about the map
           required: [chatId, text]
     MessageStep:
       type: string
       enum:
-        [waiting, reading, answering, drawing, choosing, done, stopped, failed]
+        [
+          waiting,
+          reading,
+          answering,
+          drawing,
+          choosing,
+          mapping,
+          done,
+          stopped,
+          failed,
+        ]
       description: |
         waiting: no agent has it yet.
         reading: an agent finds out what kind of work it is.
         answering: an agent answers a question.
         drawing: the Designer draws or changes screens.
         choosing: the Planner suggests how to build a new product.
+        mapping: an agent reads the code of an app for its first map.
     WishKind:
       type: string
       enum: [question, quick_fix, exact, batch, clear_change, idea]
@@ -4587,6 +4783,9 @@ components:
         drawing:
           allOf: [{ "$ref": "#/components/schemas/DrawingWork" }]
           description: Screens to draw or change. The answer is the files
+        map:
+          allOf: [{ "$ref": "#/components/schemas/CodeMap" }]
+          description: The map that the message wants to change
       required:
         [
           messageId,
@@ -4640,6 +4839,14 @@ components:
         suggestion:
           allOf: [{ "$ref": "#/components/schemas/ProductSuggestion" }]
           description: Only for a message about a new product
+        map:
+          allOf: [{ "$ref": "#/components/schemas/CodeMap" }]
+          description: Only after reading the code of an app
+        questions:
+          type: array
+          maxItems: 3
+          items: { "$ref": "#/components/schemas/AgentQuestion" }
+          description: Only with a first map
         failed:
           type: string
           description: Why there is no answer, in plain words

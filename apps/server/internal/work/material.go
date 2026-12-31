@@ -76,7 +76,7 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		}
 		m.Task = &task
 	}
-	m.Ticket, m.Idea = it.ticket, it.idea
+	m.Ticket, m.Idea, m.Knowledge = it.ticket, it.idea, mapExtract(app)
 	if it.ticket != nil && it.ticket.IdeaId != nil {
 		idea, err := store.Get[contracts.Idea](s, *it.ticket.IdeaId)
 		if err != nil {

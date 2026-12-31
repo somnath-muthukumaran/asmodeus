@@ -405,6 +405,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/messages/{id}/progress": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Says what an agent has found so far in the code
+     * @description With the token of the message, while the agent reads.
+     */
+    put: operations["reportReading"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/messages/{id}/answer": {
     parameters: {
       query?: never;
@@ -788,6 +810,48 @@ export interface paths {
      *     would work than what the person saw.
      */
     post: operations["agreeFirstWork"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/map": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** Says what reading the code would take, and what is known of it */
+    get: operations["getCodeMap"];
+    put?: never;
+    /** Says yes to a map, and keeps it for every agent */
+    post: operations["keepCodeMap"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/map/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets an agent read the code of an app for a first map
+     * @description It answers in a chat of its own. Nothing is kept before a yes to the map.
+     */
+    post: operations["readCode"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3413,6 +3477,7 @@ export interface components {
       menu?: components["schemas"]["MenuScreen"][];
       /** @description Highest number of a screen ever given */
       lastScreen?: number;
+      map?: components["schemas"]["AppMap"];
     };
     /** @description Who takes a kind of decision */
     RoleRule: {
@@ -3527,6 +3592,61 @@ export interface components {
       /** @description Why this computer cannot build or run it, in plain words */
       cannot?: string;
     };
+    /** @description Counts of what was found. One is left out until it is known */
+    ReadSoFar: {
+      repositories?: number;
+      files?: number;
+      parts?: number;
+      agreements?: number;
+      screens?: number;
+      areas?: number;
+    };
+    MapPart: {
+      name: string;
+      /** @description One plain sentence */
+      about: string;
+      /** @description The folder of the code that it is in */
+      place?: string;
+    };
+    /** @description What an app consists of, as an agent read it from the code */
+    CodeMap: {
+      /** @description The programs and services */
+      parts: components["schemas"]["MapPart"][];
+      /** @description What the software is about, in words of the people who use it */
+      areas: components["schemas"]["MapPart"][];
+      screens: components["schemas"]["MenuScreen"][];
+      found: components["schemas"]["ReadSoFar"];
+    };
+    /** @description The map that a person said yes to */
+    AppMap: {
+      parts: components["schemas"]["MapPart"][];
+      areas: components["schemas"]["MapPart"][];
+      answers: components["schemas"]["AnsweredQuestion"][];
+      personId: string;
+      /** Format: date-time */
+      at: string;
+    };
+    CodeReading: {
+      /** @description Nobody has said yes yet to the first work in this app */
+      needed: boolean;
+      /** @description Why nothing could read it now */
+      waits?: string;
+      /** @description What would read it */
+      work?: components["schemas"]["WorkOfSize"];
+      /** @description What it will probably cost. Left out for people who may not see costs */
+      readPrice?: components["schemas"]["PriceRange"];
+      /** @description The own reading that goes on, or whose map waits for a yes */
+      chatId?: string;
+      map?: components["schemas"]["AppMap"];
+    };
+    ReadCode: {
+      commandId: components["schemas"]["CommandId"];
+    };
+    KeepCodeMap: {
+      /** @description The message with the map that the person saw */
+      messageId: string;
+      answers: components["schemas"]["AnsweredQuestion"][];
+    };
     BeginProduct: {
       /** @description The message with the suggestion that the person saw */
       messageId: string;
@@ -3551,6 +3671,8 @@ export interface components {
       designs?: boolean;
       /** @description It is about a product that does not exist yet. The Planner answers with a suggestion how to build it. It is in no list of chats */
       newProduct?: boolean;
+      /** @description An agent reads the code of the app for its first map. It is in no list of chats */
+      readsCode?: boolean;
       /** @description It is in no app, so nobody else reads it */
       private: boolean;
       /** @description It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person */
@@ -3597,6 +3719,11 @@ export interface components {
       /** @description What was understood. Nothing exists before a yes */
       wishes?: components["schemas"]["Wish"][];
       suggestion?: components["schemas"]["ProductSuggestion"];
+      /** @description What the agent that reads the code for it has found */
+      readSoFar?: components["schemas"]["ReadSoFar"];
+      map?: components["schemas"]["CodeMap"];
+      /** @description What the agent asks about the map */
+      questions?: components["schemas"]["AgentQuestion"][];
     };
     /**
      * @description waiting: no agent has it yet.
@@ -3604,6 +3731,7 @@ export interface components {
      *     answering: an agent answers a question.
      *     drawing: the Designer draws or changes screens.
      *     choosing: the Planner suggests how to build a new product.
+     *     mapping: an agent reads the code of an app for its first map.
      * @enum {string}
      */
     MessageStep:
@@ -3612,6 +3740,7 @@ export interface components {
       | "answering"
       | "drawing"
       | "choosing"
+      | "mapping"
       | "done"
       | "stopped"
       | "failed";
@@ -3712,6 +3841,8 @@ export interface components {
       document?: components["schemas"]["Document"];
       /** @description Screens to draw or change. The answer is the files */
       drawing?: components["schemas"]["DrawingWork"];
+      /** @description The map that the message wants to change */
+      map?: components["schemas"]["CodeMap"];
     };
     SortedWish: {
       kind: components["schemas"]["WishKind"];
@@ -3732,6 +3863,10 @@ export interface components {
       drawn?: components["schemas"]["DrawnFile"][];
       /** @description Only for a message about a new product */
       suggestion?: components["schemas"]["ProductSuggestion"];
+      /** @description Only after reading the code of an app */
+      map?: components["schemas"]["CodeMap"];
+      /** @description Only with a first map */
+      questions?: components["schemas"]["AgentQuestion"][];
       /** @description Why there is no answer, in plain words */
       failed?: string;
       usage: components["schemas"]["Usage"][];
@@ -8144,6 +8279,35 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
     };
   };
+  reportReading: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadSoFar"];
+      };
+    };
+    responses: {
+      /** @description Shown */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   answerMessage: {
     parameters: {
       query?: never;
@@ -8845,6 +9009,93 @@ export interface operations {
           "application/json": components["schemas"]["Error"];
         };
       };
+    };
+  };
+  getCodeMap: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What a person is shown before the reading */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CodeReading"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  keepCodeMap: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["KeepCodeMap"];
+      };
+    };
+    responses: {
+      /** @description As it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CodeReading"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  readCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadCode"];
+      };
+    };
+    responses: {
+      /** @description The chat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Chat"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
     };
   };
   listRepositories: {

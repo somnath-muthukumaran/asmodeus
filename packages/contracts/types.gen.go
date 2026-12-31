@@ -1868,6 +1868,7 @@ const (
 	MessageStepDone      MessageStep = "done"
 	MessageStepDrawing   MessageStep = "drawing"
 	MessageStepFailed    MessageStep = "failed"
+	MessageStepMapping   MessageStep = "mapping"
 	MessageStepReading   MessageStep = "reading"
 	MessageStepStopped   MessageStep = "stopped"
 	MessageStepWaiting   MessageStep = "waiting"
@@ -1885,6 +1886,8 @@ func (e MessageStep) Valid() bool {
 	case MessageStepDrawing:
 		return true
 	case MessageStepFailed:
+		return true
+	case MessageStepMapping:
 		return true
 	case MessageStepReading:
 		return true
@@ -3770,6 +3773,9 @@ type App struct {
 	// Limits Left out means the default, or no limit where there is none
 	Limits *Limits `json:"limits,omitempty"`
 
+	// Map The map that a person said yes to
+	Map *AppMap `json:"map,omitempty"`
+
 	// Menu The screens of the app and how they are reached. Left out until the first screen map
 	Menu      *[]MenuScreen `json:"menu,omitempty"`
 	Models    *ModelChoices `json:"models,omitempty"`
@@ -3802,6 +3808,15 @@ type AppBase struct {
 //
 // Example: PAY
 type AppKey = string
+
+// AppMap The map that a person said yes to
+type AppMap struct {
+	Answers  []AnsweredQuestion `json:"answers"`
+	Areas    []MapPart          `json:"areas"`
+	At       time.Time          `json:"at"`
+	Parts    []MapPart          `json:"parts"`
+	PersonId string             `json:"personId"`
+}
 
 // AppShort defines model for AppShort.
 type AppShort struct {
@@ -4416,8 +4431,11 @@ type Chat struct {
 	PersonId   string `json:"personId"`
 
 	// Private It is in no app, so nobody else reads it
-	Private bool  `json:"private"`
-	Removed *bool `json:"removed,omitempty"`
+	Private bool `json:"private"`
+
+	// ReadsCode An agent reads the code of the app for its first map. It is in no list of chats
+	ReadsCode *bool `json:"readsCode,omitempty"`
+	Removed   *bool `json:"removed,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
@@ -4608,6 +4626,40 @@ type ChosenRepository struct {
 
 	// Run How one repository runs, as code read it or a person corrected it. {port} stands for the port it is given
 	Run FoundRun `json:"run"`
+}
+
+// CodeMap What an app consists of, as an agent read it from the code
+type CodeMap struct {
+	// Areas What the software is about, in words of the people who use it
+	Areas []MapPart `json:"areas"`
+
+	// Found Counts of what was found. One is left out until it is known
+	Found ReadSoFar `json:"found"`
+
+	// Parts The programs and services
+	Parts   []MapPart    `json:"parts"`
+	Screens []MenuScreen `json:"screens"`
+}
+
+// CodeReading defines model for CodeReading.
+type CodeReading struct {
+	// ChatId The own reading that goes on, or whose map waits for a yes
+	ChatId *string `json:"chatId,omitempty"`
+
+	// Map The map that a person said yes to
+	Map *AppMap `json:"map,omitempty"`
+
+	// Needed Nobody has said yes yet to the first work in this app
+	Needed bool `json:"needed"`
+
+	// ReadPrice What it will probably cost. Left out for people who may not see costs
+	ReadPrice *PriceRange `json:"readPrice,omitempty"`
+
+	// Waits Why nothing could read it now
+	Waits *string `json:"waits,omitempty"`
+
+	// Work What would read it
+	Work *WorkOfSize `json:"work,omitempty"`
 }
 
 // CommandAnswer defines model for CommandAnswer.
@@ -6396,6 +6448,14 @@ type JobsByHandQuestion struct {
 	Computer string `json:"computer"`
 }
 
+// KeepCodeMap defines model for KeepCodeMap.
+type KeepCodeMap struct {
+	Answers []AnsweredQuestion `json:"answers"`
+
+	// MessageId The message with the map that the person saw
+	MessageId string `json:"messageId"`
+}
+
 // KnowledgeExtract defines model for KnowledgeExtract.
 type KnowledgeExtract struct {
 	Source string `json:"source"`
@@ -6437,6 +6497,16 @@ type MainTests struct {
 
 // MainTestsOutcome defines model for MainTests.Outcome.
 type MainTestsOutcome string
+
+// MapPart defines model for MapPart.
+type MapPart struct {
+	// About One plain sentence
+	About string `json:"about"`
+	Name  string `json:"name"`
+
+	// Place The folder of the code that it is in
+	Place *string `json:"place,omitempty"`
+}
 
 // MapRow A screen of the screen map that is new or changes
 type MapRow struct {
@@ -6532,9 +6602,12 @@ type Message struct {
 	EditedAt  *time.Time `json:"editedAt,omitempty"`
 
 	// Files Names of what was attached to it
-	Files           *[]string `json:"files,omitempty"`
-	Id              string    `json:"id"`
-	NoAnswerBecause *string   `json:"noAnswerBecause,omitempty"`
+	Files *[]string `json:"files,omitempty"`
+	Id    string    `json:"id"`
+
+	// Map What an app consists of, as an agent read it from the code
+	Map             *CodeMap `json:"map,omitempty"`
+	NoAnswerBecause *string  `json:"noAnswerBecause,omitempty"`
 
 	// NothingChanged It answers a question. Say that nothing was changed
 	NothingChanged *bool `json:"nothingChanged,omitempty"`
@@ -6544,6 +6617,12 @@ type Message struct {
 
 	// PointsAt What on a screen the message is about
 	PointsAt *[]ScreenPart `json:"pointsAt,omitempty"`
+
+	// Questions What the agent asks about the map
+	Questions *[]AgentQuestion `json:"questions,omitempty"`
+
+	// ReadSoFar What the agent that reads the code for it has found
+	ReadSoFar *ReadSoFar `json:"readSoFar,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
@@ -6580,6 +6659,12 @@ type MessageAnswer struct {
 	// Failed Why there is no answer, in plain words
 	Failed *string `json:"failed,omitempty"`
 
+	// Map Only after reading the code of an app
+	Map *CodeMap `json:"map,omitempty"`
+
+	// Questions Only with a first map
+	Questions *[]AgentQuestion `json:"questions,omitempty"`
+
 	// Suggestion Only for a message about a new product
 	Suggestion *ProductSuggestion `json:"suggestion,omitempty"`
 
@@ -6602,6 +6687,7 @@ type MessageChange struct {
 // answering: an agent answers a question.
 // drawing: the Designer draws or changes screens.
 // choosing: the Planner suggests how to build a new product.
+// mapping: an agent reads the code of an app for its first map.
 type MessageStep string
 
 // MessageText defines model for MessageText.
@@ -6643,8 +6729,11 @@ type MessageWork struct {
 
 	// Instructions For the coding tool only. It is never shown, logged or kept
 	Instructions string `json:"instructions"`
-	MessageId    string `json:"messageId"`
-	Model        string `json:"model"`
+
+	// Map The map that the message wants to change
+	Map       *CodeMap `json:"map,omitempty"`
+	MessageId string   `json:"messageId"`
+	Model     string   `json:"model"`
 
 	// Repositories Only to read, and only for a question in an app
 	Repositories []Repository `json:"repositories"`
@@ -6655,6 +6744,7 @@ type MessageWork struct {
 	// answering: an agent answers a question.
 	// drawing: the Designer draws or changes screens.
 	// choosing: the Planner suggests how to build a new product.
+	// mapping: an agent reads the code of an app for its first map.
 	Step  MessageStep `json:"step"`
 	Text  string      `json:"text"`
 	Token string      `json:"token"`
@@ -7359,6 +7449,24 @@ type ProviderModel struct {
 	About string `json:"about"`
 	Key   string `json:"key"`
 	Name  string `json:"name"`
+}
+
+// ReadCode defines model for ReadCode.
+type ReadCode struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+}
+
+// ReadSoFar Counts of what was found. One is left out until it is known
+type ReadSoFar struct {
+	Agreements   *int `json:"agreements,omitempty"`
+	Areas        *int `json:"areas,omitempty"`
+	Files        *int `json:"files,omitempty"`
+	Parts        *int `json:"parts,omitempty"`
+	Repositories *int `json:"repositories,omitempty"`
+	Screens      *int `json:"screens,omitempty"`
 }
 
 // Release defines model for Release.
@@ -9398,6 +9506,12 @@ type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange
 // AgreeFirstWorkJSONRequestBody defines body for AgreeFirstWork for application/json ContentType.
 type AgreeFirstWorkJSONRequestBody = AgreeFirstWork
 
+// KeepCodeMapJSONRequestBody defines body for KeepCodeMap for application/json ContentType.
+type KeepCodeMapJSONRequestBody = KeepCodeMap
+
+// ReadCodeJSONRequestBody defines body for ReadCode for application/json ContentType.
+type ReadCodeJSONRequestBody = ReadCode
+
 // AttachLinkJSONRequestBody defines body for AttachLink for application/json ContentType.
 type AttachLinkJSONRequestBody = NewLink
 
@@ -9604,6 +9718,9 @@ type ChangeMessageJSONRequestBody = MessageChange
 
 // AnswerMessageJSONRequestBody defines body for AnswerMessage for application/json ContentType.
 type AnswerMessageJSONRequestBody = MessageAnswer
+
+// ReportReadingJSONRequestBody defines body for ReportReading for application/json ContentType.
+type ReportReadingJSONRequestBody = ReadSoFar
 
 // AnswerWishJSONRequestBody defines body for AnswerWish for application/json ContentType.
 type AnswerWishJSONRequestBody = WishAnswer

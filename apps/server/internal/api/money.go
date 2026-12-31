@@ -20,7 +20,7 @@ type blind struct{ http.ResponseWriter }
 func (b blind) Unwrap() http.ResponseWriter { return b.ResponseWriter }
 
 // moneyFields are the names under which the answers hold amounts.
-var moneyFields = []string{"usd", "countsAs", "cost", "spend", "coveredByPlan", "limit", "range", "ticketBudgetUSD", "ticketUSD", "ideaUSD", "monthUSD", "money", "quickFix", "basePrice"}
+var moneyFields = []string{"usd", "countsAs", "cost", "spend", "coveredByPlan", "limit", "range", "ticketBudgetUSD", "ticketUSD", "ideaUSD", "monthUSD", "money", "quickFix", "basePrice", "readPrice"}
 
 // withoutMoney takes all amounts out of an encoded answer.
 func withoutMoney(encoded []byte) ([]byte, error) {

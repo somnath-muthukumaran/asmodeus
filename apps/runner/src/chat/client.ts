@@ -10,6 +10,7 @@ import type {
   FiledReport,
   OpeningReport,
   OpeningWork,
+  ReadSoFar,
   Repository,
   RuleVersions,
   ToolCheckResult,
@@ -124,6 +125,15 @@ export function createMessageClient(options: {
         versions: options.versions,
         tools,
       } satisfies TakeMessage),
+    /** What was found so far. Missing one is no harm. */
+    async progress(id: string, token: string, body: ReadSoFar) {
+      await send(
+        `/messages/${encodeURIComponent(id)}/progress`,
+        body,
+        token,
+        "PUT",
+      );
+    },
     async answer(id: string, token: string, body: MessageAnswer) {
       await send(`/messages/${encodeURIComponent(id)}/answer`, body, token);
     },

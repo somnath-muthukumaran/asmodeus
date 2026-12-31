@@ -127,6 +127,13 @@ export function NewApp() {
     undefined,
   ][step];
 
+  const enter = (appId: string, map = false) => {
+    open(appId);
+    // Setup is over once there is an app.
+    savePrefs({ setup: undefined, app: appId });
+    go(map ? `/first-map?app=${appId}` : "/", true);
+  };
+
   if (made) {
     return (
       <div className={styles.page}>
@@ -140,18 +147,15 @@ export function NewApp() {
             Key {made.app.key} · {strategyName(made.strategy)}
           </p>
           <div className={styles.line}>
-            <Button
-              variant="main"
-              onClick={() => {
-                open(made.app.id);
-                // Setup is over once there is an app.
-                savePrefs({ setup: undefined, app: made.app.id });
-                go("/", true);
-              }}
-            >
-              Open it
+            <Button variant="main" onClick={() => enter(made.app.id, true)}>
+              Let agents read the code
             </Button>
+            <Button onClick={() => enter(made.app.id)}>Open it</Button>
           </div>
+          <p className={styles.hint}>
+            They draw a first map of what exists. You see the time and the cost
+            before it begins.
+          </p>
         </div>
       </div>
     );

@@ -472,3 +472,91 @@ test("the Planner may ask first, and then no more", async () => {
   );
   expect(answer.failed).toContain("could not read what the agent suggests");
 });
+
+const shop = {
+  parts: [{ name: "Shop", about: "Sells pots.", place: "apps/shop" }],
+  screens: [
+    { id: "M1", name: "Pots" },
+    { id: "M2", name: "One pot", under: "M1" },
+  ],
+  areas: [{ name: "Orders", about: "Buying and sending." }],
+};
+const questions = [{ text: "Order or purchase?", answers: ["Order", "Buy"] }];
+const [parts, screens, areas] = [
+  JSON.stringify({ parts: shop.parts }),
+  JSON.stringify({ screens: shop.screens }),
+  JSON.stringify({ areas: shop.areas, questions }),
+];
+
+test("the code is read for a map, one thing after the other", async () => {
+  const { tools, seen } = madeUp([
+    `I look around {first}.\n`,
+    parts,
+    '{"screens": [{"id": "M1", "name": "A", "under": "M9"}]}',
+    screens,
+    areas,
+  ]);
+  const tell = vi.fn((_: object) => {});
+  const told: object[] = [];
+  tell.mockImplementation((one) => told.push({ ...one }));
+  const answer = await think(tools)(
+    work({ step: "mapping", repositories: [repository()] }),
+    never(),
+    tell,
+  );
+  expect(answer.failed).toBeUndefined();
+  expect(answer.map).toEqual({
+    ...shop,
+    found: { repositories: 1, files: 1, parts: 1, screens: 2, areas: 1 },
+  });
+  expect(answer.questions).toEqual(questions);
+  expect(told).toEqual([
+    { repositories: 1, files: 1 },
+    { repositories: 1, files: 1, parts: 1 },
+    { repositories: 1, files: 1, parts: 1, screens: 2 },
+    { repositories: 1, files: 1, parts: 1, screens: 2, areas: 1 },
+  ]);
+  expect(seen.sent[0]).toContain("It is not JSON.");
+  expect(seen.sent[2]).toContain("M9, which does not exist");
+  // It reads the code, and changes nothing.
+  expect(seen.files).toBe("the code");
+  expect(seen.reach).toMatchObject({ internet: "none", writesNothing: true });
+  expect(await allowed(seen.start, "Read")).toBe(true);
+  expect(await allowed(seen.start, "Write")).toBe(false);
+  expect(await left()).toEqual([]);
+});
+
+test("a map is changed as a person asks, as a whole", async () => {
+  const changed = { ...shop, areas: [{ name: "Sales", about: "Selling." }] };
+  const { tools, seen } = madeUp([JSON.stringify(changed)]);
+  const answer = await think(tools)(
+    work({
+      step: "mapping",
+      text: "Call it Sales",
+      repositories: [repository()],
+      map: { ...shop, found: {} },
+    }),
+    never(),
+  );
+  expect(answer.map?.areas).toEqual(changed.areas);
+  expect(answer.questions).toBeUndefined();
+  expect(seen.start?.text).toContain("Call it Sales");
+  expect(seen.start?.text).toContain('"name":"One pot"');
+});
+
+test.each([
+  ['{"parts": 1}', "“parts” has to be a list."],
+  ['{"parts": [{"name": "A"}]}', "Each of “parts” needs an “about”"],
+  ["nothing", "It is not JSON."],
+])("%s is no map, and nothing is handed in", async (said, wrong) => {
+  const { tools, seen } = madeUp([said, said]);
+  const answer = await think(tools)(
+    work({ step: "mapping", repositories: [repository()] }),
+    never(),
+  );
+  expect(seen.sent[0]).toContain(wrong);
+  expect(answer.map).toBeUndefined();
+  expect(answer.failed).toBe(
+    "I could not read what the agent found in the code. Try it again.",
+  );
+});
