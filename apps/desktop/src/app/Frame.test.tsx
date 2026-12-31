@@ -185,6 +185,7 @@ describe("a page that may not be seen", () => {
 
   it("leads home from the address, and the message goes after 5 seconds", async () => {
     start("/designs/workspace");
+    server.answers["/designs"] = { items: [], screens: [] };
     developer();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open();
@@ -256,6 +257,7 @@ describe("addresses", () => {
     ["/releases", "Home"],
   ])("%s opens %s", async (path, name) => {
     start(path);
+    server.answers["/designs"] = { items: [], screens: [] };
     open();
     await title(name);
   });
@@ -281,7 +283,9 @@ describe("addresses", () => {
   });
 
   it("uses the full window without the sidebar", async () => {
+    server.answers["/designs"] = { items: [], screens: [] };
     for (const path of ["/setup", "/new-app", "/designs/workspace"]) {
+      server.answers["/designs"] = { items: [], screens: [] };
       start(path);
       open();
       await screen.findByRole("heading", { level: 1 });

@@ -14,6 +14,7 @@ import {
   LoadMore,
   Mark,
   NoticeLink,
+  PinnedScreen,
   PlaceList,
   RowList,
   type RowListGroup,
@@ -664,6 +665,25 @@ export function Lists() {
 
       <Section title="Screen pictures">
         <div className={styles.narrow}>
+          <PinnedScreen
+            label="The door"
+            address="about:blank"
+            height={400}
+            pins={[
+              { id: "a", sign: "1", label: "Note 1", x: 300, y: 120 },
+              {
+                id: "b",
+                sign: "2",
+                label: "Note 2, done",
+                x: 900,
+                y: 260,
+                quiet: true,
+              },
+            ]}
+            chosen={current}
+            onChoose={setCurrent}
+          />
+          <PinnedScreen label="The roof" height={300} empty="No drawing" />
           <ScreenPictures
             label="Drawings of the shed"
             empty="No drawing"

@@ -14,6 +14,7 @@ import {
   type FilterConditionsField,
   Fold,
   LoadMore,
+  PinnedScreen,
   PlaceList,
   RowList,
   type RowListGroup,
@@ -873,5 +874,41 @@ describe("screen pictures", () => {
       screen.getByRole("button", { name: "Open Roof. Empty" }),
     );
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+});
+
+describe("PinnedScreen", () => {
+  it("shows a closed frame with pins, and a new pin moves with the keys", async () => {
+    const onChoose = vi.fn();
+    const onPlace = vi.fn();
+    const { container } = render(
+      <PinnedScreen
+        label="Door"
+        address="http://127.0.0.1/shown/1"
+        pins={[{ id: "a", sign: "1", label: "Note 1", x: 640, y: 400 }]}
+        onChoose={onChoose}
+        placing={{ x: 10, y: 200 }}
+        onPlace={onPlace}
+        placingLabel="New note"
+      />,
+    );
+    expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+    const pin = screen.getByRole("button", { name: "Note 1" });
+    expect(pin.style.left).toBe("50%");
+    expect(pin.style.top).toBe("50%");
+    await userEvent.click(pin);
+    expect(onChoose).toHaveBeenCalledWith("a");
+    screen.getByRole("button", { name: "New note" }).focus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowDown}");
+    expect(onPlace.mock.calls).toEqual([
+      [{ x: 0, y: 200 }],
+      [{ x: 10, y: 220 }],
+    ]);
+  });
+
+  it("says that there is no drawing", () => {
+    const { container } = render(<PinnedScreen label="Roof" empty="Nothing" />);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.getByText("Nothing")).toBeTruthy();
   });
 });

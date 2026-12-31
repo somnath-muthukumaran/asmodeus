@@ -122,6 +122,12 @@ it("says what an update is and where a thing stands", () => {
     kind: "Not going ahead",
     text: "Dan Ruiz declined your idea: Too few ask for it.",
   });
+  expect(
+    words(news("handed", item, { by: "Dan Ruiz", why: "Too small" })),
+  ).toMatchObject({
+    kind: "Comment for you",
+    text: "Dan Ruiz gave you a comment on this screen: Too small",
+  });
   const asks = { asks: "Dan Ruiz", jobId: "j1" };
   expect(words(news("asked", item, { ...asks, byHand: true })).text).toBe(
     "Dan Ruiz asks: do you still work on this? The agent waits until you hand it back.",

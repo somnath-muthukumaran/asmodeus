@@ -4,6 +4,7 @@ import type {
   Document,
   InboxCard,
   PersonShort,
+  Screen,
   Ticket,
 } from "@asmodeus/contracts";
 import type { ReactNode } from "react";
@@ -17,6 +18,8 @@ export type Read<T> = {
 
 /** What the card and its preview are made of. */
 export type Ctx = {
+  /** The drawn screens that the card is about. */
+  screens: Screen[];
   card: InboxCard;
   /** As it is now, also after an own answer. */
   decision: Decision;

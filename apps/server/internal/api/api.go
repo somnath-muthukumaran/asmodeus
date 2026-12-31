@@ -754,6 +754,15 @@ func (a *API) routes() {
 	handle("POST /commands/answer-suggestion", byBody, command(func(who access.Asker, c contracts.AnswerSuggestionCommand) error {
 		return who.Change(contracts.ObjectKindSuggestion, c.SuggestionId)
 	}, s.AnswerSuggestion))
+	// Whoever sees a screen may say something about it. The service asks for more
+	// where more is needed.
+	handle("POST /commands/comment-on-screen", need(designs, view), command(anyBody[contracts.CommentOnScreenCommand], s.CommentOnScreen))
+	handle("POST /commands/change-screen-comment", need(designs, view), command(anyBody[contracts.ChangeScreenCommentCommand], s.ChangeScreenComment))
+	handle("POST /commands/request-screen-change", need(designs, edit), command(anyBody[contracts.RequestScreenChangeCommand], s.RequestScreenChange))
+	handle("GET /screens/{id}", need(designs, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Screen(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("POST /commands/hand-in", byToken, runner(s.HandIn))
 	handle("POST /commands/ask", byToken, runner(s.Ask))
 	handle("POST /commands/blocked", byToken, runner(s.Blocked))

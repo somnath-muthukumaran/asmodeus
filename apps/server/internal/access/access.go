@@ -262,7 +262,7 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 		return nil
 	case contracts.ObjectKindCostLine:
 		return a.Need(contracts.FeatureCosts, view, false)
-	case contracts.ObjectKindScreen:
+	case contracts.ObjectKindScreen, contracts.ObjectKindScreenComment:
 		return a.Need(contracts.FeatureDesigns, view, false)
 	case contracts.ObjectKindPage:
 		return a.Need(contracts.FeatureKnowledge, view, false)

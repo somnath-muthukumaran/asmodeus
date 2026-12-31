@@ -35,6 +35,12 @@ export {
 export { Fold, type FoldProps } from "./Fold.tsx";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.tsx";
 export {
+  PinnedScreen,
+  type PinnedScreenPin,
+  type PinnedScreenPlace,
+  type PinnedScreenProps,
+} from "./PinnedScreen.tsx";
+export {
   PlaceList,
   type PlaceListPlace,
   type PlaceListProps,

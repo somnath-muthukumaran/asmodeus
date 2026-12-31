@@ -1,5 +1,6 @@
 // The page of one idea: its head, the tabs and the panel beside them.
 import {
+  type Designs,
   type Document,
   type Idea,
   type IdeasProgress,
@@ -577,16 +578,28 @@ function Full({
               label: "Screens",
               count: rows.length,
               content: (
-                <Screens
-                  idea={idea}
-                  rows={rows}
-                  drawn={byType("screen")}
-                  onDesign={
-                    designs && sees(me, designs)
-                      ? () => go(`${designs.path}?idea=${idea.number}`)
-                      : undefined
-                  }
-                />
+                <Asked<Designs>
+                  when={!!designs && sees(me, designs)}
+                  path="/designs"
+                  kinds={["screen", "decision", "document"]}
+                >
+                  {(all) => (
+                    <Screens
+                      idea={idea}
+                      rows={rows}
+                      drawn={byType("screen")}
+                      designs={all?.data}
+                      onScreen={(id) => go(`/designs/workspace?file=${id}`)}
+                      onDesign={
+                        all &&
+                        (() =>
+                          go(
+                            `/designs/workspace?idea=${idea.number}&of=${idea.id}`,
+                          ))
+                      }
+                    />
+                  )}
+                </Asked>
               ),
             },
             {

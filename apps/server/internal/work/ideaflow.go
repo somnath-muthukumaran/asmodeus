@@ -232,7 +232,12 @@ func (s *step) askAgain(it item, run contracts.StageRun) error {
 		return nil
 	}
 	documents, err := s.coveredBy(it, gate)
-	if err != nil || !slices.ContainsFunc(documents, func(d contracts.Document) bool { return d.State != contracts.DocumentStateSigned }) {
+	if err != nil {
+		return err
+	}
+	screens, err := s.screensAt(it, gate)
+	if err != nil || !slices.ContainsFunc(documents, func(d contracts.Document) bool { return !isSigned(d) }) &&
+		!slices.ContainsFunc(screens, func(one contracts.Screen) bool { return one.State != contracts.ScreenStateSigned }) {
 		return err
 	}
 	again, err := s.newRun(it, run.Stage, run.StrategyKey, run.Strategy, "")
@@ -325,6 +330,9 @@ func (s *step) checkDocument(it item, run contracts.StageRun, jobs []contracts.J
 		if err := s.sign(it, gate, why); err != nil {
 			return err
 		}
+		if err := s.signScreens(it, gate, nil, why); err != nil {
+			return err
+		}
 	}
 	return s.advanceRun(&run, contracts.StageRunStateDone)
 }
@@ -358,6 +366,9 @@ func (s *step) openGate(it item, run contracts.StageRun) error {
 			}
 		}
 		card.Versions = append(card.Versions, refOf(d))
+	}
+	if err := s.showScreens(it, gate, &card); err != nil {
+		return err
 	}
 	if gate == contracts.GateKeyPlanPrice {
 		tickets, err := ticketsOf(s, it.idea.Id)

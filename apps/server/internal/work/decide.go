@@ -30,7 +30,13 @@ func authorsOf(r store.Reader, card contracts.Decision) ([]string, error) {
 	for _, v := range card.Versions {
 		document, err := store.Get[contracts.Document](r, v.DocumentId)
 		if notFound(err) {
-			// A screen is no document.
+			screen, err := store.Get[contracts.Screen](r, v.DocumentId)
+			if err == nil {
+				// Who drew a screen by hand is an author like that of a text.
+				documents = append(documents, contracts.Document{AuthorId: screen.AuthorId})
+			} else if !notFound(err) {
+				return nil, err
+			}
 			continue
 		}
 		if err != nil {

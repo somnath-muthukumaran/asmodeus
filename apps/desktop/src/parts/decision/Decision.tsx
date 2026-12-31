@@ -1,8 +1,10 @@
 import type {
   Decision as Decided,
+  Designs,
   Document,
   InboxCard,
   PersonShort,
+  Screen,
   Ticket,
 } from "@asmodeus/contracts";
 import { useState } from "react";
@@ -17,6 +19,8 @@ import { Look, What } from "./Previews.tsx";
 import { Questions } from "./Questions.tsx";
 import { isOpen, rightsOf } from "./rights.ts";
 import type { Ctx, Read } from "./types.ts";
+
+const none: Screen[] = [];
 
 export type DecisionProps = {
   card: InboxCard;
@@ -33,6 +37,8 @@ export function Decision(props: DecisionProps) {
   const { kind } = card.item;
   const key = card.decision.id;
   if (kind === "ticket") return <OfTicket key={key} {...props} />;
+  if (kind === "idea" && card.decision.kind === "look")
+    return <OfScreens key={key} {...props} />;
   if (kind === "idea") return <OfItem key={key} {...props} />;
   return <Shown key={key} {...props} />;
 }
@@ -44,7 +50,18 @@ function OfTicket(props: DecisionProps) {
   return <OfItem {...props} ticket={ticket.data} />;
 }
 
-function OfItem(props: DecisionProps & { ticket?: Ticket | undefined }) {
+/** The drawn screens stand on the card about them. */
+function OfScreens(props: DecisionProps) {
+  const designs = useLoaded<Designs>("/designs", ["screen"]);
+  return <OfItem {...props} screens={designs.data?.screens} />;
+}
+
+function OfItem(
+  props: DecisionProps & {
+    ticket?: Ticket | undefined;
+    screens?: Screen[] | undefined;
+  },
+) {
   const { item } = props.card;
   const of = `itemKind=${item.kind}&itemId=${item.id}`;
   const decisions = useLoaded<Decided[]>(`/decisions?${of}`, ["decision"]);
@@ -65,10 +82,12 @@ function Shown({
   decisions,
   documents,
   ticket,
+  screens = none,
 }: DecisionProps & {
   decisions?: Read<Decided[]>;
   documents?: Read<Document[]>;
   ticket?: Ticket | undefined;
+  screens?: Screen[] | undefined;
 }) {
   const { me } = useParts();
   const { connection } = useSession();
@@ -86,7 +105,7 @@ function Shown({
   );
 
   const authors = [
-    ...(documents?.data ?? [])
+    ...[...(documents?.data ?? []), ...screens]
       .filter((d) => decision.versions.some((v) => v.documentId === d.id))
       .flatMap((d) => (d.authorId ? [d.authorId] : [])),
     ...(ticket?.codeAuthorIds ?? []),
@@ -100,6 +119,9 @@ function Shown({
     app: appOf(decision.appId || card.item.appId),
     decisions: decisions?.data ?? [],
     documents,
+    screens: screens.filter((one) =>
+      decision.versions.some((v) => v.documentId === one.id),
+    ),
     authors,
     answering:
       isOpen(decision) && (may || !!standAs) && connection.state === "online",

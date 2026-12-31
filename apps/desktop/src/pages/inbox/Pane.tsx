@@ -64,7 +64,10 @@ export function Pane({
     item.kind === "idea" || item.kind === "ticket" || item.kind === "release"
       ? pages[item.kind]
       : undefined;
-  const path = target && item.number && `${target[0]}/${item.number}`;
+  const path =
+    item.kind === "screen"
+      ? `/designs/workspace?file=${item.id}`
+      : target && item.number && `${target[0]}/${item.number}`;
   const page = path ? pageAt(path)?.page : undefined;
 
   return (
@@ -81,7 +84,9 @@ export function Pane({
           <h2 className={styles.title}>{item.title}</h2>
         </div>
         {path && page && sees(me, page) && (
-          <Button onClick={() => go(path)}>{target?.[1]}</Button>
+          <Button onClick={() => go(path)}>
+            {target?.[1] ?? "Open screen"}
+          </Button>
         )}
         <IconButton
           icon="close"

@@ -163,6 +163,7 @@ var releases = []releaseData{
 
 // sampled is what the rest of the data points at.
 type sampled struct {
+	drawn []contracts.Screen
 	// requirementsBefore is the signed version of the refunds.
 	requirementsBefore contracts.Document
 	*filler
@@ -1026,6 +1027,7 @@ func (s *sampled) cards() {
 			card.Versions = append(card.Versions,
 				contracts.DocumentRef{DocumentId: d.Id, Version: d.Version, Fingerprint: d.Fingerprint})
 		}
+		s.onCard(card, c.item)
 		if c.job != "" {
 			card.JobId = &s.jobs[c.job].Id
 		}

@@ -153,6 +153,22 @@ func versionsOf(r store.Reader, id string) ([]contracts.Document, error) {
 	return all, nil
 }
 
+// oldScreens lists the versions of a screen before the current one, the newest
+// first.
+func oldScreens(r store.Reader, id string) ([]contracts.Screen, error) {
+	old, err := r.OldDocuments(id)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]contracts.Screen, len(old))
+	for i, body := range old {
+		if err := json.Unmarshal(body, &all[i]); err != nil {
+			return nil, err
+		}
+	}
+	return all, nil
+}
+
 // Versions lists the versions of a document without their text.
 func (s *Service) Versions(id string) ([]contracts.Document, error) {
 	all, err := versionsOf(s.Store, id)

@@ -143,6 +143,11 @@ beforeEach(() => {
       sent.push({ method: init.method, path, body: init.body ?? {} });
       return { effect: "done" };
     }
+    if (path === "/designs") {
+      const row = { rowId: "S1", name: "", state: "signed", screenId: "s1" };
+      const item = { itemKind: "idea", itemId: "i7", screens: [row] };
+      return { items: [item], screens: [] };
+    }
     if (path === "/idea-progress") {
       const one = { ideaId: "i7", yeses: 2, gates: 3, working: runs.length };
       return { ideas: [{ ...one, ...(why && { why }) }], preparing: [] };
@@ -249,6 +254,18 @@ describe("the tabs", () => {
     const tab = screen.getByRole("tab", { name: new RegExp(`^${name}`) });
     expect(tab.getAttribute("aria-selected")).toBe("true");
     expect(screen.getAllByRole("tabpanel")[0]?.textContent).toContain(words);
+  });
+
+  it("lead from a drawn screen to its picture", async () => {
+    await open(owner, "?tab=screens");
+    // The second one is not drawn.
+    expect(screen.getAllByText("No file yet")).toHaveLength(1);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Refund an order: Signed" }),
+    );
+    expect(location.pathname + location.search).toBe(
+      "/designs/workspace?file=s1",
+    );
   });
 
   it("change the address, and Back does not step through them", async () => {

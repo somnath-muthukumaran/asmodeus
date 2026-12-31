@@ -1789,6 +1789,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/comment-on-screen": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pins a comment to a place on a screen
+     * @description Allowed when: the screen has a file for this state. For everybody who may see
+     *     designs.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["commentOnScreen"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/change-screen-comment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answers, hands on, resolves, changes or deletes a comment on a screen
+     * @description Allowed when: exactly one thing is asked for. Everybody who may see designs can
+     *     answer and hand on. Only who wrote it changes or deletes it. Resolving is for
+     *     who wrote it, who it was handed to, and who may edit designs. Giving it to
+     *     the agent is for who may edit designs.
+     *     Voids: nothing.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["changeScreenComment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/request-screen-change": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks for a change of a screen that is through its gate
+     * @description Allowed when: the idea of the screen is still being worked on, and no card about
+     *     it is open. While one is open, that card is sent back instead.
+     *     A signed version stays as it is. The change starts the next one.
+     *     Voids: the yes to the screens of the idea.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["requestScreenChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/want": {
     parameters: {
       query?: never;
@@ -2399,6 +2471,25 @@ export interface paths {
     put?: never;
     /** Sends the text of a file in docs/design */
     post: operations["sendDesignText"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/screens/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** A screen with its earlier versions and its comments */
+    get: operations["getScreen"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3648,6 +3739,7 @@ export interface components {
       authorId?: string;
       files: components["schemas"]["ScreenFiles"];
       signature?: components["schemas"]["Signature"];
+      asked?: components["schemas"]["ScreenAsked"];
     };
     /** @description One file for each state of the screen */
     ScreenFiles: {
@@ -3663,10 +3755,90 @@ export interface components {
       /** @description Where the file is shown to this person, without scripts and without the network. Works for a day. Left out in events */
       address?: string;
     };
+    /** @description A change that somebody asked for and that is not drawn yet */
+    ScreenAsked: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+      note: string;
+    };
+    /** @enum {string} */
+    ScreenFileState: "main" | "empty" | "loading" | "error";
+    ScreenComment: components["schemas"]["Stored"] & {
+      screenId: string;
+      fileState: components["schemas"]["ScreenFileState"];
+      /** @description From the left, on a screen that is 1280 wide */
+      x: number;
+      /** @description From the top */
+      y: number;
+      /** @description The version it was written on */
+      version: number;
+      personId: string;
+      text: string;
+      replies: components["schemas"]["DocumentReply"][];
+      /** @description Who does it */
+      forId?: string;
+      /** @description Who gave it to them */
+      handedById?: string;
+      /** @description The Designer gets it with the next round. Left out otherwise */
+      forAgent?: boolean;
+      resolvedById?: string;
+      /** Format: date-time */
+      resolvedAt?: string;
+      /**
+       * Format: date-time
+       * @description Its text is gone, and it is no longer listed
+       */
+      deletedAt?: string;
+    };
+    ScreenDetail: {
+      screen: components["schemas"]["Screen"];
+      /** @description All versions, the newest first */
+      versions: components["schemas"]["Screen"][];
+      comments: components["schemas"]["ScreenComment"][];
+      /** @description The idea that adds or changes it now. Left out when there is none, or the reader may not see it */
+      ideaId?: string;
+      /** @description The open card about the screens of this idea */
+      look?: components["schemas"]["Decision"];
+      /** @description The screens that are signed with one yes, this one too */
+      together: string[];
+      /** @description A change can be asked for without a card */
+      mayAskChange: boolean;
+    };
+    CommentOnScreenCommand: {
+      commandId: components["schemas"]["CommandId"];
+      screenId: string;
+      fileState: components["schemas"]["ScreenFileState"];
+      x: number;
+      y: number;
+      text: string;
+    };
+    /** @description One of the fields below commentId, not several */
+    ChangeScreenCommentCommand: {
+      commandId: components["schemas"]["CommandId"];
+      commentId: string;
+      answer?: string;
+      text?: string;
+      /** @description Who does it. Empty gives it back to nobody */
+      forId?: string;
+      /** @description Gives it to the Designer, or takes it back */
+      forAgent?: boolean;
+      resolved?: boolean;
+      delete?: boolean;
+    };
+    RequestScreenChangeCommand: {
+      commandId: components["schemas"]["CommandId"];
+      screenId: string;
+      /** @description The version that was looked at */
+      version: number;
+      note: string;
+    };
     DesignFile: {
       /** @description Its path below docs/design */
       file: string;
       fingerprint: string;
+      /** @description The person of this computer changed it last, as Git and the folder say. Left out when somebody else did, or nobody knows */
+      mine?: boolean;
     };
     /** @description All files that stand in docs/design of a repository */
     DesignFolder: {
@@ -5697,6 +5869,7 @@ export interface components {
       | "agreement"
       | "job"
       | "document_comment"
+      | "screen_comment"
       | "suggestion";
     /** @enum {string} */
     ActorKind: "person" | "agent" | "engine";
@@ -5750,6 +5923,9 @@ export interface components {
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
+      | "comment_on_screen"
+      | "change_screen_comment"
+      | "request_screen_change"
       | "hand_in"
       | "ask"
       | "blocked"
@@ -5797,6 +5973,9 @@ export interface components {
       | "resolve_comment"
       | "suggest_change"
       | "answer_suggestion"
+      | "comment_on_screen"
+      | "change_screen_comment"
+      | "request_screen_change"
       | "hand_in"
       | "ask"
       | "blocked"
@@ -6263,10 +6442,17 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved
        * @enum {string}
        */
-      kind: "working" | "merged" | "finished" | "asked" | "declined" | "wrote";
+      kind:
+        | "working"
+        | "merged"
+        | "finished"
+        | "asked"
+        | "declined"
+        | "wrote"
+        | "handed";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -6279,7 +6465,7 @@ export interface components {
       agents?: number;
       /** @description Of asked, the name of who asks */
       asks?: string;
-      /** @description Of declined and wrote, the name of who said it */
+      /** @description Of declined, wrote and handed, the name of who said it */
       by?: string;
       /** @description Of declined the reason, of wrote the message */
       why?: string;
@@ -9568,6 +9754,93 @@ export interface operations {
       409: components["responses"]["Refused"];
     };
   };
+  commentOnScreen: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CommentOnScreenCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeScreenComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeScreenCommentCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  requestScreenChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequestScreenChangeCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   wantIdea: {
     parameters: {
       query?: never;
@@ -10365,6 +10638,31 @@ export interface operations {
         content?: never;
       };
       400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getScreen: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The screen */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScreenDetail"];
+        };
+      };
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];

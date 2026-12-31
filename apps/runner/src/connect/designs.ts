@@ -2,12 +2,13 @@
 // repository: from the folder on this computer, or from the main branch of an
 // address. Files are only read. Links are never followed.
 
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Repository } from "@asmodeus/contracts";
+import type { DesignFile, Repository } from "@asmodeus/contracts";
 import type { MessageClient } from "../chat/client.ts";
 import { createGit, isAddress, NeedsPerson } from "../jobs/git.ts";
 import { Away, Refused } from "../jobs/server.ts";
@@ -68,6 +69,68 @@ export async function inFolder(place: string): Promise<Texts | undefined> {
   return found;
 }
 
+/**
+ * Which files the person of this computer changed last: what is not saved in Git
+ * yet, and what they saved there themselves. Nothing without Git.
+ */
+export async function changedHere(
+  place: string,
+  files: string[],
+  path = process.env.PATH ?? "/usr/bin:/bin",
+): Promise<Set<string>> {
+  // The settings of the folder must not start a program.
+  const safe = ["core.fsmonitor=false", "log.showSignature=false"];
+  const git = (...args: string[]) =>
+    new Promise<string | undefined>((done) => {
+      execFile(
+        "git",
+        [
+          "--no-optional-locks",
+          "--literal-pathspecs",
+          ...safe.flatMap((one) => ["-c", one]),
+          ...args,
+        ],
+        {
+          cwd: place,
+          maxBuffer: 1 << 26,
+          timeout: 20_000,
+          env: {
+            PATH: path,
+            HOME: process.env.HOME,
+            LC_ALL: "C",
+            GIT_TERMINAL_PROMPT: "0",
+            GIT_NO_LAZY_FETCH: "1",
+          },
+        },
+        (error, output) => done(error ? undefined : output),
+      );
+    });
+  const mine = new Set<string>();
+  const open = await git(
+    "status",
+    "--porcelain",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+    "--",
+    folder.join("/"),
+  );
+  if (open === undefined) return mine;
+  const top = (await git("rev-parse", "--show-prefix"))?.trim() ?? "";
+  const unsaved = new Set(open.split("\0").map((line) => line.slice(3)));
+  const me = (await git("config", "user.email"))?.trim();
+  for (const file of files) {
+    if (unsaved.has(`${top}${above}${file}`)) {
+      mine.add(file);
+      continue;
+    }
+    if (!me) continue;
+    const by = await git("log", "-1", "--format=%ae", "--", `${above}${file}`);
+    if (by?.trim() === me) mine.add(file);
+  }
+  return mine;
+}
+
 export function createDesignLook(options: {
   data: string;
   path?: string;
@@ -104,10 +167,18 @@ export function createDesignLook(options: {
       if (holdsSecret(text)) return [];
       const fingerprint = print(text);
       byPrint.set(fingerprint, text);
-      return [{ file, fingerprint }];
+      return [{ file, fingerprint } as DesignFile];
     });
     const all = print(JSON.stringify(files));
     if (told.get(repository.id) === all) return;
+    const mine = far(repository.place)
+      ? undefined
+      : await changedHere(
+          repository.place,
+          files.map((one) => one.file),
+          path,
+        );
+    for (const one of files) if (mine?.has(one.file)) one.mine = true;
     const report = () => server.reportDesigns(repository.id, { files });
     const { fingerprints } = await report();
     for (const one of fingerprints) {

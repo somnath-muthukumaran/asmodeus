@@ -519,43 +519,46 @@ func (e CheckState) Valid() bool {
 
 // Defines values for CommandName.
 const (
-	CommandNameAnswerComment     CommandName = "answer_comment"
-	CommandNameAnswerSuggestion  CommandName = "answer_suggestion"
-	CommandNameArchive           CommandName = "archive"
-	CommandNameAsk               CommandName = "ask"
-	CommandNameAskOwner          CommandName = "ask_owner"
-	CommandNameBlocked           CommandName = "blocked"
-	CommandNameBringDocument     CommandName = "bring_document"
-	CommandNameBrokeOff          CommandName = "broke_off"
-	CommandNameCancel            CommandName = "cancel"
-	CommandNameChangeDocument    CommandName = "change_document"
-	CommandNameChangeRules       CommandName = "change_rules"
-	CommandNameCheckByHand       CommandName = "check_by_hand"
-	CommandNameComment           CommandName = "comment"
-	CommandNameCommentOnDocument CommandName = "comment_on_document"
-	CommandNameContinue          CommandName = "continue"
-	CommandNameContinueAll       CommandName = "continue_all"
-	CommandNameDecide            CommandName = "decide"
-	CommandNameDecline           CommandName = "decline"
-	CommandNameHandBack          CommandName = "hand_back"
-	CommandNameHandIn            CommandName = "hand_in"
-	CommandNamePassOn            CommandName = "pass_on"
-	CommandNamePause             CommandName = "pause"
-	CommandNamePauseAll          CommandName = "pause_all"
-	CommandNameRemind            CommandName = "remind"
-	CommandNameReopen            CommandName = "reopen"
-	CommandNameResolveComment    CommandName = "resolve_comment"
-	CommandNameRunChecks         CommandName = "run_checks"
-	CommandNameSendBack          CommandName = "send_back"
-	CommandNameSendIdea          CommandName = "send_idea"
-	CommandNameSettleFinding     CommandName = "settle_finding"
-	CommandNameStart             CommandName = "start"
-	CommandNameStartNow          CommandName = "start_now"
-	CommandNameSuggestChange     CommandName = "suggest_change"
-	CommandNameTakeBack          CommandName = "take_back"
-	CommandNameTakeOver          CommandName = "take_over"
-	CommandNameTestByHand        CommandName = "test_by_hand"
-	CommandNameWant              CommandName = "want"
+	CommandNameAnswerComment       CommandName = "answer_comment"
+	CommandNameAnswerSuggestion    CommandName = "answer_suggestion"
+	CommandNameArchive             CommandName = "archive"
+	CommandNameAsk                 CommandName = "ask"
+	CommandNameAskOwner            CommandName = "ask_owner"
+	CommandNameBlocked             CommandName = "blocked"
+	CommandNameBringDocument       CommandName = "bring_document"
+	CommandNameBrokeOff            CommandName = "broke_off"
+	CommandNameCancel              CommandName = "cancel"
+	CommandNameChangeDocument      CommandName = "change_document"
+	CommandNameChangeRules         CommandName = "change_rules"
+	CommandNameChangeScreenComment CommandName = "change_screen_comment"
+	CommandNameCheckByHand         CommandName = "check_by_hand"
+	CommandNameComment             CommandName = "comment"
+	CommandNameCommentOnDocument   CommandName = "comment_on_document"
+	CommandNameCommentOnScreen     CommandName = "comment_on_screen"
+	CommandNameContinue            CommandName = "continue"
+	CommandNameContinueAll         CommandName = "continue_all"
+	CommandNameDecide              CommandName = "decide"
+	CommandNameDecline             CommandName = "decline"
+	CommandNameHandBack            CommandName = "hand_back"
+	CommandNameHandIn              CommandName = "hand_in"
+	CommandNamePassOn              CommandName = "pass_on"
+	CommandNamePause               CommandName = "pause"
+	CommandNamePauseAll            CommandName = "pause_all"
+	CommandNameRemind              CommandName = "remind"
+	CommandNameReopen              CommandName = "reopen"
+	CommandNameRequestScreenChange CommandName = "request_screen_change"
+	CommandNameResolveComment      CommandName = "resolve_comment"
+	CommandNameRunChecks           CommandName = "run_checks"
+	CommandNameSendBack            CommandName = "send_back"
+	CommandNameSendIdea            CommandName = "send_idea"
+	CommandNameSettleFinding       CommandName = "settle_finding"
+	CommandNameStart               CommandName = "start"
+	CommandNameStartNow            CommandName = "start_now"
+	CommandNameSuggestChange       CommandName = "suggest_change"
+	CommandNameTakeBack            CommandName = "take_back"
+	CommandNameTakeOver            CommandName = "take_over"
+	CommandNameTestByHand          CommandName = "test_by_hand"
+	CommandNameWant                CommandName = "want"
 )
 
 // Valid indicates whether the value is a known member of the CommandName enum.
@@ -583,11 +586,15 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameChangeRules:
 		return true
+	case CommandNameChangeScreenComment:
+		return true
 	case CommandNameCheckByHand:
 		return true
 	case CommandNameComment:
 		return true
 	case CommandNameCommentOnDocument:
+		return true
+	case CommandNameCommentOnScreen:
 		return true
 	case CommandNameContinue:
 		return true
@@ -610,6 +617,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameRemind:
 		return true
 	case CommandNameReopen:
+		return true
+	case CommandNameRequestScreenChange:
 		return true
 	case CommandNameResolveComment:
 		return true
@@ -1062,48 +1071,51 @@ func (e ErrorCode) Valid() bool {
 
 // Defines values for EventCommand.
 const (
-	EventCommandAnswerComment     EventCommand = "answer_comment"
-	EventCommandAnswerSuggestion  EventCommand = "answer_suggestion"
-	EventCommandArchive           EventCommand = "archive"
-	EventCommandAsk               EventCommand = "ask"
-	EventCommandAskOwner          EventCommand = "ask_owner"
-	EventCommandBlocked           EventCommand = "blocked"
-	EventCommandBringDocument     EventCommand = "bring_document"
-	EventCommandBrokeOff          EventCommand = "broke_off"
-	EventCommandByHand            EventCommand = "by_hand"
-	EventCommandCancel            EventCommand = "cancel"
-	EventCommandChange            EventCommand = "change"
-	EventCommandChangeDocument    EventCommand = "change_document"
-	EventCommandChangeRules       EventCommand = "change_rules"
-	EventCommandCheckByHand       EventCommand = "check_by_hand"
-	EventCommandComment           EventCommand = "comment"
-	EventCommandCommentOnDocument EventCommand = "comment_on_document"
-	EventCommandContinue          EventCommand = "continue"
-	EventCommandContinueAll       EventCommand = "continue_all"
-	EventCommandCreate            EventCommand = "create"
-	EventCommandDecide            EventCommand = "decide"
-	EventCommandDecline           EventCommand = "decline"
-	EventCommandHandBack          EventCommand = "hand_back"
-	EventCommandHandIn            EventCommand = "hand_in"
-	EventCommandNextStep          EventCommand = "next_step"
-	EventCommandPassOn            EventCommand = "pass_on"
-	EventCommandPause             EventCommand = "pause"
-	EventCommandPauseAll          EventCommand = "pause_all"
-	EventCommandRemind            EventCommand = "remind"
-	EventCommandReopen            EventCommand = "reopen"
-	EventCommandResolveComment    EventCommand = "resolve_comment"
-	EventCommandRunChecks         EventCommand = "run_checks"
-	EventCommandSendBack          EventCommand = "send_back"
-	EventCommandSendIdea          EventCommand = "send_idea"
-	EventCommandSettleFinding     EventCommand = "settle_finding"
-	EventCommandStart             EventCommand = "start"
-	EventCommandStartNow          EventCommand = "start_now"
-	EventCommandSuggestChange     EventCommand = "suggest_change"
-	EventCommandTakeBack          EventCommand = "take_back"
-	EventCommandTakeJob           EventCommand = "take_job"
-	EventCommandTakeOver          EventCommand = "take_over"
-	EventCommandTestByHand        EventCommand = "test_by_hand"
-	EventCommandWant              EventCommand = "want"
+	EventCommandAnswerComment       EventCommand = "answer_comment"
+	EventCommandAnswerSuggestion    EventCommand = "answer_suggestion"
+	EventCommandArchive             EventCommand = "archive"
+	EventCommandAsk                 EventCommand = "ask"
+	EventCommandAskOwner            EventCommand = "ask_owner"
+	EventCommandBlocked             EventCommand = "blocked"
+	EventCommandBringDocument       EventCommand = "bring_document"
+	EventCommandBrokeOff            EventCommand = "broke_off"
+	EventCommandByHand              EventCommand = "by_hand"
+	EventCommandCancel              EventCommand = "cancel"
+	EventCommandChange              EventCommand = "change"
+	EventCommandChangeDocument      EventCommand = "change_document"
+	EventCommandChangeRules         EventCommand = "change_rules"
+	EventCommandChangeScreenComment EventCommand = "change_screen_comment"
+	EventCommandCheckByHand         EventCommand = "check_by_hand"
+	EventCommandComment             EventCommand = "comment"
+	EventCommandCommentOnDocument   EventCommand = "comment_on_document"
+	EventCommandCommentOnScreen     EventCommand = "comment_on_screen"
+	EventCommandContinue            EventCommand = "continue"
+	EventCommandContinueAll         EventCommand = "continue_all"
+	EventCommandCreate              EventCommand = "create"
+	EventCommandDecide              EventCommand = "decide"
+	EventCommandDecline             EventCommand = "decline"
+	EventCommandHandBack            EventCommand = "hand_back"
+	EventCommandHandIn              EventCommand = "hand_in"
+	EventCommandNextStep            EventCommand = "next_step"
+	EventCommandPassOn              EventCommand = "pass_on"
+	EventCommandPause               EventCommand = "pause"
+	EventCommandPauseAll            EventCommand = "pause_all"
+	EventCommandRemind              EventCommand = "remind"
+	EventCommandReopen              EventCommand = "reopen"
+	EventCommandRequestScreenChange EventCommand = "request_screen_change"
+	EventCommandResolveComment      EventCommand = "resolve_comment"
+	EventCommandRunChecks           EventCommand = "run_checks"
+	EventCommandSendBack            EventCommand = "send_back"
+	EventCommandSendIdea            EventCommand = "send_idea"
+	EventCommandSettleFinding       EventCommand = "settle_finding"
+	EventCommandStart               EventCommand = "start"
+	EventCommandStartNow            EventCommand = "start_now"
+	EventCommandSuggestChange       EventCommand = "suggest_change"
+	EventCommandTakeBack            EventCommand = "take_back"
+	EventCommandTakeJob             EventCommand = "take_job"
+	EventCommandTakeOver            EventCommand = "take_over"
+	EventCommandTestByHand          EventCommand = "test_by_hand"
+	EventCommandWant                EventCommand = "want"
 )
 
 // Valid indicates whether the value is a known member of the EventCommand enum.
@@ -1135,11 +1147,15 @@ func (e EventCommand) Valid() bool {
 		return true
 	case EventCommandChangeRules:
 		return true
+	case EventCommandChangeScreenComment:
+		return true
 	case EventCommandCheckByHand:
 		return true
 	case EventCommandComment:
 		return true
 	case EventCommandCommentOnDocument:
+		return true
+	case EventCommandCommentOnScreen:
 		return true
 	case EventCommandContinue:
 		return true
@@ -1166,6 +1182,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandRemind:
 		return true
 	case EventCommandReopen:
+		return true
+	case EventCommandRequestScreenChange:
 		return true
 	case EventCommandResolveComment:
 		return true
@@ -1551,6 +1569,7 @@ const (
 	InboxNewsKindAsked    InboxNewsKind = "asked"
 	InboxNewsKindDeclined InboxNewsKind = "declined"
 	InboxNewsKindFinished InboxNewsKind = "finished"
+	InboxNewsKindHanded   InboxNewsKind = "handed"
 	InboxNewsKindMerged   InboxNewsKind = "merged"
 	InboxNewsKindWorking  InboxNewsKind = "working"
 	InboxNewsKindWrote    InboxNewsKind = "wrote"
@@ -1564,6 +1583,8 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindDeclined:
 		return true
 	case InboxNewsKindFinished:
+		return true
+	case InboxNewsKindHanded:
 		return true
 	case InboxNewsKindMerged:
 		return true
@@ -1875,6 +1896,7 @@ const (
 	ObjectKindRepository      ObjectKind = "repository"
 	ObjectKindRun             ObjectKind = "run"
 	ObjectKindScreen          ObjectKind = "screen"
+	ObjectKindScreenComment   ObjectKind = "screen_comment"
 	ObjectKindSkill           ObjectKind = "skill"
 	ObjectKindStageRun        ObjectKind = "stage_run"
 	ObjectKindSuggestion      ObjectKind = "suggestion"
@@ -1926,6 +1948,8 @@ func (e ObjectKind) Valid() bool {
 	case ObjectKindRun:
 		return true
 	case ObjectKindScreen:
+		return true
+	case ObjectKindScreenComment:
 		return true
 	case ObjectKindSkill:
 		return true
@@ -2455,6 +2479,30 @@ func (e RunStepKind) Valid() bool {
 	case RunStepKindText:
 		return true
 	case RunStepKindThinking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScreenFileState.
+const (
+	ScreenFileStateEmpty   ScreenFileState = "empty"
+	ScreenFileStateError   ScreenFileState = "error"
+	ScreenFileStateLoading ScreenFileState = "loading"
+	ScreenFileStateMain    ScreenFileState = "main"
+)
+
+// Valid indicates whether the value is a known member of the ScreenFileState enum.
+func (e ScreenFileState) Valid() bool {
+	switch e {
+	case ScreenFileStateEmpty:
+		return true
+	case ScreenFileStateError:
+		return true
+	case ScreenFileStateLoading:
+		return true
+	case ScreenFileStateMain:
 		return true
 	default:
 		return false
@@ -4091,6 +4139,26 @@ type ChangeRulesCommand struct {
 	TicketId string             `json:"ticketId"`
 }
 
+// ChangeScreenCommentCommand One of the fields below commentId, not several
+type ChangeScreenCommentCommand struct {
+	Answer *string `json:"answer,omitempty"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	CommentId string    `json:"commentId"`
+	Delete    *bool     `json:"delete,omitempty"`
+
+	// ForAgent Gives it to the Designer, or takes it back
+	ForAgent *bool `json:"forAgent,omitempty"`
+
+	// ForId Who does it. Empty gives it back to nobody
+	ForId    *string `json:"forId,omitempty"`
+	Resolved *bool   `json:"resolved,omitempty"`
+	Text     *string `json:"text,omitempty"`
+}
+
 // ChangedFile defines model for ChangedFile.
 type ChangedFile struct {
 	// Added Lines
@@ -4406,6 +4474,19 @@ type CommentOnDocumentCommand struct {
 	PartId   string `json:"partId"`
 	Text     string `json:"text"`
 	Words    string `json:"words"`
+}
+
+// CommentOnScreenCommand defines model for CommentOnScreenCommand.
+type CommentOnScreenCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId       `json:"commandId"`
+	FileState ScreenFileState `json:"fileState"`
+	ScreenId  string          `json:"screenId"`
+	Text      string          `json:"text"`
+	X         int             `json:"x"`
+	Y         int             `json:"y"`
 }
 
 // Conflict defines model for Conflict.
@@ -4805,6 +4886,9 @@ type DesignFile struct {
 	// File Its path below docs/design
 	File        string `json:"file"`
 	Fingerprint string `json:"fingerprint"`
+
+	// Mine The person of this computer changed it last, as Git and the folder say. Left out when somebody else did, or nobody knows
+	Mine *bool `json:"mine,omitempty"`
 }
 
 // DesignFolder All files that stand in docs/design of a repository
@@ -5632,7 +5716,7 @@ type InboxNews struct {
 	// At When it began, or happened
 	At time.Time `json:"at"`
 
-	// By Of declined and wrote, the name of who said it
+	// By Of declined, wrote and handed, the name of who said it
 	By *string `json:"by,omitempty"`
 
 	// ByHand Of asked, whether the reader works on it themselves
@@ -5644,7 +5728,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -5654,7 +5738,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -6942,6 +7026,19 @@ type RepositoryCommit struct {
 	RepositoryId string `json:"repositoryId"`
 }
 
+// RequestScreenChangeCommand defines model for RequestScreenChangeCommand.
+type RequestScreenChangeCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	Note      string    `json:"note"`
+	ScreenId  string    `json:"screenId"`
+
+	// Version The version that was looked at
+	Version int `json:"version"`
+}
+
 // Requirements defines model for Requirements.
 type Requirements struct {
 	// Affects Tickets that agents work on with an older version, and that a yes to this one marks as out of date. Worked out when it is read. Left out when there is none
@@ -7339,6 +7436,9 @@ type SameScreen struct {
 type Screen struct {
 	AppId string `json:"appId"`
 
+	// Asked A change that somebody asked for and that is not drawn yet
+	Asked *ScreenAsked `json:"asked,omitempty"`
+
 	// AuthorId Who last changed it by hand. Left out when no person did
 	AuthorId  *string   `json:"authorId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -7364,6 +7464,72 @@ type Screen struct {
 	Version   int         `json:"version"`
 }
 
+// ScreenAsked A change that somebody asked for and that is not drawn yet
+type ScreenAsked struct {
+	At       time.Time `json:"at"`
+	Note     string    `json:"note"`
+	PersonId string    `json:"personId"`
+}
+
+// ScreenComment defines model for ScreenComment.
+type ScreenComment struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeletedAt Its text is gone, and it is no longer listed
+	DeletedAt *time.Time      `json:"deletedAt,omitempty"`
+	FileState ScreenFileState `json:"fileState"`
+
+	// ForAgent The Designer gets it with the next round. Left out otherwise
+	ForAgent *bool `json:"forAgent,omitempty"`
+
+	// ForId Who does it
+	ForId *string `json:"forId,omitempty"`
+
+	// HandedById Who gave it to them
+	HandedById   *string         `json:"handedById,omitempty"`
+	Id           string          `json:"id"`
+	PersonId     string          `json:"personId"`
+	Replies      []DocumentReply `json:"replies"`
+	ResolvedAt   *time.Time      `json:"resolvedAt,omitempty"`
+	ResolvedById *string         `json:"resolvedById,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int       `json:"revision"`
+	ScreenId  string    `json:"screenId"`
+	Text      string    `json:"text"`
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Version The version it was written on
+	Version int `json:"version"`
+
+	// X From the left, on a screen that is 1280 wide
+	X int `json:"x"`
+
+	// Y From the top
+	Y int `json:"y"`
+}
+
+// ScreenDetail defines model for ScreenDetail.
+type ScreenDetail struct {
+	Comments []ScreenComment `json:"comments"`
+
+	// IdeaId The idea that adds or changes it now. Left out when there is none, or the reader may not see it
+	IdeaId *string `json:"ideaId,omitempty"`
+
+	// Look The open card about the screens of this idea
+	Look *Decision `json:"look,omitempty"`
+
+	// MayAskChange A change can be asked for without a card
+	MayAskChange bool   `json:"mayAskChange"`
+	Screen       Screen `json:"screen"`
+
+	// Together The screens that are signed with one yes, this one too
+	Together []string `json:"together"`
+
+	// Versions All versions, the newest first
+	Versions []Screen `json:"versions"`
+}
+
 // ScreenFile defines model for ScreenFile.
 type ScreenFile struct {
 	// Address Where the file is shown to this person, without scripts and without the network. Works for a day. Left out in events
@@ -7373,6 +7539,9 @@ type ScreenFile struct {
 	File        string `json:"file"`
 	Fingerprint string `json:"fingerprint"`
 }
+
+// ScreenFileState defines model for ScreenFileState.
+type ScreenFileState string
 
 // ScreenFiles One file for each state of the screen
 type ScreenFiles struct {
@@ -8707,6 +8876,9 @@ type ChangeDocumentJSONRequestBody = ChangeDocumentCommand
 // ChangeRulesJSONRequestBody defines body for ChangeRules for application/json ContentType.
 type ChangeRulesJSONRequestBody = ChangeRulesCommand
 
+// ChangeScreenCommentJSONRequestBody defines body for ChangeScreenComment for application/json ContentType.
+type ChangeScreenCommentJSONRequestBody = ChangeScreenCommentCommand
+
 // CheckByHandJSONRequestBody defines body for CheckByHand for application/json ContentType.
 type CheckByHandJSONRequestBody = CheckByHandCommand
 
@@ -8715,6 +8887,9 @@ type CommentJSONRequestBody = CommentCommand
 
 // CommentOnDocumentJSONRequestBody defines body for CommentOnDocument for application/json ContentType.
 type CommentOnDocumentJSONRequestBody = CommentOnDocumentCommand
+
+// CommentOnScreenJSONRequestBody defines body for CommentOnScreen for application/json ContentType.
+type CommentOnScreenJSONRequestBody = CommentOnScreenCommand
 
 // ContinueWorkJSONRequestBody defines body for ContinueWork for application/json ContentType.
 type ContinueWorkJSONRequestBody = ContinueCommand
@@ -8748,6 +8923,9 @@ type RemindJSONRequestBody = RemindCommand
 
 // ReopenIdeaJSONRequestBody defines body for ReopenIdea for application/json ContentType.
 type ReopenIdeaJSONRequestBody = ReopenCommand
+
+// RequestScreenChangeJSONRequestBody defines body for RequestScreenChange for application/json ContentType.
+type RequestScreenChangeJSONRequestBody = RequestScreenChangeCommand
 
 // ResolveCommentJSONRequestBody defines body for ResolveComment for application/json ContentType.
 type ResolveCommentJSONRequestBody = ResolveCommentCommand

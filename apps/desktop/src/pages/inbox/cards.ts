@@ -27,6 +27,7 @@ const itemWords: Partial<Record<Entry["item"]["kind"], string>> = {
   idea: "Idea",
   ticket: "Ticket",
   release: "Release",
+  screen: "Screen",
 };
 
 const line = (row: Row) => {

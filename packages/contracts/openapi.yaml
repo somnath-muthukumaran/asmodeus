@@ -2172,6 +2172,86 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/comment-on-screen":
+    post:
+      operationId: commentOnScreen
+      summary: Pins a comment to a place on a screen
+      description: |
+        Allowed when: the screen has a file for this state. For everybody who may see
+        designs.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CommentOnScreenCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/change-screen-comment":
+    post:
+      operationId: changeScreenComment
+      summary: Answers, hands on, resolves, changes or deletes a comment on a screen
+      description: |
+        Allowed when: exactly one thing is asked for. Everybody who may see designs can
+        answer and hand on. Only who wrote it changes or deletes it. Resolving is for
+        who wrote it, who it was handed to, and who may edit designs. Giving it to
+        the agent is for who may edit designs.
+        Voids: nothing.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { "$ref": "#/components/schemas/ChangeScreenCommentCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/request-screen-change":
+    post:
+      operationId: requestScreenChange
+      summary: Asks for a change of a screen that is through its gate
+      description: |
+        Allowed when: the idea of the screen is still being worked on, and no card about
+        it is open. While one is open, that card is sent back instead.
+        A signed version stays as it is. The change starts the next one.
+        Voids: the yes to the screens of the idea.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { "$ref": "#/components/schemas/RequestScreenChangeCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/want":
     post:
       operationId: wantIdea
@@ -2852,6 +2932,21 @@ paths:
       responses:
         "204": { description: It is kept }
         "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/screens/{id}":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+    get:
+      operationId: getScreen
+      summary: A screen with its earlier versions and its comments
+      responses:
+        "200":
+          description: The screen
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ScreenDetail" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
@@ -4703,6 +4798,7 @@ components:
               description: Who last changed it by hand. Left out when no person did
             files: { "$ref": "#/components/schemas/ScreenFiles" }
             signature: { "$ref": "#/components/schemas/Signature" }
+            asked: { "$ref": "#/components/schemas/ScreenAsked" }
           required:
             [appId, repositoryId, folder, flow, name, version, state, files]
     ScreenFiles:
@@ -4724,6 +4820,113 @@ components:
             Where the file is shown to this person, without scripts and without
             the network. Works for a day. Left out in events
       required: [file, fingerprint]
+    ScreenAsked:
+      type: object
+      description: A change that somebody asked for and that is not drawn yet
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+        note: { type: string }
+      required: [personId, at, note]
+    ScreenFileState: { type: string, enum: [main, empty, loading, error] }
+    ScreenComment:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          description: A comment, pinned to a place on a screen
+          properties:
+            screenId: { type: string }
+            fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+            x:
+              type: integer
+              description: From the left, on a screen that is 1280 wide
+            y: { type: integer, description: From the top, in the same measure }
+            version:
+              { type: integer, description: The version it was written on }
+            personId: { type: string }
+            text: { type: string }
+            replies:
+              type: array
+              items: { "$ref": "#/components/schemas/DocumentReply" }
+            forId: { type: string, description: Who does it }
+            handedById: { type: string, description: Who gave it to them }
+            forAgent:
+              type: boolean
+              description: >-
+                The Designer gets it with the next round. Left out otherwise
+            resolvedById: { type: string }
+            resolvedAt: { type: string, format: date-time }
+            deletedAt:
+              type: string
+              format: date-time
+              description: Its text is gone, and it is no longer listed
+          required:
+            [screenId, fileState, x, y, version, personId, text, replies]
+    ScreenDetail:
+      type: object
+      properties:
+        screen: { "$ref": "#/components/schemas/Screen" }
+        versions:
+          type: array
+          description: All versions, the newest first
+          items: { "$ref": "#/components/schemas/Screen" }
+        comments:
+          type: array
+          items: { "$ref": "#/components/schemas/ScreenComment" }
+        ideaId:
+          type: string
+          description: >-
+            The idea that adds or changes it now. Left out when there is none, or
+            the reader may not see it
+        look:
+          allOf: [{ "$ref": "#/components/schemas/Decision" }]
+          description: The open card about the screens of this idea
+        together:
+          type: array
+          items: { type: string }
+          description: The screens that are signed with one yes, this one too
+        mayAskChange:
+          type: boolean
+          description: A change can be asked for without a card
+      required: [screen, versions, comments, together, mayAskChange]
+    CommentOnScreenCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        screenId: { type: string }
+        fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+        x: { type: integer, minimum: 0, maximum: 1280 }
+        y: { type: integer, minimum: 0, maximum: 20000 }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+      required: [commandId, screenId, fileState, x, y, text]
+      additionalProperties: false
+    ChangeScreenCommentCommand:
+      type: object
+      description: One of the fields below commentId, not several
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        commentId: { type: string }
+        answer: { type: string, minLength: 1, maxLength: 5000 }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+        forId:
+          type: string
+          description: Who does it. Empty gives it back to nobody
+        forAgent:
+          type: boolean
+          description: Gives it to the Designer, or takes it back
+        resolved: { type: boolean }
+        delete: { type: boolean }
+      required: [commandId, commentId]
+      additionalProperties: false
+    RequestScreenChangeCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        screenId: { type: string }
+        version: { type: integer, description: The version that was looked at }
+        note: { type: string, minLength: 1, maxLength: 5000 }
+      required: [commandId, screenId, version, note]
+      additionalProperties: false
     DesignFile:
       type: object
       properties:
@@ -4735,6 +4938,11 @@ components:
             description: Its path below docs/design,
           }
         fingerprint: { type: string, pattern: "^[0-9a-f]{64}$" }
+        mine:
+          type: boolean
+          description: >-
+            The person of this computer changed it last, as Git and the folder
+            say. Left out when somebody else did, or nobody knows
       required: [file, fingerprint]
       additionalProperties: false
     DesignFolder:
@@ -7950,6 +8158,7 @@ components:
         - agreement
         - job
         - document_comment
+        - screen_comment
         - suggestion
     ActorKind: { type: string, enum: [person, agent, engine] }
     Actor:
@@ -8013,6 +8222,9 @@ components:
         - resolve_comment
         - suggest_change
         - answer_suggestion
+        - comment_on_screen
+        - change_screen_comment
+        - request_screen_change
         - hand_in
         - ask
         - blocked
@@ -8060,6 +8272,9 @@ components:
         - resolve_comment
         - suggest_change
         - answer_suggestion
+        - comment_on_screen
+        - change_screen_comment
+        - request_screen_change
         - hand_in
         - ask
         - blocked
@@ -8735,13 +8950,15 @@ components:
       properties:
         kind:
           type: string
-          enum: [working, merged, finished, asked, declined, wrote]
+          enum: [working, merged, finished, asked, declined, wrote, handed]
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
             if the reader still works on a run. declined: an idea of the reader
             is not going ahead, since the last 26 hours. wrote: somebody wrote
-            to the reader about their idea, since the last 26 hours
+            to the reader about their idea, since the last 26 hours. handed:
+            somebody gave a comment on a screen to the reader, until it is
+            resolved
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string
@@ -8758,7 +8975,7 @@ components:
         by:
           {
             type: string,
-            description: "Of declined and wrote, the name of who said it",
+            description: "Of declined, wrote and handed, the name of who said it",
           }
         why:
           {

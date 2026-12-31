@@ -2,6 +2,7 @@
 // item has its own entry, such as "/tickets/*".
 import type { ComponentType } from "react";
 import { Designs } from "../pages/designs/Designs.tsx";
+import { Workspace } from "../pages/designs/workspace/Workspace.tsx";
 import { Home } from "../pages/home/Home.tsx";
 import { Ideas } from "../pages/ideas/Ideas.tsx";
 import { IdeaPage } from "../pages/ideas/idea/IdeaPage.tsx";
@@ -17,6 +18,7 @@ export const content: Record<string, ComponentType> = {
   "/": Home,
   "/inbox": Inbox,
   "/designs": Designs,
+  "/designs/workspace": Workspace,
   "/ideas": Ideas,
   "/ideas/*": IdeaPage,
   "/setup": Setup,

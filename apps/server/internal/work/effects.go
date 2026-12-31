@@ -73,6 +73,10 @@ func (s *step) current(it item, card contracts.Decision) (bool, error) {
 	for _, v := range card.Versions {
 		document, err := store.Get[contracts.Document](s, v.DocumentId)
 		if notFound(err) {
+			screen, err := store.Get[contracts.Screen](s, v.DocumentId)
+			if err != nil && !notFound(err) || err == nil && text(screen.Fingerprint) != v.Fingerprint {
+				return false, err
+			}
 			continue
 		}
 		if err != nil || document.Fingerprint != v.Fingerprint {
@@ -141,6 +145,9 @@ func (s *step) passGate(it item, card contracts.Decision) error {
 		if err := s.sign(it, gate, ""); err != nil {
 			return err
 		}
+		if err := s.signScreens(it, gate, &card, ""); err != nil {
+			return err
+		}
 		if it.idea != nil && (card.Limit != nil || card.Tries != nil) {
 			it.idea.Limit, it.idea.Tries = cmp.Or(card.Limit, it.idea.Limit), cmp.Or(card.Tries, it.idea.Tries)
 			if err := s.save(it.idea); err != nil {
@@ -182,6 +189,16 @@ func (s *step) sendBackFrom(it item, card contracts.Decision) error {
 	}
 	if _, err := s.void(contracts.VoidedBySendBack(related, card)); err != nil {
 		return err
+	}
+	if err := s.askScreens(card); err != nil {
+		return err
+	}
+	if card.Kind == contracts.DecisionKindLook && it.idea != nil {
+		more, err := s.forDesigner(*it.idea)
+		if err != nil {
+			return err
+		}
+		note += more
 	}
 	return s.sendBackStages(it, sentBack+note, stages...)
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"html"
 	"strings"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -78,34 +79,89 @@ button { margin-top: 18px; padding: 14px 26px; border: 0; border-radius: 10px; b
 }
 
 func (s *sampled) screens() {
+	kept := map[string]bool{}
 	keep := func(file, text string) *contracts.ScreenFile {
 		sum := sha256.Sum256([]byte(text))
 		print := hex.EncodeToString(sum[:])
 		body, err := json.Marshal(text)
 		check(err)
-		check(s.tx.KeepReport("design/"+print, 1, body))
+		if !kept[print] {
+			check(s.tx.KeepReport("design/"+print, 1, body))
+			kept[print] = true
+		}
 		return &contracts.ScreenFile{File: file, Fingerprint: print}
 	}
 	for _, d := range drawnScreens {
 		screen := &contracts.Screen{
 			AppId: s.apps[d.app].Id, RepositoryId: s.repos[d.app][len(s.repos[d.app])-1].Id, Folder: d.folder, Flow: d.flow, Name: d.name,
-			Version: d.version, State: contracts.ScreenStateDrawing,
-			Files: contracts.ScreenFiles{Main: keep(d.folder+"/default.html", pageOf(d.name, d.lines))},
 		}
-		prints := screen.Files.Main.File + "\x00" + screen.Files.Main.Fingerprint + "\x00"
-		if d.empty != "" {
-			screen.Files.Empty = keep(d.folder+"/empty.html", pageOf(d.name, []string{d.lines[0], d.empty}))
-			prints += screen.Files.Empty.File + "\x00" + screen.Files.Empty.Fingerprint + "\x00"
-		}
-		sum := sha256.Sum256([]byte(prints))
-		screen.Fingerprint = new(hex.EncodeToString(sum[:]))
-		s.create(screen, daysAgo(4))
-		for _, state := range []contracts.ScreenState{"in_review", "signed"} {
-			if screen.State == d.state {
-				break
+		for version := 1; version <= d.version; version++ {
+			// Each version before shows one line less.
+			lines, until := d.lines[:len(d.lines)-min(d.version-version, len(d.lines)-2)], d.state
+			if version < d.version {
+				until = contracts.ScreenStateSigned
 			}
-			screen.State = state
-			s.change(store.Change{Object: screen}, daysAgo(3))
+			screen.Version, screen.State, screen.Signature = version, contracts.ScreenStateDrawing, nil
+			screen.Files = contracts.ScreenFiles{Main: keep(d.folder+"/default.html", pageOf(d.name, lines))}
+			prints := screen.Files.Main.File + "\x00" + screen.Files.Main.Fingerprint + "\x00"
+			if d.empty != "" {
+				screen.Files.Empty = keep(d.folder+"/empty.html", pageOf(d.name, []string{d.lines[0], d.empty}))
+				prints += screen.Files.Empty.File + "\x00" + screen.Files.Empty.Fingerprint + "\x00"
+			}
+			sum := sha256.Sum256([]byte(prints))
+			screen.Fingerprint = new(hex.EncodeToString(sum[:]))
+			at := daysAgo(4 + 3*(d.version-version))
+			if version == 1 {
+				s.create(screen, at)
+			} else {
+				s.change(store.Change{Object: screen}, at)
+			}
+			for _, state := range []contracts.ScreenState{"in_review", "signed"} {
+				if screen.State == until {
+					break
+				}
+				screen.State = state
+				if state == "signed" {
+					ishaan := s.person("ishaan")
+					screen.Signature = &contracts.Signature{PersonId: ishaan.Id, Role: ishaan.Roles[0], At: at.Add(time.Hour)}
+				}
+				s.change(store.Change{Object: screen}, at.Add(time.Hour))
+			}
+		}
+		s.drawn = append(s.drawn, *screen)
+		for _, c := range screenComments {
+			if c.folder == d.folder {
+				one := &contracts.ScreenComment{
+					ScreenId: screen.Id, FileState: "main", X: c.x, Y: c.y, Version: screen.Version, PersonId: s.person(c.who).Id,
+					Text: c.text, Replies: []contracts.DocumentReply{},
+				}
+				if c.answer != "" {
+					one.Replies = append(one.Replies, contracts.DocumentReply{PersonId: s.person("ishaan").Id, At: minutesAgo(50), Text: c.answer})
+				}
+				s.create(one, minutesAgo(90))
+			}
+		}
+	}
+}
+
+var screenComments = []struct {
+	folder       string
+	x, y         int
+	who          string
+	text, answer string
+}{
+	{"disputes/dispute-overview", 420, 70, "priya", "Say the deadline here. It is what people look for first.", ""},
+	{"disputes/dispute-overview", 200, 330, "sana", "Can one send this without a file?", "Yes. A text is enough."},
+}
+
+// onCard are the screens that a card about an idea shows: those that wait.
+func (s *sampled) onCard(card *contracts.Decision, item string) {
+	if card.Kind != contracts.DecisionKindLook || item != "IDEA-16" {
+		return
+	}
+	for _, screen := range s.drawn {
+		if screen.State == contracts.ScreenStateInReview {
+			card.Versions = append(card.Versions, contracts.DocumentRef{DocumentId: screen.Id, Version: screen.Version, Fingerprint: *screen.Fingerprint})
 		}
 	}
 }

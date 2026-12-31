@@ -1,11 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { DesignFile, Repository } from "@asmodeus/contracts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createDesignLook, createDesigns } from "./designs.ts";
+import { changedHere, createDesignLook, createDesigns } from "./designs.ts";
 
 let root: string;
 let place: string;
@@ -118,4 +125,33 @@ test("an address is read from its main branch, and not each time", async () => {
   expect(await look(true)).toEqual([]);
   expect(reports).toEqual([["start.html"]]);
   expect(kept.has(print("<h1>Größe</h1>"))).toBe(true);
+});
+
+test("says which files the person of this computer changed last", async () => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: place, stdio: "pipe" });
+  const by = (email: string) => {
+    git("config", "user.email", email);
+    git("config", "user.name", "Somebody");
+  };
+  const all = ["a.html", "b.html", "c.html", "d.html"];
+  expect(await changedHere(place, all)).toEqual(new Set());
+  git("init", "-q");
+  by("other@example.com");
+  for (const file of ["a.html", "b.html"])
+    await put(`docs/design/${file}`, "x");
+  git("add", ".");
+  git("commit", "-qm", "first");
+  by("me@example.com");
+  await put("docs/design/c.html", "x");
+  git("add", ".");
+  git("commit", "-qm", "second");
+  await put("docs/design/b.html", "changed");
+  await put("docs/design/d.html", "new");
+  // A program in the settings of the folder is not started.
+  git("config", "core.fsmonitor", `touch ${join(root, "started")}; true`);
+  expect(await changedHere(place, all)).toEqual(
+    new Set(["b.html", "c.html", "d.html"]),
+  );
+  await expect(access(join(root, "started"))).rejects.toThrow();
 });

@@ -1,8 +1,9 @@
 import type { Document, DocumentComment } from "@asmodeus/contracts";
-import { PreviewRows } from "@asmodeus/ui";
+import { PreviewRows, ScreenPictures } from "@asmodeus/ui";
 import type { ReactNode } from "react";
 import { useDraft } from "../../lib/drafts.ts";
-import { useLoaded } from "../../lib/session.ts";
+import { useLoaded, useSession } from "../../lib/session.ts";
+import { stateWords } from "../../pages/designs/rows.ts";
 import { useParts } from "../context.ts";
 import { Card } from "./Card.tsx";
 import { coveredBy, Documents, documentsThere } from "./Documents.tsx";
@@ -144,6 +145,29 @@ function Assumed({
   );
 }
 
+/** What the screens look like, each a way to see it large. */
+function Screens({ ctx: { screens } }: { ctx: Ctx }) {
+  const { go } = useParts();
+  const { api } = useSession();
+  if (!screens.length) return null;
+  return (
+    <ScreenPictures
+      label="Key screens"
+      empty="No file yet"
+      pictures={screens.map((one) => {
+        const file = one.files.main ?? one.files.empty;
+        return {
+          id: one.id,
+          name: one.name,
+          address: file?.address && api.at(file.address),
+          state: stateWords[one.state],
+        };
+      })}
+      onOpen={(id) => go(`/designs/workspace?file=${id}`)}
+    />
+  );
+}
+
 export function Look({ ctx }: { ctx: Ctx }) {
   const map = coveredBy(ctx).find((d) => d.type === "screen_map");
   const card = (comments: DocumentComment[], loaded: boolean) => (
@@ -155,6 +179,7 @@ export function Look({ ctx }: { ctx: Ctx }) {
         show: (
           <>
             <Documents ctx={ctx} label="Menu and screens" />
+            <Screens ctx={ctx} />
             <Facts ctx={ctx} />
           </>
         ),

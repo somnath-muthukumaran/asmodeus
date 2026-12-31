@@ -376,3 +376,7 @@ export type UsagePanel = Schemas["UsagePanel"];
 export type WalkScope = Schemas["WalkScope"];
 export type WorkOfSize = Schemas["WorkOfSize"];
 export type WrittenTests = Schemas["WrittenTests"];
+export type ScreenComment = Schemas["ScreenComment"];
+export type ScreenDetail = Schemas["ScreenDetail"];
+export type ScreenFileState = Schemas["ScreenFileState"];
+export type ScreenAsked = Schemas["ScreenAsked"];

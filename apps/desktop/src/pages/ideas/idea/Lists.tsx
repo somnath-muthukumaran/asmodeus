@@ -1,5 +1,6 @@
 // The screens and the tickets of an idea, as plain rows.
 import type {
+  Designs,
   Document,
   Idea,
   MapRow,
@@ -10,6 +11,7 @@ import type {
 import { Button, Chip, EmptyState, LinkButton, Status } from "@asmodeus/ui";
 import type { ReactNode } from "react";
 import { useParts } from "../../../parts/context.ts";
+import { stateWords } from "../../designs/rows.ts";
 import { Reader } from "../../tickets/ticket/Documents.tsx";
 import ticketStyles from "../../tickets/ticket/Ticket.module.css";
 import { count, stateName, toneOf } from "../../tickets/words.ts";
@@ -30,6 +32,8 @@ export function Screens({
   rows,
   drawn,
   onDesign,
+  designs,
+  onScreen,
 }: {
   idea: Idea;
   rows: MapRow[];
@@ -37,6 +41,9 @@ export function Screens({
   drawn: Document | undefined;
   /** Left out for those who do not see designs. */
   onDesign: (() => void) | undefined;
+  /** What is drawn. Left out for those who do not see designs. */
+  designs: Designs | undefined;
+  onScreen: (id: string) => void;
 }) {
   if (idea.screensChange === false) {
     return (
@@ -72,19 +79,34 @@ export function Screens({
         </div>
         {rows.length > 0 && (
           <ul className={ticketStyles.rows}>
-            {rows.map((row) => (
-              <li key={row.id}>
-                <span className={styles.names}>
-                  <strong>{row.name}</strong>
-                  <br />
-                  <span className={ticketStyles.quiet}>{row.why}</span>
-                </span>
-                <span className={ticketStyles.far}>
-                  <Chip>{changes[row.change]}</Chip>
-                  <span className={ticketStyles.quiet}>No file yet</span>
-                </span>
-              </li>
-            ))}
+            {rows.map((row) => {
+              const drawnAs = designs?.items
+                .filter((one) => (one.ideaId ?? one.itemId) === idea.id)
+                .flatMap((one) => one.screens)
+                .find((one) => one.rowId === row.id && one.screenId);
+              return (
+                <li key={row.id}>
+                  <span className={styles.names}>
+                    <strong>{row.name}</strong>
+                    <br />
+                    <span className={ticketStyles.quiet}>{row.why}</span>
+                  </span>
+                  <span className={ticketStyles.far}>
+                    <Chip>{changes[row.change]}</Chip>
+                    {drawnAs?.screenId ? (
+                      <LinkButton
+                        aria-label={`${row.name}: ${stateWords[drawnAs.state].word}`}
+                        onClick={() => onScreen(drawnAs.screenId ?? "")}
+                      >
+                        {stateWords[drawnAs.state].word}
+                      </LinkButton>
+                    ) : (
+                      <span className={ticketStyles.quiet}>No file yet</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
