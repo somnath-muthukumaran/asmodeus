@@ -42,49 +42,6 @@
     ]
   },
   {
-    "sample": "builder",
-    "group": "builder",
-    "stage": "build",
-    "text": "a6d0d51158cab5a9c11a9317166c6c2c27d84f80d90031edcc5b0dbfe4faf7ae",
-    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 6803,
-        "seconds": 24.133
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 5885,
-        "seconds": 19.71
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 8719,
-        "seconds": 34.25
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 7116,
-        "seconds": 37.288
-      }
-    ]
-  },
-  {
     "sample": "designer",
     "group": "designer",
     "stage": "screens",
@@ -522,6 +479,25 @@
         "failed": [],
         "tokens": 7854,
         "seconds": 29.706
+      }
+    ]
+  },
+  {
+    "sample": "builder",
+    "group": "builder",
+    "stage": "build",
+    "text": "fb5de3972edb07d1574bd2e35d74fd9472d8f8818d9d59318d4e20a2a9d146d8",
+    "case": "482be412a125e7e66bf98f1ce6dae02a91a43454a9e02ec0c3d44b07bbb2b63f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 8404,
+        "seconds": 28.412
       }
     ]
   }

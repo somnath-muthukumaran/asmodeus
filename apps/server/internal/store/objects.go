@@ -92,6 +92,9 @@ func describe(object any) (description, error) {
 	case *contracts.Agent:
 		d = description{kind: contracts.ObjectKindAgent, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
 			of: Of{string(contracts.ObjectKindApp), o.AppId}}
+	case *contracts.Skill:
+		d = description{kind: contracts.ObjectKindSkill, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
+			of: Of{string(contracts.ObjectKindApp), o.AppId}}
 	case *contracts.CostLine:
 		d = description{kind: contracts.ObjectKindCostLine, id: &o.Id, revision: &o.Revision, created: &o.CreatedAt, updated: &o.UpdatedAt,
 			of: Of{string(contracts.ObjectKindJob), o.JobId}}

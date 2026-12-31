@@ -139,6 +139,8 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		to, size, instructions = contracts.MessageStepAnswering, contracts.ModelSizeStandard, s.agents.Changing()
 		if about.Tries {
 			instructions = s.agents.Trying()
+		} else if isTrue(about.Skill) {
+			instructions = s.agents.WritingSkill()
 		}
 	}
 	if isTrue(in.Designs) {

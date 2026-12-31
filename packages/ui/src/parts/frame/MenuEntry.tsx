@@ -11,6 +11,8 @@ export type MenuEntryProps = {
   /** Left out in a menu of words only. Such a menu cannot collapse. */
   icon?: IconName;
   label: string;
+  /** Belongs to the entry above it. */
+  inner?: boolean;
   /** A second line under the label. */
   note?: string;
   /** This is the place the person is at. */
@@ -29,6 +31,7 @@ export type MenuEntryProps = {
 export function MenuEntry({
   icon,
   label,
+  inner,
   note,
   current,
   count,
@@ -41,7 +44,11 @@ export function MenuEntry({
   const entry = (
     <Element
       {...(href === undefined ? { type: "button" as const } : { href })}
-      className={cx(styles.entry, collapsed && styles.collapsed)}
+      className={cx(
+        styles.entry,
+        inner && styles.inner,
+        collapsed && styles.collapsed,
+      )}
       aria-current={current ? "page" : undefined}
       title={collapsed ? undefined : label}
       onClick={onClick}

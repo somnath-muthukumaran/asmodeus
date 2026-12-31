@@ -3088,6 +3088,7 @@ const (
 	SettingKeyMonthLimit       SettingKey = "month_limit"
 	SettingKeyOrganisationName SettingKey = "organisation_name"
 	SettingKeyProviders        SettingKey = "providers"
+	SettingKeySkill            SettingKey = "skill"
 	SettingKeyStrategy         SettingKey = "strategy"
 	SettingKeyToolRules        SettingKey = "tool_rules"
 )
@@ -3121,6 +3122,8 @@ func (e SettingKey) Valid() bool {
 		return true
 	case SettingKeyProviders:
 		return true
+	case SettingKeySkill:
+		return true
 	case SettingKeyStrategy:
 		return true
 	case SettingKeyToolRules:
@@ -3148,18 +3151,18 @@ func (e SettleFindingCommandHow) Valid() bool {
 	}
 }
 
-// Defines values for SkillDefaultSource.
+// Defines values for SkillLineSource.
 const (
-	SkillDefaultSourceOrganisation SkillDefaultSource = "Organisation"
-	SkillDefaultSourceProjectRepo  SkillDefaultSource = "Project repo"
+	SkillLineSourceBuiltIn SkillLineSource = "built_in"
+	SkillLineSourceOwn     SkillLineSource = "own"
 )
 
-// Valid indicates whether the value is a known member of the SkillDefaultSource enum.
-func (e SkillDefaultSource) Valid() bool {
+// Valid indicates whether the value is a known member of the SkillLineSource enum.
+func (e SkillLineSource) Valid() bool {
 	switch e {
-	case SkillDefaultSourceOrganisation:
+	case SkillLineSourceBuiltIn:
 		return true
-	case SkillDefaultSourceProjectRepo:
+	case SkillLineSourceOwn:
 		return true
 	default:
 		return false
@@ -4062,11 +4065,21 @@ type AboutInstructions struct {
 	Instructions string `json:"instructions"`
 
 	// Key The agent
-	Key  string `json:"key"`
-	Text string `json:"text"`
+	Key string `json:"key"`
+
+	// Skill It is the text of a skill, and not of an agent
+	Skill *bool  `json:"skill,omitempty"`
+	Text  string `json:"text"`
 
 	// Tries Only say what the agent would do with the text. Nothing runs
 	Tries bool `json:"tries"`
+}
+
+// AboutSkill A wish to write or change a skill. Nothing is saved
+type AboutSkill struct {
+	// Skill The text as the person has it now. Left out for a new one
+	Skill *string `json:"skill,omitempty"`
+	Text  string  `json:"text"`
 }
 
 // AccessChange defines model for AccessChange.
@@ -4153,10 +4166,13 @@ type ActivityEntry struct {
 	Note  *string    `json:"note,omitempty"`
 
 	// Number Of the event
-	Number          int64          `json:"number"`
-	PersonId        string         `json:"personId"`
-	Setting         *SettingChange `json:"setting,omitempty"`
-	StandingInForId *string        `json:"standingInForId,omitempty"`
+	Number   int64          `json:"number"`
+	PersonId string         `json:"personId"`
+	Setting  *SettingChange `json:"setting,omitempty"`
+
+	// Skill The name of the skill it is about
+	Skill           *string `json:"skill,omitempty"`
+	StandingInForId *string `json:"standingInForId,omitempty"`
 }
 
 // ActivityKind agents: what agents and skills are told, and their models
@@ -4487,6 +4503,9 @@ type App struct {
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int        `json:"revision"`
 	RunRecipe *RunRecipe `json:"runRecipe,omitempty"`
+
+	// SkillsOff Built-in skills that no agent of the app gets
+	SkillsOff *[]string `json:"skillsOff,omitempty"`
 
 	// Strategy Key of the strategy
 	Strategy string `json:"strategy"`
@@ -7304,7 +7323,10 @@ type Job struct {
 	// SettledOnly The runner puts in what a person settled by hand and runs types and tests. No agent. Before the merge it is only a check
 	SettledOnly *bool     `json:"settledOnly,omitempty"`
 	Size        ModelSize `json:"size"`
-	StageRunId  string    `json:"stageRunId"`
+
+	// Skills The keys of the skills that its agent was given
+	Skills     *[]string `json:"skills,omitempty"`
+	StageRunId string    `json:"stageRunId"`
 
 	// StartCommits Where each repository of the app starts
 	StartCommits []RepositoryCommit `json:"startCommits"`
@@ -8122,6 +8144,14 @@ type NewPackage struct {
 type NewRunSteps struct {
 	Delivery int       `json:"delivery"`
 	Steps    []RunStep `json:"steps"`
+}
+
+// NewSkill defines model for NewSkill.
+type NewSkill struct {
+	Name    string   `json:"name"`
+	Samples []string `json:"samples"`
+	Text    *string  `json:"text,omitempty"`
+	When    *string  `json:"when,omitempty"`
 }
 
 // NewTest A test that failed before the change, for the reason it names
@@ -9697,7 +9727,7 @@ type SettingChange struct {
 	// Before Left out when it did not exist
 	Before any `json:"before,omitempty"`
 
-	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions
+	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions. skill: name, when, text, off, added or deleted, and for one that is built in its key
 	Part    *string    `json:"part,omitempty"`
 	Setting SettingKey `json:"setting"`
 }
@@ -9785,29 +9815,49 @@ type SizeDefault struct {
 
 // Skill defines model for Skill.
 type Skill struct {
-	AgentIds       []string   `json:"agentIds"`
-	AlwaysForStage []StageKey `json:"alwaysForStage"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	Files          []string   `json:"files"`
-	Id             string     `json:"id"`
-	Imported       *struct {
-		Address string `json:"address"`
-		Licence string `json:"licence"`
-		Version string `json:"version"`
-	} `json:"imported,omitempty"`
-	Name string `json:"name"`
+	AppId string `json:"appId"`
+
+	// ById Who made it
+	ById      string    `json:"byId"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
+
+	// Removed It was deleted
+	Removed *bool `json:"removed,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
 
-	// Scripts Files that may run
-	Scripts   []string         `json:"scripts"`
-	Source    string           `json:"source"`
-	State     SkillState       `json:"state"`
-	Tests     []map[string]any `json:"tests"`
-	Text      string           `json:"text"`
-	UpdatedAt time.Time        `json:"updatedAt"`
-	Versions  []map[string]any `json:"versions"`
+	// Samples Small tasks to try it with
+	Samples []string   `json:"samples"`
+	State   SkillState `json:"state"`
+
+	// Text Markdown
+	Text      string    `json:"text"`
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Versions Each text that agents used, the last is the one now
+	Versions []SkillVersion `json:"versions"`
+
+	// When The work it is for
+	When string `json:"when"`
+}
+
+// SkillChange defines model for SkillChange.
+type SkillChange struct {
+	Name string  `json:"name"`
+	Note *string `json:"note,omitempty"`
+
+	// Restored The version that is set again
+	Restored *int     `json:"restored,omitempty"`
+	Revision int      `json:"revision"`
+	Samples  []string `json:"samples"`
+	Text     *string  `json:"text,omitempty"`
+
+	// Use A draft that agents may have from now on
+	Use  *bool   `json:"use,omitempty"`
+	When *string `json:"when,omitempty"`
 }
 
 // SkillDefault defines model for SkillDefault.
@@ -9815,18 +9865,83 @@ type SkillDefault struct {
 	About string `json:"about"`
 
 	// Agent Set when the skill belongs to one agent only
-	Agent          *string            `json:"agent,omitempty"`
-	AlwaysForStage []StageKey         `json:"alwaysForStage"`
-	Key            string             `json:"key"`
-	Name           string             `json:"name"`
-	Source         SkillDefaultSource `json:"source"`
+	Agent          *string    `json:"agent,omitempty"`
+	AlwaysForStage []StageKey `json:"alwaysForStage"`
+	Key            string     `json:"key"`
+	Name           string     `json:"name"`
+
+	// Samples Small tasks to try it with
+	Samples []string `json:"samples"`
+
+	// When The work it is for
+	When string `json:"when"`
 }
 
-// SkillDefaultSource defines model for SkillDefault.Source.
-type SkillDefaultSource string
+// SkillLine One skill in the library of an app
+type SkillLine struct {
+	// About What it does
+	About string `json:"about"`
+
+	// Agents The keys of all agents that have it
+	Agents []string `json:"agents"`
+
+	// Always The agents that always have it for their work
+	Always []string `json:"always"`
+	ById   *string  `json:"byId,omitempty"`
+
+	// Finished How many of them have ended
+	Finished int    `json:"finished"`
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+
+	// Revision 0 when it is built in
+	Revision int `json:"revision"`
+
+	// RightFirst Per cent of the finished ones that passed their checks at the first try. Left out while there are too few
+	RightFirst *int            `json:"rightFirst,omitempty"`
+	Source     SkillLineSource `json:"source"`
+	State      SkillState      `json:"state"`
+
+	// Uses Pieces of work with it in the last 30 days
+	Uses int    `json:"uses"`
+	When string `json:"when"`
+}
+
+// SkillLineSource defines model for SkillLine.Source.
+type SkillLineSource string
+
+// SkillPage defines model for SkillPage.
+type SkillPage struct {
+	// Line One skill in the library of an app
+	Line     SkillLine      `json:"line"`
+	Samples  []string       `json:"samples"`
+	Text     string         `json:"text"`
+	Versions []SkillVersion `json:"versions"`
+}
 
 // SkillState defines model for SkillState.
 type SkillState string
+
+// SkillSwitch defines model for SkillSwitch.
+type SkillSwitch struct {
+	TurnedOff bool `json:"turnedOff"`
+}
+
+// SkillVersion defines model for SkillVersion.
+type SkillVersion struct {
+	At   time.Time `json:"at"`
+	ById string    `json:"byId"`
+	Name string    `json:"name"`
+
+	// Note What changed and why
+	Note   *string `json:"note,omitempty"`
+	Number int     `json:"number"`
+
+	// Restored The version that was set again
+	Restored *int   `json:"restored,omitempty"`
+	Text     string `json:"text"`
+	When     string `json:"when"`
+}
 
 // SortedWish defines model for SortedWish.
 type SortedWish struct {
@@ -11286,6 +11401,18 @@ type ChangeRepositoryJSONRequestBody = RepositoryChange
 
 // NameTestEnvironmentJSONRequestBody defines body for NameTestEnvironment for application/json ContentType.
 type NameTestEnvironmentJSONRequestBody = TestAddress
+
+// MakeSkillJSONRequestBody defines body for MakeSkill for application/json ContentType.
+type MakeSkillJSONRequestBody = NewSkill
+
+// AskAboutSkillJSONRequestBody defines body for AskAboutSkill for application/json ContentType.
+type AskAboutSkillJSONRequestBody = AboutSkill
+
+// ChangeSkillJSONRequestBody defines body for ChangeSkill for application/json ContentType.
+type ChangeSkillJSONRequestBody = SkillChange
+
+// SwitchSkillJSONRequestBody defines body for SwitchSkill for application/json ContentType.
+type SwitchSkillJSONRequestBody = SkillSwitch
 
 // MoveAppJSONRequestBody defines body for MoveApp for application/json ContentType.
 type MoveAppJSONRequestBody = StrategyChoice

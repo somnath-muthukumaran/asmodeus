@@ -44,6 +44,9 @@ func (s *Service) settingsOf(object any) []setting {
 		for _, one := range toolParts(s.toolRules(*o)) {
 			all = append(all, setting{contracts.SettingKeyToolRules, one.name, one.value})
 		}
+		for _, one := range s.builtInSkills() {
+			all = append(all, setting{contracts.SettingKeySkill, one.Key, slices.Contains(orNone(o.SkillsOff), one.Key)})
+		}
 		for _, d := range s.defaults.Decisions.Decisions {
 			rule := contracts.RoleRule{Roles: d.Roles, Rule: d.Rule}
 			if o.DecisionRules != nil {
@@ -54,6 +57,8 @@ func (s *Service) settingsOf(object any) []setting {
 			all = append(all, setting{contracts.SettingKeyDecisionRule, string(d.Key), rule})
 		}
 		return all
+	case *contracts.Skill:
+		return skillSettings(*o)
 	case *contracts.Agent:
 		all := []setting{}
 		if o.CopyOf != nil {
@@ -113,6 +118,19 @@ func (s *step) settingsChanged(object any) ([]contracts.SettingChange, error) {
 		old, err := store.Get[contracts.App](s, o.Id)
 		if err != nil {
 			return nil, err
+		}
+		before = &old
+	case *contracts.Skill:
+		if o.State == contracts.SkillStateDraft || o.Revision == 0 {
+			return nil, nil
+		}
+		old, err := store.Get[contracts.Skill](s, o.Id)
+		if err != nil {
+			return nil, err
+		}
+		if old.State == contracts.SkillStateDraft {
+			// What stood in the draft was for its maker alone.
+			old, old.State = *o, contracts.SkillStateDraft
 		}
 		before = &old
 	case *contracts.Agent:

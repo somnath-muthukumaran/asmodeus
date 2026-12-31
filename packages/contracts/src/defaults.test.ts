@@ -48,7 +48,7 @@ describe("defaults", () => {
     expect(decisionDefaults.gates).toHaveLength(4);
     expect(Object.keys(strategyDefaults.strategies)).toHaveLength(4);
     expect(agentDefaults.agents).toHaveLength(6);
-    expect(agentDefaults.skills).toHaveLength(18);
+    expect(agentDefaults.skills).toHaveLength(17);
     expect(agentDefaults.tools).toHaveLength(7);
     expect(providerDefaults.providers).toHaveLength(3);
     expect(notificationDefaults.events).toHaveLength(7);

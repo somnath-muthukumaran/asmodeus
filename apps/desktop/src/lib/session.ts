@@ -87,15 +87,19 @@ const together = 100;
 
 /**
  * Reads a path, and again when something of these kinds has changed. Without a
- * connection the last answer stays.
+ * connection the last answer stays. Without a path there is nothing to read.
  */
-export function useLoaded<T>(path: string, objects: Event["object"][]) {
+export function useLoaded<T>(
+  path: string | undefined,
+  objects: Event["object"][],
+) {
   const { api, last, listen } = useSession();
   const [, redraw] = useState(0);
   const [failed, setFailed] = useState<{ path: string; text: string }>();
   const kinds = objects.join();
 
   const load = useCallback(async () => {
+    if (path === undefined) return;
     try {
       last.set(path, await api.request<T>(path));
       setFailed(undefined);
@@ -129,13 +133,14 @@ export function useLoaded<T>(path: string, objects: Event["object"][]) {
     };
   }, [listen, load, kinds]);
 
-  const data = last.get(path) as T | undefined;
-  const error = failed?.path === path ? failed.text : undefined;
+  const data =
+    path === undefined ? undefined : (last.get(path) as T | undefined);
+  const error = failed && failed.path === path ? failed.text : undefined;
   return {
     data,
     /** Only when there is nothing to show. */
     error: data === undefined ? error : undefined,
-    loading: data === undefined && !error,
+    loading: path !== undefined && data === undefined && !error,
     /** What is shown may be older than what the server has. */
     old: data !== undefined && error !== undefined,
     reload: () => void load(),

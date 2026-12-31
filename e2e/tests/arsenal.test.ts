@@ -105,3 +105,68 @@ test("a draft is asked for by its maker and added by the lead", async ({
   ).toBeVisible();
   await expect(page.getByText(/^Waits until it is added/)).toHaveCount(0);
 });
+
+test("a skill is written, used by an agent, changed and deleted", async ({
+  as,
+}) => {
+  const { page, other } = await as("priya");
+  await arsenal(page);
+  await page.getByRole("link", { name: "Skill library" }).press("Enter");
+  await expect(page.getByText("Task briefing")).toBeVisible();
+  await page.getByRole("button", { name: "New skill" }).press("Enter");
+  await page.getByRole("radio", { name: /^Write it yourself/ }).press("Space");
+  await page.getByRole("textbox", { name: "Name" }).fill("Emails to shops");
+  await page.getByRole("textbox", { name: "Used for" }).fill("Every email");
+  await page
+    .getByRole("textbox", { name: "What it says" })
+    .fill("# Always\n\n- Name the amount.");
+  await page.getByRole("button", { name: "Make a draft" }).press("Enter");
+  await expect(page.getByText("Name the amount.")).toBeVisible();
+
+  // Until agents may use it, nobody else sees it.
+  const { page: lead } = await other("kavya");
+  await arsenal(lead);
+  await lead.getByRole("link", { name: "Skill library" }).press("Enter");
+  await expect(lead.getByText("Task briefing")).toBeVisible();
+  await expect(lead.getByText("Emails to shops")).toHaveCount(0);
+  await page.getByRole("button", { name: "Let agents use it" }).press("Enter");
+  await lead.getByRole("button", { name: /^Emails to shops/ }).press("Enter");
+
+  await page
+    .getByRole("button", { name: "Give it to an agent" })
+    .press("Enter");
+  await page
+    .getByRole("button", { name: "Tester", exact: true })
+    .press("Enter");
+  await expect(page.getByText(/^Tester uses it from the next/)).toBeVisible();
+  await expect(
+    lead.getByRole("switch", { name: "Tester uses it" }),
+  ).toBeChecked();
+
+  await page.getByRole("button", { name: "Edit", exact: true }).press("Enter");
+  await page
+    .getByRole("textbox", { name: "What it says" })
+    .fill("# Always\n\n- Name the shop.");
+  await page.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await expect(lead.getByText("Name the shop.")).toBeVisible();
+  await lead.getByRole("tab", { name: "History" }).press("Enter");
+  await lead
+    .getByRole("button", { name: "Restore version 1", exact: true })
+    .press("Enter");
+  await lead
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Restore" })
+    .press("Enter");
+  await expect(page.getByText("Name the amount.")).toBeVisible();
+
+  await lead
+    .getByRole("button", { name: "More for this skill" })
+    .press("Enter");
+  await lead.getByRole("menuitem", { name: "Delete" }).press("Enter");
+  await lead
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete" })
+    .press("Enter");
+  await expect(lead.getByText("Task briefing")).toBeVisible();
+  await expect(lead.getByText("Emails to shops")).toHaveCount(0);
+});

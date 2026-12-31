@@ -412,18 +412,20 @@ func TestSkillsOfTheTeam(t *testing.T) {
 	in.Skills = []contracts.Skill{
 		{Id: "write-migration", Name: "Migrations", State: "in_use", Text: "our migrations"},
 		{Id: "visual-diff-check", Name: "Diff", State: "draft", Text: "a draft"},
-		{Id: "forms", Name: "Forms", State: "in_use", Text: "our forms", AgentIds: []string{"builder"}},
-		{Id: "notes", Name: "Notes", State: "in_use", Text: "our notes", AlwaysForStage: []contracts.StageKey{"build"}},
-		{Id: "other", Name: "Other", State: "in_use", Text: "not for us", AgentIds: []string{"tester"}},
+		{Id: "forms", Name: "Forms", State: "in_use", Text: "our forms"},
+		{Id: "notes", Name: "Notes", State: "in_use", Text: "our notes"},
+		{Id: "other", Name: "Other", State: "in_use", Text: "not for us"},
 	}
 	in.App.SkillsOff = []string{"screen-to-components", "notes"}
+	in.Agent = &OwnAgent{Agent: contracts.Agent{Key: "builder", Setup: contracts.AgentSetup{
+		Skills: &[]string{"write-migration", "visual-diff-check", "screen-to-components", "forms", "notes"}}}}
 	s := setup(t, in)
 	got := map[string]Source{}
 	for _, one := range s.Skills {
 		got[one.Key] = one.From
 	}
 	text := s.Instructions().TextForRunner()
-	if got["write-migration"] != SourceBuiltIn || got["forms"] != SourceAgent || got["visual-diff-check"] != "" ||
+	if got["write-migration"] != SourceAgent || got["forms"] != SourceAgent || got["visual-diff-check"] != "" ||
 		got["screen-to-components"] != "" || got["notes"] != "" || got["other"] != "" {
 		t.Errorf("%v", got)
 	}

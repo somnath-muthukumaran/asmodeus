@@ -23,7 +23,29 @@ func (c Catalog) baseline(job Job) []string {
 	return keys
 }
 
-// baselineTexts are the built-in texts of these skills.
+// AlwaysHave are the agents that a built-in skill comes to by itself.
+func (c Catalog) AlwaysHave(key string) []contracts.AgentKey {
+	if key == batchSkill {
+		return []contracts.AgentKey{stageAgent[contracts.StageKeyBuild]}
+	}
+	var all []contracts.AgentKey
+	for _, s := range c.defaults.Agents.Skills {
+		if s.Key != key {
+			continue
+		}
+		for _, stage := range s.AlwaysForStage {
+			if agent := stageAgent[stage]; !slices.Contains(all, agent) {
+				all = append(all, agent)
+			}
+		}
+	}
+	return all
+}
+
+// SkillText is the text of a skill that is built in.
+func (c Catalog) SkillText(key string) string { return baselineTexts[key] }
+
+// baselineTexts are the texts of the skills that are built in.
 var baselineTexts = map[string]string{
 	"discovery-interview": `# What it is for
 A new idea becomes clear in a few short questions.
@@ -160,6 +182,76 @@ The change does what the ticket asks, and nothing else.
 
 # Show at the end
 - The checks, with the files that belong to them.`,
+	"write-migration": `# What it is for
+Every change of the database can be undone, and no customer notices it.
+
+# Always
+- Do a dry run on a copy of the data first, and keep its result with the task.
+- Write the way back next to the change.
+- Fill new columns in small steps.
+- Say how long a table is locked. When it could be more than two seconds, ask first.
+
+# Never
+- Drop or rename a column in the same release that stops using it.
+- Run on the live database. The release does that.
+
+# Show at the end
+- The result of the dry run.
+- The time it took, and the time to go back.`,
+	"screen-to-components": `# What it is for
+The built screen is the signed screen.
+
+# Always
+- Use the components of the design system first.
+- Build every state that was drawn.
+- Take colours and spacing from the system.
+
+# Never
+- Add a state that nobody signed.
+- Copy a component to change one detail.
+
+# Show at the end
+- The states you built, each with the drawn one it belongs to.`,
+	"visual-diff-check": `# What it is for
+Differences are found before a person looks.
+
+# Always
+- Compare every state with the signed screen.
+- List each difference with its place.
+- Say which ones are on purpose.
+
+# Never
+- Accept a difference because it looks better.
+
+# Show at the end
+- The list of differences, or “none”.`,
+	"flaky-or-bug": `# What it is for
+A real bug goes back, and an unstable test does not stop the work.
+
+# Always
+- Run the test again three times.
+- Compare what happened in each run.
+- Say what you think, and how sure you are.
+
+# Never
+- Send work back after one failed run.
+- Switch a test off.
+
+# Show at the end
+- The three runs, and your answer.`,
+	"merge-mechanical": `# What it is for
+Easy conflicts are solved, and hard ones go to a person.
+
+# Always
+- Solve imports, formatting and lock files.
+- Run all tests after it.
+- Stop when the meaning of the code is touched.
+
+# Never
+- Choose between two rules of the business.
+
+# Show at the end
+- What you solved, and what you left.`,
 	batchSkill: `# What it is for
 A hundred small changes are all done the same way.
 

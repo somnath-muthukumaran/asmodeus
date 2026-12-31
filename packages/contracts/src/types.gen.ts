@@ -3218,6 +3218,108 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/{id}/skills": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The skill library of an app
+     * @description Drafts are only in the list of their maker.
+     */
+    get: operations["listSkills"];
+    put?: never;
+    /**
+     * Makes a draft of a skill
+     * @description Only its maker sees it, and no agent gets it.
+     */
+    post: operations["makeSkill"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/skills/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * One skill with its text and its versions
+     * @description The key is the one of the default, or the id of an own skill.
+     */
+    get: operations["readSkill"];
+    /**
+     * Changes an own skill
+     * @description Agents use the new text from their next task on.
+     */
+    put: operations["changeSkill"];
+    post?: never;
+    /**
+     * Deletes an own skill
+     * @description It is taken from all agents. Activity can bring it back.
+     */
+    delete: operations["deleteSkill"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/skills/{key}/off": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Turns a skill off or on
+     * @description No agent gets it while it is off. What a stage always needs stays on.
+     */
+    put: operations["switchSkill"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/skills/words": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks an agent to write or change a skill
+     * @description The answer comes into the chat of the message. Nothing is saved.
+     */
+    post: operations["askAboutSkill"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/tool-rules": {
     parameters: {
       query?: never;
@@ -4385,6 +4487,8 @@ export interface components {
       /** @description The repository that holds the documents */
       docsRepositoryId?: string;
       runRecipe?: components["schemas"]["RunRecipe"];
+      /** @description Built-in skills that no agent of the app gets */
+      skillsOff?: string[];
       models?: components["schemas"]["ModelChoices"];
       /** @description Key of the strategy */
       strategy: string;
@@ -5808,26 +5912,91 @@ export interface components {
       flags: components["schemas"]["Flag"][];
     };
     Skill: components["schemas"]["Stored"] & {
+      appId: string;
       name: string;
-      source: string;
+      /** @description The work it is for */
+      when: string;
+      /** @description Markdown */
       text: string;
-      files: string[];
-      /** @description Files that may run */
-      scripts: string[];
-      imported?: {
-        address: string;
-        version: string;
-        licence: string;
-      };
-      alwaysForStage: components["schemas"]["StageKey"][];
-      tests: {
-        [key: string]: unknown;
-      }[];
-      versions: {
-        [key: string]: unknown;
-      }[];
-      agentIds: string[];
+      /** @description Small tasks to try it with */
+      samples: string[];
+      /** @description Who made it */
+      byId: string;
+      /** @description Each text that agents used, the last is the one now */
+      versions: components["schemas"]["SkillVersion"][];
       state: components["schemas"]["SkillState"];
+      /** @description It was deleted */
+      removed?: boolean;
+    };
+    SkillVersion: {
+      number: number;
+      /** Format: date-time */
+      at: string;
+      byId: string;
+      name: string;
+      when: string;
+      text: string;
+      /** @description What changed and why */
+      note?: string;
+      /** @description The version that was set again */
+      restored?: number;
+    };
+    /** @description One skill in the library of an app */
+    SkillLine: {
+      key: string;
+      name: string;
+      /** @description What it does */
+      about: string;
+      when: string;
+      /** @enum {string} */
+      source: "built_in" | "own";
+      state: components["schemas"]["SkillState"];
+      /** @description 0 when it is built in */
+      revision: number;
+      byId?: string;
+      /** @description The agents that always have it for their work */
+      always: string[];
+      /** @description The keys of all agents that have it */
+      agents: string[];
+      /** @description Pieces of work with it in the last 30 days */
+      uses: number;
+      /** @description How many of them have ended */
+      finished: number;
+      /** @description Per cent of the finished ones that passed their checks at the first try. Left out while there are too few */
+      rightFirst?: number;
+    };
+    SkillPage: {
+      line: components["schemas"]["SkillLine"];
+      text: string;
+      samples: string[];
+      versions: components["schemas"]["SkillVersion"][];
+    };
+    NewSkill: {
+      name: string;
+      when?: string;
+      text?: string;
+      samples: string[];
+    };
+    SkillChange: {
+      revision: number;
+      name: string;
+      when?: string;
+      text?: string;
+      samples: string[];
+      note?: string;
+      /** @description The version that is set again */
+      restored?: number;
+      /** @description A draft that agents may have from now on */
+      use?: boolean;
+    };
+    SkillSwitch: {
+      turnedOff: boolean;
+    };
+    /** @description A wish to write or change a skill. Nothing is saved */
+    AboutSkill: {
+      /** @description The text as the person has it now. Left out for a new one */
+      skill?: string;
+      text: string;
     };
     /** @description What differs from the agent that is built in. What is left out is as built in */
     AgentSetup: {
@@ -5956,6 +6125,8 @@ export interface components {
       key: string;
       instructions: string;
       text: string;
+      /** @description It is the text of a skill, and not of an agent */
+      skill?: boolean;
       /** @description Only say what the agent would do with the text. Nothing runs */
       tries: boolean;
     };
@@ -6838,6 +7009,8 @@ export interface components {
       startCommits: components["schemas"]["RepositoryCommit"][];
       resultCommit?: string;
       versions: components["schemas"]["RuleVersions"];
+      /** @description The keys of the skills that its agent was given */
+      skills?: string[];
       /** @description What went wrong in the attempt before */
       failures: components["schemas"]["Failure"][];
       /** @description A document that the job read has changed. The job finishes, and its result is held */
@@ -8282,10 +8455,11 @@ export interface components {
       | "decision_rule"
       | "tool_rules"
       | "models"
-      | "agent";
+      | "agent"
+      | "skill";
     SettingChange: {
       setting: components["schemas"]["SettingKey"];
-      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions */
+      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions. skill: name, when, text, off, added or deleted, and for one that is built in its key */
       part?: string;
       /** @description Left out when it did not exist */
       before?: unknown;
@@ -8329,6 +8503,8 @@ export interface components {
       current?: boolean;
       /** @description The name of the agent it is about */
       agent?: string;
+      /** @description The name of the skill it is about */
+      skill?: string;
       decision?: components["schemas"]["ActivityDecision"];
       invited?: components["schemas"]["PersonShort"];
       note?: string;
@@ -9182,8 +9358,10 @@ export interface components {
       key: string;
       name: string;
       about: string;
-      /** @enum {string} */
-      source: "Organisation" | "Project repo";
+      /** @description The work it is for */
+      when: string;
+      /** @description Small tasks to try it with */
+      samples: string[];
       alwaysForStage: components["schemas"]["StageKey"][];
       /** @description Set when the skill belongs to one agent only */
       agent?: string;
@@ -14281,6 +14459,215 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["AboutInstructions"];
+      };
+    };
+    responses: {
+      /** @description The message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  listSkills: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description All skills */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillLine"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  makeSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewSkill"];
+      };
+    };
+    responses: {
+      /** @description The draft */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillPage"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  readSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The skill */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillPage"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SkillChange"];
+      };
+    };
+    responses: {
+      /** @description The skill as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillPage"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  deleteSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The skills that are left */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillLine"][];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  switchSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SkillSwitch"];
+      };
+    };
+    responses: {
+      /** @description The skill as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillPage"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  askAboutSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AboutSkill"];
       };
     };
     responses: {

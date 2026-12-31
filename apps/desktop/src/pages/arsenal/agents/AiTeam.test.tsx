@@ -15,6 +15,7 @@ import { connectionOf } from "../../../lib/connection.ts";
 import { Outbox } from "../../../lib/outbox.ts";
 import { type Session, SessionContext } from "../../../lib/session.ts";
 import { frame, show } from "../../../parts/harness.tsx";
+import { builtIn } from "../skills/testing.ts";
 import { AiTeam } from "./AiTeam.tsx";
 import { baseOf, clean, difference, history, mayText } from "./words.ts";
 
@@ -68,6 +69,7 @@ function made(change: (team: Team) => void = () => {}, online = true) {
           name,
           archived: false,
         }));
+      if (path.endsWith("/skills")) return builtIn();
       if (path === "/people") return [{ id: "p2", name: "Kavya Rao" }];
       const sent = body as AiTeamChange;
       if (path.endsWith("/price")) {
@@ -163,6 +165,7 @@ it("lists the six agents, and what each one works on", async () => {
 
 it("shows skills, tools and instructions of an agent", async () => {
   await made().open();
+  await press(/^More skills/);
   await screen.findByRole("switch", { name: "Write a safe migration" });
   // Its stage always has this one, whatever is chosen.
   screen.getByText("Build to the agreement");
@@ -182,6 +185,7 @@ it("collects changes with the new price, and saves them together", async () => {
   await open();
   await press(/^Effort:/);
   await press("Low");
+  await press(/^More skills/);
   await userEvent.click(
     await screen.findByRole("switch", { name: "Write a safe migration" }),
   );
@@ -200,7 +204,7 @@ it("collects changes with the new price, and saves them together", async () => {
   ]);
   const builder = server.sent[0]?.agents.find((one) => one.key === "builder");
   expect(builder?.setup.effort).toBe("low");
-  expect(builder?.setup.skills).not.toContain("write-migration");
+  expect(builder?.setup.skills).toContain("write-migration");
   expect(builder?.revision).toBe(0);
 });
 

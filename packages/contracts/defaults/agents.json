@@ -49,12 +49,7 @@
       "stages": ["slicing", "plan"],
       "size": "strong",
       "effort": "high",
-      "skills": [
-        "ticket-slicer",
-        "registry-lookup",
-        "task-graph-planner",
-        "house-typescript-style"
-      ]
+      "skills": ["ticket-slicer", "registry-lookup", "task-graph-planner"]
     },
     {
       "key": "builder",
@@ -63,15 +58,7 @@
       "stages": ["build"],
       "size": "by_ticket",
       "effort": "medium",
-      "skills": [
-        "contract-first-api",
-        "house-typescript-style",
-        "write-migration",
-        "screen-to-components",
-        "visual-diff-check",
-        "merge-mechanical",
-        "bulk-migration-runner"
-      ]
+      "skills": ["contract-first-api"]
     },
     {
       "key": "reviewer",
@@ -80,11 +67,7 @@
       "stages": ["review", "documents"],
       "size": "one_above_writer",
       "effort": "high",
-      "skills": [
-        "security-review",
-        "review-against-checks",
-        "house-typescript-style"
-      ],
+      "skills": ["security-review", "review-against-checks"],
       "otherModelThanWriter": true
     },
     {
@@ -94,7 +77,7 @@
       "stages": ["build", "testing"],
       "size": "standard",
       "effort": "medium",
-      "skills": ["test-plan-from-checks", "flaky-or-bug"]
+      "skills": ["test-plan-from-checks"]
     }
   ],
   "skills": [
@@ -102,119 +85,192 @@
       "key": "discovery-interview",
       "name": "Interview the requester",
       "about": "Short, plain questions to people who are not technical; one at a time",
-      "source": "Organisation",
+      "when": "Every new idea",
+      "samples": [
+        "A refund idea from support",
+        "A vague wish for “better reports”",
+        "An idea that exists already"
+      ],
       "alwaysForStage": ["discovery"]
     },
     {
       "key": "registry-lookup",
       "name": "Look things up in the screen map",
       "about": "Find screens, objects and rules in the screen map before writing",
-      "source": "Organisation",
+      "when": "Every task that names a screen, an object or a rule",
+      "samples": [
+        "Find the refund screens",
+        "A screen with two names",
+        "A rule that was renamed"
+      ],
       "alwaysForStage": ["map"]
     },
     {
       "key": "prd-section-writer",
       "name": "Write a part of the requirements",
       "about": "One section at a time, with sign-off points and business checks",
-      "source": "Organisation",
+      "when": "Every part of the requirements",
+      "samples": [
+        "Rules for partial refunds",
+        "A part with a missing limit",
+        "Two rules that disagree"
+      ],
       "alwaysForStage": ["prd"]
     },
     {
       "key": "state-matrix",
       "name": "Draw every screen state",
       "about": "Default, empty, loading and error for each screen, with copy",
-      "source": "Project repo",
+      "when": "Every new or changed screen",
+      "samples": [
+        "A list without entries",
+        "A form that cannot be saved",
+        "A slow report"
+      ],
       "alwaysForStage": ["screens"]
     },
     {
       "key": "ticket-slicer",
       "name": "Split into tickets",
       "about": "Start now or wait for screens; every check belongs to one ticket",
-      "source": "Organisation",
+      "when": "When signed requirements are split into tickets",
+      "samples": [
+        "Saved cards in 3 tickets",
+        "A change across two apps",
+        "One very large ticket"
+      ],
       "alwaysForStage": ["slicing"]
     },
     {
       "key": "task-graph-planner",
       "name": "Plan a task graph",
       "about": "Turn a ticket into parallel tasks with agreements, and files that no two tasks share",
-      "source": "Organisation",
+      "when": "Every ticket plan",
+      "samples": [
+        "Partial refunds in 13 tasks",
+        "Two tasks that share a file",
+        "A plan with one long chain"
+      ],
       "alwaysForStage": ["plan"]
-    },
-    {
-      "key": "house-typescript-style",
-      "name": "House TypeScript style",
-      "about": "Naming, error handling and module layout used across the app",
-      "source": "Organisation",
-      "alwaysForStage": []
     },
     {
       "key": "contract-first-api",
       "name": "Build to the agreement",
       "about": "Never change a fixed agreement inside a task; ask for a new version",
-      "source": "Organisation",
+      "when": "Every task that builds one side of an agreement",
+      "samples": [
+        "Refund endpoint",
+        "A field that is missing",
+        "An old version still in use"
+      ],
       "alwaysForStage": ["build"]
     },
     {
       "key": "write-migration",
       "name": "Write a safe migration",
       "about": "Reversible Postgres migrations with a backfill plan and a dry run",
-      "source": "Project repo",
+      "when": "Every task that changes the database",
+      "samples": [
+        "Add “reason” to refunds, 2 million rows",
+        "Split the name of a customer",
+        "Remove an old table that a report reads"
+      ],
       "alwaysForStage": []
     },
     {
       "key": "screen-to-components",
       "name": "Screen to components",
       "about": "Turn a signed screen into components, props and states",
-      "source": "Project repo",
+      "when": "Every signed screen that is built",
+      "samples": [
+        "The refund form",
+        "A table on a small window",
+        "A new kind of field"
+      ],
       "alwaysForStage": []
     },
     {
       "key": "visual-diff-check",
       "name": "Check against the signed screen",
       "about": "Compare screenshots with the signed screen and list differences",
-      "source": "Project repo",
+      "when": "Every built screen, before review",
+      "samples": [
+        "A button that moved",
+        "A wrong text colour",
+        "A missing empty state"
+      ],
       "alwaysForStage": []
     },
     {
       "key": "test-plan-from-checks",
       "name": "Test plan from checks",
       "about": "One test per acceptance check, with the evidence it needs",
-      "source": "Organisation",
+      "when": "When a ticket gets its test plan",
+      "samples": [
+        "Eight checks of a refund",
+        "A check that cannot be automated",
+        "Two checks in one sentence"
+      ],
       "alwaysForStage": ["tests", "testing"]
     },
     {
       "key": "flaky-or-bug",
       "name": "Flaky or a bug?",
       "about": "Re-run, compare traces and decide before sending work back",
-      "source": "Project repo",
+      "when": "When a test fails",
+      "samples": [
+        "A test that fails at midnight",
+        "A real rounding bug",
+        "A slow network"
+      ],
       "alwaysForStage": []
     },
     {
       "key": "security-review",
       "name": "Security review",
       "about": "Secrets, auth, personal data and injection, on every change",
-      "source": "Organisation",
+      "when": "Every change, before it merges",
+      "samples": [
+        "A key in a test file",
+        "An address without a sign-in check",
+        "A card number in a log"
+      ],
       "alwaysForStage": ["review"]
     },
     {
       "key": "review-against-checks",
       "name": "Review against the checks",
       "about": "Map each changed file to an acceptance check; flag changes with none",
-      "source": "Organisation",
+      "when": "Every change, before a person tries it",
+      "samples": [
+        "A file that belongs to no check",
+        "A check without code",
+        "A clean change"
+      ],
       "alwaysForStage": ["review"]
     },
     {
       "key": "bulk-migration-runner",
       "name": "Run one bulk task",
       "about": "The same small change on one table or file, reported in a fixed shape",
-      "source": "Project repo",
+      "when": "Each of many small tasks",
+      "samples": [
+        "One group of 25 files",
+        "A file that is already changed",
+        "A file that does not fit"
+      ],
       "alwaysForStage": []
     },
     {
       "key": "steering-replies",
       "name": "Reply in conversations",
       "about": "Plain answers with what changed and what waits for whom",
-      "source": "Organisation",
+      "when": "Every answer in a conversation",
+      "samples": [
+        "A question about a delay",
+        "An order to stop",
+        "A message that is not clear"
+      ],
       "alwaysForStage": [],
       "agent": "asmodeus"
     },
@@ -222,7 +278,8 @@
       "key": "merge-mechanical",
       "name": "Mechanical merges only",
       "about": "Fix import, format and lockfile conflicts; stop on anything else",
-      "source": "Organisation",
+      "when": "When two changes meet in one file",
+      "samples": ["Two import lists", "A changed total", "A lock file"],
       "alwaysForStage": []
     }
   ],

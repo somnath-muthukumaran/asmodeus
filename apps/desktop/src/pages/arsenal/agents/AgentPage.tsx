@@ -9,6 +9,7 @@ import {
   type Effort,
   may,
   type PersonShort,
+  type SkillLine,
   type TeamAgent,
 } from "@asmodeus/contracts";
 import {
@@ -54,6 +55,7 @@ export function AgentPage({
   appId,
   team,
   agent,
+  library,
   draft,
   onChange,
   tab,
@@ -67,6 +69,7 @@ export function AgentPage({
   appId: string;
   team: AiTeam;
   agent: TeamAgent;
+  library: SkillLine[];
   draft: Draft;
   onChange: (draft: Draft) => void;
   tab: string;
@@ -188,6 +191,7 @@ export function AgentPage({
                 <Setup
                   team={team}
                   agent={agent}
+                  library={library}
                   draft={draft}
                   setup={setup}
                   edits={edits}
@@ -196,6 +200,7 @@ export function AgentPage({
                 {agent.versions && added && (
                   <Versions
                     agent={agent}
+                    library={library}
                     pending={!!draft.agents[agent.key]}
                     mayRestore={edits.models && edits.skills && edits.tools}
                     busy={busy}
@@ -340,6 +345,7 @@ function DraftBar({
 function Setup({
   team,
   agent,
+  library,
   draft,
   setup,
   edits,
@@ -347,6 +353,7 @@ function Setup({
 }: {
   team: AiTeam;
   agent: TeamAgent;
+  library: SkillLine[];
   draft: Draft;
   setup: AgentSetup;
   edits: { models: boolean; skills: boolean; tools: boolean };
@@ -375,7 +382,7 @@ function Setup({
       : "";
   };
 
-  const skills = skillsFor(base).map((skill) => ({
+  const skills = skillsFor(base, library).map((skill) => ({
     ...skill,
     on: now.skills.includes(skill.key),
     usual: base.skills.includes(skill.key) || saved.skills.includes(skill.key),
@@ -388,6 +395,8 @@ function Setup({
     >
       {skill.always ? (
         <Flag tone="good" word="Always on" />
+      ) : skill.off ? (
+        <Flag tone="neutral" word="Off for everyone" />
       ) : (
         <Switch
           label={skill.name}
@@ -531,6 +540,7 @@ function Setup({
 
 function Versions({
   agent,
+  library,
   pending,
   mayRestore,
   busy,
@@ -538,6 +548,7 @@ function Versions({
   put,
 }: {
   agent: TeamAgent;
+  library: SkillLine[];
   pending: boolean;
   mayRestore: boolean;
   busy: boolean;
@@ -547,7 +558,11 @@ function Versions({
   const { me, done } = useParts();
   const people = useLoaded<PersonShort[]>("/people", ["person"]).data ?? [];
   const base = baseOf(agent);
-  const rows = history(base, agent.versions ?? []);
+  const rows = history(
+    base,
+    agent.versions ?? [],
+    Object.fromEntries(library.map(({ key, name }) => [key, name])),
+  );
   const told = agent.usualInstructions ? agent.instructions : undefined;
   const restore = (number: number, setup: AgentSetup) =>
     run(async () => {

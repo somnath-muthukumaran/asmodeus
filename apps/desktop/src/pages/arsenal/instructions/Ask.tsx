@@ -1,6 +1,6 @@
 // Asks an agent about instructions and shows what it says. Nothing is saved
 // and nothing runs: the answer is a text.
-import type { AboutInstructions, Message } from "@asmodeus/contracts";
+import type { Message } from "@asmodeus/contracts";
 import { Button, Spinner, TextArea } from "@asmodeus/ui";
 import { type ReactNode, useState } from "react";
 import { useLoaded, useSession } from "../../../lib/session.ts";
@@ -8,17 +8,18 @@ import { useRun } from "../../home/useRun.ts";
 import styles from "../agents/AiTeam.module.css";
 
 export function Ask({
-  appId,
-  about,
-  tries,
+  path,
+  body,
+  ready = true,
   label,
   placeholder,
   send,
   children,
 }: {
-  appId: string;
-  about: Pick<AboutInstructions, "key" | "instructions">;
-  tries: boolean;
+  path: string;
+  /** What is sent with the words of the person. */
+  body: (text: string) => object;
+  ready?: boolean;
   label: string;
   placeholder: string;
   send: string;
@@ -32,9 +33,9 @@ export function Ask({
   const ask = () =>
     run(async () => {
       setAsked(
-        await api.request<Message>(`/apps/${appId}/ai-team/words`, {
+        await api.request<Message>(path, {
           method: "POST",
-          body: { ...about, text: text.trim(), tries },
+          body: body(text.trim()),
         }),
       );
     });
@@ -51,9 +52,7 @@ export function Ask({
       <div className={styles.buttons}>
         <Button
           busy={busy}
-          disabled={
-            !text.trim() || !about.instructions.trim() || !!connection.wait
-          }
+          disabled={!text.trim() || !ready || !!connection.wait}
           onClick={ask}
         >
           {send}

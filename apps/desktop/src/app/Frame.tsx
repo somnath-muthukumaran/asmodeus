@@ -15,7 +15,7 @@ import {
   Sidebar,
   SidebarPerson,
 } from "@asmodeus/ui";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
 import { useVisit } from "../lib/visit.ts";
@@ -387,25 +387,42 @@ function Menu({
       {pages
         .filter((page) => page.icon && sees(me, page))
         .map((page) => {
+          const parts = pages.filter(
+            (one) => one.part === page.path && sees(me, one),
+          );
+          const inside =
+            page.path === at || parts.some((one) => one.path === at);
           const value = page.count ? (counts?.[page.count] ?? 0) : 0;
           return (
-            <MenuEntry
-              key={page.path}
-              icon={page.icon as NonNullable<PageInfo["icon"]>}
-              label={page.title}
-              {...(page.note && { note: page.note })}
-              href={page.path}
-              current={page.path === at}
-              collapsed={collapsed}
-              {...(value > 0 &&
-                page.count === "decisions" && {
-                  count: { value, label: `${value} waiting for you` },
-                })}
-              {...(value > 0 &&
-                page.count === "agents" && {
-                  state: { value, label: `${value} running`, busy: true },
-                })}
-            />
+            <Fragment key={page.path}>
+              <MenuEntry
+                icon={page.icon as NonNullable<PageInfo["icon"]>}
+                label={page.title}
+                {...(page.note && { note: page.note })}
+                href={page.path}
+                current={page.path === at}
+                collapsed={collapsed}
+                {...(value > 0 &&
+                  page.count === "decisions" && {
+                    count: { value, label: `${value} waiting for you` },
+                  })}
+                {...(value > 0 &&
+                  page.count === "agents" && {
+                    state: { value, label: `${value} running`, busy: true },
+                  })}
+              />
+              {inside &&
+                !collapsed &&
+                parts.map((one) => (
+                  <MenuEntry
+                    key={one.path}
+                    inner
+                    label={one.title}
+                    href={one.path}
+                    current={one.path === at}
+                  />
+                ))}
+            </Fragment>
           );
         })}
     </MenuGroup>

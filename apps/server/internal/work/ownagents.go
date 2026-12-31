@@ -379,23 +379,30 @@ func (s *Service) AskAboutInstructions(ctx context.Context, who access.Asker, ap
 				return err
 			}
 		}
-		body.Instructions, body.Text = cover(strings.TrimSpace(body.Instructions)), cover(strings.TrimSpace(body.Text))
-		if body.Instructions == "" || utf8.RuneCountInString(body.Instructions) > mostInstructions {
-			return invalid("These instructions are empty or too long.")
-		}
-		if body.Text == "" || utf8.RuneCountInString(body.Text) > 2000 {
-			return invalid("Say in a few sentences what you want.")
-		}
-		in := contracts.Chat{PersonId: who.Person.Id, AppId: &appID, AboutAgent: new(true), LastAt: st.Now().UTC()}
-		if err := st.save(&in); err != nil {
-			return err
-		}
-		one = contracts.Message{
-			ChatId: in.Id, PersonId: &who.Person.Id, Text: body.Text, Step: new(contracts.MessageStepWaiting), AboutInstructions: &body,
-		}
-		return st.save(&one)
+		body.Skill = nil
+		one, err = st.askAbout(who, appID, body)
+		return err
 	})
 	return one, err
+}
+
+// askAbout opens a chat that no list shows, with one message in it.
+func (s *step) askAbout(who access.Asker, appID string, body contracts.AboutInstructions) (one contracts.Message, err error) {
+	body.Instructions, body.Text = cover(strings.TrimSpace(body.Instructions)), cover(strings.TrimSpace(body.Text))
+	if body.Instructions == "" || utf8.RuneCountInString(body.Instructions) > mostInstructions {
+		return one, invalid("This text is empty or too long.")
+	}
+	if body.Text == "" || utf8.RuneCountInString(body.Text) > 2000 {
+		return one, invalid("Say in a few sentences what you want.")
+	}
+	in := contracts.Chat{PersonId: who.Person.Id, AppId: &appID, AboutAgent: new(true), LastAt: s.Now().UTC()}
+	if err := s.save(&in); err != nil {
+		return one, err
+	}
+	one = contracts.Message{
+		ChatId: in.Id, PersonId: &who.Person.Id, Text: body.Text, Step: new(contracts.MessageStepWaiting), AboutInstructions: &body,
+	}
+	return one, s.save(&one)
 }
 
 // askedForAgents tells those who could add an agent that somebody made one.

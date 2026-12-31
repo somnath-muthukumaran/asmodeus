@@ -149,6 +149,17 @@ export function didWhat(entry: ActivityEntry): string {
       if (part === "added") return `added the agent ${agent}`;
       return `changed ${agentParts[part] ?? "the setup"} of the ${agent}`;
     }
+    case "skill": {
+      const skill = entry.skill ?? "skill";
+      if (part === "added") return `added the skill ${skill}`;
+      if (part === "deleted") {
+        return `${after ? "deleted" : "brought back"} the skill ${skill}`;
+      }
+      if (part === "name") return "changed the name of a skill";
+      if (part === "when") return `changed what the skill ${skill} is for`;
+      if (part === "text") return `changed the text of the skill ${skill}`;
+      return `turned the skill ${skill} ${after ? "off" : "on"}`;
+    }
     case "month_limit":
       if (typeof before !== "number" || typeof after !== "number") {
         return typeof before === "number"
@@ -160,6 +171,12 @@ export function didWhat(entry: ActivityEntry): string {
       return `${after > before ? "raised" : "lowered"} the limit of a month`;
   }
 }
+
+/** Of a long text only how it begins. */
+const beginning = (value: unknown) => {
+  const words = String(value).replace(/\s+/g, " ").trim();
+  return words.length > 160 ? `${words.slice(0, 159)}…` : words;
+};
 
 const list = (names: string[], none: string) =>
   names.length ? names.join(", ") : none;
@@ -196,14 +213,19 @@ function valueText(
       if (part === "size") return sizeName(String(value));
       if (part === "effort") return effortName(String(value));
       if (part === "skills")
-        return list((value as string[]).map(skillName), "None");
+        return list(
+          (value as string[]).map((key) => skillName(key, names)),
+          "None",
+        );
       if (part === "tools") return list(value as string[], "None");
       if (part === "instructions") {
-        const words = String(value).replace(/\s+/g, " ").trim();
-        if (!words) return "The built-in ones";
-        return words.length > 160 ? `${words.slice(0, 159)}…` : words;
+        return value ? beginning(value) : "The built-in ones";
       }
       return part === "when" ? String(value) : undefined;
+    case "skill":
+      return ["name", "when", "text"].includes(part ?? "")
+        ? beginning(value)
+        : undefined;
     case "docs_repository":
       return value ? (names?.[String(value)] ?? "A repository") : "Not set";
     default:

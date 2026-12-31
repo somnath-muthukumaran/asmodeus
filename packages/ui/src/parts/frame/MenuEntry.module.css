@@ -17,6 +17,12 @@
   cursor: pointer;
 }
 
+.inner {
+  min-height: 1.875rem;
+  padding-left: 2.25rem;
+  font-weight: 400;
+}
+
 .entry:hover {
   background: var(--hover);
 }

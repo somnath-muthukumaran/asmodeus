@@ -3799,6 +3799,156 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/skills":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listSkills
+      summary: The skill library of an app
+      description: >-
+        Drafts are only in the list of their maker.
+      responses:
+        "200":
+          description: All skills
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/SkillLine" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    post:
+      operationId: makeSkill
+      summary: Makes a draft of a skill
+      description: >-
+        Only its maker sees it, and no agent gets it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewSkill" }
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SkillPage" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/skills/{key}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: readSkill
+      summary: One skill with its text and its versions
+      description: >-
+        The key is the one of the default, or the id of an own skill.
+      responses:
+        "200":
+          description: The skill
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SkillPage" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    put:
+      operationId: changeSkill
+      summary: Changes an own skill
+      description: >-
+        Agents use the new text from their next task on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SkillChange" }
+      responses:
+        "200":
+          description: The skill as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SkillPage" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: deleteSkill
+      summary: Deletes an own skill
+      description: >-
+        It is taken from all agents. Activity can bring it back.
+      responses:
+        "200":
+          description: The skills that are left
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/SkillLine" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/skills/{key}/off":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: switchSkill
+      summary: Turns a skill off or on
+      description: >-
+        No agent gets it while it is off. What a stage always needs stays on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/SkillSwitch" }
+      responses:
+        "200":
+          description: The skill as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/SkillPage" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/skills/words":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: askAboutSkill
+      summary: Asks an agent to write or change a skill
+      description: >-
+        The answer comes into the chat of the message. Nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AboutSkill" }
+      responses:
+        "200":
+          description: The message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/apps/{id}/tool-rules":
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -5240,6 +5390,10 @@ components:
               type: string
               description: The repository that holds the documents
             runRecipe: { "$ref": "#/components/schemas/RunRecipe" }
+            skillsOff:
+              type: array
+              items: { type: string }
+              description: Built-in skills that no agent of the app gets
             models: { "$ref": "#/components/schemas/ModelChoices" }
             strategy: { type: string, description: Key of the strategy }
             base: { "$ref": "#/components/schemas/AppBase" }
@@ -7661,54 +7815,134 @@ components:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
+          description: >-
+            A written way of working that a team made for an app. Those that are
+            built in stand in the defaults
           properties:
+            appId: { type: string }
             name: { type: string }
-            source: { type: string }
-            text: { type: string }
-            files: { type: array, items: { type: string } }
-            scripts:
+            when: { type: string, description: The work it is for }
+            text: { type: string, description: Markdown }
+            samples:
               type: array
               items: { type: string }
-              description: Files that may run
-            imported:
-              type: object
-              properties:
-                address: { type: string }
-                version: { type: string }
-                licence: { type: string }
-              required: [address, version, licence]
-            alwaysForStage:
-              type: array
-              items: { "$ref": "#/components/schemas/StageKey" }
-            tests:
-              type: array
-              items:
-                {
-                  type: object,
-                  additionalProperties: true,
-                  description: A test of the skill,
-                }
+              description: Small tasks to try it with
+            byId: { type: string, description: Who made it }
             versions:
               type: array
-              items:
-                {
-                  type: object,
-                  additionalProperties: true,
-                  description: An earlier version,
-                }
-            agentIds: { type: array, items: { type: string } }
+              items: { "$ref": "#/components/schemas/SkillVersion" }
+              description: Each text that agents used, the last is the one now
             state: { "$ref": "#/components/schemas/SkillState" }
-          required:
-            - name
-            - source
-            - text
-            - files
-            - scripts
-            - alwaysForStage
-            - tests
-            - versions
-            - agentIds
-            - state
+            removed: { type: boolean, description: It was deleted }
+          required: [appId, name, when, text, samples, byId, versions, state]
+    SkillVersion:
+      type: object
+      properties:
+        number: { type: integer }
+        at: { type: string, format: date-time }
+        byId: { type: string }
+        name: { type: string }
+        when: { type: string }
+        text: { type: string }
+        note: { type: string, description: What changed and why }
+        restored: { type: integer, description: The version that was set again }
+      required: [number, at, byId, name, when, text]
+    SkillLine:
+      type: object
+      description: One skill in the library of an app
+      properties:
+        key: { type: string }
+        name: { type: string }
+        about: { type: string, description: What it does, in one line }
+        when: { type: string }
+        source: { type: string, enum: [built_in, own] }
+        state: { "$ref": "#/components/schemas/SkillState" }
+        revision: { type: integer, description: 0 when it is built in }
+        byId: { type: string }
+        always:
+          type: array
+          items: { type: string }
+          description: The agents that always have it for their work
+        agents:
+          type: array
+          items: { type: string }
+          description: The keys of all agents that have it
+        uses:
+          type: integer
+          description: Pieces of work with it in the last 30 days
+        finished: { type: integer, description: How many of them have ended }
+        rightFirst:
+          type: integer
+          description: >-
+            Per cent of the finished ones that passed their checks at the first
+            try. Left out while there are too few
+      required:
+        [
+          key,
+          name,
+          about,
+          when,
+          source,
+          state,
+          revision,
+          always,
+          agents,
+          uses,
+          finished,
+        ]
+    SkillPage:
+      type: object
+      properties:
+        line: { "$ref": "#/components/schemas/SkillLine" }
+        text: { type: string }
+        samples: { type: array, items: { type: string } }
+        versions:
+          type: array
+          items: { "$ref": "#/components/schemas/SkillVersion" }
+      required: [line, text, samples, versions]
+    NewSkill:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        when: { type: string, maxLength: 200 }
+        text: { type: string, maxLength: 20000 }
+        samples:
+          { type: array, items: { type: string, maxLength: 300 }, maxItems: 5 }
+      required: [name, samples]
+      additionalProperties: false
+    SkillChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        when: { type: string, maxLength: 200 }
+        text: { type: string, maxLength: 20000 }
+        samples:
+          { type: array, items: { type: string, maxLength: 300 }, maxItems: 5 }
+        note: { type: string, maxLength: 300 }
+        restored: { type: integer, description: The version that is set again }
+        use:
+          type: boolean
+          description: A draft that agents may have from now on
+      required: [revision, name, samples]
+      additionalProperties: false
+    SkillSwitch:
+      type: object
+      properties:
+        turnedOff: { type: boolean }
+      required: [turnedOff]
+      additionalProperties: false
+    AboutSkill:
+      type: object
+      description: A wish to write or change a skill. Nothing is saved
+      properties:
+        skill:
+          type: string
+          maxLength: 20000
+          description: The text as the person has it now. Left out for a new one
+        text: { type: string, minLength: 1, maxLength: 2000 }
+      required: [text]
+      additionalProperties: false
     AgentSetup:
       type: object
       description: >-
@@ -7898,6 +8132,9 @@ components:
         key: { type: string, description: The agent }
         instructions: { type: string, minLength: 1, maxLength: 20000 }
         text: { type: string, minLength: 1, maxLength: 2000 }
+        skill:
+          type: boolean
+          description: It is the text of a skill, and not of an agent
         tries:
           type: boolean
           description: >-
@@ -9251,6 +9488,10 @@ components:
               description: Where each repository of the app starts
             resultCommit: { type: string }
             versions: { "$ref": "#/components/schemas/RuleVersions" }
+            skills:
+              type: array
+              items: { type: string }
+              description: The keys of the skills that its agent was given
             failures:
               type: array
               items: { "$ref": "#/components/schemas/Failure" }
@@ -11440,6 +11681,7 @@ components:
         - tool_rules
         - models
         - agent
+        - skill
     SettingChange:
       type: object
       properties:
@@ -11451,7 +11693,8 @@ components:
             feature and the role, as "costs/qa". decision_rule: the kind.
             tool_rules: internet, protectedFiles, toolsOff, or the list of
             commands, run, ask or never. models: the size. agent: size,
-            effort, skills, tools, off or instructions
+            effort, skills, tools, off or instructions. skill: name, when,
+            text, off, added or deleted, and for one that is built in its key
         before:
           description: Left out when it did not exist
         after:
@@ -11495,6 +11738,7 @@ components:
           type: boolean
           description: The setting already is what it was before
         agent: { type: string, description: The name of the agent it is about }
+        skill: { type: string, description: The name of the skill it is about }
         decision: { "$ref": "#/components/schemas/ActivityDecision" }
         invited: { "$ref": "#/components/schemas/PersonShort" }
         note: { type: string }
@@ -12777,13 +13021,17 @@ components:
         key: { type: string }
         name: { type: string }
         about: { type: string }
-        source: { type: string, enum: [Organisation, Project repo] }
+        when: { type: string, description: The work it is for }
+        samples:
+          type: array
+          items: { type: string }
+          description: Small tasks to try it with
         alwaysForStage:
           { type: array, items: { "$ref": "#/components/schemas/StageKey" } }
         agent:
           type: string
           description: Set when the skill belongs to one agent only
-      required: [key, name, about, source, alwaysForStage]
+      required: [key, name, about, when, samples, alwaysForStage]
       additionalProperties: false
     ToolDefault:
       type: object

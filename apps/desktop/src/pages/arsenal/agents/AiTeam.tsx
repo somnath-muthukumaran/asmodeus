@@ -3,6 +3,7 @@
 import {
   type AiTeamChange,
   may,
+  type SkillLine,
   type AiTeam as Team,
   type TeamPrice,
 } from "@asmodeus/contracts";
@@ -11,7 +12,6 @@ import {
   Icon,
   PageHead,
   PageState,
-  PickMenu,
   RowList,
   SaveBar,
   ViewSwitch,
@@ -19,13 +19,12 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { useDraft } from "../../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../../lib/session.ts";
-import { useApps } from "../../../parts/apps.ts";
 import { useParts } from "../../../parts/context.ts";
 import { range } from "../../../parts/decision/money.ts";
 import { ListState } from "../../../parts/ListState.tsx";
-import { ToHome } from "../../home/first-day/Empty.tsx";
 import { useRun } from "../../home/useRun.ts";
 import { NewAgent } from "../instructions/NewAgent.tsx";
+import { OneApp } from "../OneApp.tsx";
 import { AgentPage, BuiltIn } from "./AgentPage.tsx";
 import styles from "./AiTeam.module.css";
 import { Models } from "./Models.tsx";
@@ -51,46 +50,18 @@ const about =
   "Six agents do the work, and Asmodeus talks to you. When there is much to do, several copies of one agent work at the same time.";
 
 export function AiTeam() {
-  const { back } = useParts();
-  const { apps, app, open } = useApps();
-  const shown = app ?? (apps.length === 1 ? apps[0] : undefined);
-  const pick = apps.length > 1 && (
-    <PickMenu
-      title="App"
-      options={apps.map(({ id, name }) => ({ value: id, label: name }))}
-      value={shown?.id}
-      onPick={open}
-      trigger={
-        <Button aria-label={`App: ${shown?.name ?? "choose"}`}>
-          {shown?.name ?? "Choose an app"}
-          <Icon name="chevron" />
-        </Button>
-      }
-    />
-  );
-  if (shown) return <OfApp key={shown.id} id={shown.id} pick={pick} />;
   return (
-    <div className={styles.page}>
-      <PageHead title={title} text={about} {...(back && { back })} />
-      <ListState
-        total={0}
-        empty={
-          apps.length
-            ? {
-                title: "Which app is it about?",
-                text: "Each app sets up its own agents.",
-                action: pick,
-              }
-            : {
-                title: "Every agent uses the setup that is built in",
-                text: "When there is an app, you can change here how its agents work. Keep it as it is for the first ideas.",
-                action: <ToHome />,
-              }
-        }
-      >
-        {null}
-      </ListState>
-    </div>
+    <OneApp
+      title={title}
+      about={about}
+      each="Each app sets up its own agents."
+      none={{
+        title: "Every agent uses the setup that is built in",
+        text: "When there is an app, you can change here how its agents work. Keep it as it is for the first ideas.",
+      }}
+    >
+      {(id, pick) => <OfApp key={id} id={id} pick={pick} />}
+    </OneApp>
   );
 }
 
@@ -107,6 +78,12 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
   const { busy, refused, run } = useRun();
   const path = `/apps/${id}/ai-team`;
   const { data: team, error, reload } = useLoaded<Team>(path, ["app", "agent"]);
+  // Without the right to see skills, their names are not shown anywhere.
+  const sees = may(me, "skills", "view");
+  const library = useLoaded<SkillLine[]>(
+    sees ? `/apps/${id}/skills` : undefined,
+    ["app", "skill", "agent"],
+  ).data;
   const draft = useDraft<Draft>(me.person.id, `arsenal/${id}`, nothing);
   const [only, setOnly] = useState("all");
   const params = new URLSearchParams(address.split("?", 2)[1] ?? "");
@@ -315,6 +292,7 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
         appId={id}
         team={team}
         agent={agent}
+        library={library ?? []}
         draft={draft.value}
         onChange={draft.change}
         tab={params.get("tab") ?? "setup"}

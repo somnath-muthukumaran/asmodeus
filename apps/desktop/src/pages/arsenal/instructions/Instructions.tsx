@@ -160,6 +160,13 @@ export function Instructions({
 
   const text = now.text;
   const write = (next: string) => draft.change({ ...now, text: next });
+  const words = `/apps/${appId}/ai-team/words`;
+  const about = (asked: string, tries: boolean) => ({
+    key: agent.key,
+    instructions: text,
+    text: asked,
+    tries,
+  });
   const parts = toSections(text);
   const moved = now.from !== saved && (
     <p className={styles.refused} role="status">
@@ -279,9 +286,9 @@ export function Instructions({
       )}
       {moved}
       <Ask
-        appId={appId}
-        about={{ key: agent.key, instructions: text }}
-        tries={false}
+        path={words}
+        body={(asked) => about(asked, false)}
+        ready={!!text.trim()}
         label="Let an agent change it"
         placeholder="Such as: never touch migrations without asking"
         send="Suggest a change"
@@ -311,9 +318,9 @@ export function Instructions({
       </Ask>
       {tries && (
         <Ask
-          appId={appId}
-          about={{ key: agent.key, instructions: text }}
-          tries
+          path={words}
+          body={(asked) => about(asked, true)}
+          ready={!!text.trim()}
           label="Try it with a request"
           placeholder="A sample request, such as: add a refund endpoint"
           send="Say what it would do"

@@ -261,16 +261,6 @@ func (c Catalog) skills(in Input, base contracts.AgentDefault, own OwnAgent) []S
 			add(key, name, false, source)
 		}
 	}
-	// Skills that the team gave to this agent or to this stage.
-	agent := string(base.Key)
-	if own.Key != "" {
-		agent = own.Key
-	}
-	for _, s := range in.Skills {
-		if !off(s.Id) && (slices.Contains(s.AgentIds, agent) || slices.Contains(s.AlwaysForStage, in.Job.Stage)) {
-			add(s.Id, s.Name, false, SourceAgent)
-		}
-	}
 	return result
 }
 

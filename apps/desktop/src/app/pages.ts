@@ -18,6 +18,8 @@ export type PageInfo = {
   items?: boolean;
   /** Has only items; the entry of the menu that is marked for them. */
   under?: string;
+  /** Stands below this entry of the menu, while the person is there. */
+  part?: string;
   /** The group in the menu of Settings. */
   settings?: "Organisation" | "This app" | "You";
 };
@@ -79,6 +81,12 @@ export const pages: PageInfo[] = [
     icon: "arsenal",
     note: "Your AI team",
     needs: ["models", "skills", "instr", "tools"],
+  },
+  {
+    path: "/skills",
+    title: "Skill library",
+    part: "/arsenal",
+    needs: ["skills"],
   },
   { path: "/help", title: "Help" },
   { path: "/setup", title: "Setup", full: true },

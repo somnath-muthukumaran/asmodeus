@@ -19,7 +19,7 @@ func TestLoadDefaults(t *testing.T) {
 		"gates":         {len(d.Decisions.Gates), 4},
 		"strategies":    {len(d.Strategies.Strategies), 4},
 		"agents":        {len(d.Agents.Agents), 6},
-		"skills":        {len(d.Agents.Skills), 18},
+		"skills":        {len(d.Agents.Skills), 17},
 		"tools":         {len(d.Agents.Tools), 7},
 		"providers":     {len(d.Providers.Providers), 3},
 		"notifications": {len(d.Notifications.Events), 7},

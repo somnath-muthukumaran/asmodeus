@@ -145,7 +145,8 @@ export function entriesOf(lists: Lists, me: Me): Entry[] {
   }
   for (const page of pages) {
     // A page that needs to know what it is about cannot be opened by itself.
-    if (!page.icon && !page.settings && page.path !== "/help") continue;
+    if (!page.icon && !page.settings && !page.part && page.path !== "/help")
+      continue;
     if (!sees(me, page)) continue;
     add({
       key: `page:${page.path}`,

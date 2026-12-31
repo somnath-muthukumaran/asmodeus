@@ -137,6 +137,21 @@ describe("the menu", () => {
     expect(own).toEqual(["/me"]);
   });
 
+  it("shows the parts of a page while the person is there, and may see them", async () => {
+    start("/skills");
+    open();
+    await title("Skill library");
+    expect(entries()).toEqual([...everyPage, "/skills"]);
+    expect(link("/skills").getAttribute("aria-current")).toBe("page");
+    expect(link("/arsenal").getAttribute("aria-current")).toBeNull();
+    const access = table();
+    access.skills = { developer: "off" };
+    server.me = person(["developer"], { access });
+    await happened("organisation");
+    await title("Home");
+    expect(entries()).not.toContain("/skills");
+  });
+
   it("shows counts, and no number for none", async () => {
     start();
     open();

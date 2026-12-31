@@ -419,7 +419,7 @@ func (s *step) changeAgent(who access.Asker, app contracts.App, team []contracts
 	if !who.May(contracts.FeatureTools, contracts.LevelView, false) {
 		setup.Tools = old.Tools
 	}
-	if agent.Setup, err = s.cleanSetup(base, setup); err != nil {
+	if agent.Setup, err = s.cleanSetup(app.Id, base, setup); err != nil {
 		return agent, false, err
 	}
 	if err := s.changeWords(&agent, base, change); err != nil {
@@ -492,7 +492,7 @@ func (s *step) mayDiffer(who access.Asker, app contracts.App, before, after agen
 }
 
 // cleanSetup refuses what does not exist, and leaves out what is as built in.
-func (s *Service) cleanSetup(base contracts.AgentDefault, setup contracts.AgentSetup) (clean contracts.AgentSetup, err error) {
+func (s *step) cleanSetup(appID string, base contracts.AgentDefault, setup contracts.AgentSetup) (clean contracts.AgentSetup, err error) {
 	if size := setup.Size; size != nil && *size != base.Size {
 		if !size.Valid() || base.Size == contracts.AgentSizeOneAboveWriter ||
 			*size == contracts.AgentSizeByTicket || *size == contracts.AgentSizeOneAboveWriter {
@@ -512,6 +512,15 @@ func (s *Service) cleanSetup(base contracts.AgentDefault, setup contracts.AgentS
 		for _, skill := range s.defaults.Agents.Skills {
 			if skill.Agent == nil && !slices.Contains(order, skill.Key) {
 				order = append(order, skill.Key)
+			}
+		}
+		own, err := s.skillsOf(appID)
+		if err != nil {
+			return clean, err
+		}
+		for _, skill := range own {
+			if skill.State != contracts.SkillStateDraft {
+				order = append(order, skill.Id)
 			}
 		}
 		skills, err := picked(*setup.Skills, order, "skill")

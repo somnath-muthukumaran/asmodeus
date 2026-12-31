@@ -350,7 +350,10 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 		in.Job.TriesChoice = *m.Idea.Tries
 	}
 	limits := s.toolRules(app)
-	in.App.Never, in.App.Tools = limits.Commands.Never, map[string]bool{}
+	in.App.Never, in.App.Tools, in.App.SkillsOff = limits.Commands.Never, map[string]bool{}, orNone(app.SkillsOff)
+	if in.Skills, err = s.skillsOf(app.Id); err != nil {
+		return err
+	}
 	for _, name := range orNone(limits.ToolsOff) {
 		in.App.Tools[name] = false
 	}
@@ -381,6 +384,13 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 				return slices.ContainsFunc(in.Tools, func(t agents.Tool) bool { return t.Provider == provider && t.UsedUp })
 			}, false)
 			m.Move, m.Handover, changed = move, job.Handover, changed || moved
+			used := []string{}
+			for _, skill := range setup.Skills {
+				used = append(used, skill.Key)
+			}
+			if !slices.Equal(used, orNone(job.Skills)) {
+				job.Skills, changed = &used, true
+			}
 		}
 		if changed {
 			if err := s.save(job); err != nil {

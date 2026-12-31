@@ -138,6 +138,7 @@ function SideMenu({ collapsed }: { collapsed: boolean }) {
           note="Tools and pots"
           state={{ value: 3, label: "3 asleep" }}
         />
+        {!collapsed && <MenuEntry inner {...entry("Seeds in the shed")} />}
         <MenuEntry icon="knowledge" {...entry(longName)} />
         <MenuEntry
           icon="settings"

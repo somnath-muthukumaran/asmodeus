@@ -17,6 +17,7 @@ import { Outbox } from "../../../lib/outbox.ts";
 import { type Session, SessionContext } from "../../../lib/session.ts";
 import { frame, show } from "../../../parts/harness.tsx";
 import { AiTeam } from "../agents/AiTeam.tsx";
+import { builtIn } from "../skills/testing.ts";
 
 const owner = person(["owner"]);
 const usual = "You build one task.\n\n- Look first.\n- Never guess.";
@@ -67,6 +68,7 @@ function made(change: (team: Team) => void = () => {}, online = true) {
     ) => {
       if (path === "/apps")
         return [{ id: "a1", name: "Payments", archived: false }];
+      if (path.endsWith("/skills")) return builtIn();
       if (path === "/people") return [{ id: "p2", name: "Kavya Rao" }];
       if (path === "/chats/c1/messages")
         return [

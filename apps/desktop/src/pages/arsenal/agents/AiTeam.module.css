@@ -101,6 +101,60 @@
   padding-top: 1rem;
 }
 
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 2.5rem;
+}
+
+.shared {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--side);
+}
+
+.named {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 17rem;
+  padding: 1.25rem 1.125rem;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+}
+
+.sideHead {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.user > .intro {
+  align-items: flex-start;
+}
+
 .ask,
 .section {
   display: flex;

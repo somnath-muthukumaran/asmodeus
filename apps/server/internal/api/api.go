@@ -1057,6 +1057,34 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.AboutInstructions) (contracts.Message, error) {
 			return s.AskAboutInstructions(r.Context(), asker(r), r.PathValue("id"), body)
 		}))
+	handle("GET /apps/{id}/skills", need(contracts.FeatureSkills, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Skills(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /apps/{id}/skills", need(contracts.FeatureSkills, edit), in(http.StatusOK, anyBody[contracts.NewSkill],
+		func(r *http.Request, body contracts.NewSkill) (contracts.SkillPage, error) {
+			return s.MakeSkill(r.Context(), asker(r), r.PathValue("id"), body)
+		}))
+	handle("POST /apps/{id}/skills/words", need(contracts.FeatureSkills, edit), in(http.StatusOK, anyBody[contracts.AboutSkill],
+		func(r *http.Request, body contracts.AboutSkill) (contracts.Message, error) {
+			return s.AskAboutSkill(r.Context(), asker(r), r.PathValue("id"), body)
+		}))
+	handle("GET /apps/{id}/skills/{key}", need(contracts.FeatureSkills, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Skill(asker(r), r.PathValue("id"), r.PathValue("key"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /apps/{id}/skills/{key}", need(contracts.FeatureSkills, edit), in(http.StatusOK, anyBody[contracts.SkillChange],
+		func(r *http.Request, body contracts.SkillChange) (contracts.SkillPage, error) {
+			return s.ChangeSkill(r.Context(), asker(r), r.PathValue("id"), r.PathValue("key"), body)
+		}))
+	handle("PUT /apps/{id}/skills/{key}/off", need(contracts.FeatureSkills, edit), in(http.StatusOK, anyBody[contracts.SkillSwitch],
+		func(r *http.Request, body contracts.SkillSwitch) (contracts.SkillPage, error) {
+			return s.SwitchSkill(r.Context(), asker(r), r.PathValue("id"), r.PathValue("key"), body)
+		}))
+	handle("DELETE /apps/{id}/skills/{key}", need(contracts.FeatureSkills, edit), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.DeleteSkill(r.Context(), asker(r), r.PathValue("id"), r.PathValue("key"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("GET /apps/{id}/tool-rules", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.ToolRules(r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)

@@ -342,6 +342,33 @@ it("has words for every setting", () => {
       undefined,
     ],
     [
+      { ...set("skill", false, true, "deleted"), skill: "Emails" },
+      "deleted the skill Emails",
+      undefined,
+    ],
+    [
+      { ...set("skill", "Be short", "Be long", "text"), skill: "Emails" },
+      "changed the text of the skill Emails",
+      "Be short",
+    ],
+    [
+      {
+        ...set("skill", false, true, "flaky-or-bug"),
+        skill: "Flaky or a bug?",
+      },
+      "turned the skill Flaky or a bug? off",
+      undefined,
+    ],
+    [
+      {
+        ...set("agent", ["s1", "gone"], [], "skills"),
+        agent: "Tester",
+        names: { s1: "Emails" },
+      },
+      "changed the skills of the Tester",
+      "Emails, A skill that was deleted",
+    ],
+    [
       { ...set("agent", "", "Be kind", "instructions"), agent: "Tester" },
       "changed the instructions of the Tester",
       "The built-in ones",

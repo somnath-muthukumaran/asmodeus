@@ -14,6 +14,7 @@ import {
   type ModelSize,
   may,
   providerDefaults,
+  type SkillLine,
   type TeamAgent,
 } from "@asmodeus/contracts";
 import { whoCan } from "../../../app/words.ts";
@@ -31,16 +32,6 @@ const stages: Record<string, string> = {
   builder: "Build and release",
   tester: "The tests before the build, and the proof after it",
   reviewer: "Review of documents and of code",
-};
-
-/** The skills that a stage always has, whatever is chosen here. */
-const always: Record<string, string[]> = {
-  shaper: ["discovery", "prd"],
-  designer: ["map", "screens"],
-  planner: ["slicing", "plan"],
-  builder: ["build", "release"],
-  tester: ["tests", "testing"],
-  reviewer: ["review"],
 };
 
 /** The one of the six that an agent is, or is a copy of. */
@@ -76,22 +67,26 @@ export const efforts = [
 export const effortName = (effort: string) =>
   efforts.find((one) => one.value === effort)?.label ?? effort;
 
-const skillOf = (key: string) =>
-  agentDefaults.skills.find((one) => one.key === key);
-export const skillName = (key: string) => skillOf(key)?.name ?? key;
+/** The name of a skill, also of one that a team made. */
+export const skillName = (
+  key: string,
+  own: Record<string, string> | undefined,
+) =>
+  agentDefaults.skills.find((one) => one.key === key)?.name ??
+  own?.[key] ??
+  "A skill that was deleted";
 
-/** All skills, those that the agent is born with first. */
-export function skillsFor(base: AgentDefault) {
-  const own = base.skills.map(skillOf).filter((one) => one !== undefined);
-  const others = agentDefaults.skills.filter(
-    (one) => !one.agent && !base.skills.includes(one.key),
-  );
-  return [...own, ...others].map((one) => ({
-    ...one,
-    always: one.alwaysForStage.some((stage) =>
-      always[base.key]?.includes(stage),
-    ),
-  }));
+/** All skills that it can have, those that it is born with first. */
+export function skillsFor(base: AgentDefault, library: SkillLine[]) {
+  const born = (one: SkillLine) => (base.skills.includes(one.key) ? 0 : 1);
+  return library
+    .filter((one) => one.state !== "draft")
+    .toSorted((a, b) => born(a) - born(b))
+    .map((one) => ({
+      ...one,
+      always: one.always.includes(base.key),
+      off: one.state === "off",
+    }));
 }
 
 const optional = agentDefaults.tools.filter(
@@ -165,6 +160,7 @@ export function difference(
   base: AgentDefault,
   before: AgentSetup,
   after: AgentSetup,
+  own?: Record<string, string>,
 ): string {
   const [was, now] = [full(base, before), full(base, after)];
   const said: string[] = [];
@@ -175,7 +171,7 @@ export function difference(
     said.push(`Effort ${effortName(was.effort)} → ${effortName(now.effort)}`);
   }
   const lists = [
-    [was.skills, now.skills, skillName],
+    [was.skills, now.skills, (key: string) => skillName(key, own)],
     [was.tools, now.tools, (name: string) => name],
   ] as const;
   for (const [old, next, name] of lists) {
@@ -188,7 +184,11 @@ export function difference(
 }
 
 /** The rows of the history, the newest first. The last is the built-in one. */
-export function history(base: AgentDefault, versions: AgentVersion[]) {
+export function history(
+  base: AgentDefault,
+  versions: AgentVersion[],
+  own?: Record<string, string>,
+) {
   const rows = versions.map((version, at) => {
     const before = versions[at - 1]?.setup ?? {};
     const told =
@@ -205,7 +205,7 @@ export function history(base: AgentDefault, versions: AgentVersion[]) {
       at: version.at as string | undefined,
       text:
         version.restored === undefined
-          ? [difference(base, before, version.setup), told]
+          ? [difference(base, before, version.setup, own), told]
               .filter(
                 (one, i, both) => one && (i === 0 || version.note || !both[0]),
               )

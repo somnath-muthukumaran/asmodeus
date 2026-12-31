@@ -77,10 +77,11 @@ type aboutActivity struct {
 	names  map[string]string
 	people map[string]contracts.Person
 	agents map[string]contracts.Agent
+	skills map[string]contracts.Skill
 }
 
 func (s *Service) activityAbout() (*aboutActivity, error) {
-	a := &aboutActivity{Service: s, now: map[string][]setting{}, names: map[string]string{}, people: map[string]contracts.Person{}, agents: map[string]contracts.Agent{}}
+	a := &aboutActivity{Service: s, now: map[string][]setting{}, names: map[string]string{}, people: map[string]contracts.Person{}, agents: map[string]contracts.Agent{}, skills: map[string]contracts.Skill{}}
 	org, _, err := organisation(s.Store)
 	if err != nil {
 		return nil, err
@@ -113,6 +114,13 @@ func (s *Service) activityAbout() (*aboutActivity, error) {
 	}
 	for i, agent := range team {
 		a.agents[agent.Id], a.now[agent.Id] = agent, s.settingsOf(&team[i])
+	}
+	skills, err := store.List[contracts.Skill](s.Store, store.Of{})
+	if err != nil {
+		return nil, err
+	}
+	for i, skill := range skills {
+		a.skills[skill.Id], a.now[skill.Id], a.names[skill.Id] = skill, s.settingsOf(&skills[i]), skill.Name
 	}
 	people, err := store.List[contracts.Person](s.Store, store.Of{})
 	for _, p := range people {
@@ -147,6 +155,13 @@ func (a *aboutActivity) entries(who access.Asker, event contracts.Event) ([]cont
 		}
 		base.AppId, base.Agent = &agent.AppId, &agent.Name
 	}
+	if event.Object == contracts.ObjectKindSkill {
+		skill, ok := a.skills[event.Id]
+		if !ok {
+			return nil, nil
+		}
+		base.AppId, base.Skill = &skill.AppId, &skill.Name
+	}
 	var all []contracts.ActivityEntry
 	for i, change := range *event.Settings {
 		one := base
@@ -159,10 +174,20 @@ func (a *aboutActivity) entries(who access.Asker, event contracts.Event) ([]cont
 				continue
 			}
 		}
+		if built, ok := a.builtInSkill(text(change.Part)); ok && change.Setting == contracts.SettingKeySkill {
+			one.Skill = &built.Name
+		}
 		names := map[string]string{}
 		for _, value := range []any{change.Before, change.After} {
 			if key, ok := value.(string); ok && a.names[key] != "" {
 				names[key] = a.names[key]
+			}
+			if list, ok := value.([]any); ok && text(change.Part) == "skills" {
+				for _, one := range list {
+					if key, ok := one.(string); ok && a.names[key] != "" {
+						names[key] = a.names[key]
+					}
+				}
 			}
 		}
 		if len(names) > 0 {
@@ -234,7 +259,7 @@ func aboutMoney(change contracts.SettingChange) bool {
 
 // aboutAgents says that a setting is about how agents work.
 func aboutAgents(change contracts.SettingChange) bool {
-	return change.Setting == contracts.SettingKeyModels || change.Setting == contracts.SettingKeyAgent
+	return change.Setting == contracts.SettingKeyModels || change.Setting == contracts.SettingKeyAgent || change.Setting == contracts.SettingKeySkill
 }
 
 // rightsFor is who may set this setting, like at the address that is made for it.
@@ -244,6 +269,8 @@ func rightsFor(change contracts.SettingChange) []contracts.Feature {
 		return []contracts.Feature{contracts.FeaturePeople}
 	case change.Setting == contracts.SettingKeyModels:
 		return []contracts.Feature{contracts.FeatureModels}
+	case change.Setting == contracts.SettingKeySkill:
+		return []contracts.Feature{contracts.FeatureSkills}
 	case change.Setting == contracts.SettingKeyAgent:
 		switch text(change.Part) {
 		case "skills":
@@ -270,7 +297,7 @@ func canGoBack(change contracts.SettingChange) bool {
 		return true
 	}
 	// An agent that was added is turned off, and does not become a draft again.
-	return change.Before != nil && !(change.Setting == contracts.SettingKeyAgent && text(change.Part) == "added")
+	return change.Before != nil && !(text(change.Part) == "added" && (change.Setting == contracts.SettingKeyAgent || change.Setting == contracts.SettingKeySkill))
 }
 
 // already says that a setting stands where it stood before a change.
@@ -369,6 +396,8 @@ func (s *Service) restore(ctx context.Context, who access.Asker, event contracts
 		return s.restoreToolRules(ctx, person, event.Id, change)
 	case contracts.SettingKeyModels:
 		return s.restoreModels(ctx, who, event.Id, change)
+	case contracts.SettingKeySkill:
+		return s.restoreSkill(ctx, who, event, change)
 	case contracts.SettingKeyAgent:
 		return s.restoreAgent(ctx, who, event.Id, change)
 	case contracts.SettingKeyDecisionRule:
