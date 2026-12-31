@@ -549,10 +549,12 @@ describe("the keyboard", () => {
     open();
     await title("Home");
     const stops: string[] = [];
-    for (let at = 0; at < 16; at++) {
+    for (let at = 0; at < 17; at++) {
       await user.tab();
       const on = document.activeElement as HTMLElement;
-      const words = ["New", "Usage"].find((w) => on.textContent?.startsWith(w));
+      const words = ["New", "Jump to", "Usage"].find((w) =>
+        on.textContent?.startsWith(w),
+      );
       stops.push(
         on.getAttribute("aria-label") ??
           on.getAttribute("href") ??
@@ -564,6 +566,7 @@ describe("the keyboard", () => {
       "#content",
       "Collapse the sidebar",
       "New",
+      "Jump to",
       ...everyPage,
       "Usage",
       "person",

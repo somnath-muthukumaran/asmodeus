@@ -15,7 +15,7 @@ import {
   Sidebar,
   SidebarPerson,
 } from "@asmodeus/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
 import { useVisit } from "../lib/visit.ts";
@@ -26,6 +26,8 @@ import { PartsContext, useParts } from "../parts/context.ts";
 import { watchLinks } from "../shell/index.ts";
 import { content } from "./content.tsx";
 import styles from "./Frame.module.css";
+import { Jump, JumpButton } from "./jump/Jump.tsx";
+import { useRecent } from "./jump/recent.ts";
 import {
   type Found,
   type PageInfo,
@@ -71,6 +73,8 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
   const asking = useAsking(path, !!connection.wait);
   const session = useOwnSession({ api, listen, connection }, me, asking.done);
   const [prefs, save] = usePrefs(me?.person.id);
+  const [jumping, setJumping] = useState(false);
+  useRecent(seen ? me.person.id : undefined, router.address);
   const systemDark = useSystemDark();
 
   const deny = (page: PageInfo) => {
@@ -207,6 +211,10 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
             }}
           >
             <Messages />
+            {/* During Setup there is nothing to find yet. */}
+            {path !== "/setup" && (
+              <Jump open={jumping} onOpenChange={setJumping} />
+            )}
             <div className={styles.row}>
               {!full && (
                 <Sidebar
@@ -276,6 +284,10 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
                   }
                 >
                   <New collapsed={prefs.collapsed} />
+                  <JumpButton
+                    collapsed={prefs.collapsed}
+                    onClick={() => setJumping(true)}
+                  />
                   <Menu
                     me={me}
                     counts={counts}

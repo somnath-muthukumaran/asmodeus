@@ -4,6 +4,7 @@ import {
   Flyout,
   FullWindow,
   IconButton,
+  JumpBox,
   Logo,
   Mark,
   MenuEntry,
@@ -41,6 +42,69 @@ const kinds: PageStateKind[] = [
   "view_only",
   "offline",
 ];
+
+/** Finds a packet among many. */
+function Finder() {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [active, setActive] = useState(0);
+  const [all, setAll] = useState(false);
+  const words = search.trim().toLowerCase();
+  const found = many.filter((one) => one.toLowerCase().includes(words));
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Find a packet</Button>
+      <JumpBox
+        open={open}
+        onOpenChange={setOpen}
+        label="Find in the shed"
+        value={search}
+        onValueChange={(value) => {
+          setSearch(value);
+          setActive(0);
+        }}
+        scope={{
+          word: all ? "All sheds" : "Tool shed",
+          hint: all ? "Look only in the tool shed" : "Look in all sheds",
+          onClick: () => setAll(!all),
+        }}
+        filters={[
+          { value: "all", label: "All", count: found.length },
+          { value: "seed", label: "Seeds", count: found.length },
+          { value: "tool", label: "Tools", count: 0 },
+        ]}
+        filter={filter}
+        onFilterChange={setFilter}
+        sections={
+          filter === "tool" || !found.length
+            ? []
+            : [
+                {
+                  name: "Seeds",
+                  rows: found.slice(0, 8).map((title, at) => ({
+                    id: title,
+                    icon: "knowledge",
+                    title: at === 1 ? `${title} ${longName}` : title,
+                    note: at === 2 ? longWord : `S-${at}`,
+                    place: at === 1 ? "Greenhouse" : undefined,
+                    state: { tone: at ? "good" : "you", word: "Dry" },
+                    when: "2 h ago",
+                    onOpen: () => {},
+                  })),
+                },
+              ]
+        }
+        active={active}
+        onActiveChange={setActive}
+        message={
+          (filter === "tool" || !found.length) && <p>Nothing in the shed.</p>
+        }
+        foot={`${found.length} packets`}
+      />
+    </>
+  );
+}
 
 function SideMenu({ collapsed }: { collapsed: boolean }) {
   const [at, setAt] = useState("Orchard");
@@ -170,6 +234,7 @@ function Allotment({ collapsed = false }: { collapsed?: boolean }) {
         collapsed={collapsed}
         onClick={() => {}}
       />
+      {!collapsed && <Finder />}
       {!collapsed && (
         <Flyout
           title="Water butt"

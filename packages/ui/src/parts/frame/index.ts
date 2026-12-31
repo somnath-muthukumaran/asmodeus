@@ -12,6 +12,12 @@ export {
   type FullWindowProps,
   type FullWindowStep,
 } from "./FullWindow.tsx";
+export {
+  JumpBox,
+  type JumpBoxProps,
+  type JumpRow,
+  type JumpSection,
+} from "./JumpBox.tsx";
 export { MenuEntry, type MenuEntryProps } from "./MenuEntry.tsx";
 export { MenuGroup, type MenuGroupProps } from "./MenuGroup.tsx";
 export { NotSaved, type NotSavedProps } from "./NotSaved.tsx";
