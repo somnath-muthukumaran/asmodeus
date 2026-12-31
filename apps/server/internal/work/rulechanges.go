@@ -88,11 +88,7 @@ func (s *step) protectedPatterns(repository contracts.Repository) ([]string, err
 	if err != nil {
 		return nil, err
 	}
-	patterns := s.defaults.Tools.ProtectedFiles
-	if app.ToolRules != nil {
-		patterns = app.ToolRules.ProtectedFiles
-	}
-	return slices.Concat(patterns, repository.ProtectedFiles), nil
+	return slices.Concat(s.toolRules(app).ProtectedFiles, repository.ProtectedFiles), nil
 }
 
 // ruleChanges are the proposed texts that count now: those of the latest round

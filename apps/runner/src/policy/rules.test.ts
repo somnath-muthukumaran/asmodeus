@@ -357,3 +357,17 @@ describe("packages", () => {
     ).resolves.toEqual({ what: "zod", licence: "Not named by the registry" });
   });
 });
+
+describe("the package manager is off", () => {
+  it("refuses what is new, also after a yes, and installs what is known", () => {
+    const off = {
+      noNewPackages: true,
+      allowed: [{ kind: "package" as const, what: "right@1.0.0" }],
+    };
+    expect(of("npm install right@1.0.0", off)).toBe("never");
+    expect(of("pip install flask", off)).toBe("never");
+    expect(of("npm install", off)).toBe(of("npm install"));
+    expect(of("npm install left", off)).toBe("run");
+    expect(of("npm test", off)).toBe("run");
+  });
+});

@@ -356,6 +356,10 @@ function staysOf({ stays, documents }: JobMaterial) {
   ]);
 }
 
+/** What the package manager is for is off: agents add nothing new. */
+export const newPackagesOff = (rules: JobMaterial["toolRules"]) =>
+  rules.toolsOff?.includes("Package manager") ?? false;
+
 function parts(
   material: JobMaterial,
   job: Job,
@@ -896,6 +900,13 @@ function parts(
     ]),
   });
   const { commands } = material.toolRules;
+  const noNew = newPackagesOff(material.toolRules);
+  const listed = commands.ask.filter(
+    (one) => !noNew || !one.includes("<new package>"),
+  );
+  const asks = [listed.join("; "), noNew ? "" : "any new package"]
+    .filter(Boolean)
+    .join(", and ");
   part({
     key: "commands",
     title: "Commands",
@@ -903,8 +914,11 @@ function parts(
     most: limit.other,
     text: lines([
       commands.never.length ? `Never: ${commands.never.join("; ")}` : "",
-      commands.ask.length
-        ? `A person must say yes first: ${commands.ask.join("; ")}, and any new package. To ask, run the command as you need it, once. The app then shows it to a person and ends your work until the answer is there. Do not ask in your text: nobody reads it.`
+      noNew
+        ? "Add no new package, also not by asking. What the code names already may be installed."
+        : "",
+      asks
+        ? `A person must say yes first: ${asks}. To ask, run the command as you need it, once. The app then shows it to a person and ends your work until the answer is there. Do not ask in your text: nobody reads it.`
         : "",
       "When a command is refused, do not look for a way around it.",
     ]),

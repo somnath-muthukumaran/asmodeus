@@ -44,7 +44,7 @@ const r = spawnSync(process.env.SHELL, ["-c", process.argv[1]], { encoding: "utf
 process.stdout.write((r.stdout ?? "") + (r.stderr ?? ""));
 process.exit(r.status ?? 1);`;
 
-async function make(name: string, toolAsks: boolean) {
+async function make(name: string, toolAsks: boolean, noNewPackages = false) {
   const at = (path: string) => join(root, name, path);
   for (const path of ["folder/bin", "home", "dir"])
     await mkdir(at(path), { recursive: true, mode: 0o700 });
@@ -82,6 +82,7 @@ process.stdout.write(r.stderr);`,
         packages: [],
         allowed: [],
         refused: [],
+        noNewPackages,
         toolAsks,
       },
       asked: (body) => asked.push(body),
@@ -186,6 +187,19 @@ describe.skipIf(!ready.ready)("a never command in a closed space", () => {
     expect(result.code).toBe(126);
     expect(JSON.parse(asked[0] as string).wish.what).toBe("$NOTHING push");
   });
+
+  it("asks nobody about a new package while the package manager is off", async () => {
+    const off = await make("off", false, true);
+    asked.length = 0;
+    try {
+      const { code, output } = await off.call("npm install left-pad@1.3.0");
+      expect(code).toBe(126);
+      expect(output).toMatch(forbidden);
+      expect(asked).toEqual([]);
+    } finally {
+      await off.space.close();
+    }
+  }, 60_000);
 
   it("can be changed by nothing inside", async () => {
     const at = join(root, "one/dir/guard");

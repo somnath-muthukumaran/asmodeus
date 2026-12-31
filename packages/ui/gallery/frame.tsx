@@ -22,6 +22,7 @@ import {
   SidebarSwitch,
   Steps,
   Switch,
+  TextList,
   ViewMenu,
   ViewSwitch,
 } from "../src/index.ts";
@@ -514,6 +515,23 @@ export function Frame() {
             ))}
           </SettingsGroup>
         </div>
+      </Section>
+      <Section title="Text list">
+        <TextList
+          heading="Never water"
+          text="These stay dry"
+          lines={[
+            { text: "cactus-*", fixed: "Always" },
+            { text: "the very long name of a plant in the last row/**" },
+          ]}
+          emptyText="Nothing"
+          addLabel="Add a plant"
+          onAdd={(name) =>
+            name === "fern" ? "A fern needs water." : undefined
+          }
+          onRemove={() => {}}
+        />
+        <TextList heading="Water daily" lines={[]} emptyText="Nothing yet" />
       </Section>
       <Section title="Page states">
         <Row>

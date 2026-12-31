@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   Avatar,
@@ -12,6 +13,7 @@ import {
   NotSaved,
   PickMenu,
   SaveBar,
+  TextList,
   ViewMenu,
 } from "../../index.ts";
 
@@ -209,5 +211,54 @@ describe("SaveBar and Figures", () => {
       within(screen.getByRole("list", { name: "Garden" })).getByRole("listitem")
         .textContent,
     ).toBe("9 beds");
+  });
+});
+
+describe("TextList", () => {
+  function Dry() {
+    const [names, setNames] = useState(["fern"]);
+    return (
+      <TextList
+        heading="Never water"
+        lines={[
+          { text: "cactus", fixed: "Always" },
+          ...names.map((text) => ({ text })),
+        ]}
+        emptyText="Nothing"
+        addLabel="Add a plant"
+        onAdd={(name) => {
+          if (name === "rose") return "A rose needs water.";
+          setNames([...names, name]);
+          return undefined;
+        }}
+        onRemove={(name) => setNames(names.filter((one) => one !== name))}
+      />
+    );
+  }
+
+  it("adds with Enter, says why not, and keeps what is fixed", async () => {
+    const user = userEvent.setup();
+    render(<Dry />);
+    const field = screen.getByRole("textbox", {
+      name: "Add a plant: Never water",
+    });
+    await user.type(field, "rose{Enter}");
+    screen.getByText("A rose needs water.");
+    expect(field).toHaveValue("rose");
+    await user.clear(field);
+    await user.type(field, " aloe {Enter}");
+    expect(field).toHaveValue("");
+    expect(
+      screen.getAllByRole("listitem").map((one) => one.textContent),
+    ).toEqual(["cactusAlways", "fern", "aloe"]);
+    expect(screen.queryByRole("button", { name: "Remove cactus" })).toBeNull();
+    await user.click(button("Remove fern"));
+    expect(screen.getByRole("region", { name: "Never water" })).toHaveFocus();
+  });
+
+  it("can only be read without a way to change it", () => {
+    render(<TextList heading="Dry" lines={[]} emptyText="Nothing" />);
+    screen.getByText("Nothing");
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 });

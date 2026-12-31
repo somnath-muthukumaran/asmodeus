@@ -1016,6 +1016,14 @@ func (a *API) routes() {
 		answer(w, http.StatusOK, found, err)
 	})
 	handle("PUT /apps/{id}", need(contracts.FeatureSettings, edit), change(anyBody[contracts.AppChange], s.ChangeApp))
+	handle("GET /apps/{id}/tool-rules", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.ToolRules(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /apps/{id}/tool-rules", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.ToolRulesChange],
+		func(r *http.Request, body contracts.ToolRulesChange) (contracts.ToolRules, error) {
+			return s.SetToolRules(r.Context(), person(r), r.PathValue("id"), body)
+		}))
 	handle("PUT /apps/{id}/archived", need(contracts.FeatureSettings, edit), change(anyBody[contracts.ArchiveApp], s.ArchiveApp))
 	handle("POST /apps/{id}/repositories", need(contracts.FeatureSettings, edit), change(anyBody[contracts.MoreRepositories], s.AddRepositories))
 	handle("PUT /apps/{id}/repositories/{repositoryId}", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.RepositoryChange],

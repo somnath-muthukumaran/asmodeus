@@ -39,6 +39,7 @@ type App struct {
 	Rules     string
 	SkillsOff []string
 	Tools     map[string]bool // by name
+	Never     []string        // commands
 }
 
 // OwnAgent is an agent as the team changed it: a copy, or one of the six.
@@ -278,6 +279,9 @@ func (c Catalog) skills(in Input, base contracts.AgentDefault, own OwnAgent) []S
 func (c Catalog) tools(in Input, kind contracts.AgentKey, own OwnAgent) []From[string] {
 	var result []From[string]
 	for _, t := range c.defaults.Agents.Tools {
+		if !t.Connected {
+			continue
+		}
 		on := from(t.EveryAgent || slices.Contains(t.Agents, string(kind)), SourceBuiltIn)
 		if t.Default == contracts.ToolDefaultDefaultAlwaysOn {
 			on.Value = true

@@ -38,6 +38,9 @@ func (s *Service) settingsOf(object any) []setting {
 			{contracts.SettingKeyArchived, "", o.Archived},
 			{contracts.SettingKeyMonthLimit, "", monthLimit(o.Limits)},
 		}
+		for _, one := range toolParts(s.toolRules(*o)) {
+			all = append(all, setting{contracts.SettingKeyToolRules, one.name, one.value})
+		}
 		for _, d := range s.defaults.Decisions.Decisions {
 			rule := contracts.RoleRule{Roles: d.Roles, Rule: d.Rule}
 			if o.DecisionRules != nil {

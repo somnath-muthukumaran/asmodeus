@@ -24,7 +24,7 @@ Only the answer itself, as plain text without a heading.`
 // Answering are the instructions for answering a question.
 func (c Catalog) Answering() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Answering questions", SourceBuiltIn, answeringText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Answering questions", SourceBuiltIn, answeringText},
 	}}.Instructions()
 }
 
@@ -53,7 +53,7 @@ Only JSON, nothing before or after it:
 // Suggesting are the instructions for suggesting changes in a document.
 func (c Catalog) Suggesting() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Suggesting changes", SourceBuiltIn, suggestingText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Suggesting changes", SourceBuiltIn, suggestingText},
 	}}.Instructions()
 }
 
@@ -79,7 +79,7 @@ At the end, one or two plain sentences for the person: what is different now, or
 // Drawing are the instructions for drawing and changing screens.
 func (c Catalog) Drawing() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Drawing screens", SourceBuiltIn, drawingText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Drawing screens", SourceBuiltIn, drawingText},
 	}}.Instructions()
 }
 
@@ -109,7 +109,7 @@ or a suggestion:
 // Choosing are the instructions for suggesting the technology of a new product.
 func (c Catalog) Choosing() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Choosing the technology", SourceBuiltIn, choosingText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Choosing the technology", SourceBuiltIn, choosingText},
 	}}.Instructions()
 }
 
@@ -139,7 +139,7 @@ Only JSON in the shape that is asked for, nothing before or after it.`
 // Mapping are the instructions for reading the code of an app.
 func (c Catalog) Mapping() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Reading existing code", SourceBuiltIn, mappingText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Reading existing code", SourceBuiltIn, mappingText},
 	}}.Instructions()
 }
 
@@ -176,6 +176,6 @@ Only JSON, nothing before or after it:
 // Wording are the instructions for wording a release note.
 func (c Catalog) Wording() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Wording a release note", SourceBuiltIn, wordingText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Wording a release note", SourceBuiltIn, wordingText},
 	}}.Instructions()
 }

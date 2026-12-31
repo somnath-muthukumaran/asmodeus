@@ -45,4 +45,5 @@ export {
   type SidebarSwitchProps,
 } from "./SidebarSwitch.tsx";
 export { Steps, type StepsProps } from "./Steps.tsx";
+export { TextList, type TextListProps } from "./TextList.tsx";
 export { type ViewGroup, ViewMenu, type ViewMenuProps } from "./ViewMenu.tsx";

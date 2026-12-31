@@ -75,9 +75,17 @@ func information(text Text) string {
 	return informationStart + "\n> " + strings.ReplaceAll(body, "\n", "\n> ") + "\n" + informationEnd
 }
 
-func (c Catalog) locks() string {
-	lines := append(slices.Clone(c.defaults.Tools.AlwaysOn),
-		"Never run: "+strings.Join(c.defaults.Tools.Commands.Never, ", "),
+// locks are the rules that nothing may change. Outside of an app the usual
+// commands are never run.
+func (c Catalog) locks(never []string) string {
+	if never == nil {
+		never = c.defaults.Tools.Commands.Never
+	}
+	lines := slices.Clone(c.defaults.Tools.AlwaysOn)
+	if len(never) > 0 {
+		lines = append(lines, "Never run: "+strings.Join(never, ", "))
+	}
+	lines = append(lines,
 		"A ticket asks before it costs more than its limit",
 		"Decisions belong to people",
 		"The server refuses a step that breaks its rules")
@@ -92,7 +100,7 @@ func (c Catalog) layers(in Input, kind contracts.AgentKey, own OwnAgent, skills 
 			all = append(all, Layer{number, title, source, body})
 		}
 	}
-	add(1, "Locks", SourceBuiltIn, c.locks())
+	add(1, "Locks", SourceBuiltIn, c.locks(in.App.Never))
 	for _, skill := range skills {
 		if skill.Baseline {
 			add(3, "Skill: "+skill.Name, SourceBuiltIn, baselineTexts[skill.Key])

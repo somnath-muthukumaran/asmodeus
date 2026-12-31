@@ -227,6 +227,8 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"DELETE", "/strategies/mvp", nil, []question{{"settings", "others"}}},
 		{"POST", "/strategies/mvp/reset", nil, []question{{"settings", "others"}}},
 		{"PUT", "/default-strategy", contracts.StrategyChoice{}, []question{{"settings", "others"}}},
+		{"GET", "/apps/" + e.app.Id + "/tool-rules", nil, []question{{"settings", "view"}}},
+		{"PUT", "/apps/" + e.app.Id + "/tool-rules", contracts.ToolRulesChange{}, []question{{"settings", "others"}}},
 		{"PUT", "/apps/" + e.app.Id + "/strategy", contracts.StrategyChoice{}, []question{{"settings", "others"}}},
 		{"POST", "/apps/" + e.app.Id + "/repositories", contracts.MoreRepositories{}, []question{{"settings", "others"}}},
 		{"PUT", "/apps/" + e.app.Id + "/repositories/" + e.repo.Id, contracts.RepositoryChange{}, []question{{"settings", "others"}}},

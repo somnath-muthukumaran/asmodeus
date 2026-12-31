@@ -3080,6 +3080,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/{id}/tool-rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** What agents may reach and run in an app */
+    get: operations["toolRules"];
+    /**
+     * Sets what agents may reach and run in an app
+     * @description Holds from the next step of every task. The files that are protected everywhere stay protected.
+     */
+    put: operations["setToolRules"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/jobs/take": {
     parameters: {
       query?: never;
@@ -5896,6 +5919,13 @@ export interface components {
         ask: string[];
         never: string[];
       };
+      /** @description The connected tools that are off, by name */
+      toolsOff?: string[];
+    };
+    /** @description What the person saw, and what it shall be. When somebody else changed the rules in between, nothing is set */
+    ToolRulesChange: {
+      before: components["schemas"]["ToolRules"];
+      after: components["schemas"]["ToolRules"];
     };
     /**
      * @description Auto never skips a decision that needs a person
@@ -7961,10 +7991,11 @@ export interface components {
       | "strategy"
       | "providers"
       | "access"
-      | "decision_rule";
+      | "decision_rule"
+      | "tool_rules";
     SettingChange: {
       setting: components["schemas"]["SettingKey"];
-      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind */
+      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never */
       part?: string;
       /** @description Left out when it did not exist */
       before?: unknown;
@@ -8871,6 +8902,8 @@ export interface components {
       agents: string[];
       /** @enum {string} */
       default: "always on" | "on";
+      /** @description An agent can really use it. The others are not offered */
+      connected: boolean;
     };
     HelperDefault: {
       key: string;
@@ -13761,6 +13794,62 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
+    };
+  };
+  toolRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The rules that hold now, the usual ones where nobody set any */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToolRules"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  setToolRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ToolRulesChange"];
+      };
+    };
+    responses: {
+      /** @description The rules as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ToolRules"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
     };
   };
   takeJob: {

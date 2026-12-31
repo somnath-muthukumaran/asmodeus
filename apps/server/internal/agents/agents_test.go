@@ -176,12 +176,24 @@ func TestOrderAndSources(t *testing.T) {
 
 func TestTools(t *testing.T) {
 	in := input(t, "build")
+	c := catalog(t)
 	names := func() map[string]Source {
 		all := map[string]Source{}
-		for _, one := range setup(t, in).Tools {
+		chosen, err := c.For(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, one := range chosen.Tools {
 			all[one.Value] = one.From
 		}
 		return all
+	}
+	if got := names(); len(got) != 2 || got["Git"] == "" || got["Package manager"] == "" {
+		t.Errorf("not connected, and still offered: %v", got)
+	}
+	c.defaults.Agents.Tools = slices.Clone(c.defaults.Agents.Tools)
+	for i := range c.defaults.Agents.Tools {
+		c.defaults.Agents.Tools[i].Connected = true
 	}
 	if got := names(); got["Git"] != SourceBuiltIn || got["Sentry"] != SourceBuiltIn || got["Browser"] != "" {
 		t.Errorf("%v", got)

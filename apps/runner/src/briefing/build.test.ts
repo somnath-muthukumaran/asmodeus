@@ -137,6 +137,7 @@ describe("a briefing", () => {
     expect(entries.repositories?.text).toContain(
       "api starts at bbb222, to read only",
     );
+    expect(entries.commands?.text).toMatch(/say yes first: .*, and any new/);
     expect(entries["stages-off"]?.text).toContain("“screens” is off");
     expect(entries.agreements?.text).toContain(
       "web calls api: openapi in openapi.yaml (invoice.paid), version 2. Do not change it.",

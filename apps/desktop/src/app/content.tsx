@@ -17,6 +17,7 @@ import { Apps } from "../pages/settings/apps/Apps.tsx";
 import { Costs } from "../pages/settings/costs/Costs.tsx";
 import { Providers } from "../pages/settings/providers/Providers.tsx";
 import { Strategies } from "../pages/settings/strategies/Strategies.tsx";
+import { Tools } from "../pages/settings/tools/Tools.tsx";
 import { FirstMap } from "../pages/setup/FirstMap.tsx";
 import { NewProduct } from "../pages/setup/NewProduct.tsx";
 import { Setup } from "../pages/setup/Setup.tsx";
@@ -37,6 +38,7 @@ export const content: Record<string, ComponentType> = {
   "/settings/apps": Apps,
   "/settings/activity": Activity,
   "/settings/costs": Costs,
+  "/settings/tools": Tools,
   "/setup": Setup,
   "/new-app": NewApp,
   "/first-map": FirstMap,

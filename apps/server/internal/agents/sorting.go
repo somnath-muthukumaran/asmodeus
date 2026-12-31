@@ -38,6 +38,6 @@ Only this, as JSON, one entry for each wish:
 // the skill.
 func (c Catalog) Sorting() Instructions {
 	return Setup{Layers: []Layer{
-		{1, "Locks", SourceBuiltIn, c.locks()}, {3, "Skill: Sorting messages", SourceBuiltIn, sortingText},
+		{1, "Locks", SourceBuiltIn, c.locks(nil)}, {3, "Skill: Sorting messages", SourceBuiltIn, sortingText},
 	}}.Instructions()
 }

@@ -306,6 +306,16 @@ it("has words for every setting", () => {
       "changed when people are warned about a plan",
       "80%",
     ],
+    [
+      set("tool_rules", "registry", "any", "internet"),
+      "changed what agents can reach on the internet",
+      "Only to install parts of software",
+    ],
+    [
+      set("tool_rules", [], ["rm"], "never"),
+      "changed the commands that never run",
+      "Nothing",
+    ],
     [set("strategy", undefined, mvp, "x"), "added the strategy MVP", undefined],
     [
       set("strategy", mvp, { ...mvp, ticketBudgetUSD: 99 }, "mvp"),

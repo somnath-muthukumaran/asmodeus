@@ -434,6 +434,7 @@ export type ToolDefaults = Schemas["ToolDefaults"];
 export type ToolHere = Schemas["ToolHere"];
 export type ToolModels = Schemas["ToolModels"];
 export type ToolRules = Schemas["ToolRules"];
+export type ToolRulesChange = Schemas["ToolRulesChange"];
 export type ToolsHere = Schemas["ToolsHere"];
 export type ToolsReport = Schemas["ToolsReport"];
 export type ToolsToCheck = Schemas["ToolsToCheck"];

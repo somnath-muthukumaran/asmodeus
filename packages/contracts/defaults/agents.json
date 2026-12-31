@@ -233,7 +233,8 @@
       "about": "Keeps the versions of the code",
       "everyAgent": true,
       "agents": [],
-      "default": "always on"
+      "default": "always on",
+      "connected": true
     },
     {
       "name": "Package manager",
@@ -241,7 +242,8 @@
       "about": "Installs parts of software and runs scripts",
       "everyAgent": false,
       "agents": ["builder", "tester"],
-      "default": "on"
+      "default": "on",
+      "connected": true
     },
     {
       "name": "Postgres, read only",
@@ -249,7 +251,8 @@
       "about": "Tables and sample rows of the test database",
       "everyAgent": false,
       "agents": ["planner", "builder", "reviewer"],
-      "default": "on"
+      "default": "on",
+      "connected": false
     },
     {
       "name": "Sentry",
@@ -257,7 +260,8 @@
       "about": "Recent errors for the files a task touches",
       "everyAgent": false,
       "agents": ["builder", "reviewer", "tester"],
-      "default": "on"
+      "default": "on",
+      "connected": false
     },
     {
       "name": "Browser",
@@ -265,7 +269,8 @@
       "about": "Opens the app for screenshots and tests",
       "everyAgent": false,
       "agents": ["tester", "designer"],
-      "default": "on"
+      "default": "on",
+      "connected": false
     },
     {
       "name": "Figma",
@@ -273,7 +278,8 @@
       "about": "Reads the design files",
       "everyAgent": false,
       "agents": ["designer", "builder"],
-      "default": "on"
+      "default": "on",
+      "connected": false
     },
     {
       "name": "Issue tracker",
@@ -281,7 +287,8 @@
       "about": "Reads tickets and support requests",
       "everyAgent": false,
       "agents": ["shaper", "asmodeus"],
-      "default": "on"
+      "default": "on",
+      "connected": false
     }
   ],
   "permissions": [

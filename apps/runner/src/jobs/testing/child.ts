@@ -601,9 +601,10 @@ const worker = await createWorker({
       tick: 50,
       idle: 50,
       longestIdle: 200,
-      slept: 500,
       stop: 500,
     }),
+    // Elsewhere a busy computer that stands still for a moment did not sleep.
+    ...(told.agent === "wakes" && { slept: 500 }),
     ...(told.checkpoint ? { checkpoint: told.checkpoint } : {}),
   },
   at,

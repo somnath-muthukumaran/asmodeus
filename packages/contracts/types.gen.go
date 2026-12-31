@@ -3084,6 +3084,7 @@ const (
 	SettingKeyOrganisationName SettingKey = "organisation_name"
 	SettingKeyProviders        SettingKey = "providers"
 	SettingKeyStrategy         SettingKey = "strategy"
+	SettingKeyToolRules        SettingKey = "tool_rules"
 )
 
 // Valid indicates whether the value is a known member of the SettingKey enum.
@@ -3112,6 +3113,8 @@ func (e SettingKey) Valid() bool {
 	case SettingKeyProviders:
 		return true
 	case SettingKeyStrategy:
+		return true
+	case SettingKeyToolRules:
 		return true
 	default:
 		return false
@@ -9549,7 +9552,7 @@ type SettingChange struct {
 	// Before Left out when it did not exist
 	Before any `json:"before,omitempty"`
 
-	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind
+	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never
 	Part    *string    `json:"part,omitempty"`
 	Setting SettingKey `json:"setting"`
 }
@@ -10467,8 +10470,11 @@ type ToolConnectionState string
 
 // ToolDefault defines model for ToolDefault.
 type ToolDefault struct {
-	About      string             `json:"about"`
-	Agents     []string           `json:"agents"`
+	About  string   `json:"about"`
+	Agents []string `json:"agents"`
+
+	// Connected An agent can really use it. The others are not offered
+	Connected  bool               `json:"connected"`
 	Default    ToolDefaultDefault `json:"default"`
 	EveryAgent bool               `json:"everyAgent"`
 	Kind       ToolDefaultKind    `json:"kind"`
@@ -10548,10 +10554,22 @@ type ToolRules struct {
 	} `json:"commands"`
 	Internet       ToolRulesInternet `json:"internet"`
 	ProtectedFiles []string          `json:"protectedFiles"`
+
+	// ToolsOff The connected tools that are off, by name
+	ToolsOff *[]string `json:"toolsOff,omitempty"`
 }
 
 // ToolRulesInternet defines model for ToolRules.Internet.
 type ToolRulesInternet string
+
+// ToolRulesChange What the person saw, and what it shall be. When somebody else changed the rules in between, nothing is set
+type ToolRulesChange struct {
+	// After What agents may reach. Never wins over ask, ask over run
+	After ToolRules `json:"after"`
+
+	// Before What agents may reach. Never wins over ask, ask over run
+	Before ToolRules `json:"before"`
+}
 
 // ToolsHere defines model for ToolsHere.
 type ToolsHere struct {
@@ -11034,6 +11052,9 @@ type NameTestEnvironmentJSONRequestBody = TestAddress
 
 // MoveAppJSONRequestBody defines body for MoveApp for application/json ContentType.
 type MoveAppJSONRequestBody = StrategyChoice
+
+// SetToolRulesJSONRequestBody defines body for SetToolRules for application/json ContentType.
+type SetToolRulesJSONRequestBody = ToolRulesChange
 
 // AttachLinkJSONRequestBody defines body for AttachLink for application/json ContentType.
 type AttachLinkJSONRequestBody = NewLink

@@ -21,6 +21,8 @@ export interface Rules {
   commands: { run: string[]; ask: string[]; never: string[] };
   mode: "ask_first" | "plan_only" | "auto";
   internet: "none" | "registry" | "any";
+  /** The package manager is off: nothing new comes in, also not after a yes. */
+  noNewPackages?: boolean;
   /** The folder of the repository. Only files in there are read. */
   root: string;
   /** What the start commit names, as "npm:name" or "pypi:name". */
@@ -360,6 +362,10 @@ function ask(found: Found, ecosystem: Ecosystem, name: string, asked: string) {
   // asked about like no version at all.
   const version = /^v?\d+\.\d+\.\d+/.test(asked) ? asked : "";
   const what = version ? `${name}@${version}` : name;
+  if (found.rules.noNewPackages) {
+    found.never ??= what;
+    return;
+  }
   // A yes is for one version. Without a number the same one is meant.
   const same = (w: Wish) =>
     w.kind === "package" &&

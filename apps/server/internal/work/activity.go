@@ -327,6 +327,8 @@ func (s *Service) restore(ctx context.Context, person contracts.Person, event co
 		return err
 	case contracts.SettingKeyProviders:
 		return s.restoreProviders(ctx, person, change)
+	case contracts.SettingKeyToolRules:
+		return s.restoreToolRules(ctx, person, event.Id, change)
 	case contracts.SettingKeyDecisionRule:
 		rule, err := before[contracts.RoleRule](change)
 		if err != nil {

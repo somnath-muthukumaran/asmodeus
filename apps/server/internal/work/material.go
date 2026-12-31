@@ -349,6 +349,11 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 	if m.Idea != nil && m.Idea.Tries != nil {
 		in.Job.TriesChoice = *m.Idea.Tries
 	}
+	limits := s.toolRules(app)
+	in.App.Never, in.App.Tools = limits.Commands.Never, map[string]bool{}
+	for _, name := range orNone(limits.ToolsOff) {
+		in.App.Tools[name] = false
+	}
 	in.App.Models, in.Person = stillOn(rules, app.Models), stillOn(rules, s.person.Models)
 	in.Tools = toolsOf(allowed(rules, here.Tools))
 	was := *job
@@ -375,14 +380,7 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 		m.Waits = &setup.Waits
 	}
 	m.Instructions = setup.Instructions().TextForRunner()
-	if app.ToolRules != nil {
-		m.ToolRules = *app.ToolRules
-		return nil
-	}
-	usual := s.defaults.Tools
-	m.ToolRules.Internet = contracts.ToolRulesInternet(usual.Internet.Default)
-	m.ToolRules.ProtectedFiles = usual.ProtectedFiles
-	m.ToolRules.Commands.Run, m.ToolRules.Commands.Ask, m.ToolRules.Commands.Never = usual.Commands.Run, usual.Commands.Ask, usual.Commands.Never
+	m.ToolRules = s.toolRules(app)
 	return nil
 }
 

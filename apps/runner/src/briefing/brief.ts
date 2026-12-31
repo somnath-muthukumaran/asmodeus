@@ -20,7 +20,12 @@ import { noteFromOutside } from "../sandbox/outside.ts";
 import { cover } from "../sandbox/secrets.ts";
 import { drawingFor, wanted, writes } from "./answer.ts";
 import { readAttached } from "./attached.ts";
-import { buildBriefing, confirmsOf, type More } from "./build.ts";
+import {
+  buildBriefing,
+  confirmsOf,
+  type More,
+  newPackagesOff,
+} from "./build.ts";
 
 export interface MakingBriefs {
   /** The data folder of the runner, where a script gets its closed space. */
@@ -293,6 +298,7 @@ export function createBrief(options: MakingBriefs) {
         commands: toolRules.commands,
         mode: material.mode,
         internet: toolRules.internet,
+        ...(newPackagesOff(toolRules) ? { noNewPackages: true } : {}),
         packages,
         allowed: wishes(true),
         refused: wishes(false),

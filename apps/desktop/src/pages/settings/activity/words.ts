@@ -15,11 +15,13 @@ import {
   type ProviderRules,
   type Role,
   type Strategy,
+  type ToolRules,
 } from "@asmodeus/contracts";
 import { roleNames, whoCan } from "../../../app/words.ts";
 import { dollars } from "../../../parts/decision/money.ts";
 import { modelName, providerName } from "../../running/rows.ts";
 import { difference } from "../strategies/words.ts";
+import { internetName } from "../tools/words.ts";
 
 export const kinds: { value: "" | ActivityKind; label: string }[] = [
   { value: "", label: "Everything" },
@@ -61,6 +63,15 @@ const provided: Record<string, string> = {
   modelsOff: "which models are allowed",
   profiles: "the shared profiles",
   caps: "the limits of the shared profiles",
+};
+
+const ruled: Record<string, string> = {
+  internet: "what agents can reach on the internet",
+  protectedFiles: "the protected files",
+  run: "the commands that run without asking",
+  ask: "the commands that ask a person first",
+  never: "the commands that never run",
+  toolsOff: "which tools are off",
 };
 
 function decided({ kind, did, item, question }: Decision): string {
@@ -111,6 +122,8 @@ export function didWhat(entry: ActivityEntry): string {
     }
     case "decision_rule":
       return `changed who decides: ${decisionName(part)}`;
+    case "tool_rules":
+      return `changed ${ruled[part] ?? "the rules for agents"}`;
     case "month_limit":
       if (typeof before !== "number" || typeof after !== "number") {
         return typeof before === "number"
@@ -148,6 +161,10 @@ function valueText(
     }
     case "providers":
       return providerText(part ?? "", value);
+    case "tool_rules":
+      return part === "internet"
+        ? internetName(value as ToolRules["internet"])
+        : list(value as string[], "Nothing");
     case "docs_repository":
       return value ? (names?.[String(value)] ?? "A repository") : "Not set";
     default:

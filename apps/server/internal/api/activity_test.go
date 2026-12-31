@@ -53,6 +53,7 @@ func TestEverySettingCanBeRestored(t *testing.T) {
 	e := newTeam(t)
 	details := e.detailsOf(e.app.Id)
 	app := "/apps/" + e.app.Id
+	tools := want[contracts.ToolRules](t, e.send("GET", app+"/tool-rules", nil), 200)
 	rules := want[contracts.ProviderRules](t, e.send("GET", "/provider-rules", nil), 200)
 	rules.WarnAt, rules.ProvidersOff = 0.6, []string{"codex"}
 	strategies := want[contracts.StrategyList](t, e.send("GET", "/strategies", nil), 200)
@@ -80,6 +81,10 @@ func TestEverySettingCanBeRestored(t *testing.T) {
 		{"/organisation", contracts.OrganisationSetup{Name: "Another name"}, "settings", []contracts.SettingKey{"organisation_name"}},
 		{app, contracts.AppChange{Revision: details.App.Revision, Name: "Other", Key: "OTH", DocsRepositoryId: &e.repo.Id}, "settings",
 			[]contracts.SettingKey{"app_name", "app_key", "docs_repository"}},
+		{app + "/tool-rules", otherRules(tools, func(r *contracts.ToolRules) {
+			r.Internet, r.Commands.Never, r.ToolsOff = "any", []string{}, &[]string{"Package manager"}
+			r.ProtectedFiles = append(r.ProtectedFiles, "legal/**")
+		}), "settings", []contracts.SettingKey{"tool_rules", "tool_rules", "tool_rules", "tool_rules"}},
 		{app + "/strategy", contracts.StrategyChoice{Strategy: next}, "settings", []contracts.SettingKey{"app_strategy"}},
 		{app + "/archived", contracts.ArchiveApp{Archived: true}, "settings", []contracts.SettingKey{"archived"}},
 		{"/default-strategy", contracts.StrategyChoice{Strategy: "mvp"}, "settings", []contracts.SettingKey{"default_strategy"}},
@@ -118,7 +123,7 @@ func TestEverySettingCanBeRestored(t *testing.T) {
 
 // settingsNow is all that holds for the organisation and the app, as text.
 func (e *team) settingsNow() string {
-	return string(e.send("GET", "/provider-rules", nil).body) + fmt.Sprint(want[contracts.Me](e.t, e.send("GET", "/me", nil), 200).Access) +
+	return string(e.send("GET", "/provider-rules", nil).body) + string(e.send("GET", "/apps/"+e.app.Id+"/tool-rules", nil).body) + fmt.Sprint(want[contracts.Me](e.t, e.send("GET", "/me", nil), 200).Access) +
 		strings.Replace(string(e.send("GET", "/strategies", nil).body), `"defaultChosen":true`, `"defaultChosen":false`, 1) + e.organisationName() + e.appNow()
 }
 
