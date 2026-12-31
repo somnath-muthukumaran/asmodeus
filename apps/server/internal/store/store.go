@@ -29,6 +29,9 @@ type Reader interface {
 	Objects(kind contracts.ObjectKind, of Of) ([][]byte, error)
 	// Events lists up to limit events after a number.
 	Events(after int64, limit int) ([]contracts.Event, error)
+	// Activity lists up to limit events before a number, the newest first: the
+	// answers of people, the settings they changed and whom they invited.
+	Activity(before int64, limit int) ([]contracts.Event, error)
 	// Latest is the number of the last event.
 	Latest() (int64, error)
 	// History lists the events about one object.
@@ -88,6 +91,7 @@ type Change struct {
 	// Before and After are taken from the state when left empty.
 	Before, After string
 	Note          string
+	Settings      []contracts.SettingChange
 	StandingInFor string
 	// Skipped and Previous are needed to judge some changes of state.
 	Skipped  []string

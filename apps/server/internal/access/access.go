@@ -374,6 +374,10 @@ func (a Asker) Events(events []contracts.Event) ([]contracts.Event, error) {
 		id   string
 	}
 	known := map[object]error{}
+	// The activity shows these, without the amounts that somebody may not see.
+	for i := range events {
+		events[i].Settings = nil
+	}
 	return Visible(events, func(e contracts.Event) error {
 		// Chats and what is attached to them are private, also for an Owner.
 		if everything && e.Object != contracts.ObjectKindChat && e.Object != contracts.ObjectKindMessage && e.Object != contracts.ObjectKindAttachment {

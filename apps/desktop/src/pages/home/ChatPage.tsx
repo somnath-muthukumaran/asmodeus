@@ -11,7 +11,7 @@ import { Talk } from "../../parts/message-box/Talk.tsx";
 import { TalkBox } from "../../parts/message-box/TalkBox.tsx";
 import { useChat } from "../../parts/message-box/useChat.ts";
 import { BackButton } from "./BackButton.tsx";
-import { focusBox } from "./focus.ts";
+import { focusBox, startInBox } from "./focus.ts";
 import styles from "./Home.module.css";
 import { AppButtons, MoveButton, useMove } from "./MoveChat.tsx";
 import { Reading } from "./Reading.tsx";
@@ -51,7 +51,7 @@ export function ChatPage({ id }: { id: string }) {
   const ready = seen && !!messages;
   useEffect(() => {
     if (!ready || !own) return;
-    const timer = setTimeout(() => focusBox(box.current));
+    const timer = setTimeout(() => startInBox(box.current));
     return () => clearTimeout(timer);
   }, [ready, own]);
 

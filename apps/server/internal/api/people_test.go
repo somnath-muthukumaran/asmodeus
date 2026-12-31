@@ -254,6 +254,8 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"GET", "/apps/" + e.app.Id + "/merge-queue", nil, []question{{"tickets", "view"}}},
 		{"POST", "/releases", contracts.ReleaseNew{AppId: "none", Name: "2"}, []question{{"releases", "others"}}},
 		{"GET", "/costs", nil, []question{{"costs", "view"}}},
+		{"GET", "/activity", nil, nil},
+		{"POST", "/activity/0/restore", contracts.RestoreSetting{}, nil},
 		{"GET", "/costs/overview", nil, []question{{"costs", "view"}}},
 		{"PUT", "/costs/limits", contracts.MonthLimit{}, []question{{"costs", "view"}, {"settings", "others"}}},
 		{"GET", "/costs/request", nil, nil},

@@ -51,7 +51,7 @@ func filled(t *testing.T, alone bool) (store.Store, map[string]session) {
 }
 
 var kinds = []contracts.ObjectKind{
-	"activity_entry", "agent", "agreement", "app", "chat", "check", "cost_line", "decision", "document", "idea", "job",
+	"agent", "agreement", "app", "chat", "check", "cost_line", "decision", "document", "idea", "job",
 	"message", "organisation", "page", "person", "release", "repository", "run", "screen", "skill", "stage_run", "task",
 	"ticket",
 }

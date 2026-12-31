@@ -4366,6 +4366,54 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  /activity:
+    get:
+      operationId: getActivity
+      summary: What people decided and which settings they changed
+      description: The newest first. Amounts are left out for people who may not see costs
+      parameters:
+        - name: kind
+          in: query
+          schema: { "$ref": "#/components/schemas/ActivityKind" }
+        - name: appId
+          in: query
+          schema: { type: string }
+          description: One app. "organisation" is what is about no single app
+        - { name: personId, in: query, schema: { type: string } }
+        - name: before
+          in: query
+          schema: { type: integer, format: int64 }
+          description: Only entries before this number
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ActivityList" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/activity/{number}/restore":
+    parameters:
+      - name: number
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: restoreSetting
+      summary: Sets a setting to what it was before a change
+      description: It is a change like any other, with an entry of its own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/RestoreSetting" }
+      responses:
+        "204": { description: Restored }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/costs/overview":
     get:
       operationId: getCostOverview
@@ -7438,21 +7486,6 @@ components:
                 }
             state: { "$ref": "#/components/schemas/AgentState" }
           required: [key, name, size, setup, instructions, versions, state]
-    ActivityEntry:
-      allOf:
-        - { "$ref": "#/components/schemas/Stored" }
-        - type: object
-          properties:
-            actor: { "$ref": "#/components/schemas/Actor" }
-            action: { type: string }
-            itemKind: { "$ref": "#/components/schemas/ObjectKind" }
-            itemId: { type: string }
-            before: { type: string }
-            after: { type: string }
-            note: { type: string }
-            time: { type: string, format: date-time }
-            standingInForId: { type: string }
-          required: [actor, action, itemKind, itemId, time]
     HowKnown:
       type: string
       enum: [reported, worked_out, estimated, not_known]
@@ -10733,7 +10766,6 @@ components:
         - page
         - skill
         - agent
-        - activity_entry
         - cost_line
         - stage_run
         - attachment
@@ -10915,7 +10947,101 @@ components:
           description: What it is now, in short. Never an amount of money
         note: { type: string }
         standingInForId: { type: string }
+        settings:
+          type: array
+          items: { "$ref": "#/components/schemas/SettingChange" }
+          description: >-
+            The settings that a person changed. Only the activity shows them, so
+            the list of events and the live events leave them out
       required: [number, at, actor, command, object, id, revision]
+    SettingKey:
+      type: string
+      enum:
+        - organisation_name
+        - app_name
+        - app_key
+        - docs_repository
+        - app_strategy
+        - archived
+        - month_limit
+        - default_strategy
+        - strategy
+        - providers
+        - access
+        - decision_rule
+    SettingChange:
+      type: object
+      properties:
+        setting: { "$ref": "#/components/schemas/SettingKey" }
+        part:
+          type: string
+          description: >-
+            strategy: its key. providers: the field of the rules. access: the
+            feature and the role, as "costs/qa". decision_rule: the kind
+        before:
+          description: Left out when it did not exist
+        after:
+          description: Left out when it does not exist any more
+      required: [setting]
+    ActivityKind:
+      type: string
+      enum: [decisions, settings, agents, people]
+      description: "agents: what agents and skills are told, and their models"
+    ActivityDecision:
+      type: object
+      properties:
+        kind: { "$ref": "#/components/schemas/DecisionKind" }
+        did: { type: string, enum: [decide, send_back, take_back] }
+        question: { type: string }
+        item: { "$ref": "#/components/schemas/InboxItem" }
+      required: [kind, did, question]
+    ActivityEntry:
+      type: object
+      properties:
+        number: { type: integer, format: int64, description: Of the event }
+        at: { type: string, format: date-time }
+        kind: { "$ref": "#/components/schemas/ActivityKind" }
+        personId: { type: string }
+        appId: { type: string, description: Left out for the organisation }
+        change:
+          type: integer
+          description: Which of the settings that were changed at once
+        setting: { "$ref": "#/components/schemas/SettingChange" }
+        names:
+          type: object
+          additionalProperties: { type: string }
+          description: The names of strategies and repositories in the setting, by key
+        needs:
+          type: array
+          items: { "$ref": "#/components/schemas/Feature" }
+          description: >-
+            Who may edit all of these can restore the setting. Costs only have to
+            be seen. Left out when it cannot be restored
+        current:
+          type: boolean
+          description: The setting already is what it was before
+        decision: { "$ref": "#/components/schemas/ActivityDecision" }
+        invited: { "$ref": "#/components/schemas/PersonShort" }
+        note: { type: string }
+        standingInForId: { type: string }
+      required: [number, at, kind, personId]
+    ActivityList:
+      type: object
+      properties:
+        entries:
+          type: array
+          items: { "$ref": "#/components/schemas/ActivityEntry" }
+        next:
+          type: integer
+          format: int64
+          description: Ask for entries before this number for more. Left out at the end
+      required: [entries]
+    RestoreSetting:
+      type: object
+      properties:
+        change: { type: integer, minimum: 0 }
+      required: [change]
+      additionalProperties: false
     EventList:
       type: object
       properties:

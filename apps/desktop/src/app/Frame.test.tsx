@@ -323,6 +323,7 @@ describe("addresses", () => {
         .map((a) => a.textContent),
     ).toEqual([
       "Costs",
+      "Activity",
       "Your providers",
       "Appearance",
       "Notifications",

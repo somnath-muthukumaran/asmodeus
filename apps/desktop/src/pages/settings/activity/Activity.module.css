@@ -1,0 +1,33 @@
+.bar,
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.values {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3125rem 1rem;
+  margin: 0;
+}
+
+.values > div {
+  display: contents;
+}
+
+.values dt {
+  color: var(--ink3);
+}
+
+.values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

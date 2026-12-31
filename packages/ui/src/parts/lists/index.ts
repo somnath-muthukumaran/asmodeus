@@ -33,6 +33,7 @@ export {
   type FilterConditionsProps,
 } from "./FilterConditions.tsx";
 export { Fold, type FoldProps } from "./Fold.tsx";
+export { History, type HistoryProps, type HistoryRow } from "./History.tsx";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.tsx";
 export {
   PinnedScreen,

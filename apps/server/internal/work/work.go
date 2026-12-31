@@ -117,6 +117,10 @@ func (s *step) change(c store.Change) error {
 	if err := s.stillInUse(c.Object); err != nil {
 		return err
 	}
+	var err error
+	if c.Settings, err = s.settingsChanged(c.Object); err != nil {
+		return err
+	}
 	return s.Tx.Save(c)
 }
 

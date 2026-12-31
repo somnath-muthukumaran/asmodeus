@@ -641,6 +641,34 @@ func (a *API) routes() {
 	handle("GET /events", filtered, a.events)
 	handle("GET /live", filtered, a.watch)
 	handle("GET /costs", need(contracts.FeatureCosts, view), a.costs)
+	handle("GET /activity", everybody, func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		q := work.ActivityQuery{Kind: contracts.ActivityKind(query.Get("kind")), AppID: query.Get("appId"), PersonID: query.Get("personId")}
+		if query.Has("before") {
+			var err error
+			if q.Before, err = strconv.ParseInt(query.Get("before"), 10, 64); err != nil {
+				fail(w, invalid("before is the number of an entry."))
+				return
+			}
+		}
+		found, err := s.ActivityList(asker(r), q)
+		answer(w, http.StatusOK, found, err)
+	})
+	// The service asks for the right to change this one setting.
+	handle("POST /activity/{number}/restore", byBody, func(w http.ResponseWriter, r *http.Request) {
+		var body contracts.RestoreSetting
+		number, err := strconv.ParseInt(r.PathValue("number"), 10, 64)
+		if err != nil {
+			err = store.ErrNotFound
+		} else if err = decode(w, r, &body); err == nil {
+			err = s.RestoreSetting(r.Context(), asker(r), number, body.Change)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	handle("GET /costs/overview", need(contracts.FeatureCosts, view), func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		found, err := s.CostOverview(asker(r), contracts.CostPeriod(query.Get("period")), contracts.CostRowBy(query.Get("by")), query.Get("appId"))

@@ -3707,6 +3707,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/activity": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What people decided and which settings they changed
+     * @description The newest first. Amounts are left out for people who may not see costs
+     */
+    get: operations["getActivity"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/activity/{number}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        number: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sets a setting to what it was before a change
+     * @description It is a change like any other, with an entry of its own
+     */
+    post: operations["restoreSetting"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/costs/overview": {
     parameters: {
       query?: never;
@@ -5625,18 +5667,6 @@ export interface components {
         [key: string]: unknown;
       }[];
       state: components["schemas"]["AgentState"];
-    };
-    ActivityEntry: components["schemas"]["Stored"] & {
-      actor: components["schemas"]["Actor"];
-      action: string;
-      itemKind: components["schemas"]["ObjectKind"];
-      itemId: string;
-      before?: string;
-      after?: string;
-      note?: string;
-      /** Format: date-time */
-      time: string;
-      standingInForId?: string;
     };
     /**
      * @description reported: the tool named the amount.
@@ -7751,7 +7781,6 @@ export interface components {
       | "page"
       | "skill"
       | "agent"
-      | "activity_entry"
       | "cost_line"
       | "stage_run"
       | "attachment"
@@ -7916,6 +7945,82 @@ export interface components {
       after?: string;
       note?: string;
       standingInForId?: string;
+      /** @description The settings that a person changed. Only the activity shows them, so the list of events and the live events leave them out */
+      settings?: components["schemas"]["SettingChange"][];
+    };
+    /** @enum {string} */
+    SettingKey:
+      | "organisation_name"
+      | "app_name"
+      | "app_key"
+      | "docs_repository"
+      | "app_strategy"
+      | "archived"
+      | "month_limit"
+      | "default_strategy"
+      | "strategy"
+      | "providers"
+      | "access"
+      | "decision_rule";
+    SettingChange: {
+      setting: components["schemas"]["SettingKey"];
+      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind */
+      part?: string;
+      /** @description Left out when it did not exist */
+      before?: unknown;
+      /** @description Left out when it does not exist any more */
+      after?: unknown;
+    };
+    /**
+     * @description agents: what agents and skills are told, and their models
+     * @enum {string}
+     */
+    ActivityKind: "decisions" | "settings" | "agents" | "people";
+    ActivityDecision: {
+      kind: components["schemas"]["DecisionKind"];
+      /** @enum {string} */
+      did: "decide" | "send_back" | "take_back";
+      question: string;
+      item?: components["schemas"]["InboxItem"];
+    };
+    ActivityEntry: {
+      /**
+       * Format: int64
+       * @description Of the event
+       */
+      number: number;
+      /** Format: date-time */
+      at: string;
+      kind: components["schemas"]["ActivityKind"];
+      personId: string;
+      /** @description Left out for the organisation */
+      appId?: string;
+      /** @description Which of the settings that were changed at once */
+      change?: number;
+      setting?: components["schemas"]["SettingChange"];
+      /** @description The names of strategies and repositories in the setting, by key */
+      names?: {
+        [key: string]: string;
+      };
+      /** @description Who may edit all of these can restore the setting. Costs only have to be seen. Left out when it cannot be restored */
+      needs?: components["schemas"]["Feature"][];
+      /** @description The setting already is what it was before */
+      current?: boolean;
+      decision?: components["schemas"]["ActivityDecision"];
+      invited?: components["schemas"]["PersonShort"];
+      note?: string;
+      standingInForId?: string;
+    };
+    ActivityList: {
+      entries: components["schemas"]["ActivityEntry"][];
+      /**
+       * Format: int64
+       * @description Ask for entries before this number for more. Left out at the end
+       */
+      next?: number;
+    };
+    RestoreSetting: {
+      change: number;
     };
     EventList: {
       events: components["schemas"]["Event"][];
@@ -14576,6 +14681,64 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  getActivity: {
+    parameters: {
+      query?: {
+        kind?: components["schemas"]["ActivityKind"];
+        /** @description One app. "organisation" is what is about no single app */
+        appId?: string;
+        personId?: string;
+        /** @description Only entries before this number */
+        before?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The entries */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ActivityList"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  restoreSetting: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        number: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RestoreSetting"];
+      };
+    };
+    responses: {
+      /** @description Restored */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
     };
   };
   getCostOverview: {

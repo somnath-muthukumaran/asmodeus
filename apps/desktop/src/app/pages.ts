@@ -99,7 +99,7 @@ export const pages: PageInfo[] = [
   setting("Organisation", "general", "General"),
   // Without the right it says so, and whom to ask.
   setting("Organisation", "costs", "Costs", "nothing"),
-  setting("Organisation", "activity", "Activity"),
+  setting("Organisation", "activity", "Activity", "nothing"),
   setting("This app", "app", "About this app"),
   setting("This app", "limits", "Decisions and limits"),
   setting("This app", "tools", "Tools and isolation"),
@@ -129,7 +129,7 @@ export function pageAt(address: string): Found | undefined {
 
 /**
  * Where the button Settings leads, or nothing for those who have none. Costs
- * is for everybody, so it gives no button.
+ * and Activity are for everybody, so they give no button.
  */
 export const teamSettings = (me: Me) =>
   pages.find(

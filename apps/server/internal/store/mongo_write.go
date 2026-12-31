@@ -75,6 +75,7 @@ func (t *mongoTx) Save(change Change) error {
 	}
 	return t.insert("events", bson.D{
 		{Key: "_id", Value: number}, {Key: "object", Value: string(d.kind)}, {Key: "id", Value: *d.id}, {Key: "body", Value: string(body)},
+		{Key: "activity", Value: isActivity(s.event)},
 	})
 }
 

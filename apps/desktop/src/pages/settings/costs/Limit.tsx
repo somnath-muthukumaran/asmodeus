@@ -74,8 +74,10 @@ export function Limit({
             )}
             <Button
               variant="main"
-              disabled={busy || usd === of.usd}
-              onClick={() => set(usd)}
+              disabled={busy}
+              // What is typed counts once the field is left, so this is never
+              // off for being the same.
+              onClick={() => (usd === of.usd ? onClose() : set(usd))}
             >
               Save
             </Button>

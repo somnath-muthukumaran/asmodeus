@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { person, start } from "../../app/testserver.ts";
 import { SessionContext } from "../../lib/session.ts";
 import { run, show, wait } from "../../parts/harness.tsx";
+import { startInBox } from "./focus.ts";
 import { Home } from "./Home.tsx";
 import { chat, made, message, today } from "./testing.ts";
 
@@ -41,6 +42,24 @@ const reply = () =>
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
 describe("a chat", () => {
+  it("leaves the focus with whoever is on a button already", () => {
+    show(
+      <main id="content">
+        <h1 tabIndex={-1}>Refunds</h1>
+        <textarea aria-label="Reply" />
+        <button type="button">Green Apples</button>
+      </main>,
+      me,
+    );
+    const button = screen.getByRole("button", { name: "Green Apples" });
+    button.focus();
+    startInBox(screen.getByRole("main"));
+    expect(document.activeElement).toBe(button);
+    screen.getByRole("heading").focus();
+    startInBox(screen.getByRole("main"));
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
+
   it("shows its path, its messages and the box to reply", async () => {
     await open();
     const path = screen.getByRole("navigation", { name: "Path" });

@@ -31,6 +31,51 @@ func (e AccessWishKind) Valid() bool {
 	}
 }
 
+// Defines values for ActivityDecisionDid.
+const (
+	ActivityDecisionDidDecide   ActivityDecisionDid = "decide"
+	ActivityDecisionDidSendBack ActivityDecisionDid = "send_back"
+	ActivityDecisionDidTakeBack ActivityDecisionDid = "take_back"
+)
+
+// Valid indicates whether the value is a known member of the ActivityDecisionDid enum.
+func (e ActivityDecisionDid) Valid() bool {
+	switch e {
+	case ActivityDecisionDidDecide:
+		return true
+	case ActivityDecisionDidSendBack:
+		return true
+	case ActivityDecisionDidTakeBack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ActivityKind.
+const (
+	ActivityKindAgents    ActivityKind = "agents"
+	ActivityKindDecisions ActivityKind = "decisions"
+	ActivityKindPeople    ActivityKind = "people"
+	ActivityKindSettings  ActivityKind = "settings"
+)
+
+// Valid indicates whether the value is a known member of the ActivityKind enum.
+func (e ActivityKind) Valid() bool {
+	switch e {
+	case ActivityKindAgents:
+		return true
+	case ActivityKindDecisions:
+		return true
+	case ActivityKindPeople:
+		return true
+	case ActivityKindSettings:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActorKind.
 const (
 	ActorKindAgent  ActorKind = "agent"
@@ -2256,7 +2301,6 @@ func (e NotificationKey) Valid() bool {
 
 // Defines values for ObjectKind.
 const (
-	ObjectKindActivityEntry   ObjectKind = "activity_entry"
 	ObjectKindAgent           ObjectKind = "agent"
 	ObjectKindAgreement       ObjectKind = "agreement"
 	ObjectKindApp             ObjectKind = "app"
@@ -2289,8 +2333,6 @@ const (
 // Valid indicates whether the value is a known member of the ObjectKind enum.
 func (e ObjectKind) Valid() bool {
 	switch e {
-	case ObjectKindActivityEntry:
-		return true
 	case ObjectKindAgent:
 		return true
 	case ObjectKindAgreement:
@@ -3022,6 +3064,54 @@ func (e SentBackWhy) Valid() bool {
 	case SentBackWhyMissed:
 		return true
 	case SentBackWhyNewWish:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettingKey.
+const (
+	SettingKeyAccess           SettingKey = "access"
+	SettingKeyAppKey           SettingKey = "app_key"
+	SettingKeyAppName          SettingKey = "app_name"
+	SettingKeyAppStrategy      SettingKey = "app_strategy"
+	SettingKeyArchived         SettingKey = "archived"
+	SettingKeyDecisionRule     SettingKey = "decision_rule"
+	SettingKeyDefaultStrategy  SettingKey = "default_strategy"
+	SettingKeyDocsRepository   SettingKey = "docs_repository"
+	SettingKeyMonthLimit       SettingKey = "month_limit"
+	SettingKeyOrganisationName SettingKey = "organisation_name"
+	SettingKeyProviders        SettingKey = "providers"
+	SettingKeyStrategy         SettingKey = "strategy"
+)
+
+// Valid indicates whether the value is a known member of the SettingKey enum.
+func (e SettingKey) Valid() bool {
+	switch e {
+	case SettingKeyAccess:
+		return true
+	case SettingKeyAppKey:
+		return true
+	case SettingKeyAppName:
+		return true
+	case SettingKeyAppStrategy:
+		return true
+	case SettingKeyArchived:
+		return true
+	case SettingKeyDecisionRule:
+		return true
+	case SettingKeyDefaultStrategy:
+		return true
+	case SettingKeyDocsRepository:
+		return true
+	case SettingKeyMonthLimit:
+		return true
+	case SettingKeyOrganisationName:
+		return true
+	case SettingKeyProviders:
+		return true
+	case SettingKeyStrategy:
 		return true
 	default:
 		return false
@@ -3998,23 +4088,59 @@ type AccessWish struct {
 // AccessWishKind defines model for AccessWish.Kind.
 type AccessWishKind string
 
+// ActivityDecision defines model for ActivityDecision.
+type ActivityDecision struct {
+	Did ActivityDecisionDid `json:"did"`
+
+	// Item What a card or a piece of news is about, in short
+	Item     *InboxItem   `json:"item,omitempty"`
+	Kind     DecisionKind `json:"kind"`
+	Question string       `json:"question"`
+}
+
+// ActivityDecisionDid defines model for ActivityDecision.Did.
+type ActivityDecisionDid string
+
 // ActivityEntry defines model for ActivityEntry.
 type ActivityEntry struct {
-	Action    string     `json:"action"`
-	Actor     Actor      `json:"actor"`
-	After     *string    `json:"after,omitempty"`
-	Before    *string    `json:"before,omitempty"`
-	CreatedAt time.Time  `json:"createdAt"`
-	Id        string     `json:"id"`
-	ItemId    string     `json:"itemId"`
-	ItemKind  ObjectKind `json:"itemKind"`
-	Note      *string    `json:"note,omitempty"`
+	// AppId Left out for the organisation
+	AppId *string   `json:"appId,omitempty"`
+	At    time.Time `json:"at"`
 
-	// Revision Goes up by one with each save. Not the version people see
-	Revision        int       `json:"revision"`
-	StandingInForId *string   `json:"standingInForId,omitempty"`
-	Time            time.Time `json:"time"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	// Change Which of the settings that were changed at once
+	Change *int `json:"change,omitempty"`
+
+	// Current The setting already is what it was before
+	Current  *bool             `json:"current,omitempty"`
+	Decision *ActivityDecision `json:"decision,omitempty"`
+	Invited  *PersonShort      `json:"invited,omitempty"`
+
+	// Kind agents: what agents and skills are told, and their models
+	Kind ActivityKind `json:"kind"`
+
+	// Names The names of strategies and repositories in the setting, by key
+	Names *map[string]string `json:"names,omitempty"`
+
+	// Needs Who may edit all of these can restore the setting. Costs only have to be seen. Left out when it cannot be restored
+	Needs *[]Feature `json:"needs,omitempty"`
+	Note  *string    `json:"note,omitempty"`
+
+	// Number Of the event
+	Number          int64          `json:"number"`
+	PersonId        string         `json:"personId"`
+	Setting         *SettingChange `json:"setting,omitempty"`
+	StandingInForId *string        `json:"standingInForId,omitempty"`
+}
+
+// ActivityKind agents: what agents and skills are told, and their models
+type ActivityKind string
+
+// ActivityList defines model for ActivityList.
+type ActivityList struct {
+	Entries []ActivityEntry `json:"entries"`
+
+	// Next Ask for entries before this number for more. Left out at the end
+	Next *int64 `json:"next,omitempty"`
 }
 
 // Actor defines model for Actor.
@@ -6121,8 +6247,11 @@ type Event struct {
 	Object  ObjectKind   `json:"object"`
 
 	// Revision The revision of the object after the change
-	Revision        int     `json:"revision"`
-	StandingInForId *string `json:"standingInForId,omitempty"`
+	Revision int `json:"revision"`
+
+	// Settings The settings that a person changed. Only the activity shows them, so the list of events and the live events leave them out
+	Settings        *[]SettingChange `json:"settings,omitempty"`
+	StandingInForId *string          `json:"standingInForId,omitempty"`
 }
 
 // EventCommand The command that led to the event. Besides the commands:
@@ -8867,6 +8996,11 @@ type ResolveCommentCommand struct {
 	Resolved  bool      `json:"resolved"`
 }
 
+// RestoreSetting defines model for RestoreSetting.
+type RestoreSetting struct {
+	Change int `json:"change"`
+}
+
 // ReviewFinding defines model for ReviewFinding.
 type ReviewFinding struct {
 	Finding Finding `json:"finding"`
@@ -9406,6 +9540,22 @@ type SendIdeaCommand struct {
 // new_wish: it does, and something else is wanted. The note says so first,
 // with a check of its own, and then it goes back to the build.
 type SentBackWhy string
+
+// SettingChange defines model for SettingChange.
+type SettingChange struct {
+	// After Left out when it does not exist any more
+	After any `json:"after,omitempty"`
+
+	// Before Left out when it did not exist
+	Before any `json:"before,omitempty"`
+
+	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind
+	Part    *string    `json:"part,omitempty"`
+	Setting SettingKey `json:"setting"`
+}
+
+// SettingKey defines model for SettingKey.
+type SettingKey string
 
 // SettleFindingCommand defines model for SettleFindingCommand.
 type SettleFindingCommand struct {
@@ -10677,6 +10827,18 @@ type NotSignedIn = Error
 // Refused defines model for Refused.
 type Refused = Error
 
+// GetActivityParams defines parameters for GetActivity.
+type GetActivityParams struct {
+	Kind *ActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// AppId One app. "organisation" is what is about no single app
+	AppId    *string `form:"appId,omitempty" json:"appId,omitempty"`
+	PersonId *string `form:"personId,omitempty" json:"personId,omitempty"`
+
+	// Before Only entries before this number
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // GetFirstWorkParams defines parameters for GetFirstWork.
 type GetFirstWorkParams struct {
 	// Small The tool and the model, with a slash between them
@@ -10830,6 +10992,9 @@ type GetUsageParams struct {
 
 // ChangeAccessJSONRequestBody defines body for ChangeAccess for application/json ContentType.
 type ChangeAccessJSONRequestBody = AccessChange
+
+// RestoreSettingJSONRequestBody defines body for RestoreSetting for application/json ContentType.
+type RestoreSettingJSONRequestBody = RestoreSetting
 
 // RequestAppJSONRequestBody defines body for RequestApp for application/json ContentType.
 type RequestAppJSONRequestBody = AppRequest

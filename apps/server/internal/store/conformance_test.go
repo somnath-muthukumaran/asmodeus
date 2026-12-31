@@ -345,3 +345,30 @@ func TestCostsOnBoth(t *testing.T) {
 		}
 	})
 }
+
+func TestActivity(t *testing.T) {
+	onEveryStore(t, func(t *testing.T, open func() store.Store) {
+		s := open()
+		person := testkit.Person(t, s, "Ann", contracts.RoleOwner)
+		ann := contracts.Actor{Kind: contracts.ActorKindPerson, Id: &person.Id}
+		app, _ := testkit.App(t, s, "ONE", "mvp")
+		save := func(by contracts.Actor, settings ...contracts.SettingChange) {
+			inStep(t, s, func(tx store.Tx) error {
+				app.Name += "x"
+				return tx.Save(store.Change{Object: &app, Actor: by, Command: contracts.EventCommandChange, Settings: settings})
+			})
+		}
+		name := contracts.SettingChange{Setting: contracts.SettingKeyAppName, Before: false}
+		save(ann, name)
+		save(ann)
+		save(testkit.Engine, name)
+		save(ann, name, name)
+		found, err := s.Activity(1000, 10)
+		if err != nil || len(found) != 2 || found[0].Number <= found[1].Number || len(*found[0].Settings) != 2 || (*found[1].Settings)[0].Before != false {
+			t.Fatal(found, err)
+		}
+		if found, err = s.Activity(found[0].Number, 1); err != nil || len(found) != 1 || len(*found[0].Settings) != 1 {
+			t.Fatal(found, err)
+		}
+	})
+}

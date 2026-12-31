@@ -11,6 +11,7 @@ import {
   type FilterConditionsCondition,
   type FilterConditionsField,
   Fold,
+  History,
   LoadMore,
   Mark,
   NoticeLink,
@@ -666,6 +667,36 @@ export function Lists() {
         <div className={styles.scroll}>
           <Letters count={500} />
         </div>
+      </Section>
+      <Section title="History">
+        <History
+          days={[
+            {
+              id: "today",
+              heading: "Today, 5 May",
+              rows: [
+                {
+                  id: "a",
+                  person: "Ada Moss",
+                  who: "Ada Moss",
+                  text: "moved the pond",
+                  place: "North bed",
+                  time: "09:40",
+                  content: "It was too close to the fence.",
+                },
+                {
+                  id: "b",
+                  person: "Ben Okoro",
+                  who: "You",
+                  text: long,
+                  place: "Garden",
+                  time: "08:05",
+                  content: "Nothing more to say.",
+                },
+              ],
+            },
+          ]}
+        />
       </Section>
       <Section title="Fold">
         <Fold

@@ -194,7 +194,11 @@ func (r mongoReader) Objects(kind contracts.ObjectKind, of Of) ([][]byte, error)
 }
 
 func (r mongoReader) events(filter bson.D, limit int) ([]contracts.Event, error) {
-	list, err := all[record](r, "events", filter, bson.D{{Key: "_id", Value: 1}}, limit)
+	return r.eventsBy(filter, 1, limit)
+}
+
+func (r mongoReader) eventsBy(filter bson.D, order, limit int) ([]contracts.Event, error) {
+	list, err := all[record](r, "events", filter, bson.D{{Key: "_id", Value: order}}, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -220,6 +224,13 @@ func (r mongoReader) Events(after int64, limit int) ([]contracts.Event, error) {
 
 func (r mongoReader) History(kind contracts.ObjectKind, id string) ([]contracts.Event, error) {
 	return r.events(bson.D{{Key: "object", Value: string(kind)}, {Key: "id", Value: id}}, 0)
+}
+
+func (r mongoReader) Activity(before int64, limit int) ([]contracts.Event, error) {
+	if limit <= 0 {
+		return []contracts.Event{}, nil
+	}
+	return r.eventsBy(bson.D{{Key: "activity", Value: true}, {Key: "_id", Value: bson.D{{Key: "$lt", Value: before}}}}, -1, limit)
 }
 
 func (r mongoReader) Latest() (int64, error) {

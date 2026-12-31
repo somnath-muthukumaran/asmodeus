@@ -1,0 +1,77 @@
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.heading {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+  list-style: none;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  border-radius: var(--radius-12);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.trigger:hover {
+  background: var(--hover);
+}
+
+.trigger strong {
+  font-weight: 600;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  flex: none;
+  max-width: 12rem;
+  color: var(--ink3);
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.trigger[data-state="open"] .chevron {
+  transform: rotate(180deg);
+}
+
+.content {
+  padding: 0.125rem 0.875rem 0.875rem 3.25rem;
+}

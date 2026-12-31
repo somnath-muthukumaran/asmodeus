@@ -162,6 +162,14 @@ func (r reader) History(kind contracts.ObjectKind, id string) ([]contracts.Event
 		WHERE json_extract(body, '$.object') = ? AND json_extract(body, '$.id') = ? ORDER BY number`, kind, id)
 }
 
+func (r reader) Activity(before int64, limit int) ([]contracts.Event, error) {
+	return r.events(`SELECT number, body FROM events WHERE number < ? AND json_extract(body, '$.actor.kind') = 'person'
+		AND (json_extract(body, '$.settings') IS NOT NULL
+			OR json_extract(body, '$.object') = 'decision' AND json_extract(body, '$.command') IN ('decide', 'send_back', 'take_back')
+			OR json_extract(body, '$.object') = 'person' AND json_extract(body, '$.command') = 'create')
+		ORDER BY number DESC LIMIT ?`, before, limit)
+}
+
 func (r reader) Latest() (int64, error) {
 	var number int64
 	err := r.q.QueryRow(`SELECT COALESCE(MAX(number), 0) FROM events`).Scan(&number)

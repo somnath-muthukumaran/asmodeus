@@ -19,6 +19,7 @@ import {
   type FilterConditionsCondition,
   type FilterConditionsField,
   Fold,
+  History,
   LoadMore,
   PinnedScreen,
   PlaceList,
@@ -1092,5 +1093,40 @@ describe("WorkGraph", () => {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith("dig");
+  });
+});
+
+describe("History", () => {
+  it("reads as a sentence and opens with the keyboard", async () => {
+    render(
+      <History
+        days={[
+          {
+            id: "1",
+            heading: "Today, 5 May",
+            rows: [
+              {
+                id: "a",
+                person: "Ada Moss",
+                who: "You",
+                text: "moved the pond",
+                place: "North bed",
+                time: "09:40",
+                content: "It was too close to the fence.",
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    const day = screen.getByRole("region", { name: "Today, 5 May" });
+    const row = within(day).getByRole("button", {
+      name: /You moved the pond North bed 09:40$/,
+    });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    screen.getByText("It was too close to the fence.");
   });
 });
