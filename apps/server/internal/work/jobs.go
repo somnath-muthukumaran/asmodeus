@@ -49,7 +49,7 @@ func (s *Service) TakeJob(ctx context.Context, person contracts.Person, body con
 		until := st.Now().UTC().Add(lease)
 		job.Delivery, job.Computer, job.LeaseUntil, job.Versions = job.Delivery+1, &body.Computer, &until, versions
 		job.PersonId, job.BrokeOff = &person.Id, nil
-		if run.Stage == contracts.StageKeyRelease {
+		if run.Stage == contracts.StageKeyRelease && !withoutAgent(*job) {
 			// Other merges have moved main since this job was made.
 			it, err := load(st, run.ItemKind, run.ItemId)
 			if err != nil {
@@ -235,6 +235,10 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if w.job.Computer != nil || w.paused {
 			continue
 		}
+		if isTrue(w.job.SettledOnly) {
+			// A person waits for it, and no agent works on it.
+			return &w.job, nil
+		}
 		app := apps[w.app]
 		copies := w.run.Strategy.CopiesAtOnce
 		copies = lower(copies, app.Limits, func(l contracts.Limits) *int { return l.CopiesAtOnce })
@@ -283,9 +287,13 @@ func oneMerge(queue []waiting) []waiting {
 		}
 		return 2
 	}
+	// A check of a conflict that a person settled moves nothing.
+	merges := func(w waiting) bool {
+		return w.run.Stage == contracts.StageKeyRelease && !w.paused && !isTrue(w.job.SettledOnly)
+	}
 	first := map[string]waiting{}
 	for _, w := range queue {
-		if w.run.Stage != contracts.StageKeyRelease || w.paused {
+		if !merges(w) {
 			continue
 		}
 		if before, ok := first[w.app]; !ok || rank(w) < rank(before) {
@@ -293,7 +301,7 @@ func oneMerge(queue []waiting) []waiting {
 		}
 	}
 	return slices.DeleteFunc(queue, func(w waiting) bool {
-		return w.run.Stage == contracts.StageKeyRelease && !w.paused && w.job.StageRunId != first[w.app].job.StageRunId
+		return merges(w) && w.job.StageRunId != first[w.app].job.StageRunId
 	})
 }
 
@@ -557,6 +565,8 @@ func checkCommit(run contracts.StageRun, job contracts.Job, cmd contracts.HandIn
 	switch {
 	case run.Stage != contracts.StageKeyRelease && cmd.Commit == nil:
 		return invalid("This job changes a repository, so it needs a commit.")
+	case run.Stage == contracts.StageKeyRelease && isTrue(job.SettledOnly) && cmd.Commit != nil:
+		return invalid("A check saves nothing, so it has no commit.")
 	case run.Stage == contracts.StageKeyRelease && failed && cmd.Commit != nil:
 		return invalid("A merge that failed has no commit.")
 	}

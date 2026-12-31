@@ -105,6 +105,20 @@ describe("ChangeLines side by side", () => {
 });
 
 describe("ChangeLines", () => {
+  it("shows one version without the numbers of before", () => {
+    render(
+      <ChangeLines
+        label="Soup"
+        single
+        lines={[{ kind: "added", after: 2, text: "salt" }]}
+      />,
+    );
+    expect(
+      screen.getAllByRole("columnheader").map((one) => one.textContent),
+    ).toEqual(["After", "Change", "Text"]);
+    expect(screen.getAllByRole("cell")).toHaveLength(3);
+  });
+
   const lines: ChangeLine[] = [
     { kind: "removed", before: 3, text: "old" },
     { kind: "added", after: 3, text: "new", below: "A remark" },

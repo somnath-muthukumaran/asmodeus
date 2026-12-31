@@ -430,6 +430,25 @@ function parts(
       : "",
   });
   part({
+    key: "conflict",
+    title: "Bring main into this ticket",
+    source: material.settle?.byItself ? "The merge" : "The merge, and a person",
+    text: material.settle
+      ? lines([
+          "The ticket was finished before. Then another change went into main and touched the same places. Main is now in your folder. Your only task is to make these files fit, and nothing else of the ticket is built again:",
+          list(material.settle.paths),
+          "Between “<<<<<<<” and “|||||||” stands what this ticket has, up to “=======” what was there before, and up to “>>>>>>>” what main has. A file without marks was moved or deleted on one side.",
+          material.settle.byItself
+            ? "The app found only lines that bring something in, line breaks, spaces or a lockfile. Keep what both sides did. Write a lockfile again with its own tool. As soon as you see that a place is about what the code does, stop and ask: a person decides that."
+            : "Keep what both changes are for. When only one of them can stay, and what you know does not say which, ask.",
+          "Leave no conflict mark. Change other files only when they no longer fit.",
+          material.settle.note
+            ? `The person who lets you do it says: ${material.settle.note}`
+            : "",
+        ])
+      : "",
+  });
+  part({
     key: "contested",
     title: "The one point to look at",
     source: "The review, and the builder",

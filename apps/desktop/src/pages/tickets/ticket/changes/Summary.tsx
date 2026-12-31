@@ -50,7 +50,9 @@ function stateOf(changes: TicketChanges, tasks: Task[]): State | undefined {
     case "conflict":
       return {
         title: "Merge conflict",
-        ...(card && { text: "It is settled on the card." }),
+        ...(card && {
+          text: "Another change of the same code was merged first.",
+        }),
       };
     default:
       return undefined;

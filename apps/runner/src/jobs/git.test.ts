@@ -403,6 +403,97 @@ describe("commits outside the space", () => {
     expect(own("rev-parse", `${made}^`)).toBe(start);
   });
 
+  describe("a ticket and main that changed the same place", () => {
+    const inMain = (...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=T", "-c", "user.email=t@t.test", ...args],
+        { cwd: source.place, encoding: "utf8" },
+      ).trim();
+    /** Main moves on in the folder of the person. */
+    const moved = async (path: string, text: string | Buffer) => {
+      await writeFile(join(source.place, path), text);
+      inMain("add", "-A");
+      inMain("commit", "-q", "-m", "Later");
+      return git.main(source);
+    };
+
+    it("shows both versions, and joins them the same way each time", async () => {
+      await writeFile(join(folder, "a.txt"), "mine\n");
+      await writeFile(join(folder, "own.txt"), "own\n");
+      const ticket = await save();
+      const main = await moved("a.txt", "theirs\n");
+      const found = await git.conflict(source, ticket, main);
+      expect(found).toEqual([
+        {
+          path: "a.txt",
+          kind: "meaning",
+          ticket: "mine\n",
+          main: "theirs\n",
+          merged: expect.stringMatching(
+            /^<{7} .*\nmine\n\|{7} .*\none\n={7}\ntheirs\n>{7} .*\n$/,
+          ),
+          changedAt: expect.stringMatching(/^\d{4}-.*Z$/),
+        },
+      ]);
+      const joined = await git.withMain("web", ticket, main);
+      expect(await git.withMain("web", ticket, main)).toBe(joined);
+      expect(await git.withMain("web", joined, main)).toBe(joined);
+      expect(own("show", "-s", "--format=%P", joined)).toBe(
+        `${ticket} ${main}`,
+      );
+      expect(await git.marked("web", main, joined)).toEqual(["a.txt"]);
+
+      const settled = await git.putTexts(
+        "web",
+        joined,
+        [{ path: "a.txt", text: "both\n" }],
+        `${index}-s`,
+        "Settled\n",
+      );
+      expect(await git.marked("web", main, settled)).toEqual([]);
+      expect(await git.conflict(source, settled, main)).toBeUndefined();
+      // Only what the ticket did counts as its change.
+      expect(await git.leftMain(source, start, settled)).toBe(main);
+      expect(await git.leftMain(source, start, ticket)).toBe(start);
+      expect(
+        (await git.changes("web", main, settled)).map((one) => one.path),
+      ).toEqual(["a.txt", "own.txt"]);
+    });
+
+    it("says of a file why it is not shown, and which one no agent changes", async () => {
+      await writeFile(join(folder, "a.txt"), `key = "sk-${"a".repeat(30)}"\n`);
+      await writeFile(join(folder, "AGENTS.md"), "mine\n");
+      await writeFile(join(folder, "picture"), Buffer.from([0, 1]));
+      await writeFile(join(folder, "long"), "a\n".repeat(150_000));
+      await rm(join(folder, "src/b.txt"));
+      let ticket = await save();
+      ticket = await git.putTexts(
+        "web",
+        ticket,
+        [{ path: "AGENTS.md", text: "mine\n" }],
+        `${index}-r`,
+        "Rules\n",
+      );
+      await writeFile(join(source.place, "AGENTS.md"), "theirs\n");
+      await writeFile(join(source.place, "picture"), Buffer.from([0, 2]));
+      await writeFile(join(source.place, "long"), "b\n");
+      await writeFile(join(source.place, "src/b.txt"), "theirs\n");
+      const main = await moved("a.txt", "theirs\n");
+      const found = await git.conflict(source, ticket, main);
+      expect(
+        found?.map((one) => [one.path, one.notShown ?? "", !!one.reserved]),
+      ).toEqual([
+        ["AGENTS.md", "", true],
+        ["a.txt", "This file holds a password or a key.", false],
+        ["long", "This file is too long to show.", false],
+        ["picture", "This file is not a text.", false],
+        ["src/b.txt", "This file was moved or deleted on one side.", false],
+      ]);
+      expect(JSON.stringify(found)).not.toContain("sk-a");
+    });
+  });
+
   it("writes a change as a patch, with binary files only named", async () => {
     await writeFile(join(folder, "a.txt"), "changed\n");
     await writeFile(join(folder, "picture"), Buffer.from([0, 1, 2, 0]));

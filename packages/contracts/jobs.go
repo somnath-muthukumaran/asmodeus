@@ -91,8 +91,10 @@ func CheckHandIn(job Job, d Delivery, result HandInCommand, today RuleVersions) 
 	commit := result.Commit != nil && *result.Commit != ""
 	// A merge that failed has no commit: main did not move.
 	failed := slices.ContainsFunc(result.Checks, func(c CheckResult) bool { return c.Outcome == CheckOutcomeFailed })
+	// A result by hand that is only checked is saved later, by another job.
+	looks := job.SettledOnly != nil && *job.SettledOnly && job.Copy != nil && job.RepositoryId != nil
 	switch {
-	case job.RepositoryId != nil && !commit && (!failed || result.Commit != nil):
+	case job.RepositoryId != nil && !commit && !looks && (!failed || result.Commit != nil):
 		return "", refuse(ErrorCodeInvalid, "This job changes a repository, so it needs a commit.")
 	case job.RepositoryId == nil && commit:
 		return "", refuse(ErrorCodeInvalid, "This job may not change a repository.")
@@ -114,6 +116,8 @@ func CheckHandIn(job Job, d Delivery, result HandInCommand, today RuleVersions) 
 				return "", refuse(ErrorCodeInvalid, "The tests failed. Say what was expected and what happened.")
 			case run.Outcome == CheckOutcomeNotRun && (run.Reason == nil || *run.Reason == ""):
 				return "", refuse(ErrorCodeInvalid, "The tests were not run. Say why.")
+			case looks && run.RepositoryId == *job.RepositoryId:
+				// Nobody has saved the commit that it ran on.
 			case result.Commit == nil || job.RepositoryId == nil || run.RepositoryId != *job.RepositoryId || run.Commit != *result.Commit:
 				return "", refuse(ErrorCodeInvalid, "The tests did not run on the commit that is handed in.")
 			}

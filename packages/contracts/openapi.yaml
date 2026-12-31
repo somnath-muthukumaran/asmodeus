@@ -1320,6 +1320,22 @@ paths:
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/tickets/{id}/conflict":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getConflict
+      summary: The places that both a ticket and main have changed
+      responses:
+        "200":
+          description: Both versions, and the check of a result by hand
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/TicketConflict" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/tickets/{id}/changes/file":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     get:
@@ -1745,6 +1761,33 @@ paths:
         content:
           application/json:
             schema: { "$ref": "#/components/schemas/ChangeRulesCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/check-conflict":
+    post:
+      operationId: checkConflict
+      summary: Runs types and tests with a conflict that a person settled by hand
+      description: |
+        Allowed when: the card of the conflict is open and nobody has signed it, no
+        other check of it runs, the person may decide it, and there is a text
+        without conflict marks for each of its files.
+        Voids: nothing. Nothing is saved either. When the check has passed, the card
+        has one more answer, and only that answer puts the texts into the ticket.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CheckConflictCommand" }
       responses:
         "200":
           description: The answer, also when it was sent before
@@ -6349,6 +6392,7 @@ components:
           description: >-
             The drawn screens of the idea, or those that the ticket builds
         merge: { "$ref": "#/components/schemas/MergeWork" }
+        settle: { "$ref": "#/components/schemas/SettleWork" }
         testsOnly:
           type: boolean
           description: >-
@@ -6993,6 +7037,16 @@ components:
             testsOnly:
               type: boolean
               description: The tests run again. No agent works, and it costs nothing
+            joins:
+              type: string
+              description: >-
+                A commit of main that comes into the ticket before the work begins,
+                because both changed the same place
+            settledOnly:
+              type: boolean
+              description: >-
+                The runner puts in what a person settled by hand and runs types and
+                tests. No agent. Before the merge it is only a check
             asked:
               type: array
               items: { "$ref": "#/components/schemas/OwnerQuestion" }
@@ -7857,6 +7911,134 @@ components:
           description: The commits the person has seen
       required: [commandId, ticketId, changeIds, commits]
       additionalProperties: false
+    CheckConflictCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ticketId: { type: string }
+        decisionId: { type: string }
+        files:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { "$ref": "#/components/schemas/SettledFile" }
+          description: The whole text of each file of the conflict
+      required: [commandId, ticketId, decisionId, files]
+      additionalProperties: false
+    SettledFile:
+      type: object
+      properties:
+        path: { type: string, minLength: 1, maxLength: 1000 }
+        text: { type: string, maxLength: 200000 }
+      required: [path, text]
+      additionalProperties: false
+    ConflictKind:
+      type: string
+      enum: [imports, format, lockfile, meaning]
+      description: |
+        imports: both only added or changed lines that bring something in.
+        format: at least one side changed nothing but spaces and line breaks.
+        lockfile: a tool writes this file.
+        meaning: anything else. A person decides before an agent touches it.
+    ConflictFile:
+      type: object
+      properties:
+        path: { type: string, minLength: 1, maxLength: 1000 }
+        kind: { "$ref": "#/components/schemas/ConflictKind" }
+        reserved:
+          type: boolean
+          description: A protected file or one with rules. No agent may change it
+        ticket:
+          type: string
+          description: The file as the ticket has it
+        main:
+          type: string
+          description: The file as main has it
+        merged:
+          type: string
+          description: >-
+            What Git could join by itself, with conflict marks at the places that
+            it could not
+        notShown:
+          type: string
+          description: >-
+            Why there are no texts, in plain words. The file can then not be settled
+            by hand here
+        changedAt:
+          type: string
+          format: date-time
+          description: When main got its last change of the file
+      required: [path, kind]
+      additionalProperties: false
+    MergeConflict:
+      type: object
+      description: >-
+        What stopped a merge. The runner finds out what kind each file is, from the
+        code alone. No agent has a say in it
+      properties:
+        repositoryId: { type: string }
+        main:
+          type: string
+          description: The commit of main that did not fit
+        files:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { "$ref": "#/components/schemas/ConflictFile" }
+      required: [repositoryId, main, files]
+      additionalProperties: false
+    ConflictCheck:
+      type: object
+      description: The last check of a result that a person wrote
+      properties:
+        state: { type: string, enum: [running, passed, failed] }
+        files:
+          type: array
+          items: { "$ref": "#/components/schemas/SettledFile" }
+          description: What was checked
+        personId: { type: string }
+        run:
+          allOf: [{ "$ref": "#/components/schemas/TestRun" }]
+          description: Left out while it runs
+      required: [state, files, personId]
+    TicketConflict:
+      type: object
+      properties:
+        conflict:
+          allOf: [{ "$ref": "#/components/schemas/MergeConflict" }]
+          description: Left out when nothing waits for a person
+        decisionId:
+          type: string
+          description: The open card about it
+        check: { "$ref": "#/components/schemas/ConflictCheck" }
+        mayCheck:
+          type: boolean
+          description: This person may check a result of their own now
+      required: [mayCheck]
+    SettleWork:
+      type: object
+      description: >-
+        Only for a build that brings main into a ticket, because both changed the
+        same place
+      properties:
+        paths:
+          type: array
+          items: { type: string }
+          description: The files with conflict marks
+        byItself:
+          type: boolean
+          description: >-
+            Nobody was asked, because there is nothing to decide. The agent asks as
+            soon as it finds that there is
+        note:
+          type: string
+          description: What the person who let the agent settle it wants it to know
+        files:
+          type: array
+          items: { "$ref": "#/components/schemas/SettledFile" }
+          description: Texts that a person settled. The runner puts them in, no agent
+      required: [paths, byItself]
+      additionalProperties: false
     TakeBackCommand:
       type: object
       description: Names either a decision, a ticket, a check or a remark
@@ -8253,6 +8435,9 @@ components:
           maxItems: 20
           items: { "$ref": "#/components/schemas/RuleChange" }
           description: Only for a build
+        conflict:
+          allOf: [{ "$ref": "#/components/schemas/MergeConflict" }]
+          description: Only for a merge that did not fit. The runner writes it
         contested:
           type: array
           items: { "$ref": "#/components/schemas/Contested" }
@@ -8551,6 +8736,7 @@ components:
         - comment
         - settle_finding
         - change_rules
+        - check_conflict
         - start_now
         - pass_on
         - remind
@@ -8604,6 +8790,7 @@ components:
         - comment
         - settle_finding
         - change_rules
+        - check_conflict
         - start_now
         - pass_on
         - remind

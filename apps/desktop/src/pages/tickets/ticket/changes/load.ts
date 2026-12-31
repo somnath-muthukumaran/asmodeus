@@ -1,4 +1,4 @@
-import type { TicketChanges } from "@asmodeus/contracts";
+import type { TicketChanges, TicketConflict } from "@asmodeus/contracts";
 import { useLoaded } from "../../../../lib/session.ts";
 
 export const useChanges = (ticketId: string) =>
@@ -8,4 +8,11 @@ export const useChanges = (ticketId: string) =>
     "decision",
     "ticket",
     "task",
+  ]);
+
+export const useConflict = (ticketId: string) =>
+  useLoaded<TicketConflict>(`/tickets/${ticketId}/conflict`, [
+    "job",
+    "decision",
+    "ticket",
   ]);

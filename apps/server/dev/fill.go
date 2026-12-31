@@ -241,6 +241,8 @@ type holding struct {
 	computer string
 	// ended has handed in. held waits for a card and has no lease.
 	ended, held bool
+	// conflict: it was a merge, and main had changed the same place.
+	conflict bool
 }
 
 func (f *filler) job(w holding, at time.Time) *contracts.Job {
@@ -278,6 +280,13 @@ func (f *filler) job(w holding, at time.Time) *contracts.Job {
 		CommandId: "sample-" + job.Id, JobId: job.Id, Delivery: 1, Versions: ruleVersions,
 		Checks: []contracts.CheckResult{}, Usage: []contracts.Usage{},
 		Handover: contracts.Handover{Done: []string{}, Needs: []string{}, Open: []string{}},
+	}
+	if w.conflict {
+		report.Conflict = emailConflict(w.repository)
+		report.Checks = append(report.Checks, contracts.CheckResult{
+			Check: "Merge with main", Outcome: contracts.CheckOutcomeFailed,
+			Failure: &contracts.Failure{Check: "Merge with main", Expected: "The change fits main", Happened: "Main has changed the same place.", Tried: []string{}},
+		})
 	}
 	body, err := json.Marshal(report)
 	check(err)

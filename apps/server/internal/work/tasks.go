@@ -407,7 +407,7 @@ func (s *step) taskWaits(job contracts.Job, run contracts.StageRun) (bool, error
 
 // buildComplete schedules what can be built and says whether nothing is missing.
 func (s *step) buildComplete(it item, run contracts.StageRun) (bool, error) {
-	if text(run.Reason) == rulesAccepted {
+	if partBuild(run) {
 		// Every task was built before.
 		return true, nil
 	}

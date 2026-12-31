@@ -534,6 +534,7 @@ const (
 	CommandNameChangeScreenComment CommandName = "change_screen_comment"
 	CommandNameChangeScreenText    CommandName = "change_screen_text"
 	CommandNameCheckByHand         CommandName = "check_by_hand"
+	CommandNameCheckConflict       CommandName = "check_conflict"
 	CommandNameComment             CommandName = "comment"
 	CommandNameCommentOnDocument   CommandName = "comment_on_document"
 	CommandNameCommentOnScreen     CommandName = "comment_on_screen"
@@ -597,6 +598,8 @@ func (e CommandName) Valid() bool {
 		return true
 	case CommandNameCheckByHand:
 		return true
+	case CommandNameCheckConflict:
+		return true
 	case CommandNameComment:
 		return true
 	case CommandNameCommentOnDocument:
@@ -652,6 +655,51 @@ func (e CommandName) Valid() bool {
 	case CommandNameUndoDrawing:
 		return true
 	case CommandNameWant:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConflictCheckState.
+const (
+	ConflictCheckStateFailed  ConflictCheckState = "failed"
+	ConflictCheckStatePassed  ConflictCheckState = "passed"
+	ConflictCheckStateRunning ConflictCheckState = "running"
+)
+
+// Valid indicates whether the value is a known member of the ConflictCheckState enum.
+func (e ConflictCheckState) Valid() bool {
+	switch e {
+	case ConflictCheckStateFailed:
+		return true
+	case ConflictCheckStatePassed:
+		return true
+	case ConflictCheckStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConflictKind.
+const (
+	ConflictKindFormat   ConflictKind = "format"
+	ConflictKindImports  ConflictKind = "imports"
+	ConflictKindLockfile ConflictKind = "lockfile"
+	ConflictKindMeaning  ConflictKind = "meaning"
+)
+
+// Valid indicates whether the value is a known member of the ConflictKind enum.
+func (e ConflictKind) Valid() bool {
+	switch e {
+	case ConflictKindFormat:
+		return true
+	case ConflictKindImports:
+		return true
+	case ConflictKindLockfile:
+		return true
+	case ConflictKindMeaning:
 		return true
 	default:
 		return false
@@ -1118,6 +1166,7 @@ const (
 	EventCommandChangeScreenComment EventCommand = "change_screen_comment"
 	EventCommandChangeScreenText    EventCommand = "change_screen_text"
 	EventCommandCheckByHand         EventCommand = "check_by_hand"
+	EventCommandCheckConflict       EventCommand = "check_conflict"
 	EventCommandComment             EventCommand = "comment"
 	EventCommandCommentOnDocument   EventCommand = "comment_on_document"
 	EventCommandCommentOnScreen     EventCommand = "comment_on_screen"
@@ -1187,6 +1236,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandChangeScreenText:
 		return true
 	case EventCommandCheckByHand:
+		return true
+	case EventCommandCheckConflict:
 		return true
 	case EventCommandComment:
 		return true
@@ -4373,6 +4424,19 @@ type CheckByHandCommand struct {
 	Note string `json:"note"`
 }
 
+// CheckConflictCommand defines model for CheckConflictCommand.
+type CheckConflictCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId  CommandId `json:"commandId"`
+	DecisionId string    `json:"decisionId"`
+
+	// Files The whole text of each file of the conflict
+	Files    []SettledFile `json:"files"`
+	TicketId string        `json:"ticketId"`
+}
+
 // CheckCount defines model for CheckCount.
 type CheckCount struct {
 	Failed int `json:"failed"`
@@ -4594,6 +4658,54 @@ type Conflict struct {
 	// Sent What was sent
 	Sent map[string]any `json:"sent"`
 }
+
+// ConflictCheck The last check of a result that a person wrote
+type ConflictCheck struct {
+	// Files What was checked
+	Files    []SettledFile `json:"files"`
+	PersonId string        `json:"personId"`
+
+	// Run Left out while it runs
+	Run   *TestRun           `json:"run,omitempty"`
+	State ConflictCheckState `json:"state"`
+}
+
+// ConflictCheckState defines model for ConflictCheck.State.
+type ConflictCheckState string
+
+// ConflictFile defines model for ConflictFile.
+type ConflictFile struct {
+	// ChangedAt When main got its last change of the file
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// Kind imports: both only added or changed lines that bring something in.
+	// format: at least one side changed nothing but spaces and line breaks.
+	// lockfile: a tool writes this file.
+	// meaning: anything else. A person decides before an agent touches it.
+	Kind ConflictKind `json:"kind"`
+
+	// Main The file as main has it
+	Main *string `json:"main,omitempty"`
+
+	// Merged What Git could join by itself, with conflict marks at the places that it could not
+	Merged *string `json:"merged,omitempty"`
+
+	// NotShown Why there are no texts, in plain words. The file can then not be settled by hand here
+	NotShown *string `json:"notShown,omitempty"`
+	Path     string  `json:"path"`
+
+	// Reserved A protected file or one with rules. No agent may change it
+	Reserved *bool `json:"reserved,omitempty"`
+
+	// Ticket The file as the ticket has it
+	Ticket *string `json:"ticket,omitempty"`
+}
+
+// ConflictKind imports: both only added or changed lines that bring something in.
+// format: at least one side changed nothing but spaces and line breaks.
+// lockfile: a tool writes this file.
+// meaning: anything else. A person decides before an agent touches it.
+type ConflictKind string
 
 // ConnectCode defines model for ConnectCode.
 type ConnectCode struct {
@@ -5569,6 +5681,9 @@ type HandInCommand struct {
 	// Commit Left out when the job writes only documents, and when a merge or a take back failed and main did not move
 	Commit *string `json:"commit,omitempty"`
 
+	// Conflict Only for a merge that did not fit. The runner writes it
+	Conflict *MergeConflict `json:"conflict,omitempty"`
+
 	// Contested Only for a build. What came back from a review and is wrong, as the builder sees it
 	Contested *[]Contested     `json:"contested,omitempty"`
 	Delivery  int              `json:"delivery"`
@@ -6023,6 +6138,9 @@ type Job struct {
 	Failures []Failure `json:"failures"`
 	Id       string    `json:"id"`
 
+	// Joins A commit of main that comes into the ticket before the work begins, because both changed the same place
+	Joins *string `json:"joins,omitempty"`
+
 	// LeaseUntil After this the job waits for its computer
 	LeaseUntil *time.Time `json:"leaseUntil,omitempty"`
 
@@ -6043,9 +6161,12 @@ type Job struct {
 	Revision int `json:"revision"`
 
 	// RulesOnly The runner puts accepted texts of files with rules in. No agent
-	RulesOnly  *bool     `json:"rulesOnly,omitempty"`
-	Size       ModelSize `json:"size"`
-	StageRunId string    `json:"stageRunId"`
+	RulesOnly *bool `json:"rulesOnly,omitempty"`
+
+	// SettledOnly The runner puts in what a person settled by hand and runs types and tests. No agent. Before the merge it is only a check
+	SettledOnly *bool     `json:"settledOnly,omitempty"`
+	Size        ModelSize `json:"size"`
+	StageRunId  string    `json:"stageRunId"`
 
 	// StartCommits Where each repository of the app starts
 	StartCommits []RepositoryCommit `json:"startCommits"`
@@ -6152,6 +6273,9 @@ type JobMaterial struct {
 
 	// RuleChanges Nothing else is done. The runner puts these texts in, which a person has accepted, outside the closed space and without an agent
 	RuleChanges *[]RuleChange `json:"ruleChanges,omitempty"`
+
+	// Settle Only for a build that brings main into a ticket, because both changed the same place
+	Settle *SettleWork `json:"settle,omitempty"`
 
 	// Settled Findings that a person left as they are. They are not raised again
 	Settled *[]string `json:"settled,omitempty"`
@@ -6302,6 +6426,15 @@ type MenuScreen struct {
 
 	// Under The screen that it stands under
 	Under *string `json:"under,omitempty"`
+}
+
+// MergeConflict What stopped a merge. The runner finds out what kind each file is, from the code alone. No agent has a say in it
+type MergeConflict struct {
+	Files []ConflictFile `json:"files"`
+
+	// Main The commit of main that did not fit
+	Main         string `json:"main"`
+	RepositoryId string `json:"repositoryId"`
 }
 
 // MergeWork Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
@@ -7835,6 +7968,27 @@ type SettleFindingCommand struct {
 // SettleFindingCommandHow defines model for SettleFindingCommand.How.
 type SettleFindingCommandHow string
 
+// SettleWork Only for a build that brings main into a ticket, because both changed the same place
+type SettleWork struct {
+	// ByItself Nobody was asked, because there is nothing to decide. The agent asks as soon as it finds that there is
+	ByItself bool `json:"byItself"`
+
+	// Files Texts that a person settled. The runner puts them in, no agent
+	Files *[]SettledFile `json:"files,omitempty"`
+
+	// Note What the person who let the agent settle it wants it to know
+	Note *string `json:"note,omitempty"`
+
+	// Paths The files with conflict marks
+	Paths []string `json:"paths"`
+}
+
+// SettledFile defines model for SettledFile.
+type SettledFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
 // Signature defines model for Signature.
 type Signature struct {
 	At   time.Time `json:"at"`
@@ -8454,6 +8608,21 @@ type TicketChecks struct {
 
 	// WhyNotByHand Why nobody can check by hand now, in plain words
 	WhyNotByHand *string `json:"whyNotByHand,omitempty"`
+}
+
+// TicketConflict defines model for TicketConflict.
+type TicketConflict struct {
+	// Check The last check of a result that a person wrote
+	Check *ConflictCheck `json:"check,omitempty"`
+
+	// Conflict Left out when nothing waits for a person
+	Conflict *MergeConflict `json:"conflict,omitempty"`
+
+	// DecisionId The open card about it
+	DecisionId *string `json:"decisionId,omitempty"`
+
+	// MayCheck This person may check a result of their own now
+	MayCheck bool `json:"mayCheck"`
 }
 
 // TicketCovers defines model for TicketCovers.
@@ -9125,6 +9294,9 @@ type ChangeScreenTextJSONRequestBody = ChangeScreenTextCommand
 
 // CheckByHandJSONRequestBody defines body for CheckByHand for application/json ContentType.
 type CheckByHandJSONRequestBody = CheckByHandCommand
+
+// CheckConflictJSONRequestBody defines body for CheckConflict for application/json ContentType.
+type CheckConflictJSONRequestBody = CheckConflictCommand
 
 // CommentJSONRequestBody defines body for Comment for application/json ContentType.
 type CommentJSONRequestBody = CommentCommand

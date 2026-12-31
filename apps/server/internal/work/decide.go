@@ -199,7 +199,7 @@ func (s *step) sendBackTo(card contracts.Decision, stage *contracts.StageKey) (*
 	switch card.Kind {
 	case contracts.DecisionKindQuestions:
 		return nil, refuse(contracts.ErrorCodeWrongStep, "A question is answered, not sent back.")
-	case contracts.DecisionKindStuck:
+	case contracts.DecisionKindStuck, contracts.DecisionKindConflict:
 		return nil, refuse(contracts.ErrorCodeWrongStep, "Choose one of the answers on the card.")
 	}
 	stages, gate := gateStages[card.Kind]

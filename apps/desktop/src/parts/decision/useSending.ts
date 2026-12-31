@@ -8,7 +8,9 @@ import type { Ctx } from "./types.ts";
 
 const starting = new Set(["decide", "send-back", "start-now"]);
 
-export function useSending(ctx: Ctx) {
+export function useSending(
+  ctx: Pick<Ctx, "card" | "decision" | "answered" | "reload">,
+) {
   const { outbox } = useSession();
   const first = useFirstWork();
   const appId = ctx.decision.appId || ctx.card.item.appId;

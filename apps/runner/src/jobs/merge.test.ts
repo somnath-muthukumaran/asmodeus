@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { TicketConflict } from "@asmodeus/contracts";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { spaceReady } from "../sandbox/ready.ts";
 import {
@@ -248,4 +249,200 @@ describe("a merge", () => {
       },
       300_000 * slow,
     );
+});
+
+describe("a merge that hits what main has changed", () => {
+  const conflicts = (w: World) =>
+    w.cards().filter((card) => card.kind === "conflict");
+  const file = (w: World) => `made-${w.ticket.id}.txt`;
+  const theirs = async (w: World) => {
+    await writeFile(join(w.root, "person", file(w)), "theirs\n");
+    person(w, "add", "-A");
+    person(w, "commit", "-q", "-m", "Another change");
+    return person(w, "rev-parse", "main");
+  };
+  const answer = async (w: World, choice: string) => {
+    const [card] = conflicts(w);
+    if (!card) throw new Error("Nobody is asked.");
+    await w.command("decide", {
+      decisionId: card.id,
+      answer: choice,
+      versions: card.versions,
+      commits: card.commits,
+      itemKind: undefined,
+      itemId: undefined,
+    });
+    await w.command("start-now", {
+      decisionId: card.id,
+      itemKind: undefined,
+      itemId: undefined,
+    });
+  };
+  const check = (w: World, text: string) =>
+    w.command("check-conflict", {
+      ticketId: w.ticket.id,
+      decisionId: conflicts(w)[0]?.id,
+      files: [{ path: file(w), text }],
+      itemKind: undefined,
+      itemId: undefined,
+    });
+  /** The ticket was accepted, and a person is asked about the conflict. */
+  const collided = async () => {
+    const w = await built();
+    const main = await theirs(w);
+    await w.accept();
+    const runner = w.startRunner({ agent: "none" });
+    await until(() => conflicts(w).length === 1 && w.outbox() === 0);
+    await runner.close();
+    expect(person(w, "rev-parse", "main")).toBe(main);
+    return { w, main };
+  };
+  const inTicket = (w: World) =>
+    w.git(
+      `runner/repositories/${w.repository}.git`,
+      "show",
+      `refs/heads/work/${w.ticket.id}:${file(w)}`,
+    );
+
+  runs(
+    "waits for a person, and then the agent settles it with main in the code",
+    async () => {
+      const { w, main } = await collided();
+      const agents = w.starts();
+      // Nothing begins without the yes.
+      let runner = w.startRunner({ agent: "all" });
+      await new Promise((done) => setTimeout(done, 500));
+      expect(w.starts()).toBe(agents);
+      await answer(w, "builder");
+      await until(() => waiting(w) === 1 && w.outbox() === 0, 60_000);
+      await runner.close();
+      const { resultCommit } = w
+        .jobs()
+        .filter((job) => job.joins)
+        .at(-1) as { resultCommit?: string };
+      const repository = `runner/repositories/${w.repository}.git`;
+      expect(
+        w.git(repository, "merge-base", main, resultCommit as string),
+      ).toBe(main);
+      expect(inTicket(w)).toBe("made");
+      runner = w.startRunner({ agent: "none" });
+      await w.accept();
+      await until(() => merged(w) && w.outbox() === 0, 60_000);
+      await runner.close();
+      expect(read(w, file(w))).toBe("made\n");
+      expect(person(w, "rev-parse", "main^")).toBe(main);
+      // The history of main has no commit with marks in it.
+      expect(commitsOnMain(w)).toBe(3);
+    },
+    120_000 * slow,
+  );
+
+  runs(
+    "comes back to the agent when marks are left",
+    async () => {
+      const { w } = await collided();
+      const runner = w.startRunner({ agent: "all", writes: "other.txt" });
+      await answer(w, "builder");
+      await until(() =>
+        w
+          .jobs()
+          .some((job) =>
+            job.failures.some((one) =>
+              one.happened.startsWith("Conflict marks are still in made-"),
+            ),
+          ),
+      );
+      await runner.close();
+      expect(waiting(w)).toBe(0);
+    },
+    120_000 * slow,
+  );
+
+  runs(
+    "takes a result by hand only after its tests, and saves nothing before",
+    async () => {
+      const { w } = await collided();
+      const before = inTicket(w);
+      const shown = () =>
+        fetch(`${w.url}/tickets/${w.ticket.id}/conflict`, {
+          headers: {
+            Authorization: `Bearer ${readFileSync(join(w.root, "server/session"), "utf8").trim()}`,
+          },
+        }).then((answer) => answer.json() as Promise<TicketConflict>);
+      const runner = w.startRunner({
+        agent: "all",
+        commands: { test: "! grep -q wrong made-*" },
+      });
+      const agents = w.starts();
+      const over = async (state: string) => {
+        for (;;) {
+          const found = await shown();
+          if (found.check && found.check.state !== "running") {
+            expect(found.check.state).toBe(state);
+            return found;
+          }
+          await new Promise((done) => setTimeout(done, 50));
+        }
+      };
+      await check(w, "wrong\n");
+      expect((await over("failed")).check?.run?.failure).toBeDefined();
+      await check(w, "both\n");
+      await over("passed");
+      expect(inTicket(w)).toBe(before);
+      expect(w.starts()).toBe(agents);
+      await answer(w, "hand");
+      await until(() => waiting(w) === 1 && w.outbox() === 0, 60_000);
+      expect(inTicket(w)).toBe("both");
+      await w.accept();
+      await until(() => merged(w) && w.outbox() === 0, 60_000);
+      await runner.close();
+      expect(read(w, file(w))).toBe("both\n");
+    },
+    120_000 * slow,
+  );
+
+  runs(
+    "keeps a result by hand whole when it is killed at any step",
+    async () => {
+      await everyStep(
+        async (told) => {
+          const { w, main } = await collided();
+          await check(w, "both\n");
+          const checks = w.startRunner({ agent: "none" });
+          await until(() =>
+            conflicts(w)[0]?.options?.some((one) => one.key === "hand"),
+          );
+          await checks.close();
+          await answer(w, "hand");
+          const settled = () => {
+            const job = w.jobs().filter((one) => one.settledOnly)[1];
+            return job?.end === "handed_in" && w.outbox() === 0;
+          };
+          const first = w.startRunner({ agent: "none", ...told });
+          if ("list" in told) {
+            await until(settled);
+            await first.close();
+            return w;
+          }
+          await until(() => killedAt(w) || settled());
+          if (killedAt(w)) await first.ended;
+          else await first.close();
+          const second = w.startRunner({ agent: "none" });
+          await until(settled);
+          await second.close();
+          const name = told.killAt;
+          expect(inTicket(w), name).toBe("both");
+          expect(person(w, "rev-parse", "main"), name).toBe(main);
+          expect(
+            w.jobs().filter((one) => one.settledOnly),
+            name,
+          ).toHaveLength(2);
+          return w;
+        },
+        undefined,
+        4,
+      );
+    },
+    400_000 * slow,
+  );
 });

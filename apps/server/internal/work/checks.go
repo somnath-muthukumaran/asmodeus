@@ -379,7 +379,7 @@ func (s *step) notReady(it item) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if text(run.Reason) == rulesAccepted {
+		if partBuild(run) {
 			// What the builder could not check is still not checked.
 			built, err := s.buildReports(it.id())
 			if err != nil {

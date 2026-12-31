@@ -14,6 +14,7 @@ import type {
   Ticket,
   TicketChanges,
   TicketChecks,
+  TicketConflict,
   TicketProgress,
 } from "@asmodeus/contracts";
 import { type Api, ApiError } from "../../../app/api.ts";
@@ -147,6 +148,7 @@ export function world(connection: Connection["state"] = "online") {
       mayRemark: false,
       mayChangeRules: false,
     } as TicketChanges,
+    conflict: { mayCheck: false } as TicketConflict,
     /** The answer for one changed file. */
     file: (_: URLSearchParams): unknown => ({}),
     checks: {
@@ -174,13 +176,14 @@ export function world(connection: Connection["state"] = "online") {
     /** The next write is refused with this. */
     no: undefined as ApiError | undefined,
     /** What a write changes. */
-    after: (_: Sent) => {},
+    after: (_: Sent): unknown => undefined,
   };
   const read = (path: string): unknown => {
     const [name = "", query = ""] = path.split("?", 2);
     if (name === "/tickets") return [...server.tickets];
     if (name === "/ticket-progress") return server.progress;
     if (name.endsWith("/checks")) return server.checks;
+    if (name.endsWith("/conflict")) return server.conflict;
     if (name.endsWith("/changes")) return server.changes;
     if (name.endsWith("/changes/file")) {
       return server.file(new URLSearchParams(query));
@@ -237,8 +240,7 @@ export function world(connection: Connection["state"] = "online") {
         const no = server.no;
         server.no = undefined;
         if (no) throw no;
-        server.after(sent);
-        return {};
+        return server.after(sent) ?? {};
       }
       server.asked.push(path);
       if (server.down) {

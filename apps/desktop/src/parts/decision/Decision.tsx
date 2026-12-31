@@ -13,7 +13,7 @@ import { useApps } from "../apps.ts";
 import { useParts } from "../context.ts";
 import { Accept } from "./Accept.tsx";
 import { Budget } from "./Budget.tsx";
-import { Plain } from "./Plain.tsx";
+import { Conflict, Plain } from "./Plain.tsx";
 import { Plan } from "./Plan.tsx";
 import { Look, What } from "./Previews.tsx";
 import { Questions } from "./Questions.tsx";
@@ -147,6 +147,13 @@ function Shown({
       return <Accept ctx={ctx} />;
     case "budget":
       return <Budget ctx={ctx} />;
+    case "conflict":
+      // Two agents that see a point in different ways have nothing to join.
+      return decision.options?.some((one) => one.key === "repair") ? (
+        <Plain ctx={ctx} />
+      ) : (
+        <Conflict ctx={ctx} />
+      );
     case "questions":
       return <Questions ctx={ctx} />;
     default:

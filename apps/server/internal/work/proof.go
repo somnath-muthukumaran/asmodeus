@@ -255,6 +255,16 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 	if err := s.checkRuleChanges(run, job, cmd); err != nil {
 		return err
 	}
+	it, err := load(s, run.ItemKind, run.ItemId)
+	if err != nil {
+		return err
+	}
+	if err := checkConflict(it, run, job, cmd); err != nil {
+		return err
+	}
+	if isTrue(job.SettledOnly) && (cmd.TestRuns == nil || len(*cmd.TestRuns) == 0) {
+		return invalid("Types and tests did not run.")
+	}
 	if isTrue(job.TestsOnly) {
 		switch {
 		case cmd.TestRuns == nil || len(*cmd.TestRuns) == 0:
@@ -266,10 +276,6 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 	switch run.Stage {
 	case contracts.StageKeyReview:
 		if !contests(job) {
-			it, err := load(s, run.ItemKind, run.ItemId)
-			if err != nil {
-				return err
-			}
 			if err := s.checkAsked(it, cmd.Checks); err != nil {
 				return err
 			}
@@ -386,7 +392,7 @@ func (s *step) buildReports(ticketID string) ([]report, error) {
 	if err != nil {
 		return nil, err
 	}
-	run, ok := latestRun(slices.DeleteFunc(runs, func(r contracts.StageRun) bool { return text(r.Reason) == rulesAccepted }), contracts.StageKeyBuild)
+	run, ok := latestRun(slices.DeleteFunc(runs, partBuild), contracts.StageKeyBuild)
 	if !ok {
 		return nil, nil
 	}
@@ -467,7 +473,8 @@ func (s *step) needsTest(it item, run contracts.StageRun, job contracts.Job, app
 func (s *step) writtenTests(it item, runs []contracts.StageRun) ([]contracts.WrittenTests, error) {
 	written := []contracts.WrittenTests{}
 	for _, run := range runs {
-		if run.Stage != contracts.StageKeyTests {
+		// Main may have changed the same tests, and what it did is not undone.
+		if run.Stage != contracts.StageKeyTests || joinedSince(runs, run) {
 			continue
 		}
 		jobs, err := jobsOf(s, run.Id)
@@ -527,11 +534,18 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		m.Settled = &settled
 	}
 	switch run.Stage {
+	case contracts.StageKeyRelease:
+		if m.Settle, err = s.settleMaterial(job); err != nil {
+			return err
+		}
 	case contracts.StageKeyBuild:
 		if isTrue(job.RulesOnly) {
 			texts := []contracts.RuleChange{}
 			m.RuleChanges = &texts
 			return s.kept(ruleTextsKey(run.Id, text(job.RepositoryId)), &texts)
+		}
+		if m.Settle, err = s.settleMaterial(job); err != nil || m.Settle != nil {
+			return err
 		}
 		needs, err := s.needsTest(it, run, job, app)
 		if err != nil {
@@ -590,7 +604,8 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		if err := s.kept(reviewedKey(runs[j].Id), &reviewed); err != nil {
 			return err
 		}
-		if len(reviewed) > 0 && !sameCommits(reviewed, commitsOf(*it.ticket)) {
+		// Else what others did in main would look like a change of the ticket.
+		if len(reviewed) > 0 && !joinedSince(runs, runs[j]) && !sameCommits(reviewed, commitsOf(*it.ticket)) {
 			m.Reviewed = &reviewed
 		}
 	}
@@ -831,7 +846,7 @@ func (s *step) proofFacts(w ticketWork) (facts []string, same bool, err error) {
 		}
 	}
 	ran := reports
-	if last, ok := latestRun(w.runs, contracts.StageKeyBuild); ok && text(last.Reason) == rulesAccepted {
+	if last, ok := latestRun(w.runs, contracts.StageKeyBuild); ok && partBuild(last) {
 		jobs, err := jobsOf(s, last.Id)
 		if err != nil {
 			return nil, false, err

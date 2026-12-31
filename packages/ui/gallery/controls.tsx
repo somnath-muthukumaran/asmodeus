@@ -151,6 +151,11 @@ export function Controls() {
             placeholder="Write something"
             hint="Not saved yet."
           />
+          <TextArea
+            label="A recipe as code"
+            code
+            defaultValue={"jar.fill(brine);\njar.close({ tight: true });"}
+          />
           <SearchField
             label="Search notes"
             value={search}

@@ -589,6 +589,29 @@ describe("what a job is told about its proof", () => {
   });
 });
 
+describe("a build that brings main into the ticket", () => {
+  const told = (more: object) =>
+    byKey(
+      buildBriefing(
+        material({ settle: { paths: ["src/a.ts"], byItself: true, ...more } }),
+        job(),
+        stageRun,
+      ),
+    ).conflict?.text;
+
+  it("names the files, and stops where there is something to decide", () => {
+    expect(told({})).toContain("- src/a.ts");
+    expect(told({})).toContain("stop and ask");
+    expect(told({})).toContain("Leave no conflict mark");
+  });
+
+  it("gets what the person said who let it do so", () => {
+    const text = told({ byItself: false, note: "Keep the new limit" });
+    expect(text).toContain("Keep the new limit");
+    expect(text).not.toContain("The app found only");
+  });
+});
+
 describe("the checks of a ticket", () => {
   const checks = [
     { number: "CHK-1", text: "One" },

@@ -396,11 +396,15 @@ export async function createWorker(options: WorkerOptions) {
     for (const [id, start] of starts) {
       const source = await repository(id);
       const own = id === job.repositoryId;
-      const commit = await git.start(source, [
+      let commit = await git.start(source, [
         ...(own ? [jobBranch(job.id)] : []),
         itemBranch(stageRun.itemId),
         start || undefined,
       ]);
+      if (own && job.joins) {
+        await git.start(source, [job.joins]);
+        commit = await git.withMain(id, commit, job.joins);
+      }
       let name = folderName(source.name);
       while (names.has(name.toLowerCase())) name += "-2";
       names.add(name.toLowerCase());
@@ -457,12 +461,20 @@ export async function createWorker(options: WorkerOptions) {
   /** Tells what a saved commit changed. It is sent beside the work. */
   const keepCheckpoint = async ({ job }: JobDelivery, commit: string) => {
     const id = job.repositoryId as string;
-    const from = job.startCommits.find((s) => s.repositoryId === id)?.commit;
+    let from = job.startCommits.find((s) => s.repositoryId === id)?.commit;
     // Another computer may have named a start that is not here yet.
-    if (from)
-      await repository(id)
-        .then((source) => git.start(source, [from]))
-        .catch((error) => log(reasonOf(error)));
+    if (from) {
+      const start = from;
+      from = await repository(id)
+        .then(async (source) => {
+          await git.start(source, [start]);
+          return git.leftMain(source, start, commit);
+        })
+        .catch((error) => {
+          log(reasonOf(error));
+          return start;
+        });
+    }
     live.get(job.id)?.record?.speak();
     await stories.saved(job.id, job.delivery, id, commit, from);
   };
@@ -558,7 +570,8 @@ export async function createWorker(options: WorkerOptions) {
     const noFolder =
       given.stageRun.stage === "release" ||
       !!given.job.testsOnly ||
-      !!given.job.rulesOnly;
+      !!given.job.rulesOnly ||
+      !!given.job.settledOnly;
     const saved =
       crashed || !filled || noFolder
         ? undefined
@@ -662,7 +675,9 @@ export async function createWorker(options: WorkerOptions) {
             }
           : {}),
         // Tested already. The branch of the ticket still has to move to it.
-        ...(given.job.rulesOnly && given.job.repositoryId && made.commit
+        ...((given.job.rulesOnly || given.job.settledOnly) &&
+        given.job.repositoryId &&
+        made.commit
           ? {
               code: {
                 repositoryId: given.job.repositoryId,
@@ -1005,8 +1020,53 @@ export async function createWorker(options: WorkerOptions) {
   };
 
   /**
-   * Runs the tests of a ticket again, after accepted rules when the job is for
-   * those. No agent, no tool and no model.
+   * Puts the files that a person settled on top of the ticket and main together,
+   * outside the closed space. No branch moves for a check.
+   */
+  const putSettled = async (
+    given: JobDelivery,
+    repositoryId: string,
+    start: string,
+    dir: string,
+  ) => {
+    const { job, token } = given;
+    const { settle } = await server.material(job.id, token, { tools: [] });
+    const files = settle?.files ?? [];
+    const main = job.joins;
+    if (!files.length || !main) throw new Error("There is nothing to settle.");
+    const source = await repository(repositoryId);
+    await git.start(source, [start]);
+    await git.start(source, [main]);
+    const joined = await git.withMain(repositoryId, start, main);
+    for (const { path } of files)
+      if (!(await git.slot(repositoryId, joined, path)))
+        throw new NeedsPerson(`The text of “${path}” cannot be put in there.`);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const commit = await git.putTexts(
+      repositoryId,
+      joined,
+      files,
+      join(dir, "settled.index"),
+      "Settle a conflict by hand\n",
+    );
+    const left = await git.marked(repositoryId, main, commit);
+    if (left.length)
+      throw new NeedsPerson(
+        `Conflict marks are still in the file: ${left.join(", ")}.`,
+      );
+    if (given.stageRun.stage !== "release") {
+      await stories.begin(job.id, job.delivery, repositoryId, joined);
+      await git.move(repositoryId, jobBranch(job.id), commit);
+    }
+    return {
+      commit,
+      done: `Put in what a person settled by hand: ${files.map((one) => one.path).join(", ")}.`,
+    };
+  };
+
+  /**
+   * Runs the tests of a ticket again, after accepted rules or a conflict settled
+   * by hand when the job is for those. No agent, no tool and no model.
    */
   const testAgain = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
@@ -1015,9 +1075,13 @@ export async function createWorker(options: WorkerOptions) {
       (s) => s.repositoryId === repositoryId,
     )?.commit;
     if (!repositoryId || !start) throw new Error("There is nothing to test.");
-    const { commit, done } = job.rulesOnly
-      ? await putRules(given, repositoryId, start, dir)
-      : { commit: start, done: "The tests were run again on the same code." };
+    const { commit, done } = job.settledOnly
+      ? await putSettled(given, repositoryId, start, dir)
+      : job.rulesOnly
+        ? await putRules(given, repositoryId, start, dir)
+        : { commit: start, done: "The tests were run again on the same code." };
+    // A check of what a person wrote. Nothing is saved yet.
+    const onlyLooks = given.stageRun.stage === "release";
     const run = await options.again(
       sender(given),
       { repositoryId, commit, starts: job.startCommits },
@@ -1028,7 +1092,7 @@ export async function createWorker(options: WorkerOptions) {
     at("tests ran");
     const result: Result = {
       kind: "done",
-      commit,
+      ...(onlyLooks ? {} : { commit }),
       testRuns: [run],
       checks: [],
       documents: [],
@@ -1047,7 +1111,8 @@ export async function createWorker(options: WorkerOptions) {
   const work = async (given: JobDelivery, dir: string, one: Live) => {
     const { job } = given;
     // Decided by the job alone, so that nothing can start an agent for it.
-    if (job.testsOnly || job.rulesOnly) return testAgain(given, dir, one);
+    if (job.testsOnly || job.rulesOnly || job.settledOnly)
+      return testAgain(given, dir, one);
     if (given.stageRun.stage === "release") return merge(given, dir, one);
     const place = await prepare(given, dir);
     one.filled = true;
@@ -1468,8 +1533,33 @@ export async function createWorker(options: WorkerOptions) {
               kept.signal,
             )
           : [];
+      const left =
+        code.proof?.stage === "build"
+          ? await git.marked(
+              code.repositoryId,
+              await git.main(await repository(code.repositoryId)),
+              commit,
+            )
+          : [];
       kept.signal.throwIfAborted();
-      const { body } = report;
+      const body = { ...report.body };
+      if (left.length) {
+        const check = "Merge with main";
+        body.checks = [
+          ...body.checks,
+          {
+            check,
+            outcome: "failed",
+            failure: {
+              check,
+              expected: "No file has conflict marks.",
+              happened: `Conflict marks are still in ${left.join(", ")}.`,
+              log: "",
+              tried: [],
+            },
+          },
+        ];
+      }
       const risk = "breaks_agreement" as const;
       await swap(report, [
         {

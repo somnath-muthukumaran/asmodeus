@@ -857,6 +857,10 @@ func (a *API) routes() {
 	handle("POST /commands/change-rules", byBody, command(func(who access.Asker, c contracts.ChangeRulesCommand) error {
 		return who.See(ticket, c.TicketId)
 	}, s.ChangeRules))
+	// Who may decide about the conflict may also try a result.
+	handle("POST /commands/check-conflict", byBody, command(func(who access.Asker, c contracts.CheckConflictCommand) error {
+		return who.See(ticket, c.TicketId)
+	}, s.CheckConflict))
 	// What a person tries runs on their own computer, and only they see it.
 	handle("GET /tickets/{id}/open", see(ticket), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Opening(person(r), r.PathValue("id"))
@@ -895,6 +899,10 @@ func (a *API) routes() {
 		answer(w, http.StatusOK, found, err)
 	})
 	handle("GET /tickets/{id}/changes/file", see(ticket), a.changedFile)
+	handle("GET /tickets/{id}/conflict", see(ticket), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Conflict(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 
 	attached := func(wanted contracts.Level) gate {
 		return func(who access.Asker, r *http.Request) error {

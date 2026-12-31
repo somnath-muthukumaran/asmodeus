@@ -249,7 +249,7 @@ function Full({
   // Back leaves the ticket, and does not step through its tabs.
   const show = (next: Tab) => {
     const query = new URLSearchParams(location.search);
-    for (const own of ["file", "part", "task"]) query.delete(own);
+    for (const own of ["file", "part", "task", "conflict"]) query.delete(own);
     if (next === "conversation") query.delete("tab");
     else query.set("tab", next);
     const text = query.toString();
@@ -509,6 +509,7 @@ function Full({
                   tasks={tasks.data ?? []}
                   repositories={repositories}
                   cards={cards}
+                  people={[...people]}
                 />
               ),
             },

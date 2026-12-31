@@ -8,13 +8,18 @@ import (
 
 // newJob adds a job to a stage run. The caller sets what is special about it.
 func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error {
+	_, err := s.addJob(it, run, job)
+	return err
+}
+
+func (s *step) addJob(it item, run contracts.StageRun, job contracts.Job) (contracts.Job, error) {
 	appID, err := it.appID(s)
 	if err != nil {
-		return err
+		return job, err
 	}
 	runs, err := runsOf(s, it.kind, it.id())
 	if err != nil {
-		return err
+		return job, err
 	}
 	job.StageRunId, job.Attempt, job.Versions = run.Id, run.Attempt, versions
 	_, job.Size = s.agents.Work(agents.Job{
@@ -23,7 +28,7 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 	})
 	back, err := s.failuresOf(runs, run.Stage)
 	if err != nil {
-		return err
+		return job, err
 	}
 	job.Failures = back.Failures
 	if contests(job) {
@@ -31,11 +36,11 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 		job.Failures = []contracts.Failure{}
 	}
 	if job.StartCommits, err = s.startCommits(run, appID); err != nil {
-		return err
+		return job, err
 	}
 	if run.Stage == contracts.StageKeyBuild && job.RepositoryId != nil && !withoutAgent(job) {
 		if err := s.sendRemarks(it.id(), *job.RepositoryId); err != nil {
-			return err
+			return job, err
 		}
 	}
 	if withoutAgent(job) {
@@ -49,12 +54,15 @@ func (s *step) newJob(it item, run contracts.StageRun, job contracts.Job) error 
 			}
 		}
 	}
-	return s.save(&job)
+	return job, s.save(&job)
 }
 
 // withoutAgent says whether only the runner works on a job: it runs the tests, or
-// puts in texts that a person accepted. That needs no tool and costs nothing.
-func withoutAgent(job contracts.Job) bool { return isTrue(job.TestsOnly) || isTrue(job.RulesOnly) }
+// puts in texts that a person accepted or wrote. That needs no tool and costs
+// nothing.
+func withoutAgent(job contracts.Job) bool {
+	return isTrue(job.TestsOnly) || isTrue(job.RulesOnly) || isTrue(job.SettledOnly)
+}
 
 // startCommits are the last commits of the repositories that worked together. A
 // merge over several repositories is tested with what it has merged so far.

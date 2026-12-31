@@ -94,11 +94,15 @@ export function createTakeover(options: {
     const gone = before?.since === since && !existsSync(folder);
     if (before?.since === since && !gone) return { dir, folder, kept: before };
     const start = job.startCommits.find((s) => s.repositoryId === source.id);
-    const base = await git.start(source, [
+    let base = await git.start(source, [
       jobBranch(job.id),
       itemBranch(stageRun.itemId),
       start?.commit,
     ]);
+    if (job.joins) {
+      await git.start(source, [job.joins]);
+      base = await git.withMain(source.id, base, job.joins);
+    }
     const kept: Kept = {
       since,
       opens: 0,

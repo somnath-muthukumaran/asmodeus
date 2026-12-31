@@ -154,6 +154,10 @@ describe("the card", () => {
       );
       if (key === "questions") {
         screen.getByRole("textbox", { name: `Question ${key}?` });
+      } else if (key === "conflict") {
+        // Its facts are names of files, which only stand there when asked for.
+        no(`About ${key}`);
+        button("See the conflict");
       } else {
         screen.getByText(`About ${key}`);
       }

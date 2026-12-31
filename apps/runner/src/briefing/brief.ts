@@ -84,16 +84,16 @@ async function changeOf(
       (s) => s.repositoryId === repositoryId,
     )?.commit;
     if (!tip || !start) continue;
-    const name =
-      material.repositories.find((r) => r.id === repositoryId)?.name ??
-      repositoryId;
+    const known = material.repositories.find((r) => r.id === repositoryId);
+    const name = known?.name ?? repositoryId;
     const number = patches.length + 1;
     const write = async (kind: string, patch: string) => {
       const file = join(folder, `${kind}-${number}-${folderName(name)}.patch`);
       await writeFile(file, cover(patch), { mode: 0o600 });
       return file;
     };
-    const change = await git.patch(repositoryId, start, tip, "branch point");
+    const left = known ? await git.leftMain(known, start, tip) : start;
+    const change = await git.patch(repositoryId, left, tip, "branch point");
     // Nothing to read, such as when only new rules are proposed.
     if (!change.trim()) {
       patches.push({ repository: name });

@@ -29,7 +29,7 @@ import { nameOf, signersOf, stateOf } from "./state.ts";
 import type { Body, Ctx } from "./types.ts";
 import { useSending } from "./useSending.ts";
 import { WhoDecides } from "./WhoDecides.tsx";
-import { kindWords, offerLine, stepsOf } from "./words.ts";
+import { kindWords, offerLine, offerNote, stepsOf } from "./words.ts";
 
 /** Which text is asked for, before which answer. */
 type Asking = { for: "yes" } | { for: "no" } | { for: "offer"; key: string };
@@ -213,13 +213,17 @@ export function Card({ ctx, body }: { ctx: Ctx; body: Body }) {
       <Form
         {...shared}
         title={offer?.text ?? "A reason"}
-        label={needsReason ? why : "A hint for the agent"}
+        label={
+          needsReason
+            ? why
+            : (offerNote[offer?.key ?? ""] ?? "A hint for the agent")
+        }
         value={reason.value}
         onValueChange={reason.change}
         error={error}
         confirm={
           offer && {
-            label: `Yes, ${offer.text.toLowerCase()}`,
+            label: `Yes, ${offer.text.charAt(0).toLowerCase()}${offer.text.slice(1)}`,
             onPress: () => {
               if (needsReason && !reason.value.trim()) return setMissing(true);
               decide(offer.key, reason.value);

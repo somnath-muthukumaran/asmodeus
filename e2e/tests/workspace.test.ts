@@ -40,6 +40,10 @@ test("a screen is discussed, and signed with the others", async ({ as }) => {
   await expect(mine).toHaveCount(0);
 
   await press("Decide");
+  // Nobody can say yes before what it is about is there.
+  await expect(
+    page.getByRole("button", { name: "Yes, like this", exact: true }),
+  ).toBeEnabled();
   await press("Yes, like this");
   await page.keyboard.press("Escape");
   await expect(page.getByText("The answer is in.")).toBeVisible();

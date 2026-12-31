@@ -52,6 +52,8 @@ export interface Told {
     | "proposes"
     /** No tool is signed in. */
     | "none";
+  /** The file that “all” writes instead of the one of its ticket. */
+  writes?: string;
   /** How long one turn of the agent takes. */
   turn?: number;
   /** How many copies may run here. One when not set. */
@@ -347,7 +349,7 @@ const worker = await createWorker({
             told.agent !== "all"
               ? "made.txt"
               : stage === "build"
-                ? `made-${itemId}.txt`
+                ? (told.writes ?? `made-${itemId}.txt`)
                 : "",
           internet: "none",
           toolchains: [],

@@ -95,3 +95,9 @@
   line-height: 1.1875rem;
   resize: vertical;
 }
+
+.code .input {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}

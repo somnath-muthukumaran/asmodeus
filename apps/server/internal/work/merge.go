@@ -15,6 +15,10 @@ type mergeStep struct {
 	open   bool
 	done   []string
 	failed []contracts.Failure
+	// conflict is set when that was because main has changed the same places, and
+	// jobID is then the job that found it.
+	conflict *contracts.MergeConflict
+	jobID    string
 }
 
 func (s *step) mergeJobs(run contracts.StageRun) (mergeStep, error) {
@@ -23,6 +27,8 @@ func (s *step) mergeJobs(run contracts.StageRun) (mergeStep, error) {
 	if err != nil {
 		return m, err
 	}
+	// A check of a result by hand is no merge.
+	jobs = slices.DeleteFunc(jobs, func(j contracts.Job) bool { return isTrue(j.SettledOnly) })
 	reports, err := s.reports(jobs)
 	if err != nil {
 		return m, err
@@ -32,14 +38,14 @@ func (s *step) mergeJobs(run contracts.StageRun) (mergeStep, error) {
 		switch found := failures(reports[i : i+1]); {
 		case len(found) == 0:
 			m.done = append(m.done, *r.job.RepositoryId)
-			m.failed = nil
+			m.failed, m.conflict = nil, nil
 		default:
-			m.failed = found
+			m.failed, m.conflict, m.jobID = found, r.Conflict, r.job.Id
 		}
 	}
 	// A job that was added after the failure is the next try.
 	if m.open {
-		m.failed = nil
+		m.failed, m.conflict = nil, nil
 	}
 	return m, nil
 }
@@ -72,6 +78,8 @@ func (s *step) mergeRun(w ticketWork, run contracts.StageRun) error {
 		}
 	}
 	switch {
+	case m.conflict != nil && count == 0:
+		return s.collided(w, run, m)
 	case m.failed != nil && count == 0:
 		return s.retry(w.item, contracts.StageKeyBuild, m.failed,
 			contracts.StageKeyReview, contracts.StageKeyTesting, contracts.StageKeyRelease)

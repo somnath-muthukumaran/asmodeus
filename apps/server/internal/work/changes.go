@@ -238,7 +238,8 @@ func (s *step) stateOfChanges(changes *contracts.TicketChanges, it item, runs []
 	open := map[contracts.DecisionKind]*string{}
 	var accept *contracts.Decision
 	for i, card := range cards {
-		if isOpen(card) {
+		// Two agents that disagree are no conflict of the code.
+		if isOpen(card) && !disagrees(card) {
 			open[card.Kind] = &cards[i].Id
 		}
 		if card.Kind == contracts.DecisionKindAccept && card.State != contracts.DecisionStateVoid {

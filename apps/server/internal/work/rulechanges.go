@@ -135,7 +135,7 @@ func (s *step) ruleChanges(it item, runs []contracts.StageRun) ([]contracts.Prop
 			inCode = len(reports) > 0
 		}
 		for _, r := range reports {
-			if isTrue(r.job.RulesOnly) {
+			if isTrue(r.job.RulesOnly) || partBuild(run) && r.RuleChanges == nil {
 				continue
 			}
 			by := text(r.job.RepositoryId) + "/" + text(r.job.TaskId)

@@ -1107,6 +1107,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tickets/{id}/conflict": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** The places that both a ticket and main have changed */
+    get: operations["getConflict"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tickets/{id}/changes/file": {
     parameters: {
       query?: never;
@@ -1436,6 +1455,31 @@ export interface paths {
      *     Sent twice: nothing happens.
      */
     post: operations["changeRules"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/check-conflict": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Runs types and tests with a conflict that a person settled by hand
+     * @description Allowed when: the card of the conflict is open and nobody has signed it, no
+     *     other check of it runs, the person may decide it, and there is a text
+     *     without conflict marks for each of its files.
+     *     Voids: nothing. Nothing is saved either. When the check has passed, the card
+     *     has one more answer, and only that answer puts the texts into the ticket.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["checkConflict"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4745,6 +4789,7 @@ export interface components {
       /** @description The drawn screens of the idea, or those that the ticket builds */
       drawn?: components["schemas"]["DrawnFile"][];
       merge?: components["schemas"]["MergeWork"];
+      settle?: components["schemas"]["SettleWork"];
       /** @description Nothing is written. The tests run again on the start commit of the job, without an agent and without a model */
       testsOnly?: boolean;
       /** @description Nothing else is done. The runner puts these texts in, which a person has accepted, outside the closed space and without an agent */
@@ -5151,6 +5196,10 @@ export interface components {
       rulesOnly?: boolean;
       /** @description The tests run again. No agent works, and it costs nothing */
       testsOnly?: boolean;
+      /** @description A commit of main that comes into the ticket before the work begins, because both changed the same place */
+      joins?: string;
+      /** @description The runner puts in what a person settled by hand and runs types and tests. No agent. Before the merge it is only a check */
+      settledOnly?: boolean;
       asked?: components["schemas"]["OwnerQuestion"][];
       /**
        * Format: date-time
@@ -5727,6 +5776,81 @@ export interface components {
       /** @description The commits the person has seen */
       commits: components["schemas"]["RepositoryCommit"][];
     };
+    CheckConflictCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ticketId: string;
+      decisionId: string;
+      /** @description The whole text of each file of the conflict */
+      files: components["schemas"]["SettledFile"][];
+    };
+    SettledFile: {
+      path: string;
+      text: string;
+    };
+    /**
+     * @description imports: both only added or changed lines that bring something in.
+     *     format: at least one side changed nothing but spaces and line breaks.
+     *     lockfile: a tool writes this file.
+     *     meaning: anything else. A person decides before an agent touches it.
+     * @enum {string}
+     */
+    ConflictKind: "imports" | "format" | "lockfile" | "meaning";
+    ConflictFile: {
+      path: string;
+      kind: components["schemas"]["ConflictKind"];
+      /** @description A protected file or one with rules. No agent may change it */
+      reserved?: boolean;
+      /** @description The file as the ticket has it */
+      ticket?: string;
+      /** @description The file as main has it */
+      main?: string;
+      /** @description What Git could join by itself, with conflict marks at the places that it could not */
+      merged?: string;
+      /** @description Why there are no texts, in plain words. The file can then not be settled by hand here */
+      notShown?: string;
+      /**
+       * Format: date-time
+       * @description When main got its last change of the file
+       */
+      changedAt?: string;
+    };
+    /** @description What stopped a merge. The runner finds out what kind each file is, from the code alone. No agent has a say in it */
+    MergeConflict: {
+      repositoryId: string;
+      /** @description The commit of main that did not fit */
+      main: string;
+      files: components["schemas"]["ConflictFile"][];
+    };
+    /** @description The last check of a result that a person wrote */
+    ConflictCheck: {
+      /** @enum {string} */
+      state: "running" | "passed" | "failed";
+      /** @description What was checked */
+      files: components["schemas"]["SettledFile"][];
+      personId: string;
+      /** @description Left out while it runs */
+      run?: components["schemas"]["TestRun"];
+    };
+    TicketConflict: {
+      /** @description Left out when nothing waits for a person */
+      conflict?: components["schemas"]["MergeConflict"];
+      /** @description The open card about it */
+      decisionId?: string;
+      check?: components["schemas"]["ConflictCheck"];
+      /** @description This person may check a result of their own now */
+      mayCheck: boolean;
+    };
+    /** @description Only for a build that brings main into a ticket, because both changed the same place */
+    SettleWork: {
+      /** @description The files with conflict marks */
+      paths: string[];
+      /** @description Nobody was asked, because there is nothing to decide. The agent asks as soon as it finds that there is */
+      byItself: boolean;
+      /** @description What the person who let the agent settle it wants it to know */
+      note?: string;
+      /** @description Texts that a person settled. The runner puts them in, no agent */
+      files?: components["schemas"]["SettledFile"][];
+    };
     /** @description Names either a decision, a ticket, a check or a remark */
     TakeBackCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -5966,6 +6090,8 @@ export interface components {
       looksTheSameConfirmed?: boolean;
       /** @description Only for a build */
       ruleChanges?: components["schemas"]["RuleChange"][];
+      /** @description Only for a merge that did not fit. The runner writes it */
+      conflict?: components["schemas"]["MergeConflict"];
       /** @description Only for a build. What came back from a review and is wrong, as the builder sees it */
       contested?: components["schemas"]["Contested"][];
     };
@@ -6158,6 +6284,7 @@ export interface components {
       | "comment"
       | "settle_finding"
       | "change_rules"
+      | "check_conflict"
       | "start_now"
       | "pass_on"
       | "remind"
@@ -6211,6 +6338,7 @@ export interface components {
       | "comment"
       | "settle_finding"
       | "change_rules"
+      | "check_conflict"
       | "start_now"
       | "pass_on"
       | "remind"
@@ -9071,6 +9199,31 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  getConflict: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Both versions, and the check of a result by hand */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TicketConflict"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   getChangedFile: {
     parameters: {
       query: {
@@ -9561,6 +9714,35 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["ChangeRulesCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  checkConflict: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckConflictCommand"];
       };
     };
     responses: {

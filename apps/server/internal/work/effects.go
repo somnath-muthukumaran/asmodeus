@@ -47,6 +47,8 @@ func (s *step) apply(card contracts.Decision) error {
 		err = s.unstick(it, card)
 	case card.Kind == contracts.DecisionKindStale && it.ticket != nil:
 		err = s.redo(it, card)
+	case card.Kind == contracts.DecisionKindConflict && it.ticket != nil:
+		err = s.answerConflict(it, card)
 	case card.Kind == contracts.DecisionKindFile:
 		err = s.answerFile(card)
 	case card.Kind == contracts.DecisionKindBug || card.Kind == contracts.DecisionKindIdea && it.kind == contracts.ItemKindIdea:

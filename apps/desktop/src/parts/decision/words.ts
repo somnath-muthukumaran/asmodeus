@@ -38,8 +38,9 @@ export const kindWords: Record<DecisionKind, Words> = {
   },
   conflict: {
     facts: "What collides",
-    yes: "Let the agent fix it",
-    no: "Fix it by hand",
+    // Its answers come with the card.
+    yes: "",
+    no: "",
   },
   stale: {
     facts: "What was built on it",
@@ -69,6 +70,9 @@ const lines: Record<string, string> = {
   take_back: "What was merged is taken out of main again.",
   repair: "An agent repairs it, and it is checked again.",
   leave: "It stays as it is. Both views stay on record.",
+  builder: "A new run joins both. It is reviewed again before it merges.",
+  hand: "Its types and tests passed. A Reviewer reads it again.",
+  merge_again: "For when the files were settled in main or on the branch.",
 };
 
 export function offerLine(key: string, all: { key: string }[]) {
@@ -77,6 +81,13 @@ export function offerLine(key: string, all: { key: string }[]) {
   }
   return lines[key] ?? "";
 }
+
+/** What is asked for with an offered answer, when it is not a hint. */
+export const offerNote: Record<string, string> = {
+  builder: "Anything it should know",
+  hand: "A note for the record",
+  merge_again: "A note for the record",
+};
 
 export const isGate = (kind: DecisionKind): kind is GateKey =>
   (decisionDefaults.gates as string[]).includes(kind);

@@ -91,6 +91,16 @@ func TestCheckHandIn(t *testing.T) {
 			c.Commit = nil
 			c.Checks = []CheckResult{{Check: "tests", Outcome: CheckOutcomeFailed, Failure: &Failure{Check: "tests", Tried: []string{}}}}
 		}), EffectDone, "", ""},
+		"a check by hand, no commit": {func() Job {
+			j := job(nil)
+			j.SettledOnly, j.Copy = ptr(true), ptr("Settled by hand")
+			return j
+		}(), with(func(c *HandInCommand) { c.Commit = nil }), EffectDone, "", ""},
+		"by hand, no commit": {func() Job {
+			j := job(nil)
+			j.SettledOnly = ptr(true)
+			return j
+		}(), with(func(c *HandInCommand) { c.Commit = nil }), "", ErrorCodeInvalid, "needs a commit"},
 		"empty commit":       {job(nil), with(func(c *HandInCommand) { c.Commit = ptr("") }), "", ErrorCodeInvalid, "needs a commit"},
 		"commit not allowed": {onlyDocuments, with(func(c *HandInCommand) { c.Documents = brief }), "", ErrorCodeInvalid, "may not change a repository"},
 		"no document":        {onlyDocuments, HandInCommand{Versions: fits}, "", ErrorCodeInvalid, "none was handed in"},

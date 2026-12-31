@@ -2,6 +2,7 @@
 // by line. Lines are commented here; the card to accept is the one of the Inbox.
 import type {
   InboxCard,
+  PersonShort,
   Task,
   Ticket,
   TicketChanges,
@@ -9,6 +10,7 @@ import type {
 import {
   Button,
   EmptyState,
+  Flag,
   LinkButton,
   PageState,
   PickMenu,
@@ -21,6 +23,8 @@ import { Decision } from "../../../../parts/decision/Decision.tsx";
 import { useTechnical } from "../../../../parts/technical.tsx";
 import { when } from "../../../../parts/time.tsx";
 import styles from "./Changes.module.css";
+import { Conflict } from "./conflict/Conflict.tsx";
+import { conflictPage } from "./conflict/words.ts";
 import { FileView, howWords } from "./FileView.tsx";
 import {
   byRepository,
@@ -32,7 +36,7 @@ import {
   total,
 } from "./facts.ts";
 import { useSplit, useViewed } from "./kept.ts";
-import type { useChanges } from "./load.ts";
+import { type useChanges, useConflict } from "./load.ts";
 import { useRemarks } from "./remarks.ts";
 import { Summary } from "./Summary.tsx";
 
@@ -42,7 +46,9 @@ export function Changes({
   tasks,
   repositories,
   cards,
+  people,
 }: {
+  people: PersonShort[];
   /** The open decisions about the ticket. */
   cards: InboxCard[];
   ticket: Ticket;
@@ -61,7 +67,8 @@ export function Changes({
     );
   }
   if (loading || !data?.jobs) return <PageState kind="loading" />;
-  if (!data.jobs.length) {
+  const card = cards.find((one) => one.decision.id === data.decisionId);
+  if (!data.jobs.length && data.state !== "conflict") {
     return (
       <EmptyState
         title="No changes yet"
@@ -77,7 +84,8 @@ export function Changes({
       repositories={repositories}
       old={old}
       reload={reload}
-      card={cards.find((one) => one.decision.id === data.decisionId)}
+      card={card}
+      people={people}
     />
   );
 }
@@ -94,7 +102,9 @@ function Shown({
   old,
   reload,
   card,
+  people,
 }: {
+  people: PersonShort[];
   card: InboxCard | undefined;
   ticket: Ticket;
   changes: TicketChanges;
@@ -118,6 +128,21 @@ function Shown({
     return filesOf(changes).find((one) => one.file.path === path);
   });
   const main = useRef<HTMLDivElement>(null);
+  const clash = useConflict(ticket.id);
+  const conflict = clash.data?.conflict;
+  // A link leads to it, and to one file of it.
+  const wanted = new URLSearchParams(address.split("?", 2)[1] ?? "").get(
+    "conflict",
+  );
+  const settling = wanted ? conflict : undefined;
+  const picked = conflict?.files.find((one) => one.path === wanted);
+  const settle = (path?: string) =>
+    go(
+      path === undefined
+        ? `/tickets/${ticket.number}?tab=changes`
+        : conflictPage(ticket.number, path),
+      true,
+    );
   const remarks = useRemarks(ticket.id, changes.mayRemark, reload);
 
   const scope = changes.jobs.find((job) => job.jobId === chosen)?.jobId;
@@ -132,6 +157,7 @@ function Shown({
   const open = files[at];
 
   const show = (key?: string, line?: number) => {
+    if (wanted) settle();
     setFile(key ? { key, ...(line && { line }) } : undefined);
     if (main.current) main.current.scrollTop = 0;
   };
@@ -149,6 +175,7 @@ function Shown({
     const from = event.target;
     if (
       !technical ||
+      settling ||
       event.defaultPrevented ||
       event.metaKey ||
       event.ctrlKey ||
@@ -224,7 +251,14 @@ function Shown({
             Show the code
           </LinkButton>
         )}
-        {changes.decisionId && (
+        {conflict && !settling && (
+          <div className={styles.end}>
+            <Button variant="main" onClick={() => settle("")}>
+              Open the conflict
+            </Button>
+          </div>
+        )}
+        {changes.decisionId && !conflict && !settling && (
           <div className={styles.end}>
             <Button
               variant="main"
@@ -257,7 +291,7 @@ function Shown({
             <button
               type="button"
               className={styles.entry}
-              aria-current={!open || undefined}
+              aria-current={(!open && !settling) || undefined}
               onClick={() => show()}
             >
               <span className={styles.name}>Summary</span>
@@ -270,6 +304,21 @@ function Shown({
                 </span>
               )}
             </button>
+            {conflict?.files.map((one) => (
+              <button
+                key={one.path}
+                type="button"
+                className={styles.entry}
+                aria-current={
+                  (!!settling && one === (picked ?? conflict.files[0])) ||
+                  undefined
+                }
+                onClick={() => settle(one.path)}
+              >
+                <span className={styles.name}>{visible(one.path)}</span>
+                <Flag tone="bad" word="Conflict" />
+              </button>
+            ))}
             {groups.map((group) => (
               <div key={group.id}>
                 {several && (
@@ -287,7 +336,7 @@ function Shown({
                           <li key={f.key}>
                             <Entry
                               one={f}
-                              current={f === open}
+                              current={f === open && !settling}
                               viewed={viewed.has(f)}
                               onClick={() => show(f.key)}
                             />
@@ -301,7 +350,30 @@ function Shown({
           </nav>
         )}
         <div className={styles.main} ref={main}>
-          {open ? (
+          {settling && clash.data ? (
+            <Conflict
+              ticket={ticket}
+              found={clash.data}
+              conflict={settling}
+              card={card}
+              people={people}
+              path={picked?.path}
+              onPath={settle}
+              onBack={() => settle()}
+              reload={() => {
+                clash.reload();
+                reload();
+              }}
+            />
+          ) : wanted && clash.loading ? (
+            <PageState kind="loading" />
+          ) : wanted && clash.error ? (
+            <PageState
+              kind="error"
+              text={clash.error}
+              action={<Button onClick={clash.reload}>Try again</Button>}
+            />
+          ) : open ? (
             <FileView
               key={open.key}
               ticketId={ticket.id}

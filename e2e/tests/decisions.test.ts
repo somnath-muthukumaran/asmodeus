@@ -91,7 +91,7 @@ test("a result is accepted, and before that asked about when nobody opened it", 
   as,
 }) => {
   const app = await as("sana");
-  const { card, now } = await open(app, /refund email show the right amount/);
+  const { card, now } = await open(app, /Is a refund now sent only once/);
   await expect(
     card.getByRole("button", { name: "Review and accept" }),
   ).toBeVisible();
@@ -109,7 +109,7 @@ test("a new wish goes back as one, and who may not see costs sees no price", asy
   as,
 }) => {
   const app = await as("sana");
-  const { card, now } = await open(app, /refund email show the right amount/);
+  const { card, now } = await open(app, /Is a refund now sent only once/);
   await card.getByRole("button", { name: "Ask for changes" }).press("Enter");
   await card
     .getByRole("radio", { name: /something else as well/ })

@@ -3,8 +3,10 @@
 // was. Code does all of it, no agent.
 import type {
   CheckResult,
+  ConflictFile,
   JobDelivery,
   Repository as Known,
+  MergeConflict,
   TestRun,
 } from "@asmodeus/contracts";
 import { cover } from "../sandbox/secrets.ts";
@@ -48,6 +50,27 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
     }
 
     const checks: CheckResult[] = [];
+    let conflict: MergeConflict | undefined;
+    const collides = (
+      repositoryId: string,
+      main: string,
+      files: ConflictFile[],
+    ) => {
+      const check = "Merge with main";
+      conflict = { repositoryId, main, files };
+      checks.push({
+        check,
+        outcome: "failed",
+        failure: {
+          check,
+          expected: "The ticket and main fit together.",
+          happened: `Both changed the same place: ${files.map((one) => one.path).join(", ")}.`,
+          log: "",
+          tried: [],
+        },
+      });
+      return done(undefined);
+    };
     const done = (
       commit: string | undefined,
       note?: string,
@@ -70,6 +93,7 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
         ],
         handover: { done: [text], open: note ? [note] : [], needs: [] },
         checks,
+        ...(conflict ? { conflict } : {}),
         ...(testRuns ? { testRuns } : {}),
       };
     };
@@ -94,6 +118,17 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
         return done(before.planned);
     }
 
+    // Nothing goes into main before every repository of the ticket fits.
+    if (!work.takeBack)
+      for (const one of ticket.repositories) {
+        if (one.merged || !one.commit || one.repositoryId === own.id) continue;
+        const from = await repository(one.repositoryId);
+        const main = await git.main(from);
+        await git.start(from, [one.commit]);
+        const files = await git.conflict(from, one.commit, main);
+        if (files) return collides(one.repositoryId, main, files);
+      }
+
     for (let n = 0; n < tries; n++) {
       signal.throwIfAborted();
       const main = await git.main(source);
@@ -106,6 +141,10 @@ export function createMerge(options: Parameters<typeof createProof>[0]) {
         message: `${work.takeBack ? "Take back: " : ""}${ticket.title}\n\nTicket: ${ticket.number}\nJob: ${job.id}\n`,
       });
       if ("conflicts" in made) {
+        const files = work.takeBack
+          ? undefined
+          : await git.conflict(source, work.commit, main);
+        if (files) return collides(own.id, main, files);
         const check = "Merge with main";
         checks.push({
           check,

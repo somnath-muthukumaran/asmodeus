@@ -35,6 +35,8 @@ export type ChangeLinesProps = {
   lines: (ChangeLine | ChangeFold | ChangeGap)[];
   /** Before on the left and after on the right, with long lines broken. */
   split?: boolean;
+  /** Only one version, as it is after a change: no numbers of before. */
+  single?: boolean;
   gapLabel?: (count: number) => string;
   /** Makes every line number a button. */
   onComment?: (line: ChangeLine) => void;
@@ -93,6 +95,7 @@ export function ChangeLines({
   label,
   lines,
   split = false,
+  single = false,
   gapLabel = skipped,
   onComment,
   commentLabel = comment,
@@ -176,10 +179,11 @@ export function ChangeLines({
     );
   };
 
+  const whole = split ? 6 : single ? 3 : 4;
   const row = (line: ChangeLine) => (
     <Fragment key={keyOf(line)}>
       <tr className={styles[line.kind]}>
-        {number(line, "before")}
+        {!single && number(line, "before")}
         {number(line, "after")}
         <td className={styles.sign}>
           <span aria-hidden="true">{signs[line.kind]}</span>
@@ -189,7 +193,7 @@ export function ChangeLines({
       </tr>
       {line.below && (
         <tr>
-          <td colSpan={4} className={styles.below}>
+          <td colSpan={whole} className={styles.below}>
             {line.below}
           </td>
         </tr>
@@ -234,7 +238,6 @@ export function ChangeLines({
         ))
       : run.map(row);
 
-  const whole = split ? 6 : 4;
   // The lines between two folds are drawn together, so that they can be paired.
   const body: ReactNode[] = [];
   let run: ChangeLine[] = [];
@@ -283,7 +286,12 @@ export function ChangeLines({
   }
   end();
 
-  const heads = [columns.before, columns.after, columns.change, columns.text];
+  const heads = [
+    ...(single ? [] : [columns.before]),
+    columns.after,
+    columns.change,
+    columns.text,
+  ];
   return (
     <section
       ref={region}

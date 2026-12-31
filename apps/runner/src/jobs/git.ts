@@ -7,8 +7,10 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { ConflictFile } from "@asmodeus/contracts";
 import { protects, ruleFiles } from "../sandbox/protected.ts";
-import { cover, coverLines } from "../sandbox/secrets.ts";
+import { cover, coverLines, holdsSecret } from "../sandbox/secrets.ts";
+import { isMarked, kindOf } from "./conflict.ts";
 import { moveInFolder, NeedsPerson } from "./main.ts";
 import type { ChangedFile, FilePatch } from "./server.ts";
 
@@ -82,6 +84,10 @@ export interface Change {
 
 /** A patch that is longer than this is not shown. */
 export const longestPatch = 1_000_000;
+/** Both versions of a file up to this length can be shown and settled by hand. */
+const longestShown = 200_000;
+/** And all of them together: the server takes no longer report. */
+const longestTogether = 2_000_000;
 /** A file that is longer than this has no patch: it cannot be covered. */
 const longestFile = 5_000_000;
 
@@ -517,10 +523,143 @@ export function createGit(options: { data: string; path?: string }) {
     return own;
   };
 
+  /** Both together as one tree, with marks at the places that do not fit. */
+  const together = async (id: string, ticket: string, main: string) => {
+    const { code, output } = await run(id, [
+      "-c",
+      "merge.conflictStyle=diff3",
+      "merge-tree",
+      "--write-tree",
+      "--no-messages",
+      "--name-only",
+      "-z",
+      ticket,
+      main,
+    ]);
+    const [tree, ...names] = list(output) as [string, ...string[]];
+    return { tree, names: code === 0 ? [] : [...new Set(names)] };
+  };
+
+  /** The text of a file, or why it cannot be shown. */
+  const shown = async (id: string, commit: string, name: string) => {
+    const at = `${commit}:${name}`;
+    const size = await run(id, ["cat-file", "-s", at]).catch(() => undefined);
+    if (size?.code !== 0) return { gone: true };
+    if (Number(size.output) > longestShown) return { long: true };
+    const text = readable((await run(id, ["cat-file", "blob", at])).output);
+    return { text };
+  };
+
   return {
     find,
     changes,
     fileChanges,
+
+    /**
+     * What does not fit between a ticket and main: each file with both versions
+     * and what kind it is. Undefined when they fit.
+     */
+    async conflict(
+      source: Source,
+      ticket: string,
+      main: string,
+    ): Promise<ConflictFile[] | undefined> {
+      const { id } = source;
+      const { tree, names } = await together(id, ticket, main);
+      if (!names.length) return undefined;
+      const reserved = protects([...source.protectedFiles, ...ruleFiles]);
+      const files: ConflictFile[] = [];
+      let length = 0;
+      for (const name of names.slice(0, 200)) {
+        const path = readable(name);
+        const mine = await shown(id, ticket, name);
+        const theirs = await shown(id, main, name);
+        const both = await shown(id, tree, name);
+        const texts = [mine.text, theirs.text, both.text];
+        const size = texts.reduce((sum, one) => sum + (one?.length ?? 0), 0);
+        const long =
+          texts.some((one) => one === undefined) ||
+          length + size > longestTogether;
+        const why =
+          mine.gone || theirs.gone || both.gone
+            ? "This file was moved or deleted on one side."
+            : long
+              ? "This file is too long to show."
+              : texts.some((one) => /[\0\uFFFD]/.test(one as string))
+                ? "This file is not a text."
+                : texts.some((one) => holdsSecret(one as string))
+                  ? "This file holds a password or a key."
+                  : !isMarked(both.text as string)
+                    ? "The two do not fit, but no line shows it."
+                    : undefined;
+        const date = await git(id, [
+          "log",
+          "-1",
+          "--format=%cI",
+          main,
+          "--",
+          `:(top,literal)${name}`,
+        ]).catch(() => "");
+        if (!why) length += size;
+        files.push({
+          path: cover(path),
+          kind: mine.gone || theirs.gone ? "meaning" : kindOf(path, both.text),
+          ...(reserved(path) ? { reserved: true } : {}),
+          ...(why
+            ? { notShown: why }
+            : {
+                ticket: mine.text as string,
+                main: theirs.text as string,
+                merged: both.text as string,
+              }),
+          ...(date ? { changedAt: new Date(date).toISOString() } : {}),
+        });
+      }
+      return files;
+    },
+
+    /**
+     * The ticket with main in it: a commit with both as parents, and conflict
+     * marks where they do not fit. Called again, it gives the same commit. No
+     * branch moves.
+     */
+    async withMain(id: string, ticket: string, main: string) {
+      if (await isIn(id, main, ticket)) return ticket;
+      const { tree } = await together(id, ticket, main);
+      const date = await git(id, ["show", "-s", "--format=%cI", ticket]);
+      return git(id, ["commit-tree", tree, "-p", ticket, "-p", main], {
+        input: "Bring main into the ticket\n",
+        env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
+    },
+
+    /**
+     * Where a commit left main. That is the start it was given, unless main came
+     * into it later: then it is that commit of main, so that what others did does
+     * not count as its own.
+     */
+    async leftMain(
+      source: Pick<Source, "id" | "mainBranch">,
+      start: string,
+      commit: string,
+    ) {
+      const { id, mainBranch } = source;
+      const now = await find(id, `refs/from/${mainBranch}`);
+      const point = now && (await this.base(id, now, commit).catch(() => ""));
+      return point && (await isIn(id, start, point)) ? point : start;
+    },
+
+    /** The files in which a commit added conflict marks since it left main. */
+    async marked(id: string, main: string, commit: string) {
+      const patch = await this.patch(id, main, commit, "branch point");
+      const found: string[] = [];
+      for (const part of patch.split(/^(?=diff --git )/m)) {
+        const name = /^\+\+\+ (?:"?b\/)(.*?)"?\t?$/m.exec(part)?.[1];
+        if (name && /^\+<{7} /m.test(part) && /^\+>{7} /m.test(part))
+          found.push(name);
+      }
+      return found;
+    },
 
     /** The last commit that both have, if they have one. */
     async base(id: string, one: string, other: string) {

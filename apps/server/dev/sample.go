@@ -3,6 +3,7 @@ package main
 // The sample organisation. The words and numbers are made up.
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/documents"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
 
@@ -862,6 +864,15 @@ func (s *sampled) ticketStages(d ticketData, ticket *contracts.Ticket, app *cont
 		return
 	}
 	ended(stage("testing", "done"))
+	if d.number == "PAY-34" {
+		// It was accepted, and the merge hit what another ticket had changed.
+		merge := s.job(holding{
+			run: stage("release", "running"), by: d.owner, computer: computer(d.owner), ended: true,
+			repository: ticket.Repositories[0].RepositoryId, conflict: true,
+		}, minutesAgo(9))
+		s.jobs["PAY-34/merge"] = merge
+		return
+	}
 	if d.state != "in_test" {
 		ended(stage("release", "done"))
 	}
@@ -951,12 +962,53 @@ func refused(what string) contracts.Try {
 	return contracts.Try{What: what, Result: &result, Why: contracts.TryWhyFailed}
 }
 
+const emailFile = "src/emails/refund.ts"
+
+// emailOf is the file of the refund email, with the lines in the middle that two
+// tickets changed.
+func emailOf(middle string) *string {
+	text := `import { money } from "../money";
+import type { Refund } from "../refunds/types";
+
+export function refundEmail(refund: Refund) {
+  const { order, customer } = refund;
+` + middle + `  return {
+    to: customer.email,
+    subject: "Your refund for order " + order.number,
+    lines,
+  };
+}
+`
+	return &text
+}
+
+// emailConflict is what stopped the merge of the refund email.
+func emailConflict(repositoryID string) *contracts.MergeConflict {
+	ticket := "  const amount = money(refund.amount, refund.currency);\n  const lines = [\"You get back \" + amount + \".\"];\n"
+	before := "  const amount = money(order.total);\n  const lines = [\"You get back \" + amount + \".\"];\n"
+	main := "  const amount = money(order.total);\n  const lines = [\"You get back \" + amount + \".\", reasonOf(refund)];\n"
+	changed := minutesAgo(35)
+	return &contracts.MergeConflict{RepositoryId: repositoryID, Main: commitOf("main of the emails"), Files: []contracts.ConflictFile{{
+		Path: emailFile, Kind: contracts.ConflictKindMeaning, Ticket: emailOf(ticket), Main: emailOf(main), ChangedAt: &changed,
+		Merged: emailOf("<<<<<<< ticket\n" + ticket + "||||||| before\n" + before + "=======\n" + main + ">>>>>>> main\n"),
+	}}}
+}
+
+// failing is one try whose test failed.
+func failing(what string) contracts.Try {
+	result := "2 of 14 tests fail"
+	return contracts.Try{What: what, Result: &result, Why: contracts.TryWhyFailed}
+}
+
 var cards = []cardData{
-	{item: "PAY-131", app: "PAY", kind: "conflict", age: 22,
-		question: "Let the agent fit the refund endpoint to the ledger change?",
-		reason:   "Both tasks changed how refunds are written to the ledger.", job: "PAY-131/stuck",
-		afterYes: "It adapts the refund endpoint. You get the result to review.",
-		afterNo:  "You choose line by line. The task waits until then."},
+	{item: "PAY-131", app: "PAY", kind: "stuck", age: 22,
+		question: "The refund endpoint does not fit the ledger",
+		reason:   "The Builder tried three times, and the refunded total was missing each time. Now it is your turn.", job: "PAY-131/stuck",
+		tried: []contracts.Try{
+			failing("Added the total to the endpoint"), failing("Read it from the ledger entries"),
+			failing("A fresh start with a stronger model"),
+		},
+		afterYes: "The agents go on with your answer.", afterNo: "The task waits."},
 	{item: "PAY-131", app: "PAY", kind: "access", age: 3,
 		question: "May the Builder read one folder of Support Console?",
 		reason:   "It wants to use the same words for refund states as the support team.", job: "PAY-131/waiting",
@@ -1015,9 +1067,15 @@ var cards = []cardData{
 		reason:    "The split changed. The first ticket now covers three repositories, and the agreement between them is tested first.",
 		documents: []string{"split"},
 		afterYes:  "The first ticket starts now, the other one follows.", afterNo: "The split is made again with your note."},
-	{item: "PAY-34", app: "PAY", kind: "accept", age: 9, question: "Does the refund email show the right amount?",
+	{item: "PAY-34", app: "PAY", kind: "accept", age: 40, question: "Does the refund email show the right amount?",
 		reason: "One line changed. The Reviewer found no problem.", afterYes: "It goes into main.",
-		afterNo: "It goes back with your note."},
+		afterNo: "It goes back with your note.", signed: []string{"kavya"}},
+	{item: "PAY-34", app: "PAY", kind: "conflict", age: 9,
+		question: "This ticket and main changed the same place. How should it be settled?",
+		reason:   "Another change went into main first, and the two do not fit by themselves.",
+		facts:    []string{emailFile},
+		afterYes: "The result is reviewed again, and you try it again before it goes to main.",
+		afterNo:  "The ticket waits, and main stays as it is."},
 	// Decided some days ago, so that the ideas show what was signed.
 	{item: "IDEA-9", app: "PAY", kind: "what", age: 14000, question: "Is this what you want for store credit?",
 		reason: "A refund can be paid out as credit at once.", signed: []string{"priya"},
@@ -1070,7 +1128,7 @@ func (s *sampled) cards() {
 		} else {
 			ticket := s.tickets[c.item]
 			card.ItemKind, card.ItemId = contracts.ObjectKindTicket, ticket.Id
-			if c.kind == contracts.DecisionKindAccept {
+			if c.kind == contracts.DecisionKindAccept || c.kind == contracts.DecisionKindConflict {
 				for _, r := range ticket.Repositories {
 					card.Commits = append(card.Commits,
 						contracts.RepositoryCommit{RepositoryId: r.RepositoryId, Commit: *r.Commit})
@@ -1092,6 +1150,9 @@ func (s *sampled) cards() {
 				{Key: "skip", Text: "Skip it"}, {Key: "help", Text: "Get help"},
 			}
 		}
+		if c.kind == contracts.DecisionKindConflict {
+			card.Options = &[]contracts.DecisionOption{{Key: "builder", Text: "Let the Builder fix it"}}
+		}
 		if c.tried != nil {
 			card.Tried = &c.tried
 		}
@@ -1106,6 +1167,11 @@ func (s *sampled) cards() {
 		}
 		at := minutesAgo(c.age)
 		s.create(card, at)
+		if c.kind == contracts.DecisionKindConflict {
+			body, err := json.Marshal(card.Id)
+			check(err)
+			check(s.tx.KeepReport(work.ConflictCardKey(s.jobs[c.item+"/merge"].Id), 1, body))
+		}
 		if c.signed == nil {
 			continue
 		}

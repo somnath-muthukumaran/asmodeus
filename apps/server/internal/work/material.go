@@ -89,8 +89,10 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		m.Draft = &run.Draft.Text
 	}
 	m.Recipe = app.RunRecipe
-	if m.Merge, err = s.mergeWork(it, run, job); err != nil {
-		return m, err
+	if !isTrue(job.SettledOnly) {
+		if m.Merge, err = s.mergeWork(it, run, job); err != nil {
+			return m, err
+		}
 	}
 	// A merge, running the tests and accepted rules are code. They need no tool, and never wait
 	// for one.

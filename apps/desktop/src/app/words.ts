@@ -26,6 +26,10 @@ const inText: Record<Role, string> = {
   qa: "QA",
 };
 
+/** Several roles as they stand in a sentence, for example "a developer or the Lead". */
+export const rolesInText = (roles: readonly Role[]) =>
+  roles.map((role) => inText[role]).join(" or ");
+
 /** Who may do it with the work of others, as the start of a sentence. */
 export function whoCan(
   table: AccessTable,

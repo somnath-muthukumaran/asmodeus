@@ -194,6 +194,14 @@ export function Read() {
             same(16, "taste()"),
           ]}
         />
+        <ChangeLines
+          label="One version"
+          single
+          lines={[
+            { kind: "same", after: 1, text: "pot = small" },
+            { kind: "added", after: 2, text: "add(salt, 12)" },
+          ]}
+        />
         <ChangeLines label="Nothing changed" lines={[]} />
         <ChangeLines
           label="One line changed"

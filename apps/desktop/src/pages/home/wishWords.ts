@@ -5,9 +5,8 @@ import {
   decisionDefaults,
   type IdeaUntil,
   type RiskKind,
-  type Role,
 } from "@asmodeus/contracts";
-import { roleNames } from "../../app/words.ts";
+import { rolesInText } from "../../app/words.ts";
 import { range } from "../../parts/decision/money.ts";
 
 type Schemas = components["schemas"];
@@ -91,13 +90,6 @@ export const fars = (kind: WishKind): { value: Far; label: string }[] =>
       ]
     : [];
 
-const inText: Partial<Record<Role, string>> = {
-  owner: "the Owner",
-  admin: "an Admin",
-  lead: "the Lead",
-  developer: "a developer",
-};
-
 /** Who decides whether new work starts, as it stands in a sentence. */
 export function decider(kind: WishKind, app: AppShort | undefined) {
   const key = isTicket(kind) ? "bug" : "idea";
@@ -105,7 +97,7 @@ export function decider(kind: WishKind, app: AppShort | undefined) {
     app?.decisionRules?.[key]?.roles ??
     decisionDefaults.decisions.find((d) => d.key === key)?.roles ??
     [];
-  return roles.map((role) => inText[role] ?? roleNames[role]).join(" or ");
+  return rolesInText(roles);
 }
 
 export const capital = (text: string) =>

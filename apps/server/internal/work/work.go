@@ -296,6 +296,13 @@ func merging(r store.Reader, t contracts.Ticket) (bool, error) {
 		return false, err
 	}
 	run, ok := latestRun(runs, contracts.StageKeyRelease)
+	cards, err := decisionsOf(r, contracts.ItemKindTicket, t.Id)
+	if err != nil || slices.ContainsFunc(cards, func(c contracts.Decision) bool {
+		return c.Kind == contracts.DecisionKindConflict && isOpen(c) && !disagrees(c)
+	}) {
+		// Nothing moves while a person looks at a conflict.
+		return false, err
+	}
 	return ok && !merged(t) && (run.State == contracts.StageRunStateRunning || run.State == contracts.StageRunStateChecking), nil
 }
 

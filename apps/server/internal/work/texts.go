@@ -60,6 +60,10 @@ var (
 		"Two agents disagree. Should this be repaired?", "The builder and a second reviewer do not see what the review found.",
 		"What you choose happens.", "The work stays as it is.",
 	}
+	conflictText = cardText{
+		"This ticket and main changed the same place. How should it be settled?", "Another change went into main first, and the two do not fit by themselves.",
+		"The result is reviewed again, and you try it again before it goes to main.", "The ticket waits, and main stays as it is.",
+	}
 	mergeText = cardText{
 		"The merge did not work in every repository. What now?", "What was merged stays in main.",
 		"What you choose happens.", "The work stays as it is.",
