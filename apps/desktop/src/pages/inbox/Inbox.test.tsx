@@ -206,14 +206,18 @@ describe("the list", () => {
     expect(order()).toEqual(["late", "first"]);
   });
 
-  it("remembers the desktop notifications", async () => {
+  it("chooses the desktop notifications, for every computer", async () => {
     await open();
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    screen.getByRole("menuitem", { name: /All.*Chosen now/ });
+    await userEvent.click(screen.getByRole("menuitem", { name: /Decisions/ }));
+    const on = world.server.notifications.events.filter((e) => e.desktop);
+    expect(on.map((e) => e.key)).toEqual(["decision", "blocked"]);
+    // The rest of the choices stays.
+    expect(world.server.notifications.events[0]?.email).toBe(true);
+    await wait();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     screen.getByRole("menuitem", { name: /Decisions.*Chosen now/ });
-    await userEvent.click(screen.getByRole("menuitem", { name: /None/ }));
-    expect(localStorage.getItem("asmodeus.prefs.p1")).toContain(
-      '"desktop":"none"',
-    );
   });
 
   it("shows numbers with technical details", async () => {

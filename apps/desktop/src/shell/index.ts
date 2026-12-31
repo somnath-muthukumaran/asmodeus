@@ -63,6 +63,9 @@ export function watchLinks(open: (page: string) => void): () => void {
   };
 }
 
+/** Whether this is the app, and not a page in a browser. */
+export const inApp = () => isTauri();
+
 /**
  * Shows a desktop message; a click on it opens `path`. Says false where there
  * is no app.

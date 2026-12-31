@@ -1,14 +1,18 @@
 // Made-up cards, news and a session, for the tests of the Inbox.
-import type {
-  Decision,
-  DecisionKind,
-  Event,
-  Inbox,
-  InboxCard,
-  InboxItem,
-  InboxNews,
-  PersonShort,
-  Role,
+import {
+  type Decision,
+  type DecisionKind,
+  type Event,
+  type Inbox,
+  type InboxCard,
+  type InboxItem,
+  type InboxNews,
+  type NoticesTaken,
+  type NotificationSettings,
+  type NotificationView,
+  notificationDefaults,
+  type PersonShort,
+  type Role,
 } from "@asmodeus/contracts";
 import { type Api, ApiError } from "../../app/api.ts";
 import type { Connection } from "../../lib/connection.ts";
@@ -98,21 +102,44 @@ export const news = (
   part: Partial<InboxNews> = {},
 ): InboxNews => ({ kind, item, at: ago(4), ...part });
 
+const view = (): NotificationView => ({
+  ...structuredClone(notificationDefaults),
+  sendsEmail: false,
+});
+
 export function made(connection: Connection["state"] = "online") {
   const hearing = new Set<(event?: Event) => void>();
   const server = {
     inbox: { cards: [], news: [] } as Inbox,
     apps: [] as unknown[],
     down: false,
+    notifications: view(),
+    /** What is to pop up, one after the other. */
+    notices: [] as NoticesTaken[],
+    asked: [] as { front: boolean }[],
   };
   const session: Session = {
     api: {
-      request: async (path: string) => {
+      request: async (path: string, sent?: { body?: unknown }) => {
         if (server.down) {
           throw new ApiError("internal", "The server does not answer.");
         }
         // A new object each time, as from a server.
         if (path === "/inbox") return { ...server.inbox };
+        if (path === "/notices/take") {
+          server.asked.push(sent?.body as { front: boolean });
+          return server.notices.shift() ?? {};
+        }
+        if (path === "/notifications") {
+          const body = sent?.body as NotificationSettings | undefined;
+          for (const e of server.notifications.events) {
+            Object.assign(
+              e,
+              body?.events.find((one) => one.key === e.key),
+            );
+          }
+          return { ...server.notifications };
+        }
         return path === "/people" ? people : server.apps;
       },
     } as unknown as Api,

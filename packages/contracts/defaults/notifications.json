@@ -6,7 +6,8 @@
       "about": "Sign-offs and questions from agents",
       "inbox": true,
       "desktop": true,
-      "email": true
+      "email": true,
+      "always": ["inbox"]
     },
     {
       "key": "blocked",
@@ -14,21 +15,23 @@
       "about": "It needs a person to carry on",
       "inbox": true,
       "desktop": true,
-      "email": true
+      "email": true,
+      "always": ["inbox"]
     },
     {
       "key": "done",
       "name": "A run you started finishes",
       "about": "With its result and what it cost",
-      "inbox": false,
+      "inbox": true,
       "desktop": true,
-      "email": false
+      "email": false,
+      "never": ["email"]
     },
     {
       "key": "mention",
       "name": "Someone mentions you",
       "about": "In a conversation or a comment",
-      "inbox": false,
+      "inbox": true,
       "desktop": true,
       "email": true
     },
@@ -38,7 +41,8 @@
       "about": "At the warning set in Providers",
       "inbox": false,
       "desktop": true,
-      "email": false
+      "email": false,
+      "never": ["email"]
     },
     {
       "key": "signin",
@@ -54,7 +58,14 @@
       "about": "What shipped, what waits, what it cost",
       "inbox": false,
       "desktop": false,
-      "email": true
+      "email": true,
+      "never": ["inbox", "desktop"]
     }
-  ]
+  ],
+  "email": "digest",
+  "quiet": {
+    "on": true,
+    "from": 22,
+    "until": 8
+  }
 }

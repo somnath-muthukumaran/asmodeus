@@ -15,6 +15,7 @@ import (
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/notify"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -26,6 +27,7 @@ const eventsAtOnce = 1000
 type API struct {
 	work     *work.Service
 	identity *identity.Identity
+	notify   *notify.Notify
 	mux      *http.ServeMux
 	// origin is the one of the pages of the app, or empty.
 	origin string
@@ -41,7 +43,7 @@ type contextKey struct{}
 // New makes the handler. Only pages of this origin may read the answers in a
 // browser; without one, none may.
 func New(service *work.Service, origin string) *API {
-	a := &API{work: service, identity: identity.New(service, nil), mux: http.NewServeMux(), origin: origin}
+	a := &API{work: service, identity: identity.New(service, nil), notify: notify.New(service, nil), mux: http.NewServeMux(), origin: origin}
 	a.stop, a.stopped = context.WithCancel(context.Background())
 	a.routes()
 	return a
@@ -499,6 +501,19 @@ func (a *API) routes() {
 	// What the person used themselves. Amounts go only to those who see costs.
 	handle("GET /usage", everybody, a.usage)
 	handle("GET /people", everybody, a.people)
+	handle("GET /notifications", everybody, func(w http.ResponseWriter, r *http.Request) {
+		reply(w, http.StatusOK, a.notify.View(person(r)))
+	})
+	handle("PUT /notifications", everybody, in(http.StatusOK, anyBody[contracts.NotificationSettings],
+		func(r *http.Request, body contracts.NotificationSettings) (contracts.NotificationView, error) {
+			changed, err := s.SetNotifications(r.Context(), person(r), body)
+			changed.SendsEmail = a.notify.View(person(r)).SendsEmail
+			return changed, err
+		}))
+	handle("POST /notices/take", everybody, in(http.StatusOK, anyBody[contracts.TakeNotices],
+		func(r *http.Request, body contracts.TakeNotices) (contracts.NoticesTaken, error) {
+			return a.notify.Take(r.Context(), asker(r), body.Front)
+		}))
 	handle("POST /people/invites", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.InvitePeople],
 		func(r *http.Request, body contracts.InvitePeople) ([]contracts.PersonShort, error) {
 			return s.InvitePeople(r.Context(), person(r), body)

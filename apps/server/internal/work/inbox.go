@@ -25,8 +25,21 @@ func (o objects) add(kind contracts.ObjectKind, item contracts.InboxItem) {
 	o[kind][item.Id] = item
 }
 
-// Inbox lists the cards and the news that a person may see.
+// Inbox lists the cards and the news that a person may see. News of their own
+// things that they switched off is left out.
 func (s *Service) Inbox(who access.Asker) (contracts.Inbox, error) {
+	inbox, err := s.everything(who)
+	if err != nil {
+		return inbox, err
+	}
+	on := s.inboxOn(who.Person)
+	inbox.News = slices.DeleteFunc(inbox.News, func(n contracts.InboxNews) bool {
+		return !on(n.Kind) && (who.Alone || text(n.Item.OwnerId) == who.Person.Id)
+	})
+	return inbox, nil
+}
+
+func (s *Service) everything(who access.Asker) (contracts.Inbox, error) {
 	inbox := contracts.Inbox{Cards: []contracts.InboxCard{}, News: []contracts.InboxNews{}}
 	r, since := s.Store, s.Now().Add(-recent)
 	ideas, err := store.List[contracts.Idea](r, store.Of{})
@@ -185,6 +198,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 		return err
 	}
 	if err := s.toSignIn(who.Person.Id, inbox); err != nil {
+		return err
+	}
+	if err := s.aboutTools(who.Person, inbox); err != nil {
 		return err
 	}
 	if err := s.askedForApps(who.Person.Id, since, inbox); err != nil {

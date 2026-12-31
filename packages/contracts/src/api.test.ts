@@ -105,6 +105,8 @@ describe("requests that need a person or a job", () => {
     const job = [{ bearer: [], jobToken: [] }];
     expect(Object.fromEntries(own)).toEqual({
       "/health": [],
+      // A browser opens it from an email. It only leads to the app.
+      "/open": [],
       // Who signs in has no session yet.
       "/sign-in": [],
       "/sign-in/back": [],

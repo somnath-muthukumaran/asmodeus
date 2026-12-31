@@ -10,7 +10,10 @@ import { itemAt } from "./recent.ts";
 
 // These tests are about the box: the pages stand empty.
 vi.mock("../content.tsx", () => ({ content: {} }));
-vi.mock("../../shell/index.ts", () => ({ watchLinks: () => () => {} }));
+vi.mock("../../shell/index.ts", () => ({
+  inApp: () => false,
+  watchLinks: () => () => {},
+}));
 
 const app = (id: string, name: string, key: string) => ({
   id,

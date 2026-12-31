@@ -283,7 +283,7 @@ func (s *step) saveTools(person contracts.Person, ready []contracts.ToolHere) er
 	}
 	person.Tools = &ready
 	for _, t := range ready {
-		connect(&person, t.Tool, contracts.ToolConnectionStateConnected)
+		connect(&person, t.Tool, contracts.ToolConnectionStateConnected, s.Now().UTC())
 	}
 	return s.save(&person)
 }

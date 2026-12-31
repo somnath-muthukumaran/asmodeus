@@ -29,7 +29,9 @@ export function Entry({ row, now }: { row: NewsRow; now: number }) {
         <OfKnowledge row={row} />
       )}
       {row.news.kind === "costs_asked" && <CostsAsked />}
-      {row.news.kind === "sign_in" && <SignIn tool={row.item.id} />}
+      {["sign_in", "signed_out"].includes(row.news.kind) && (
+        <SignIn tool={row.item.id} />
+      )}
     </section>
   );
 }

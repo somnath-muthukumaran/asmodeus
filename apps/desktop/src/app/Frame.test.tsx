@@ -28,6 +28,7 @@ const links = vi.hoisted(() => ({
   open: undefined as ((page: string) => void) | undefined,
 }));
 vi.mock("../shell/index.ts", () => ({
+  inApp: () => false,
   watchLinks: (open: (page: string) => void) => {
     links.open = open;
     return () => {};

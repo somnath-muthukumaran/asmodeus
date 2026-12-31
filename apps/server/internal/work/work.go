@@ -108,6 +108,8 @@ func (onlyReads) KeepSession(store.Session) error              { return errOnlyR
 func (onlyReads) EndSession(string) error                      { return errOnlyReads }
 func (onlyReads) KeepSignIn(store.SignIn) error                { return errOnlyReads }
 func (onlyReads) ForgetSignIns(time.Time) error                { return errOnlyReads }
+func (onlyReads) Tell(string, string, string, time.Time) error { return errOnlyReads }
+func (onlyReads) Untell(string, string, string) error          { return errOnlyReads }
 func (onlyReads) SetJobToken(string, []byte) error             { return errOnlyReads }
 func (onlyReads) KeepReport(string, int, []byte) error         { return errOnlyReads }
 func (onlyReads) AddTimer(store.Timer) error                   { return errOnlyReads }

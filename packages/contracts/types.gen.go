@@ -1225,6 +1225,27 @@ func (e Effort) Valid() bool {
 	}
 }
 
+// Defines values for EmailWhen.
+const (
+	EmailWhenDigest EmailWhen = "digest"
+	EmailWhenNow    EmailWhen = "now"
+	EmailWhenOff    EmailWhen = "off"
+)
+
+// Valid indicates whether the value is a known member of the EmailWhen enum.
+func (e EmailWhen) Valid() bool {
+	switch e {
+	case EmailWhenDigest:
+		return true
+	case EmailWhenNow:
+		return true
+	case EmailWhenOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
 	ErrorCodeConflict        ErrorCode = "conflict"
@@ -1872,6 +1893,8 @@ const (
 	InboxNewsKindPageAsked   InboxNewsKind = "page_asked"
 	InboxNewsKindPageComment InboxNewsKind = "page_comment"
 	InboxNewsKindSignIn      InboxNewsKind = "sign_in"
+	InboxNewsKindSignedOut   InboxNewsKind = "signed_out"
+	InboxNewsKindUsage       InboxNewsKind = "usage"
 	InboxNewsKindWorking     InboxNewsKind = "working"
 	InboxNewsKindWrote       InboxNewsKind = "wrote"
 )
@@ -1902,6 +1925,10 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindPageComment:
 		return true
 	case InboxNewsKindSignIn:
+		return true
+	case InboxNewsKindSignedOut:
+		return true
+	case InboxNewsKindUsage:
 		return true
 	case InboxNewsKindWorking:
 		return true
@@ -2272,6 +2299,48 @@ func (e NoteLineWrittenBy) Valid() bool {
 	case NoteLineWrittenByApp:
 		return true
 	case NoteLineWrittenByPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEventAlways.
+const (
+	NotificationEventAlwaysDesktop NotificationEventAlways = "desktop"
+	NotificationEventAlwaysEmail   NotificationEventAlways = "email"
+	NotificationEventAlwaysInbox   NotificationEventAlways = "inbox"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEventAlways enum.
+func (e NotificationEventAlways) Valid() bool {
+	switch e {
+	case NotificationEventAlwaysDesktop:
+		return true
+	case NotificationEventAlwaysEmail:
+		return true
+	case NotificationEventAlwaysInbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEventNever.
+const (
+	NotificationEventNeverDesktop NotificationEventNever = "desktop"
+	NotificationEventNeverEmail   NotificationEventNever = "email"
+	NotificationEventNeverInbox   NotificationEventNever = "inbox"
+)
+
+// Valid indicates whether the value is a known member of the NotificationEventNever enum.
+func (e NotificationEventNever) Valid() bool {
+	switch e {
+	case NotificationEventNeverDesktop:
+		return true
+	case NotificationEventNeverEmail:
+		return true
+	case NotificationEventNeverInbox:
 		return true
 	default:
 		return false
@@ -6450,6 +6519,9 @@ type Effect string
 // Effort defines model for Effort.
 type Effort string
 
+// EmailWhen digest: one email at 09:00 with everything since the last
+type EmailWhen string
+
 // Error defines model for Error.
 type Error struct {
 	// Code wrong_step: the work is not at a point where this is possible.
@@ -7299,17 +7371,20 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
 	Stage *StageKey `json:"stage,omitempty"`
 
-	// Why Of declined the reason, of wrote the message
+	// Used Of usage, the part of the plan that is used
+	Used *float64 `json:"used,omitempty"`
+
+	// Why Of declined the reason, of wrote the message, of usage the name of the period
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -8524,23 +8599,86 @@ type NoteTicket struct {
 	Title  string   `json:"title"`
 }
 
-// NotificationDefaults defines model for NotificationDefaults.
-type NotificationDefaults struct {
-	Events []NotificationEvent `json:"events"`
+// Notice defines model for Notice.
+type Notice struct {
+	// Path The page that it opens
+	Path  string `json:"path"`
+	Text  string `json:"text"`
+	Title string `json:"title"`
 }
 
-// NotificationEvent defines model for NotificationEvent.
-type NotificationEvent struct {
-	About   string          `json:"about"`
+// NoticesTaken defines model for NoticesTaken.
+type NoticesTaken struct {
+	// AgainAt Quiet hours hold something back until then
+	AgainAt *time.Time `json:"againAt,omitempty"`
+	Notice  *Notice    `json:"notice,omitempty"`
+}
+
+// NotificationChoice defines model for NotificationChoice.
+type NotificationChoice struct {
 	Desktop bool            `json:"desktop"`
 	Email   bool            `json:"email"`
 	Inbox   bool            `json:"inbox"`
 	Key     NotificationKey `json:"key"`
-	Name    string          `json:"name"`
 }
+
+// NotificationDefaults defines model for NotificationDefaults.
+type NotificationDefaults struct {
+	// Email digest: one email at 09:00 with everything since the last
+	Email  EmailWhen           `json:"email"`
+	Events []NotificationEvent `json:"events"`
+
+	// Quiet In the time zone of the organisation. Desktop and email wait until they end. The Inbox still fills
+	Quiet QuietHours `json:"quiet"`
+}
+
+// NotificationEvent defines model for NotificationEvent.
+type NotificationEvent struct {
+	About string `json:"about"`
+
+	// Always The ways that cannot be switched off
+	Always  *[]NotificationEventAlways `json:"always,omitempty"`
+	Desktop bool                       `json:"desktop"`
+	Email   bool                       `json:"email"`
+	Inbox   bool                       `json:"inbox"`
+	Key     NotificationKey            `json:"key"`
+	Name    string                     `json:"name"`
+
+	// Never The ways that this event cannot go
+	Never *[]NotificationEventNever `json:"never,omitempty"`
+}
+
+// NotificationEventAlways defines model for NotificationEvent.Always.
+type NotificationEventAlways string
+
+// NotificationEventNever defines model for NotificationEvent.Never.
+type NotificationEventNever string
 
 // NotificationKey defines model for NotificationKey.
 type NotificationKey string
+
+// NotificationSettings defines model for NotificationSettings.
+type NotificationSettings struct {
+	// Email digest: one email at 09:00 with everything since the last
+	Email  EmailWhen            `json:"email"`
+	Events []NotificationChoice `json:"events"`
+
+	// Quiet In the time zone of the organisation. Desktop and email wait until they end. The Inbox still fills
+	Quiet QuietHours `json:"quiet"`
+}
+
+// NotificationView defines model for NotificationView.
+type NotificationView struct {
+	// Email digest: one email at 09:00 with everything since the last
+	Email  EmailWhen           `json:"email"`
+	Events []NotificationEvent `json:"events"`
+
+	// Quiet In the time zone of the organisation. Desktop and email wait until they end. The Inbox still fills
+	Quiet QuietHours `json:"quiet"`
+
+	// SendsEmail Whether this server has a mail server and the person an address
+	SendsEmail bool `json:"sendsEmail"`
+}
 
 // ObjectKind defines model for ObjectKind.
 type ObjectKind string
@@ -8957,10 +9095,11 @@ type Person struct {
 	Id           string     `json:"id"`
 
 	// Invitation Who invited a person. It stays after the answer
-	Invitation *InvitedBy    `json:"invitation,omitempty"`
-	JoinedAt   *time.Time    `json:"joinedAt,omitempty"`
-	Models     *ModelChoices `json:"models,omitempty"`
-	Name       string        `json:"name"`
+	Invitation    *InvitedBy            `json:"invitation,omitempty"`
+	JoinedAt      *time.Time            `json:"joinedAt,omitempty"`
+	Models        *ModelChoices         `json:"models,omitempty"`
+	Name          string                `json:"name"`
+	Notifications *NotificationSettings `json:"notifications,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int    `json:"revision"`
@@ -9266,6 +9405,13 @@ type ProviderRules struct {
 // ask: the work waits, and its owner gets a card.
 // It never goes to a smaller model without a yes.
 type ProviderRulesWhenUsedUp string
+
+// QuietHours In the time zone of the organisation. Desktop and email wait until they end. The Inbox still fills
+type QuietHours struct {
+	From  int  `json:"from"`
+	On    bool `json:"on"`
+	Until int  `json:"until"`
+}
 
 // ReadCode defines model for ReadCode.
 type ReadCode struct {
@@ -10762,6 +10908,12 @@ type TakeMessage struct {
 	Versions RuleVersions `json:"versions"`
 }
 
+// TakeNotices defines model for TakeNotices.
+type TakeNotices struct {
+	// Front The app is in front of the person
+	Front bool `json:"front"`
+}
+
 // TakeOverCommand defines model for TakeOverCommand.
 type TakeOverCommand struct {
 	// AtOnce Does not wait for the end of the step
@@ -11245,6 +11397,8 @@ type ToolChecks struct {
 
 // ToolConnection Whether a person is connected to a coding tool. Never which account
 type ToolConnection struct {
+	Since *time.Time `json:"since,omitempty"`
+
 	// State expired: it was connected, and the tool wants a new sign-in.
 	// not_connected: never signed in, or not looked at yet.
 	// not_ready: signed in, but the check of the tool did not pass.
@@ -11772,6 +11926,11 @@ type GetNewProductWorkParams struct {
 	Strong   *string `form:"strong,omitempty" json:"strong,omitempty"`
 }
 
+// OpenPageParams defines parameters for OpenPage.
+type OpenPageParams struct {
+	Page *string `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListRunsParams defines parameters for ListRuns.
 type ListRunsParams struct {
 	ItemKind *ItemKind `form:"itemKind,omitempty" json:"itemKind,omitempty"`
@@ -12148,6 +12307,12 @@ type AnswerWishJSONRequestBody = WishAnswer
 
 // BeginProductJSONRequestBody defines body for BeginProduct for application/json ContentType.
 type BeginProductJSONRequestBody = BeginProduct
+
+// TakeNoticesJSONRequestBody defines body for TakeNotices for application/json ContentType.
+type TakeNoticesJSONRequestBody = TakeNotices
+
+// SetNotificationsJSONRequestBody defines body for SetNotifications for application/json ContentType.
+type SetNotificationsJSONRequestBody = NotificationSettings
 
 // ReportOpeningJSONRequestBody defines body for ReportOpening for application/json ContentType.
 type ReportOpeningJSONRequestBody = OpeningReport

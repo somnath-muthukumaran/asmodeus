@@ -184,6 +184,8 @@ func TestTheOtherRecords(t *testing.T) {
 				tx.EndSession("3"), tx.EndSession("none"),
 				tx.KeepSignIn(store.SignIn{ID: "a", Email: "ana@example.com", Started: at.Add(-time.Hour)}),
 				tx.ForgetSignIns(at.Add(-time.Minute)),
+				tx.Tell("ana", "email", "a", at), tx.Tell("ana", "email", "a", at.Add(time.Hour)), tx.Tell("ana", "email", "b", at),
+				tx.Tell("ana", "desktop", "c", at), tx.Tell("ben", "email", "d", at), tx.Untell("ana", "email", "b"),
 				tx.KeepSignIn(store.SignIn{ID: "b", Email: "ana@example.com", Started: at, SecretHash: []byte("s")}),
 				tx.KeepSignIn(store.SignIn{ID: "b", Email: "ana@example.com", Started: at, SecretHash: []byte("s"), Used: true}),
 				tx.SetJobToken("job", []byte("a")), tx.SetJobToken("job", []byte("b")),
@@ -225,6 +227,9 @@ func TestTheOtherRecords(t *testing.T) {
 		}
 		if one, found, err := s.SignIn("b"); err != nil || !found || !one.Used || string(one.SecretHash) != "s" || !one.Started.Equal(at) {
 			t.Fatal(one, found, err)
+		}
+		if told, err := s.Told("ana", "email"); err != nil || len(told) != 1 || !told["a"].Equal(at.Add(time.Hour)) {
+			t.Fatal(told, err)
 		}
 		before, err := s.SignInsOf("ana@example.com", at.Add(-time.Second))
 		after, err2 := s.SignInsOf("ana@example.com", at)

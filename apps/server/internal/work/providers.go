@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/agents"
@@ -22,7 +23,7 @@ var foundState = map[contracts.ToolCheckResultFound]contracts.ToolConnectionStat
 
 // connect writes down what was found out about a tool of a person, and says
 // whether it is something new.
-func connect(person *contracts.Person, tool string, state contracts.ToolConnectionState) bool {
+func connect(person *contracts.Person, tool string, state contracts.ToolConnectionState, now time.Time) bool {
 	all := slices.Clone(orNone(person.Connections))
 	i := slices.IndexFunc(all, func(c contracts.ToolConnection) bool { return c.Tool == tool })
 	if i < 0 {
@@ -36,7 +37,7 @@ func connect(person *contracts.Person, tool string, state contracts.ToolConnecti
 	if before == state {
 		return false
 	}
-	all[i].State = state
+	all[i].State, all[i].Since = state, &now
 	person.Connections = &all
 	if state == contracts.ToolConnectionStateConnected {
 		forget(person, tool)

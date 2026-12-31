@@ -224,7 +224,7 @@ func (s *Service) ReportToolCheck(ctx context.Context, person contracts.Person, 
 	}
 	return list, s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
 		now, err := store.Get[contracts.Person](st, person.Id)
-		if err != nil || !connect(&now, tool, foundState[body.Found]) {
+		if err != nil || !connect(&now, tool, foundState[body.Found], s.Now().UTC()) {
 			return err
 		}
 		return st.save(&now)

@@ -3,16 +3,38 @@ package identity
 import (
 	"crypto/tls"
 	"errors"
+	"log"
 	"mime"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 )
 
-// send sends one plain text email, over a closed line when the server has one.
-func (m Mail) send(to, subject, text string) (err error) {
+// NotTaken is the answer of a mail server that works, but does not take this
+// email for this person.
+type NotTaken struct {
+	// ForGood means that trying again does not help.
+	ForGood bool
+	err     error
+}
+
+func (n *NotTaken) Error() string { return "the mail server did not take it" }
+func (n *NotTaken) Unwrap() error { return n.err }
+
+func notTaken(err error) error {
+	var said *textproto.Error
+	if errors.As(err, &said) {
+		return &NotTaken{said.Code >= 500, err}
+	}
+	return err
+}
+
+// Send sends one plain text email, over a closed line when the server has one.
+// An error means that it did not go out.
+func (m Mail) Send(to, subject, text string) (err error) {
 	host, port, err := net.SplitHostPort(m.Server)
 	if err != nil {
 		return err
@@ -48,8 +70,11 @@ func (m Mail) send(to, subject, text string) (err error) {
 			return err
 		}
 	}
-	if err := errors.Join(client.Mail(from.Address), client.Rcpt(to)); err != nil {
+	if err := client.Mail(from.Address); err != nil {
 		return err
+	}
+	if err := client.Rcpt(to); err != nil {
+		return notTaken(err)
 	}
 	body, err := client.Data()
 	if err != nil {
@@ -60,8 +85,16 @@ func (m Mail) send(to, subject, text string) (err error) {
 		"Date: " + time.Now().Format(time.RFC1123Z), "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8",
 		"Content-Transfer-Encoding: 8bit", "", strings.ReplaceAll(text, "\n", "\r\n"),
 	}, "\r\n")))
-	if err := errors.Join(err, body.Close()); err != nil {
-		return err
+	err = errors.Join(err, body.Close())
+	var said *textproto.Error
+	if err != nil && !errors.As(err, &said) {
+		// The line broke after everything was sent. Most likely it went out, and
+		// twice is worse than a doubt.
+		log.Printf("an email may not have gone out: %v", err)
+		return nil
 	}
-	return client.Quit()
+	if err == nil {
+		_ = client.Quit()
+	}
+	return notTaken(err)
 }

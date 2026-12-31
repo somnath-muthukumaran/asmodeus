@@ -12,7 +12,10 @@ vi.mock("./content.tsx", async (original) => {
   return { content: others };
 });
 
-vi.mock("../shell/index.ts", () => ({ watchLinks: () => () => {} }));
+vi.mock("../shell/index.ts", () => ({
+  inApp: () => false,
+  watchLinks: () => () => {},
+}));
 
 const organisation = { id: "o1", name: "Acme Works", shortName: "Acme" };
 const apps = [

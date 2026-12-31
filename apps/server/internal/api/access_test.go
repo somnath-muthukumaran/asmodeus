@@ -80,7 +80,7 @@ func TestNothingWithoutASession(t *testing.T) {
 				continue
 			}
 			// Who signs in has no session yet.
-			if strings.HasPrefix(r.path, "/sign-in") {
+			if strings.HasPrefix(r.path, "/sign-in") || r.path == "/open" {
 				continue
 			}
 			// A frame cannot sign in. Its address is the secret, and this is a wrong one.

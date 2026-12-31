@@ -43,6 +43,8 @@ type Reader interface {
 	SignIn(id string) (SignIn, bool, error)
 	// SignInsOf counts the sign-ins with an address that began after a time.
 	SignInsOf(email string, since time.Time) (int, error)
+	// Told lists what a person was told on one way, and when.
+	Told(personID, way string) (map[string]time.Time, error)
 	// JobToken returns the hash of the current token of a job, or nothing.
 	JobToken(jobID string) ([]byte, error)
 	// Report returns what was handed in for a delivery of a job, or nothing.
@@ -68,6 +70,8 @@ type Tx interface {
 	KeepSignIn(SignIn) error
 	// ForgetSignIns removes what began before a time.
 	ForgetSignIns(before time.Time) error
+	Tell(personID, way, key string, at time.Time) error
+	Untell(personID, way, key string) error
 	SetJobToken(jobID string, tokenHash []byte) error
 	KeepReport(jobID string, delivery int, body []byte) error
 	// AddTimer replaces a timer of the same kind and id.

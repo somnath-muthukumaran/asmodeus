@@ -56,6 +56,7 @@ func OpenMongo(ctx context.Context, address, name string) (Store, error) {
 		"events":  {{Key: "object", Value: 1}, {Key: "id", Value: 1}},
 		"timers":  {{Key: "due", Value: 1}},
 		"signIns": {{Key: "started", Value: 1}},
+		"told":    {{Key: "person", Value: 1}, {Key: "way", Value: 1}},
 	} {
 		if _, err := d.db.Collection(collection).Indexes().CreateOne(ctx, mongo.IndexModel{Keys: keys}); err != nil {
 			_ = client.Disconnect(ctx)

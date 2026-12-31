@@ -44,7 +44,7 @@ func New(service *work.Service, settings *Settings) *Identity {
 			return http.ErrUseLastResponse
 		}}}
 	if settings != nil && settings.Mail != nil {
-		i.send = settings.Mail.send
+		i.send = settings.Mail.Send
 	}
 	return i
 }

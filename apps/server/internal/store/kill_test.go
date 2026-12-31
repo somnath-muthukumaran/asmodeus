@@ -149,7 +149,7 @@ func take(t *testing.T, service *work.Service, person contracts.Person) contract
 // twoMigrations are the built-in files and one more.
 func twoMigrations(t *testing.T) fs.FS {
 	t.Helper()
-	files := fstest.MapFS{"migrations/0003_test.sql": {Data: []byte(
+	files := fstest.MapFS{"migrations/9999_test.sql": {Data: []byte(
 		"CREATE TABLE added (name TEXT); INSERT INTO added VALUES ('one'); INSERT INTO counters VALUES ('test', 1);")}}
 	names, err := fs.Glob(store.Embedded, "migrations/*.sql")
 	if err != nil {

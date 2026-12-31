@@ -234,6 +234,20 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} asks you to sign in to ${item.title}. Until then your tasks use another provider.`,
     };
   }
+  if (news.kind === "usage") {
+    return {
+      kind: "Plan nearly used",
+      icon: "limit",
+      text: `${Math.floor((news.used ?? 0) * 100)}% of “${news.why ?? ""}” of your plan with ${item.title} is used.`,
+    };
+  }
+  if (news.kind === "signed_out") {
+    return {
+      kind: "Sign in again",
+      icon: "req",
+      text: `Your sign-in to ${item.title} ran out. Until you sign in, your tasks use another provider.`,
+    };
+  }
   if (news.kind === "asked") {
     const who = news.asks ?? "Somebody";
     return {

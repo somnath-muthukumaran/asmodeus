@@ -4365,6 +4365,65 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/open": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The page that a link in an email opens. It leads to the app
+     * @description Needs no session, and says nothing about what it leads to
+     */
+    get: operations["openPage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Says what reaches this person, and how */
+    get: operations["getNotifications"];
+    /** Chooses what reaches this person, and how */
+    put: operations["setNotifications"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notices/take": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Gives this computer what is to pop up on it now
+     * @description Each thing pops up once, on one computer. Several at once come as one.
+     *     What arrives while the app is in front counts as seen.
+     */
+    post: operations["takeNotices"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/invitations": {
     parameters: {
       query?: never;
@@ -4828,6 +4887,7 @@ export interface components {
       appIds: string[];
       /** Format: date-time */
       joinedAt?: string;
+      notifications?: components["schemas"]["NotificationSettings"];
       invitation?: components["schemas"]["InvitedBy"];
       /** @example 2026-03-09 */
       standInUntil?: string;
@@ -4938,6 +4998,8 @@ export interface components {
     ToolConnection: {
       tool: string;
       state: components["schemas"]["ToolConnectionState"];
+      /** Format: date-time */
+      since?: string;
     };
     SignInReminder: {
       tool: string;
@@ -9511,7 +9573,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both
        * @enum {string}
        */
       kind:
@@ -9528,7 +9590,9 @@ export interface components {
         | "agent_asked"
         | "costs_asked"
         | "page_asked"
-        | "page_comment";
+        | "page_comment"
+        | "usage"
+        | "signed_out";
       item: components["schemas"]["InboxItem"];
       /** @description Of agent_asked */
       appId?: string;
@@ -9545,7 +9609,12 @@ export interface components {
       asks?: string;
       /** @description Of declined, wrote, handed, sign_in and those about an app, the name of who said it */
       by?: string;
-      /** @description Of declined the reason, of wrote the message */
+      /**
+       * Format: double
+       * @description Of usage, the part of the plan that is used
+       */
+      used?: number;
+      /** @description Of declined the reason, of wrote the message, of usage the name of the period */
       why?: string;
       /** @description Of asked, the run */
       jobId?: string;
@@ -10111,9 +10180,62 @@ export interface components {
       inbox: boolean;
       desktop: boolean;
       email: boolean;
+      /** @description The ways that this event cannot go */
+      never?: ("inbox" | "desktop" | "email")[];
+      /** @description The ways that cannot be switched off */
+      always?: ("inbox" | "desktop" | "email")[];
+    };
+    /** @description In the time zone of the organisation. Desktop and email wait until they end. The Inbox still fills */
+    QuietHours: {
+      on: boolean;
+      from: number;
+      until: number;
+    };
+    /**
+     * @description digest: one email at 09:00 with everything since the last
+     * @enum {string}
+     */
+    EmailWhen: "now" | "digest" | "off";
+    NotificationChoice: {
+      key: components["schemas"]["NotificationKey"];
+      inbox: boolean;
+      desktop: boolean;
+      email: boolean;
+    };
+    NotificationSettings: {
+      events: components["schemas"]["NotificationChoice"][];
+      email: components["schemas"]["EmailWhen"];
+      quiet: components["schemas"]["QuietHours"];
+    };
+    NotificationView: {
+      events: components["schemas"]["NotificationEvent"][];
+      email: components["schemas"]["EmailWhen"];
+      quiet: components["schemas"]["QuietHours"];
+      /** @description Whether this server has a mail server and the person an address */
+      sendsEmail: boolean;
+    };
+    TakeNotices: {
+      /** @description The app is in front of the person */
+      front: boolean;
+    };
+    Notice: {
+      title: string;
+      text: string;
+      /** @description The page that it opens */
+      path: string;
+    };
+    NoticesTaken: {
+      notice?: components["schemas"]["Notice"];
+      /**
+       * Format: date-time
+       * @description Quiet hours hold something back until then
+       */
+      againAt?: string;
     };
     NotificationDefaults: {
       events: components["schemas"]["NotificationEvent"][];
+      email: components["schemas"]["EmailWhen"];
+      quiet: components["schemas"]["QuietHours"];
     };
   };
   responses: {
@@ -16912,6 +17034,101 @@ export interface operations {
           "text/html": string;
         };
       };
+    };
+  };
+  openPage: {
+    parameters: {
+      query?: {
+        page?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The page. It runs no scripts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/html": string;
+        };
+      };
+    };
+  };
+  getNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The choices, with the defaults where nothing was chosen */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationView"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  setNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationSettings"];
+      };
+    };
+    responses: {
+      /** @description The choices now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationView"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  takeNotices: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TakeNotices"];
+      };
+    };
+    responses: {
+      /** @description What to show, or when to ask again */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NoticesTaken"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
     };
   };
   listInvitations: {

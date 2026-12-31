@@ -7,10 +7,12 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/notify"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
 )
@@ -23,6 +25,9 @@ func session(r *http.Request) store.Session {
 	return one
 }
 
+// NotifyWith lets emails be sent. Without it only the app tells people.
+func (a *API) NotifyWith(tells *notify.Notify) { a.notify = tells }
+
 // SignInWith lets people sign in. Without it nobody can.
 func (a *API) SignInWith(ways *identity.Identity) { a.identity = ways }
 
@@ -31,7 +36,7 @@ func noSession(r *http.Request) bool {
 	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/shown/") {
 		return true
 	}
-	return slices.Contains([]string{"GET /health", "GET /sign-in", "POST /sign-in", "POST /sign-in/finish", "GET /sign-in/back", "GET /sign-in/link"},
+	return slices.Contains([]string{"GET /health", "GET /sign-in", "POST /sign-in", "POST /sign-in/finish", "GET /sign-in/back", "GET /sign-in/link", "GET /open"},
 		r.Method+" "+r.URL.Path)
 }
 
@@ -63,6 +68,7 @@ func (a *API) signInRoutes() {
 		link, err := a.identity.Back(r.Context(), r.URL.Query().Get("state"), r.URL.Query().Get("code"))
 		leadBack(w, link, err)
 	})
+	do("GET /open", openPage)
 	do("GET /invitations", func(w http.ResponseWriter, r *http.Request) {
 		list, err := a.work.Invitations(person(r))
 		answer(w, http.StatusOK, list, err)
@@ -95,22 +101,43 @@ func done(w http.ResponseWriter, err error) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// leadBack is the page that brings a person from the browser to the app.
+// leadBack brings a person who signs in from the browser to the app.
 func leadBack(w http.ResponseWriter, link string, err error) {
-	title, text, status := "Go back to Asmodeus", "Your browser may ask if it may open the app. You are signed in there.", http.StatusOK
-	next := "asmodeus://open/sign-in?" + url.Values{"link": {link}}.Encode()
-	if err != nil {
-		title, text, status, next = "This did not work", "Something went wrong. Go back to Asmodeus and try again.", http.StatusConflict, "asmodeus://open/sign-in"
-		var no *contracts.Refusal
-		if errors.As(err, &no) {
-			text = no.Message
-		} else {
-			log.Printf("sign-in: %v", err)
-		}
-	}
-	forward := ""
 	if err == nil {
-		forward = `<meta http-equiv="refresh" content="0;url=` + html.EscapeString(next) + `">`
+		leadTo(w, http.StatusOK, "Go back to Asmodeus", "Your browser may ask if it may open the app. You are signed in there.",
+			"/sign-in?"+url.Values{"link": {link}}.Encode())
+		return
+	}
+	text := "Something went wrong. Go back to Asmodeus and try again."
+	var no *contracts.Refusal
+	if errors.As(err, &no) {
+		text = no.Message
+	} else {
+		log.Printf("sign-in: %v", err)
+	}
+	leadTo(w, http.StatusConflict, "This did not work", text, "/sign-in")
+}
+
+// plainPage is a page of the app with nothing in it that could mean more. The
+// app checks it once more.
+var plainPage = regexp.MustCompile(`^(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*/?(\?[A-Za-z0-9._-]+=[A-Za-z0-9._-]*(&[A-Za-z0-9._-]+=[A-Za-z0-9._-]*)*)?$`)
+
+// openPage leads from an email to a page of the app.
+func openPage(w http.ResponseWriter, r *http.Request) {
+	page := r.URL.Query().Get("page")
+	if !strings.HasPrefix(page, "/") || len(page) > 400 || !plainPage.MatchString(page) {
+		page = "/"
+	}
+	leadTo(w, http.StatusOK, "Open Asmodeus", "Your browser may ask if it may open the app.", page)
+}
+
+// leadTo is a page in the browser that opens a page of the app, by itself when
+// all is well.
+func leadTo(w http.ResponseWriter, status int, title, text, page string) {
+	next := html.EscapeString("asmodeus://open" + page)
+	forward := ""
+	if status == http.StatusOK {
+		forward = `<meta http-equiv="refresh" content="0;url=` + next + `">`
 	}
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
@@ -119,5 +146,5 @@ func leadBack(w http.ResponseWriter, link string, err error) {
 	_, _ = io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8">`+forward+
 		`<meta name="viewport" content="width=device-width"><title>Asmodeus</title>`+
 		`<style>:root{color-scheme:light dark}body{font:16px/24px system-ui,sans-serif;max-width:26em;margin:15vh auto;padding:0 1em}</style></head>`+
-		`<body><h1>`+title+`</h1><p>`+html.EscapeString(text)+`</p><p><a href="`+html.EscapeString(next)+`">Open Asmodeus</a></p></body></html>`)
+		`<body><h1>`+title+`</h1><p>`+html.EscapeString(text)+`</p><p><a href="`+next+`">Open Asmodeus</a></p></body></html>`)
 }

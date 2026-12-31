@@ -1,7 +1,6 @@
 import type { Inbox as Answer, PersonShort } from "@asmodeus/contracts";
-import { EntryCards, type MenuItem, PageState } from "@asmodeus/ui";
+import { EntryCards, PageState } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
-import { type Prefs, usePrefs } from "../../app/prefs.ts";
 import { roleNames } from "../../app/words.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { useApps } from "../../parts/apps.ts";
@@ -30,13 +29,8 @@ import {
   rowsOf,
   waitsFor,
 } from "./rows.ts";
+import { useDesktopChoice } from "./useDesktopChoice.ts";
 import { decisionName } from "./words.ts";
-
-const desktopChoices: [NonNullable<Prefs["desktop"]>, string][] = [
-  ["all", "All"],
-  ["decisions", "Decisions"],
-  ["none", "None"],
-];
 
 const orders = [
   { value: "waiting", label: "Longest wait first" },
@@ -61,7 +55,7 @@ export function Inbox() {
   const { app, apps, appOf } = useApps();
   const [technical] = useTechnical();
   const [scope, setScope] = useScope("mine");
-  const [prefs, save] = usePrefs(me.person.id);
+  const desktop = useDesktopChoice();
   const [clicked, setClicked] = useState<string>();
   const list = useRef<HTMLDivElement>(null);
 
@@ -213,15 +207,6 @@ export function Inbox() {
     !view.set &&
     here.length > 0 &&
     groups.every((group) => group.id === "done");
-
-  const desktop: MenuItem[] = desktopChoices.map(([value, label]) => {
-    const chosen = (prefs.desktop ?? "decisions") === value;
-    return {
-      label: `Desktop notifications: ${label}`,
-      ...(chosen && { icon: "approve" as const, note: "Chosen now" }),
-      onSelect: () => save({ desktop: value }),
-    };
-  });
 
   return (
     <div className={styles.page}>

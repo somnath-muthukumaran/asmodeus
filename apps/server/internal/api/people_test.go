@@ -127,6 +127,9 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 	}{
 		{"GET", "/me", nil, nil},
 		{"GET", "/people", nil, nil},
+		{"GET", "/notifications", nil, nil},
+		{"PUT", "/notifications", contracts.NotificationSettings{Events: []contracts.NotificationChoice{}, Email: "off"}, nil},
+		{"POST", "/notices/take", contracts.TakeNotices{}, nil},
 		{"GET", "/invitations", nil, nil},
 		{"POST", "/invitations/none", contracts.InvitationAnswer{Joins: true}, nil},
 		{"GET", "/computers", nil, nil},

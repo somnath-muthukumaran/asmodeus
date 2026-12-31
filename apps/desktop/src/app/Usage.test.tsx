@@ -14,7 +14,10 @@ import {
   table,
 } from "./testserver.ts";
 
-vi.mock("../shell/index.ts", () => ({ watchLinks: () => () => {} }));
+vi.mock("../shell/index.ts", () => ({
+  inApp: () => false,
+  watchLinks: () => () => {},
+}));
 
 const sum = (usd: number, more: Partial<CostSum> = {}): CostSum => ({
   usd,

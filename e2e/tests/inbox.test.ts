@@ -52,3 +52,23 @@ test("what is decided elsewhere leaves the list at once", async ({ as }) => {
   });
   await expect(waiting).toHaveCount(0);
 });
+
+test("what pops up is chosen once, for every computer", async ({ as }) => {
+  const app = await as("sana");
+  const second = await app.other("sana");
+  await app.page.getByRole("link", { name: /^Inbox/ }).press("Enter");
+  await app.page.getByRole("button", { name: "More actions" }).press("Enter");
+  await app.page
+    .getByRole("menuitem", { name: "Desktop notifications: None" })
+    .press("Enter");
+  await expect(
+    app.page.getByText("Desktop notifications: None.", { exact: true }),
+  ).toBeVisible();
+  await second.page.getByRole("link", { name: /^Inbox/ }).press("Enter");
+  await second.page
+    .getByRole("button", { name: "More actions" })
+    .press("Enter");
+  await expect(
+    second.page.getByRole("menuitem", { name: /None.*Chosen now/ }),
+  ).toBeVisible();
+});

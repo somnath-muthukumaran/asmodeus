@@ -2,6 +2,7 @@ package identity
 
 import (
 	"bufio"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -42,12 +43,15 @@ func TestTheNameOfAComputerAddsNothing(t *testing.T) {
 	}
 }
 
-func TestSend(t *testing.T) {
+// mailServer takes one email and gives what it was sent. It answers a line that
+// begins with a key of says with its value. An empty answer ends the line.
+func mailServer(t *testing.T, says map[string]string) (Mail, chan string) {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = listener.Close() }()
+	t.Cleanup(func() { _ = listener.Close() })
 	got := make(chan string, 1)
 	go func() {
 		line, err := listener.Accept()
@@ -65,10 +69,18 @@ func TestSend(t *testing.T) {
 				return
 			}
 			all.WriteString(text)
+			answer, set := "250 fine", false
+			for start, one := range says {
+				if strings.HasPrefix(text, start) && body == (start == ".") {
+					answer, set = one, true
+				}
+			}
 			switch {
+			case set && answer == "":
+				return
 			case body && text == ".\r\n":
 				body = false
-				say("250 taken")
+				say(answer)
 			case body:
 			case strings.HasPrefix(text, "DATA"):
 				body = true
@@ -78,12 +90,16 @@ func TestSend(t *testing.T) {
 				got <- all.String()
 				return
 			default:
-				say("250 fine")
+				say(answer)
 			}
 		}
 	}()
-	m := Mail{Server: listener.Addr().String(), From: "Asmodeus <a@example.com>"}
-	if err := m.send("kim@example.com", "Sign in to Asmodeus", "one\ntwo\n"); err != nil {
+	return Mail{Server: listener.Addr().String(), From: "Asmodeus <a@example.com>"}, got
+}
+
+func TestSend(t *testing.T) {
+	m, got := mailServer(t, nil)
+	if err := m.Send("kim@example.com", "Sign in to Asmodeus", "one\ntwo\n"); err != nil {
 		t.Fatal(err)
 	}
 	all := <-got
@@ -91,5 +107,29 @@ func TestSend(t *testing.T) {
 		if !strings.Contains(all, part) {
 			t.Errorf("%q is missing in %s", part, all)
 		}
+	}
+}
+
+// One email that is not taken is not the same as a mail server that is away.
+func TestWhatAMailServerRefuses(t *testing.T) {
+	for name, c := range map[string]struct {
+		says             map[string]string
+		sent, one, final bool
+	}{
+		"nobody has this address":    {map[string]string{"RCPT": "550 nobody"}, false, true, true},
+		"the mailbox is full":        {map[string]string{"RCPT": "452 full"}, false, true, false},
+		"the content is refused":     {map[string]string{".": "554 no"}, false, true, true},
+		"the sender is refused":      {map[string]string{"MAIL": "535 sign in first"}, false, false, false},
+		"the line breaks before":     {map[string]string{"RCPT": ""}, false, false, false},
+		"the line breaks at the end": {map[string]string{".": ""}, true, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := mailServer(t, c.says)
+			err := m.Send("kim@example.com", "Hello", "one\n")
+			var one *NotTaken
+			if (err == nil) != c.sent || errors.As(err, &one) != c.one || c.one && one.ForGood != c.final {
+				t.Fatalf("%v", err)
+			}
+		})
 	}
 }

@@ -17,8 +17,6 @@ export type Prefs = {
   stepsHidden?: boolean;
   /** Knowledge was open once. */
   knowledgeSeen?: boolean;
-  /** What pops up on this computer. */
-  desktop?: "all" | "decisions" | "none";
 };
 
 const standard: Prefs = { theme: "system", collapsed: false, technical: false };

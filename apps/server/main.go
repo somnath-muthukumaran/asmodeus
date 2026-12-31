@@ -12,11 +12,13 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/api"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/notify"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/work"
 )
@@ -47,17 +49,22 @@ func run(ctx context.Context, s settings, app byApp, started func(address string
 	}
 	timers, stopTimers := context.WithCancel(ctx)
 	stopped := make(chan struct{})
+	tells := notify.New(service, s.Team)
 	go func() {
 		defer close(stopped)
-		service.Run(timers)
+		var both sync.WaitGroup
+		both.Go(func() { service.Run(timers) })
+		both.Go(func() { tells.Run(timers) })
+		both.Wait()
 	}()
-	// The database is closed after the timers have stopped.
+	// The database is closed after the timers and the emails have stopped.
 	defer func() {
 		stopTimers()
 		<-stopped
 	}()
 	handler := api.New(service, app.Origin)
 	handler.SignInWith(identity.New(service, s.Team))
+	handler.NotifyWith(tells)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
 	started(listener.Addr().String())
 

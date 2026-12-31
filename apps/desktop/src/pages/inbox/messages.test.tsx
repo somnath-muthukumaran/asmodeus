@@ -4,12 +4,15 @@ import { person, start } from "../../app/testserver.ts";
 import { SessionContext } from "../../lib/session.ts";
 import { run, show, wait } from "../../parts/harness.tsx";
 import { useInboxMessages } from "./messages.ts";
-import { card, made, news, thing } from "./testing.ts";
+import { made } from "./testing.ts";
 
-const notify = vi.hoisted(() => vi.fn());
-vi.mock("../../shell/index.ts", () => ({ notify }));
+const shell = vi.hoisted(() => ({ notify: vi.fn(), app: true }));
+vi.mock("../../shell/index.ts", () => ({
+  notify: shell.notify,
+  inApp: () => shell.app,
+}));
 
-const one = thing("1", "Refunds");
+const notice = { title: "Stuck", text: "What now?", path: "/inbox?item=1" };
 let world = made();
 let front = false;
 
@@ -18,13 +21,7 @@ function Hook() {
   return null;
 }
 
-async function listen(choice?: string) {
-  if (choice) {
-    localStorage.setItem(
-      "asmodeus.prefs.p1",
-      JSON.stringify({ desktop: choice }),
-    );
-  }
+async function listen() {
   show(
     <SessionContext value={world.session}>
       <Hook />
@@ -34,26 +31,13 @@ async function listen(choice?: string) {
   await wait();
 }
 
-const arrive = async () => {
-  world.server.inbox = {
-    cards: [
-      card("old", "what", one),
-      card("new", "stuck", one),
-      card("theirs", "what", one, { waits: ["p2"] }),
-    ],
-    news: [
-      news("merged", one),
-      news("merged", thing("2", "B", { ownerId: "p2" })),
-    ],
-  };
-  await run(() => world.happened("decision"));
-};
+const arrive = () => run(() => world.happened("decision"));
 
 beforeEach(() => {
   start("/inbox");
-  notify.mockClear();
+  shell.notify.mockClear();
+  shell.app = true;
   world = made();
-  world.server.inbox = { cards: [card("old", "what", one)], news: [] };
   front = false;
   vi.spyOn(document, "hasFocus").mockImplementation(() => front);
 });
@@ -61,33 +45,47 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("tells once about a new card, and not about what was there", async () => {
+it("shows what the server gives, once", async () => {
   await listen();
-  expect(notify).not.toHaveBeenCalled();
+  expect(shell.notify).not.toHaveBeenCalled();
+  world.server.notices = [{ notice }];
   await arrive();
   await arrive();
-  expect(notify.mock.calls).toEqual([
-    [{ title: "Stuck", text: "Question new?", path: "/inbox?item=1" }],
-  ]);
+  expect(shell.notify.mock.calls).toEqual([[notice]]);
 });
 
-it("tells about updates of the person's things when all is chosen", async () => {
-  await listen("all");
-  await arrive();
-  expect(notify.mock.calls.map(([m]) => m.title)).toEqual(["Stuck", "In main"]);
-});
-
-it("says nothing while the app is in front, also later", async () => {
+it("says whether the app is in front", async () => {
+  await listen();
   front = true;
-  await listen("all");
   await arrive();
-  front = false;
-  await arrive();
-  expect(notify).not.toHaveBeenCalled();
+  expect(world.server.asked.at(0)).toEqual({ front: false });
+  expect(world.server.asked.at(-1)).toEqual({ front: true });
 });
 
-it("says nothing when none is chosen", async () => {
-  await listen("none");
+it("asks again when the quiet hours end", async () => {
+  world.server.notices = [
+    { againAt: new Date(Date.now() + 1200).toISOString() },
+    { againAt: new Date(Date.now() + 1200).toISOString() },
+    { notice },
+  ];
+  await listen();
+  expect(shell.notify).not.toHaveBeenCalled();
+  await run(() => new Promise((done) => setTimeout(done, 1500)));
+  expect(shell.notify.mock.calls).toEqual([[notice]]);
+});
+
+it("goes on after a time without a connection", async () => {
+  world.server.down = true;
+  await listen();
+  world.server.down = false;
+  world.server.notices = [{ notice }];
   await arrive();
-  expect(notify).not.toHaveBeenCalled();
+  expect(shell.notify).toHaveBeenCalledOnce();
+});
+
+it("takes nothing in a browser, where nothing can pop up", async () => {
+  shell.app = false;
+  await listen();
+  await arrive();
+  expect(world.server.asked).toEqual([]);
 });

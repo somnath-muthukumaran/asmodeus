@@ -152,6 +152,13 @@ it("says what an update is and where a thing stands", () => {
   expect(words(news("page_asked", missing, { by: "Dan Ruiz" })).text).toBe(
     "Dan Ruiz asks you to write the page “Fees”. Agents looked for it and found nothing.",
   );
+  const codex = { kind: "person", id: "codex", title: "Codex" } as const;
+  expect(
+    words(news("usage", codex, { used: 0.857, why: "Session" })).text,
+  ).toBe("85% of “Session” of your plan with Codex is used.");
+  expect(words(news("signed_out", codex)).text).toBe(
+    "Your sign-in to Codex ran out. Until you sign in, your tasks use another provider.",
+  );
   const page = { kind: "page", id: "k1", title: "Fees" } as const;
   expect(
     words(news("page_comment", page, { by: "Dan Ruiz", why: "Is it old?" }))

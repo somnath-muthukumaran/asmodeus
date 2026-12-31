@@ -5179,6 +5179,65 @@ paths:
         "409":
           description: A page that says why it did not work
           content: { text/html: { schema: { type: string } } }
+  "/open":
+    get:
+      operationId: openPage
+      summary: The page that a link in an email opens. It leads to the app
+      description: Needs no session, and says nothing about what it leads to
+      security: []
+      parameters:
+        - { name: page, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: The page. It runs no scripts
+          content: { text/html: { schema: { type: string } } }
+  "/notifications":
+    get:
+      operationId: getNotifications
+      summary: Says what reaches this person, and how
+      responses:
+        "200":
+          description: The choices, with the defaults where nothing was chosen
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/NotificationView" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+    put:
+      operationId: setNotifications
+      summary: Chooses what reaches this person, and how
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NotificationSettings" }
+      responses:
+        "200":
+          description: The choices now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/NotificationView" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/notices/take":
+    post:
+      operationId: takeNotices
+      summary: Gives this computer what is to pop up on it now
+      description: |
+        Each thing pops up once, on one computer. Several at once come as one.
+        What arrives while the app is in front counts as seen.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/TakeNotices" }
+      responses:
+        "200":
+          description: What to show, or when to ask again
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/NoticesTaken" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
   "/invitations":
     get:
       operationId: listInvitations
@@ -5723,6 +5782,8 @@ components:
             status: { type: string, enum: [active, invited, deactivated] }
             appIds: { type: array, items: { type: string } }
             joinedAt: { type: string, format: date-time }
+            notifications:
+              { "$ref": "#/components/schemas/NotificationSettings" }
             invitation: { "$ref": "#/components/schemas/InvitedBy" }
             standInUntil:
               {
@@ -5900,6 +5961,7 @@ components:
       properties:
         tool: { type: string }
         state: { "$ref": "#/components/schemas/ToolConnectionState" }
+        since: { type: string, format: date-time }
       required: [tool, state]
     SignInReminder:
       type: object
@@ -13041,6 +13103,8 @@ components:
             - costs_asked
             - page_asked
             - page_comment
+            - usage
+            - signed_out
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -13056,7 +13120,9 @@ components:
             reader, who sets the permissions, to show them the costs, for a week.
             page_asked: somebody asks the reader to write a page in Knowledge,
             until there is one. page_comment: somebody wrote below a page of the
-            reader, since the last 26 hours
+            reader, since the last 26 hours. usage: a plan of the reader nears
+            its limit. signed_out: a sign-in of the reader to a coding tool has
+            run out. The key of the tool is the id of the item of both
         item: { "$ref": "#/components/schemas/InboxItem" }
         appId: { type: string, description: Of agent_asked }
         at:
@@ -13076,10 +13142,16 @@ components:
             type: string,
             description: "Of declined, wrote, handed, sign_in and those about an app, the name of who said it",
           }
+        used:
+          {
+            type: number,
+            format: double,
+            description: "Of usage, the part of the plan that is used",
+          }
         why:
           {
             type: string,
-            description: "Of declined the reason, of wrote the message",
+            description: "Of declined the reason, of wrote the message, of usage the name of the period",
           }
         jobId: { type: string, description: "Of asked, the run" }
         byHand:
@@ -13966,8 +14038,92 @@ components:
         inbox: { type: boolean }
         desktop: { type: boolean }
         email: { type: boolean }
+        never:
+          type: array
+          items: { type: string, enum: [inbox, desktop, email] }
+          description: The ways that this event cannot go
+        always:
+          type: array
+          items: { type: string, enum: [inbox, desktop, email] }
+          description: The ways that cannot be switched off
       required: [key, name, about, inbox, desktop, email]
       additionalProperties: false
+    QuietHours:
+      type: object
+      description: >-
+        In the time zone of the organisation. Desktop and email wait until they
+        end. The Inbox still fills
+      properties:
+        on: { type: boolean }
+        from: { type: integer, minimum: 0, maximum: 23 }
+        until: { type: integer, minimum: 0, maximum: 23 }
+      required: [on, from, until]
+      additionalProperties: false
+    EmailWhen:
+      type: string
+      enum: [now, digest, "off"]
+      description: "digest: one email at 09:00 with everything since the last"
+    NotificationChoice:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/NotificationKey" }
+        inbox: { type: boolean }
+        desktop: { type: boolean }
+        email: { type: boolean }
+      required: [key, inbox, desktop, email]
+      additionalProperties: false
+    NotificationSettings:
+      type: object
+      properties:
+        events:
+          {
+            type: array,
+            maxItems: 7,
+            items: { "$ref": "#/components/schemas/NotificationChoice" },
+          }
+        email: { "$ref": "#/components/schemas/EmailWhen" }
+        quiet: { "$ref": "#/components/schemas/QuietHours" }
+      required: [events, email, quiet]
+      additionalProperties: false
+    NotificationView:
+      type: object
+      properties:
+        events:
+          {
+            type: array,
+            items: { "$ref": "#/components/schemas/NotificationEvent" },
+          }
+        email: { "$ref": "#/components/schemas/EmailWhen" }
+        quiet: { "$ref": "#/components/schemas/QuietHours" }
+        sendsEmail:
+          {
+            type: boolean,
+            description: Whether this server has a mail server and the person an address,
+          }
+      required: [events, email, quiet, sendsEmail]
+    TakeNotices:
+      type: object
+      properties:
+        front: { type: boolean, description: The app is in front of the person }
+      required: [front]
+      additionalProperties: false
+    Notice:
+      type: object
+      properties:
+        title: { type: string }
+        text: { type: string }
+        path: { type: string, description: The page that it opens }
+      required: [title, text, path]
+    NoticesTaken:
+      type: object
+      properties:
+        notice: { "$ref": "#/components/schemas/Notice" }
+        againAt:
+          {
+            type: string,
+            format: date-time,
+            description: Quiet hours hold something back until then,
+          }
     NotificationDefaults:
       type: object
       properties:
@@ -13976,5 +14132,7 @@ components:
             type: array,
             items: { "$ref": "#/components/schemas/NotificationEvent" },
           }
-      required: [events]
+        email: { "$ref": "#/components/schemas/EmailWhen" }
+        quiet: { "$ref": "#/components/schemas/QuietHours" }
+      required: [events, email, quiet]
       additionalProperties: false
