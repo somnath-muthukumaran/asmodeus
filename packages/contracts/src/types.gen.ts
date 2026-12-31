@@ -2049,6 +2049,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/providers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The coding tools of the organisation, with their models and who is connected
+     * @description Which agents use a model, and where they move, is worked out for the computer of who asks. Of other people it says only whether they are connected, never an account
+     */
+    get: operations["listProviders"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/providers/{key}/reminders/{personId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+        personId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Asks a person to sign in to a coding tool
+     * @description It stands in their inbox until they are connected. Asked twice, the first one stays
+     */
+    put: operations["remindToSignIn"];
+    post?: never;
+    /** Takes the question to sign in back */
+    delete: operations["takeBackReminder"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/provider-rules": {
     parameters: {
       query?: never;
@@ -3889,6 +3933,9 @@ export interface components {
       models?: components["schemas"]["ModelChoices"];
       /** @description The ready coding tools of their computer, as of their last job. Estimates use the prices of the models that would be chosen */
       tools?: components["schemas"]["ToolHere"][];
+      /** @description What was last found out about each coding tool */
+      connections?: components["schemas"]["ToolConnection"][];
+      signInReminders?: components["schemas"]["SignInReminder"][];
       /** @description The repositories that they cannot open on their computer. They start and accept no work in them */
       unreachable?: string[];
       /** @enum {string} */
@@ -3966,6 +4013,84 @@ export interface components {
       providersOff: string[];
       /** @description Models that are never chosen */
       modelsOff: components["schemas"]["ModelChoice"][];
+      profiles?: components["schemas"]["ProviderProfile"][];
+      caps?: components["schemas"]["ProfileCaps"];
+    };
+    /** @description A coding tool once more, with an account or an endpoint of its own. It is not in the order for a plan that is used up */
+    ProviderProfile: {
+      key: string;
+      name: string;
+      /** @description The coding tool that it is a profile of */
+      base: string;
+      /** @description Left out, the endpoint of the tool. Never with a name, a password or a key in it */
+      endpoint?: string;
+    };
+    /** @description What profiles may cost in a month. Plans have limits of their own */
+    ProfileCaps: {
+      /** Format: double */
+      personUSD: number;
+      /** Format: double */
+      organisationUSD: number;
+    };
+    /**
+     * @description expired: it was connected, and the tool wants a new sign-in.
+     *     not_connected: never signed in, or not looked at yet.
+     *     not_ready: signed in, but the check of the tool did not pass.
+     * @enum {string}
+     */
+    ToolConnectionState:
+      | "connected"
+      | "expired"
+      | "not_connected"
+      | "not_installed"
+      | "not_ready";
+    /** @description Whether a person is connected to a coding tool. Never which account */
+    ToolConnection: {
+      tool: string;
+      state: components["schemas"]["ToolConnectionState"];
+    };
+    SignInReminder: {
+      tool: string;
+      /** @description Who asks */
+      byId: string;
+      /** Format: date-time */
+      at: string;
+    };
+    AgentMove: {
+      agent: components["schemas"]["AgentKey"];
+      /** @description Left out when its work would wait */
+      goesTo?: components["schemas"]["ModelChoice"];
+    };
+    ProviderModelRow: {
+      model: string;
+      off: boolean;
+      /** @description The sizes of work that it does on the computer of who asks */
+      sizes: components["schemas"]["ModelSize"][];
+      /** @description The agents that use it, and where they go when it is off */
+      moves: components["schemas"]["AgentMove"][];
+    };
+    ProviderRow: {
+      key: string;
+      off: boolean;
+      /** @description How many people are connected */
+      connected: number;
+      models: components["schemas"]["ProviderModelRow"][];
+      /** @description The agents that use it, and where they go when it is off */
+      moves: components["schemas"]["AgentMove"][];
+    };
+    ProviderPerson: {
+      id: string;
+      name: string;
+      roles: components["schemas"]["Role"][];
+      tools: components["schemas"]["ToolConnection"][];
+      /** @description The tools that they were asked to sign in to */
+      reminded: string[];
+    };
+    ProviderList: {
+      /** @description In the order for a plan that is used up */
+      providers: components["schemas"]["ProviderRow"][];
+      people: components["schemas"]["ProviderPerson"][];
+      rules: components["schemas"]["ProviderRules"];
     };
     ModelChoices: {
       small?: components["schemas"]["ModelChoice"];
@@ -7953,7 +8078,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected
        * @enum {string}
        */
       kind:
@@ -7963,7 +8088,8 @@ export interface components {
         | "asked"
         | "declined"
         | "wrote"
-        | "handed";
+        | "handed"
+        | "sign_in";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -7976,7 +8102,7 @@ export interface components {
       agents?: number;
       /** @description Of asked, the name of who asks */
       asks?: string;
-      /** @description Of declined, wrote and handed, the name of who said it */
+      /** @description Of declined, wrote, handed and sign_in, the name of who said it */
       by?: string;
       /** @description Of declined the reason, of wrote the message */
       why?: string;
@@ -11780,6 +11906,81 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Refused"];
+    };
+  };
+  listProviders: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The coding tools */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  remindToSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+        personId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The coding tools */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  takeBackReminder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+        personId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The coding tools */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   getProviderRules: {

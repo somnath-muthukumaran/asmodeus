@@ -502,7 +502,7 @@ func (a *API) routes() {
 	})
 	handle("PUT /tool-checks/{tool}", everybody, in(http.StatusOK, anyBody[contracts.ToolCheckResult],
 		func(r *http.Request, body contracts.ToolCheckResult) (contracts.ToolChecks, error) {
-			return s.ReportToolCheck(person(r), r.PathValue("tool"), body)
+			return s.ReportToolCheck(r.Context(), person(r), r.PathValue("tool"), body)
 		}))
 	// Looking at code is between a person and their own runner. The service answers
 	// only about what that person asked for.
@@ -907,6 +907,16 @@ func (a *API) routes() {
 		found, err := s.HandOffChoices(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("GET /providers", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Providers(person(r))
+		answer(w, http.StatusOK, found, err)
+	})
+	for method, asked := range map[string]bool{"PUT": true, "DELETE": false} {
+		handle(method+" /providers/{key}/reminders/{personId}", need(contracts.FeatureSettings, edit), func(w http.ResponseWriter, r *http.Request) {
+			found, err := s.RemindToSignIn(r.Context(), person(r), r.PathValue("key"), r.PathValue("personId"), asked)
+			answer(w, http.StatusOK, found, err)
+		})
+	}
 	handle("GET /provider-rules", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.ProviderRules()
 		answer(w, http.StatusOK, found, err)

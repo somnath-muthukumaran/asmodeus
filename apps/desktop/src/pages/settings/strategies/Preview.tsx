@@ -9,7 +9,7 @@ import {
 } from "@asmodeus/ui";
 import type { ReactNode } from "react";
 import { useParts } from "../../../parts/context.ts";
-import styles from "./Strategies.module.css";
+import styles from "../Settings.module.css";
 import {
   about,
   compareRows,

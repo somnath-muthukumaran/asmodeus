@@ -9,8 +9,8 @@ import { connectionOf } from "../../lib/connection.ts";
 import { Outbox } from "../../lib/outbox.ts";
 import { type Session, SessionContext } from "../../lib/session.ts";
 import { frame, show, wait } from "../../parts/harness.tsx";
+import { howTo } from "../../parts/tools/words.ts";
 import { Setup } from "./Setup.tsx";
-import { howTo } from "./words.ts";
 
 const fresh = person(["owner"], { organisation: false });
 const owner = person(["owner"]);

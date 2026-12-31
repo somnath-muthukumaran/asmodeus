@@ -2456,6 +2456,54 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/providers":
+    get:
+      operationId: listProviders
+      summary: The coding tools of the organisation, with their models and who is connected
+      description: >-
+        Which agents use a model, and where they move, is worked out for the
+        computer of who asks. Of other people it says only whether they are
+        connected, never an account
+      responses:
+        "200":
+          description: The coding tools
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ProviderList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/providers/{key}/reminders/{personId}":
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+      - { name: personId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: remindToSignIn
+      summary: Asks a person to sign in to a coding tool
+      description: >-
+        It stands in their inbox until they are connected. Asked twice, the
+        first one stays
+      responses:
+        "200":
+          description: The coding tools
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ProviderList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: takeBackReminder
+      summary: Takes the question to sign in back
+      responses:
+        "200":
+          description: The coding tools
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/ProviderList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/provider-rules":
     get:
       operationId: getProviderRules
@@ -4601,6 +4649,13 @@ components:
               description: >-
                 The ready coding tools of their computer, as of their last job.
                 Estimates use the prices of the models that would be chosen
+            connections:
+              type: array
+              items: { "$ref": "#/components/schemas/ToolConnection" }
+              description: What was last found out about each coding tool
+            signInReminders:
+              type: array
+              items: { "$ref": "#/components/schemas/SignInReminder" }
             unreachable:
               type: array
               items: { type: string }
@@ -4734,8 +4789,123 @@ components:
           maxItems: 500
           items: { "$ref": "#/components/schemas/ModelChoice" }
           description: Models that are never chosen
+        profiles:
+          type: array
+          maxItems: 20
+          items: { "$ref": "#/components/schemas/ProviderProfile" }
+        caps: { "$ref": "#/components/schemas/ProfileCaps" }
       required: [whenUsedUp, warnAt, order, providersOff, modelsOff]
       additionalProperties: false
+    ProviderProfile:
+      type: object
+      description: >-
+        A coding tool once more, with an account or an endpoint of its own. It is
+        not in the order for a plan that is used up
+      properties:
+        key: { type: string, minLength: 1, maxLength: 60 }
+        name: { type: string, minLength: 3, maxLength: 60 }
+        base:
+          { type: string, description: The coding tool that it is a profile of }
+        endpoint:
+          type: string
+          maxLength: 300
+          description: >-
+            Left out, the endpoint of the tool. Never with a name, a password or
+            a key in it
+      required: [key, name, base]
+      additionalProperties: false
+    ProfileCaps:
+      type: object
+      description: What profiles may cost in a month. Plans have limits of their own
+      properties:
+        personUSD: { type: number, format: double, minimum: 1, maximum: 100000 }
+        organisationUSD:
+          { type: number, format: double, minimum: 1, maximum: 1000000 }
+      required: [personUSD, organisationUSD]
+      additionalProperties: false
+    ToolConnectionState:
+      type: string
+      enum: [connected, expired, not_connected, not_installed, not_ready]
+      description: |
+        expired: it was connected, and the tool wants a new sign-in.
+        not_connected: never signed in, or not looked at yet.
+        not_ready: signed in, but the check of the tool did not pass.
+    ToolConnection:
+      type: object
+      description: Whether a person is connected to a coding tool. Never which account
+      properties:
+        tool: { type: string }
+        state: { "$ref": "#/components/schemas/ToolConnectionState" }
+      required: [tool, state]
+    SignInReminder:
+      type: object
+      properties:
+        tool: { type: string }
+        byId: { type: string, description: Who asks }
+        at: { type: string, format: date-time }
+      required: [tool, byId, at]
+    AgentMove:
+      type: object
+      properties:
+        agent: { "$ref": "#/components/schemas/AgentKey" }
+        goesTo:
+          allOf: [{ "$ref": "#/components/schemas/ModelChoice" }]
+          description: Left out when its work would wait
+      required: [agent]
+    ProviderModelRow:
+      type: object
+      properties:
+        model: { type: string }
+        "off": { type: boolean }
+        sizes:
+          type: array
+          items: { "$ref": "#/components/schemas/ModelSize" }
+          description: The sizes of work that it does on the computer of who asks
+        moves:
+          type: array
+          items: { "$ref": "#/components/schemas/AgentMove" }
+          description: The agents that use it, and where they go when it is off
+      required: [model, "off", sizes, moves]
+    ProviderRow:
+      type: object
+      properties:
+        key: { type: string }
+        "off": { type: boolean }
+        connected: { type: integer, description: How many people are connected }
+        models:
+          type: array
+          items: { "$ref": "#/components/schemas/ProviderModelRow" }
+        moves:
+          type: array
+          items: { "$ref": "#/components/schemas/AgentMove" }
+          description: The agents that use it, and where they go when it is off
+      required: [key, "off", connected, models, moves]
+    ProviderPerson:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolConnection" }
+        reminded:
+          type: array
+          items: { type: string }
+          description: The tools that they were asked to sign in to
+      required: [id, name, roles, tools, reminded]
+    ProviderList:
+      type: object
+      properties:
+        providers:
+          type: array
+          items: { "$ref": "#/components/schemas/ProviderRow" }
+          description: In the order for a plan that is used up
+        people:
+          type: array
+          items: { "$ref": "#/components/schemas/ProviderPerson" }
+        rules: { "$ref": "#/components/schemas/ProviderRules" }
+      required: [providers, people, rules]
     ModelChoices:
       type: object
       properties:
@@ -11039,7 +11209,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [working, merged, finished, asked, declined, wrote, handed]
+          enum:
+            [working, merged, finished, asked, declined, wrote, handed, sign_in]
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -11047,7 +11218,8 @@ components:
             is not going ahead, since the last 26 hours. wrote: somebody wrote
             to the reader about their idea, since the last 26 hours. handed:
             somebody gave a comment on a screen to the reader, until it is
-            resolved
+            resolved. sign_in: somebody asks the reader to sign in to a coding
+            tool, whose key is the id of the item, until they are connected
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string
@@ -11064,7 +11236,7 @@ components:
         by:
           {
             type: string,
-            description: "Of declined, wrote and handed, the name of who said it",
+            description: "Of declined, wrote, handed and sign_in, the name of who said it",
           }
         why:
           {

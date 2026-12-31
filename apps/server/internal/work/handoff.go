@@ -108,6 +108,9 @@ func (s *Service) SetProviderRules(ctx context.Context, person contracts.Person,
 			return rules, invalid("This model is not known.")
 		}
 	}
+	if err := checkProfiles(known, &rules); err != nil {
+		return rules, err
+	}
 	switch {
 	case !rules.WhenUsedUp.Valid():
 		return rules, invalid("Choose what happens when a plan is used up.")

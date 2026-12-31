@@ -12,7 +12,7 @@ import { useSession } from "../../../lib/session.ts";
 import { useParts } from "../../../parts/context.ts";
 import { FormDialog } from "../../../parts/FormDialog.tsx";
 import { useRun } from "../../home/useRun.ts";
-import styles from "./Strategies.module.css";
+import styles from "../Settings.module.css";
 import { useSend } from "./useSend.ts";
 import { difference } from "./words.ts";
 

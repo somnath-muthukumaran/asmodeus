@@ -88,7 +88,7 @@ function resets(at: Date, now: number): string {
 }
 
 /** How one period of a plan stands. */
-function bar(
+export function bar(
   window: PlanWindow,
   warnAt: number,
   now = Date.now(),

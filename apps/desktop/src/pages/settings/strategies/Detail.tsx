@@ -31,10 +31,10 @@ import { useSession } from "../../../lib/session.ts";
 import { useParts } from "../../../parts/context.ts";
 import { useTechnical } from "../../../parts/technical.tsx";
 import { useRun } from "../../home/useRun.ts";
+import styles from "../Settings.module.css";
 import { Apps } from "./Apps.tsx";
 import { Depth } from "./Depth.tsx";
 import { Kind, StrategyFigures } from "./Preview.tsx";
-import styles from "./Strategies.module.css";
 import { pathOf, useSend } from "./useSend.ts";
 import {
   about,

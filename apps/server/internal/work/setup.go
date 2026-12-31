@@ -214,10 +214,24 @@ func (s *Service) TakeToolChecks(person contracts.Person) contracts.ToolsToCheck
 }
 
 // ReportToolCheck keeps what the runner found out about a tool of its person.
-func (s *Service) ReportToolCheck(person contracts.Person, tool string, body contracts.ToolCheckResult) (contracts.ToolChecks, error) {
+func (s *Service) ReportToolCheck(ctx context.Context, person contracts.Person, tool string, body contracts.ToolCheckResult) (contracts.ToolChecks, error) {
 	if !body.Found.Valid() {
 		return contracts.ToolChecks{}, invalid("This is not something that a check can find.")
 	}
+	list, err := s.reportToolCheck(person, tool, body)
+	if err != nil {
+		return list, err
+	}
+	return list, s.do(ctx, person, contracts.EventCommandChange, func(st *step) error {
+		now, err := store.Get[contracts.Person](st, person.Id)
+		if err != nil || !connect(&now, tool, foundState[body.Found]) {
+			return err
+		}
+		return st.save(&now)
+	})
+}
+
+func (s *Service) reportToolCheck(person contracts.Person, tool string, body contracts.ToolCheckResult) (contracts.ToolChecks, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	one, known := s.checks[person.Id][tool]

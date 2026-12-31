@@ -149,7 +149,7 @@ const stageName = (stage: StageKey) =>
   strategyDefaults.stages.find((s) => s.key === stage)?.name ??
   stage;
 
-export function newsWords({ news }: NewsRow): {
+export function newsWords({ news, item }: NewsRow): {
   kind: string;
   icon: IconName;
   text: string;
@@ -183,6 +183,13 @@ export function newsWords({ news }: NewsRow): {
       kind: "Comment for you",
       icon: "chat",
       text: `${news.by ?? "Somebody"} gave you a comment on this screen: ${news.why ?? ""}`,
+    };
+  }
+  if (news.kind === "sign_in") {
+    return {
+      kind: "Sign in",
+      icon: "req",
+      text: `${news.by ?? "Somebody"} asks you to sign in to ${item.title}. Until then your tasks use another provider.`,
     };
   }
   if (news.kind === "asked") {

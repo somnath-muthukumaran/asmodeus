@@ -1,81 +1,18 @@
-import type { ToolCheck, ToolChecks } from "@asmodeus/contracts";
-import {
-  Button,
-  HowTo,
-  Mark,
-  PageState,
-  SettingsGroup,
-  SettingsRow,
-  Spinner,
-  Status,
-} from "@asmodeus/ui";
-import { useEffect, useRef, useState } from "react";
-import { useLoaded, useSession } from "../../lib/session.ts";
-import { useParts } from "../../parts/context.ts";
-import { useTechnical } from "../../parts/technical.tsx";
-import { useRun } from "../home/useRun.ts";
+import { Button, PageState, SettingsGroup } from "@asmodeus/ui";
+import { ToolRow } from "../../parts/tools/ToolRow.tsx";
+import { useToolChecks } from "../../parts/tools/useToolChecks.ts";
+import { tools } from "../../parts/tools/words.ts";
 import styles from "./Setup.module.css";
-import { howTo, lineOf, tools } from "./words.ts";
 
-/** How often to look while a tool is being checked, in milliseconds. */
-const every = 1000;
-
-const letters: Record<string, string> = {
-  claude: "CC",
-  codex: "CX",
-  opencode: "OC",
-};
+const keys = tools.map((one) => one.key);
 
 export function Providers({ onDone }: { onDone: () => void }) {
-  const { api } = useSession();
-  const { done } = useParts();
-  const { data, error, reload } = useLoaded<ToolChecks>("/tool-checks", []);
-  const { refused, run } = useRun();
-  const [technical] = useTechnical();
-  const [open, setOpen] = useState<string>();
-
-  const known = data?.tools ?? [];
-  const checks = tools.map(
-    ({ key }): ToolCheck =>
-      known.find((one) => one.tool === key) ?? { tool: key, state: "checking" },
-  );
-  const check = (keys: string[]) =>
-    run(async () => {
-      await api.request("/tool-checks", {
-        method: "POST",
-        body: { tools: keys },
-      });
-      reload();
-    });
-
   // Looked up once by itself. What was found before still counts.
-  const missing = data
-    ? tools.filter((t) => !known.some((one) => one.tool === t.key))
-    : [];
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!missing.length || asked.current) return;
-    asked.current = true;
-    check(missing.map((one) => one.key));
-  }, [missing.length]);
-
-  const checking = checks.some((one) => one.state === "checking");
-  useEffect(() => {
-    if (!data || !checking) return;
-    const timer = setInterval(reload, every);
-    return () => clearInterval(timer);
-  }, [!data, checking, reload]);
-
+  const { checks, check, checking, error, reload, refused } = useToolChecks(
+    keys,
+    true,
+  );
   const works = checks.some((one) => one.state === "works");
-  const copy = async (command: string) => {
-    try {
-      await navigator.clipboard.writeText(command);
-      done("Copied. Paste it into Terminal.");
-    } catch {
-      done("Could not copy.");
-    }
-  };
-
   return (
     <>
       <div className={styles.words}>
@@ -96,70 +33,13 @@ export function Providers({ onDone }: { onDone: () => void }) {
         />
       ) : (
         <SettingsGroup>
-          {checks.map((one, at) => {
-            const { key, name } = tools[at] as (typeof tools)[number];
-            const steps = howTo(one);
-            const line = lineOf(one, technical);
-            const again = (
-              <Button
-                variant={one.state === "failed" ? "normal" : "quiet"}
-                aria-label={`${one.state === "failed" ? "Try" : "Check"} ${name} again`}
-                onClick={() => check([key])}
-              >
-                {one.state === "failed" ? "Try again" : "Check again"}
-              </Button>
-            );
-            return (
-              <SettingsRow
-                key={key}
-                mark={<Mark size="large" text={letters[key] ?? "AI"} />}
-                label={name}
-                {...(line && { text: line })}
-                {...(one.state === "failed" && { tone: "bad" as const })}
-                {...(one.state === "needs_sign_in" && {
-                  tone: "warn" as const,
-                })}
-                below={
-                  open === key &&
-                  steps.length > 0 && (
-                    <div className={styles.how}>
-                      {one.why && <p className={styles.hint}>{one.why}</p>}
-                      <HowTo
-                        label={`${name}, step by step`}
-                        steps={steps}
-                        onCopy={(command) => void copy(command)}
-                      />
-                    </div>
-                  )
-                }
-              >
-                {one.state === "checking" ? (
-                  <span role="status" className={styles.buttons}>
-                    <Spinner />
-                    Checking
-                  </span>
-                ) : one.state === "works" ? (
-                  <Status plain tone="good" word="Works" />
-                ) : (
-                  <>
-                    {steps.length > 0 && (
-                      <Button
-                        aria-expanded={open === key}
-                        onClick={() => setOpen(open === key ? undefined : key)}
-                      >
-                        {one.state === "not_installed"
-                          ? "How to install"
-                          : one.state === "needs_sign_in"
-                            ? "How to sign in"
-                            : "How to allow it"}
-                      </Button>
-                    )}
-                    {again}
-                  </>
-                )}
-              </SettingsRow>
-            );
-          })}
+          {checks.map((one) => (
+            <ToolRow
+              key={one.tool}
+              check={one}
+              onCheck={() => check([one.tool])}
+            />
+          ))}
         </SettingsGroup>
       )}
       {refused && (

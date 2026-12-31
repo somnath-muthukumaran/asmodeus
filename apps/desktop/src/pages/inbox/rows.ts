@@ -17,6 +17,7 @@ export const inboxKinds = [
   "release",
   "task",
   "app",
+  "person",
 ] as const;
 
 export type DecisionRow = {

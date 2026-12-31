@@ -1766,6 +1766,7 @@ const (
 	InboxNewsKindFinished InboxNewsKind = "finished"
 	InboxNewsKindHanded   InboxNewsKind = "handed"
 	InboxNewsKindMerged   InboxNewsKind = "merged"
+	InboxNewsKindSignIn   InboxNewsKind = "sign_in"
 	InboxNewsKindWorking  InboxNewsKind = "working"
 	InboxNewsKindWrote    InboxNewsKind = "wrote"
 )
@@ -1782,6 +1783,8 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindHanded:
 		return true
 	case InboxNewsKindMerged:
+		return true
+	case InboxNewsKindSignIn:
 		return true
 	case InboxNewsKindWorking:
 		return true
@@ -3643,6 +3646,33 @@ func (e ToolCheckState) Valid() bool {
 	}
 }
 
+// Defines values for ToolConnectionState.
+const (
+	ToolConnectionStateConnected    ToolConnectionState = "connected"
+	ToolConnectionStateExpired      ToolConnectionState = "expired"
+	ToolConnectionStateNotConnected ToolConnectionState = "not_connected"
+	ToolConnectionStateNotInstalled ToolConnectionState = "not_installed"
+	ToolConnectionStateNotReady     ToolConnectionState = "not_ready"
+)
+
+// Valid indicates whether the value is a known member of the ToolConnectionState enum.
+func (e ToolConnectionState) Valid() bool {
+	switch e {
+	case ToolConnectionStateConnected:
+		return true
+	case ToolConnectionStateExpired:
+		return true
+	case ToolConnectionStateNotConnected:
+		return true
+	case ToolConnectionStateNotInstalled:
+		return true
+	case ToolConnectionStateNotReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ToolDefaultDefault.
 const (
 	ToolDefaultDefaultAlwaysOn ToolDefaultDefault = "always on"
@@ -4001,6 +4031,14 @@ type AgentKey string
 
 // AgentMode Auto never skips a decision that needs a person
 type AgentMode string
+
+// AgentMove defines model for AgentMove.
+type AgentMove struct {
+	Agent AgentKey `json:"agent"`
+
+	// GoesTo Left out when its work would wait
+	GoesTo *ModelChoice `json:"goesTo,omitempty"`
+}
 
 // AgentPermissions defines model for AgentPermissions.
 type AgentPermissions struct {
@@ -6677,7 +6715,7 @@ type InboxNews struct {
 	// At When it began, or happened
 	At time.Time `json:"at"`
 
-	// By Of declined, wrote and handed, the name of who said it
+	// By Of declined, wrote, handed and sign_in, the name of who said it
 	By *string `json:"by,omitempty"`
 
 	// ByHand Of asked, whether the reader works on it themselves
@@ -6689,7 +6727,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -6699,7 +6737,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -8024,19 +8062,23 @@ type PermissionKey string
 
 // Person defines model for Person.
 type Person struct {
-	AppIds    []string      `json:"appIds"`
-	CreatedAt time.Time     `json:"createdAt"`
-	Email     string        `json:"email"`
-	Id        string        `json:"id"`
-	Models    *ModelChoices `json:"models,omitempty"`
-	Name      string        `json:"name"`
+	AppIds []string `json:"appIds"`
+
+	// Connections What was last found out about each coding tool
+	Connections *[]ToolConnection `json:"connections,omitempty"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	Email       string            `json:"email"`
+	Id          string            `json:"id"`
+	Models      *ModelChoices     `json:"models,omitempty"`
+	Name        string            `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int    `json:"revision"`
 	Roles    []Role `json:"roles"`
 
 	// Settings Personal settings
-	Settings *map[string]any `json:"settings,omitempty"`
+	Settings        *map[string]any   `json:"settings,omitempty"`
+	SignInReminders *[]SignInReminder `json:"signInReminders,omitempty"`
 
 	// StandInUntil Example: 2026-03-09
 	StandInUntil *string      `json:"standInUntil,omitempty"`
@@ -8144,6 +8186,12 @@ type ProductToMake struct {
 	Starter bool     `json:"starter"`
 }
 
+// ProfileCaps What profiles may cost in a month. Plans have limits of their own
+type ProfileCaps struct {
+	OrganisationUSD float64 `json:"organisationUSD"`
+	PersonUSD       float64 `json:"personUSD"`
+}
+
 // PromoteCommand defines model for PromoteCommand.
 type PromoteCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -8236,6 +8284,17 @@ type ProviderDefaults struct {
 	} `json:"sizes"`
 }
 
+// ProviderList defines model for ProviderList.
+type ProviderList struct {
+	People []ProviderPerson `json:"people"`
+
+	// Providers In the order for a plan that is used up
+	Providers []ProviderRow `json:"providers"`
+
+	// Rules What the organisation sets for the coding tools of everybody
+	Rules ProviderRules `json:"rules"`
+}
+
 // ProviderModel defines model for ProviderModel.
 type ProviderModel struct {
 	About string `json:"about"`
@@ -8243,13 +8302,63 @@ type ProviderModel struct {
 	Name  string `json:"name"`
 }
 
+// ProviderModelRow defines model for ProviderModelRow.
+type ProviderModelRow struct {
+	Model string `json:"model"`
+
+	// Moves The agents that use it, and where they go when it is off
+	Moves []AgentMove `json:"moves"`
+	Off   bool        `json:"off"`
+
+	// Sizes The sizes of work that it does on the computer of who asks
+	Sizes []ModelSize `json:"sizes"`
+}
+
+// ProviderPerson defines model for ProviderPerson.
+type ProviderPerson struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Reminded The tools that they were asked to sign in to
+	Reminded []string         `json:"reminded"`
+	Roles    []Role           `json:"roles"`
+	Tools    []ToolConnection `json:"tools"`
+}
+
+// ProviderProfile A coding tool once more, with an account or an endpoint of its own. It is not in the order for a plan that is used up
+type ProviderProfile struct {
+	// Base The coding tool that it is a profile of
+	Base string `json:"base"`
+
+	// Endpoint Left out, the endpoint of the tool. Never with a name, a password or a key in it
+	Endpoint *string `json:"endpoint,omitempty"`
+	Key      string  `json:"key"`
+	Name     string  `json:"name"`
+}
+
+// ProviderRow defines model for ProviderRow.
+type ProviderRow struct {
+	// Connected How many people are connected
+	Connected int                `json:"connected"`
+	Key       string             `json:"key"`
+	Models    []ProviderModelRow `json:"models"`
+
+	// Moves The agents that use it, and where they go when it is off
+	Moves []AgentMove `json:"moves"`
+	Off   bool        `json:"off"`
+}
+
 // ProviderRules What the organisation sets for the coding tools of everybody
 type ProviderRules struct {
+	// Caps What profiles may cost in a month. Plans have limits of their own
+	Caps *ProfileCaps `json:"caps,omitempty"`
+
 	// ModelsOff Models that are never chosen
 	ModelsOff []ModelChoice `json:"modelsOff"`
 
 	// Order Which tool comes next, by key. Tools that are not named come after them, in the order of the person
-	Order []string `json:"order"`
+	Order    []string           `json:"order"`
+	Profiles *[]ProviderProfile `json:"profiles,omitempty"`
 
 	// ProvidersOff Tools that get no work
 	ProvidersOff []string `json:"providersOff"`
@@ -9129,6 +9238,15 @@ type SettledFile struct {
 	Text string `json:"text"`
 }
 
+// SignInReminder defines model for SignInReminder.
+type SignInReminder struct {
+	At time.Time `json:"at"`
+
+	// ById Who asks
+	ById string `json:"byId"`
+	Tool string `json:"tool"`
+}
+
 // Signature defines model for Signature.
 type Signature struct {
 	At   time.Time `json:"at"`
@@ -9961,6 +10079,20 @@ type ToolCheckState string
 type ToolChecks struct {
 	Tools []ToolCheck `json:"tools"`
 }
+
+// ToolConnection Whether a person is connected to a coding tool. Never which account
+type ToolConnection struct {
+	// State expired: it was connected, and the tool wants a new sign-in.
+	// not_connected: never signed in, or not looked at yet.
+	// not_ready: signed in, but the check of the tool did not pass.
+	State ToolConnectionState `json:"state"`
+	Tool  string              `json:"tool"`
+}
+
+// ToolConnectionState expired: it was connected, and the tool wants a new sign-in.
+// not_connected: never signed in, or not looked at yet.
+// not_ready: signed in, but the check of the tool did not pass.
+type ToolConnectionState string
 
 // ToolDefault defines model for ToolDefault.
 type ToolDefault struct {

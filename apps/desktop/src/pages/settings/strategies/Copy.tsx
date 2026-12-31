@@ -3,7 +3,7 @@ import { Button, TextField } from "@asmodeus/ui";
 import { useState } from "react";
 import { FormDialog } from "../../../parts/FormDialog.tsx";
 import { useRun } from "../../home/useRun.ts";
-import styles from "./Strategies.module.css";
+import styles from "../Settings.module.css";
 import { useSend } from "./useSend.ts";
 
 /** Asks for the name of a copy and makes it. */

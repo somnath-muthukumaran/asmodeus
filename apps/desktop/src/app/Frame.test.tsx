@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { accessDefaults, type Role } from "@asmodeus/contracts";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Frame } from "./Frame.tsx";
@@ -149,9 +149,12 @@ describe("the menu", () => {
         Socket.all.at(-1)?.onmessage?.({ data: JSON.stringify({ object }) }),
       );
     }
-    await wait(150);
-    expect(server.asked.sort()).toEqual(["/counts", "/inbox", "/usage"]);
-    expect(link("/inbox").textContent).toContain("3 waiting for you");
+    await waitFor(() =>
+      expect(link("/inbox").textContent).toContain("3 waiting for you"),
+    );
+    await waitFor(() =>
+      expect(server.asked.sort()).toEqual(["/counts", "/inbox", "/usage"]),
+    );
     expect(link("/running").textContent).toContain("2 running");
   });
 

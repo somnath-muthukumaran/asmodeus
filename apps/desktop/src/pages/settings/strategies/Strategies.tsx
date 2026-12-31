@@ -18,10 +18,10 @@ import { useSession } from "../../../lib/session.ts";
 import { useParts } from "../../../parts/context.ts";
 import { ListState } from "../../../parts/ListState.tsx";
 import { useStrategies } from "../../../parts/strategies.ts";
+import styles from "../Settings.module.css";
 import { Copy } from "./Copy.tsx";
 import { Detail, placeOf } from "./Detail.tsx";
 import { Preview } from "./Preview.tsx";
-import styles from "./Strategies.module.css";
 import { pathOf, useSend } from "./useSend.ts";
 import { compareRows, duration, estimate, price, yeses } from "./words.ts";
 

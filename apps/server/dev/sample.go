@@ -40,6 +40,18 @@ var apps = []appData{
 // internalTool is the key of the own strategy of the sample.
 const internalTool = "own-1"
 
+// connections are how the others stand with their coding tools.
+var connections = map[string][]contracts.ToolConnection{
+	"priya":  {{Tool: "claude", State: contracts.ToolConnectionStateConnected}},
+	"ishaan": {{Tool: "claude", State: contracts.ToolConnectionStateConnected}, {Tool: "codex", State: contracts.ToolConnectionStateNotInstalled}},
+	"sana": {
+		{Tool: "claude", State: contracts.ToolConnectionStateConnected}, {Tool: "codex", State: contracts.ToolConnectionStateConnected},
+		{Tool: "opencode", State: contracts.ToolConnectionStateNotReady},
+	},
+	"rahul": {{Tool: "claude", State: contracts.ToolConnectionStateExpired}},
+	"kavya": {{Tool: "claude", State: contracts.ToolConnectionStateConnected}, {Tool: "codex", State: contracts.ToolConnectionStateConnected}},
+}
+
 // ownStrategy is made from MVP: nobody signs the screens of a tool of the team.
 func (f *filler) ownStrategy() contracts.KeptStrategy {
 	by, own := f.person("niklaus").Id, f.defaults.Strategies.Strategies["mvp"]
@@ -281,6 +293,9 @@ func (s *sampled) organisation() {
 				{Tool: "codex", Ready: true, Models: toolModels("gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra")},
 				{Tool: "opencode", Ready: true, Models: toolModels(localModel, localModel, localModel)},
 			}
+		}
+		if states, ok := connections[p.name]; ok {
+			person.Connections = &states
 		}
 		s.create(person, start)
 		s.people[p.name] = person

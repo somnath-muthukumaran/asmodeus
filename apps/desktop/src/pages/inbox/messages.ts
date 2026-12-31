@@ -29,7 +29,10 @@ export function useInboxMessages() {
     const front = !document.hidden && document.hasFocus();
     for (const row of rowsOf(data, Date.now())) {
       const card = row.type === "decision";
-      const asked = row.type === "news" && row.news.kind === "asked";
+      // Somebody waits for these.
+      const asked =
+        row.type === "news" &&
+        (row.news.kind === "asked" || row.news.kind === "sign_in");
       const wanted = card
         ? waitsFor(row, me.person.id)
         : asked || me.alone || row.item.ownerId === me.person.id;

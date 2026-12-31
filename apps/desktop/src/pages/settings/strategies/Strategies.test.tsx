@@ -229,7 +229,7 @@ describe("own strategies", () => {
     });
     expect(frame.address).toBe("/settings/strategies?open=own-1");
     expect(screen.getByText("Custom")).toBeTruthy();
-    expect(screen.getByText(/Made Our tools\./)).toBeTruthy();
+    expect(screen.getAllByText(/Made Our tools\./).length).toBeGreaterThan(0);
   });
 
   it("shows why a name is refused", async () => {
