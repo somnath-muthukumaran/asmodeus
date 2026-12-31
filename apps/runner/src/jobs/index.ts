@@ -232,6 +232,7 @@ export async function createRunner(
     server,
     git,
     brief: createBrief({
+      data,
       server,
       git,
       tools: toolsHere,

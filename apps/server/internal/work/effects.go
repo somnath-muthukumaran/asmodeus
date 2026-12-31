@@ -381,6 +381,9 @@ func (s *step) unstick(it item, card contracts.Decision) error {
 		slices.ContainsFunc(it.ticket.Repositories, func(r contracts.TicketRepository) bool { return r.Merged }):
 		return s.mergeAgain(it, release)
 	}
+	if aboutRule(card) && choice != optionSkip {
+		return s.trialAgain(it, card)
+	}
 	var again []contracts.StageKey
 	for _, stage := range append(slices.Clone(ideaOrder), ticketOrder...) {
 		run, ok := latestRun(runs, stage)

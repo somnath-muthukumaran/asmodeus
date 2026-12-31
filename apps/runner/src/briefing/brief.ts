@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { JobDelivery, JobMaterial, ToolsHere } from "@asmodeus/contracts";
 import { layOut, rulesOf } from "../design/draw.ts";
 import { type Git, itemBranch } from "../jobs/git.ts";
+import { branchPoint, judging, listOf } from "../jobs/samechange.ts";
 import { Away, type ServerClient } from "../jobs/server.ts";
 import { type Brief, folderName, type Place, Waits } from "../jobs/worker.ts";
 import {
@@ -22,6 +23,8 @@ import { readAttached } from "./attached.ts";
 import { buildBriefing, confirmsOf, type More } from "./build.ts";
 
 export interface MakingBriefs {
+  /** The data folder of the runner, where a script gets its closed space. */
+  data?: string;
   server: ServerClient;
   git: Git;
   /** The coding tools of this computer, in the order of the person. */
@@ -76,7 +79,9 @@ async function changeOf(
 ) {
   const { stage, itemId } = given.stageRun;
   const patches: NonNullable<More["patches"]> = [];
-  if (stage !== "review" && stage !== "testing") return patches;
+  // The second reader of a build reads the trial of a change in many places.
+  const trial = stage === "build" && given.job.copy === "Second reader";
+  if (stage !== "review" && stage !== "testing" && !trial) return patches;
   await mkdir(folder, { recursive: true, mode: 0o700 });
   for (const { repositoryId, commit } of material.ticket?.repositories ?? []) {
     const tip = (await git.find(repositoryId, itemBranch(itemId))) ?? commit;
@@ -112,6 +117,46 @@ async function changeOf(
       });
   }
   return patches;
+}
+
+/** The trial, as the example for all others. */
+async function exampleOf(git: Git, material: JobMaterial, folder: string) {
+  const example = material.batch?.example;
+  if (!example) return undefined;
+  const { repositoryId, start, commit } = example;
+  // It may lie on another computer. Then the rule alone has to do.
+  if (!(await git.find(repositoryId, commit))) return undefined;
+  const files = new Set(
+    (await git.changes(repositoryId, start, commit)).map((one) => one.path),
+  );
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  const file = join(folder, "example.patch");
+  await writeFile(file, cover(await git.patch(repositoryId, start, commit)), {
+    mode: 0o600,
+  });
+  return { file, files: [...files] };
+}
+
+/** What a change in many places touched that is on no list. */
+async function besideOf(git: Git, given: JobDelivery, material: JobMaterial) {
+  const beside: NonNullable<More["beside"]> = [];
+  if (given.stageRun.stage !== "review") return beside;
+  for (const { repositoryId, commit } of material.ticket?.repositories ?? []) {
+    const known = material.repositories.find((r) => r.id === repositoryId);
+    const list = listOf(material, repositoryId);
+    if (!known || !list || !commit) continue;
+    const base = await branchPoint(git, known, commit);
+    const places = new Set([
+      ...list.files,
+      ...list.shared,
+      ...(await git.matching(repositoryId, base, list.search)),
+    ]);
+    const files = (await git.changes(repositoryId, base, commit))
+      .map((one) => one.path)
+      .filter((one) => !places.has(one));
+    if (files.length) beside.push({ repository: known.name, files });
+  }
+  return beside;
 }
 
 const awayText =
@@ -206,7 +251,27 @@ export function createBrief(options: MakingBriefs) {
     const wishes = (allowed: boolean) =>
       material.wishes.filter((w) => w.allowed === allowed).map((w) => w.wish);
     const folder = join(dirname(place.folder), "briefing");
+    const toolchains = (await options.toolchains?.(material)) ?? [
+      dirname(dirname(process.execPath)),
+    ];
+    const list = job.copy ? undefined : listOf(material, job.repositoryId);
     return {
+      ...(list ? { list } : {}),
+      ...(options.data && !job.copy
+        ? {
+            judge: judging({
+              git,
+              given,
+              material,
+              around: {
+                data: options.data,
+                dir: dirname(place.home),
+                folder: place.folder,
+                toolchains,
+              },
+            }),
+          }
+        : {}),
       tool: material.tool as ToolKey,
       model: material.model,
       effort: material.effort,
@@ -217,9 +282,7 @@ export function createBrief(options: MakingBriefs) {
       hosts: wishes(true)
         .filter((w) => w.kind === "address")
         .map((w) => w.what),
-      toolchains: (await options.toolchains?.(material)) ?? [
-        dirname(dirname(process.execPath)),
-      ],
+      toolchains,
       protectedFiles: toolRules.protectedFiles,
       ...(material.writtenTests ? { writtenTests: material.writtenTests } : {}),
       ...(material.draft ? { draft: material.draft } : {}),
@@ -274,6 +337,8 @@ export function createBrief(options: MakingBriefs) {
           folder,
           places: place.folders ?? {},
           patches: await changeOf(git, given, material, folder),
+          beside: await besideOf(git, given, material),
+          example: await exampleOf(git, material, folder),
           writtenFiles: await writtenIn(git, material),
           prototype: await prototypeIn(
             git,

@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ConflictFile } from "@asmodeus/contracts";
+import type { ConflictFile, SearchFor } from "@asmodeus/contracts";
 import { protects, ruleFiles } from "../sandbox/protected.ts";
 import { cover, coverLines, holdsSecret } from "../sandbox/secrets.ts";
 import { isMarked, kindOf } from "./conflict.ts";
@@ -739,6 +739,45 @@ export function createGit(options: { data: string; path?: string }) {
       return found;
     },
 
+    /** The files of a commit that a search finds. */
+    async matching(id: string, commit: string, search: SearchFor) {
+      const { paths, contains } = search;
+      const look = (kind: string) =>
+        run(
+          id,
+          [
+            "grep",
+            "--name-only",
+            "--full-name",
+            "-z",
+            ...(contains === undefined
+              ? ["-a", "-e", ""]
+              : ["-I", kind, "-e", contains]),
+            commit,
+            "--",
+            ...paths.map((one) => `:(top,glob)${one.replace(/^(\.?\/)+/, "")}`),
+          ],
+          // So that a letter such as “Ü” is a part of a word.
+          { env: { LC_ALL: "C.UTF-8" } },
+        );
+      const { output } = await look("-P").catch((error) => {
+        // A few builds of Git know only the simpler expressions.
+        if (/perl-compatible/i.test(String(error))) return look("-E");
+        throw error;
+      });
+      // "commit:path"
+      return list(output)
+        .map((one) => readable(one.slice(one.indexOf(":") + 1)))
+        .sort();
+    },
+
+    /** What is in a folder now, as a tree. No commit is made. */
+    async snapshot(id: string, commit: string, folder: string, index: string) {
+      await git(id, ["read-tree", commit], { index });
+      await stage(id, { folder, index });
+      return git(id, ["write-tree"], { index });
+    },
+
     /** The paths of the files of a commit. */
     async paths(id: string, commit: string) {
       return list(
@@ -869,6 +908,8 @@ export function createGit(options: { data: string; path?: string }) {
       /** Tests that stay as they were written, whatever is in the folder. */
       written?: { start: string; commit: string }[];
       itemId?: string;
+      /** The only files that may change. A change of any other is put back. */
+      only?: string[];
     }) {
       const { source, jobId, parent, folder, index } = options;
       const { id } = source;
@@ -895,7 +936,15 @@ export function createGit(options: { data: string; path?: string }) {
       const rules = changed.filter(
         (path) => isRule(readable(path)) && !touched.includes(path),
       );
-      const back = [...touched, ...rules];
+      const only = options.only && new Set(options.only);
+      const outside = changed.filter(
+        (path) =>
+          only &&
+          !only.has(readable(path)) &&
+          !touched.includes(path) &&
+          !rules.includes(path),
+      );
+      const back = [...touched, ...rules, ...outside];
       if (back.length > 0) {
         await git(id, ["update-index", "-z", "--force-remove", "--stdin"], {
           ...place,
@@ -923,19 +972,20 @@ export function createGit(options: { data: string; path?: string }) {
         (path) => !isProtected(path) && !isRule(path),
         options.itemId && (await find(id, handRef(options.itemId))),
       );
+      const more = {
+        problems,
+        restored,
+        rules: rules.map(readable),
+        outside: outside.map(readable),
+      };
       const tree = await git(id, ["write-tree"], place);
       if (tree === (await git(id, ["rev-parse", `${parent}^{tree}`])))
-        return {
-          commit: parent,
-          problems,
-          restored,
-          rules: rules.map(readable),
-        };
+        return { commit: parent, ...more };
       const commit = await git(id, ["commit-tree", tree, "-p", parent], {
         input: `Save the work of an agent\n\nJob: ${jobId}\nDelivery: ${options.delivery}\n`,
       });
       await git(id, ["update-ref", branch, commit]);
-      return { commit, problems, restored, rules: rules.map(readable) };
+      return { commit, ...more };
     },
 
     /**

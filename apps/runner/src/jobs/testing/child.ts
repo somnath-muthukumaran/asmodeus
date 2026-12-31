@@ -8,7 +8,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { DocumentType, JobDelivery, StageKey } from "@asmodeus/contracts";
 import type { Ended, Run } from "../../providers/types.ts";
 import { createTakeover } from "../../runs/takeover/index.ts";
@@ -16,6 +16,7 @@ import { createGit } from "../git.ts";
 import { createMerge } from "../merge.ts";
 import { createPlaces } from "../places.ts";
 import { createProof } from "../proof.ts";
+import { type Judge, judging, listOf } from "../samechange.ts";
 import { createServerClient } from "../server.ts";
 import type { Result } from "../state.ts";
 import { createWorker } from "../worker.ts";
@@ -50,6 +51,8 @@ export interface Told {
     | "all"
     /** Changes a file with rules, and proposes texts for it and others. */
     | "proposes"
+    /** Makes the same change in many files, and one that is not its own. */
+    | "places"
     /** No tool is signed in. */
     | "none";
   /** The file that “all” writes instead of the one of its ticket. */
@@ -169,6 +172,37 @@ const documentOf: Partial<Record<StageKey, DocumentType>> = {
   testing: "proof",
 };
 
+/** Places that quote somebody, so they stay as they are. */
+const quoted = (file: string) => /\/(7|77|177)\.md$/.test(file);
+const judges = new Map<string, Judge>();
+
+/** The plan and the groups of a change in many places. */
+function changedPlaces({ job, stageRun: { stage } }: JobDelivery) {
+  const result = handed({ job, stageRun: { stage } } as JobDelivery) as Extract<
+    Result,
+    { kind: "done" }
+  >;
+  if (stage === "plan" && result.documents[0])
+    Object.assign(result, {
+      documents: [{ ...result.documents[0], type: "ticket_plan" }],
+      batch: [
+        {
+          repositoryId: job.startCommits[0]?.repositoryId,
+          part: "WEB",
+          search: { paths: ["texts/**"], contains: "\\bSie\\b", gone: true },
+          shared: ["words.txt"],
+        },
+      ],
+    });
+  if (stage === "build" && !job.copy)
+    result.leftOut = [7, 77, 177].map((n) => ({
+      file: `texts/${n}.md`,
+      reason: "It quotes a letter.",
+    }));
+  if (job.copy) result.findings = [];
+  return result;
+}
+
 /** What the made-up agent hands in for a stage. */
 function handed({ job, stageRun: { stage } }: JobDelivery): Result {
   const result: Result = {
@@ -226,7 +260,19 @@ function agent(folder: string, made: string): Run {
     });
   };
   begin();
-  if (made) writeFileSync(join(folder, made), "made\n");
+  if (told.agent === "places") {
+    const files: string[] = made ? JSON.parse(made) : [];
+    if (files.length) {
+      note(`does ${files.length}`);
+      writeFileSync(join(folder, "other.md"), "Touched.\n");
+    }
+    for (const file of files)
+      if (file === "words.txt") writeFileSync(join(folder, file), "Du\n");
+      else if (!quoted(file)) {
+        const old = readFileSync(join(folder, file), "utf8");
+        writeFileSync(join(folder, file), old.replace("Sie", "Du"));
+      }
+  } else if (made) writeFileSync(join(folder, made), "made\n");
   if (told.agent === "protected") writeFileSync(join(folder, ".env"), "x");
   if (told.agent === "proposes")
     writeFileSync(join(folder, "AGENTS.md"), "Changed in the folder.\n");
@@ -294,6 +340,28 @@ function agent(folder: string, made: string): Run {
   };
 }
 
+/** What the agent of most tests hands in. */
+const played = (given: JobDelivery): Result =>
+  told.agent === "proposes"
+    ? {
+        kind: "done",
+        documents: [],
+        checks: [],
+        handover: { done: ["Made."], open: [], needs: [] },
+        ruleChanges: [
+          {
+            path: "AGENTS.md",
+            before: "What the agent says was there.",
+            text: "New rules.\n",
+            why: "Because.",
+          },
+          { path: ".claude/private/a.md", text: "x", why: "y" },
+        ],
+      }
+    : told.agent === "asks"
+      ? { kind: "ask", question: "Which one?", reason: "There are two." }
+      : handed(given);
+
 const client = createServerClient({
   url: told.url,
   session: async () => readFileSync(told.session, "utf8"),
@@ -337,9 +405,36 @@ const worker = await createWorker({
   breaks: proof.breaks,
   again: proof.again,
   // Only the build is played, and what follows it waits, unless all is.
-  brief: (given) => {
+  brief: async (given, place) => {
     const { stage, itemId } = given.stageRun;
     if (told.agent === "none") throw new Error("No tool is signed in.");
+    if (told.agent === "places") {
+      const { job, token } = given;
+      const material = await server.material(job.id, token, { tools: [] });
+      const list = job.copy ? undefined : listOf(material, job.repositoryId);
+      judges.set(
+        job.id,
+        judging({
+          git,
+          given,
+          material,
+          around: {
+            data: told.data,
+            dir: dirname(place.home),
+            folder: place.folder,
+            toolchains: [],
+          },
+        }),
+      );
+      return {
+        tool: "claude" as const,
+        model: "made-up",
+        text: list ? JSON.stringify(list.only ?? list.files) : "",
+        internet: "none" as const,
+        toolchains: [],
+        ...(list ? { list } : {}),
+      };
+    }
     return stage === "build" || told.agent === "all"
       ? Promise.resolve({
           tool: "claude",
@@ -362,26 +457,13 @@ const worker = await createWorker({
         })
       : new Promise(() => {});
   },
-  read: async (given): Promise<Result> =>
-    told.agent === "proposes"
-      ? {
-          kind: "done",
-          documents: [],
-          checks: [],
-          handover: { done: ["Made."], open: [], needs: [] },
-          ruleChanges: [
-            {
-              path: "AGENTS.md",
-              before: "What the agent says was there.",
-              text: "New rules.\n",
-              why: "Because.",
-            },
-            { path: ".claude/private/a.md", text: "x", why: "y" },
-          ],
-        }
-      : told.agent === "asks"
-        ? { kind: "ask", question: "Which one?", reason: "There are two." }
-        : handed(given),
+  read: async (given): Promise<Result> => {
+    const judge = judges.get(given.job.id);
+    if (!judge) return played(given);
+    const found = await judge(changedPlaces(given), false);
+    if ("problem" in found) throw new Error(found.problem);
+    return found.result;
+  },
   tools: {
     async start({ folder, text }) {
       if (told.agent === "none") throw new Error("No tool is signed in.");

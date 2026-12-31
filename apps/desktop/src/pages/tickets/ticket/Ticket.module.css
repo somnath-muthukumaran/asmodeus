@@ -188,7 +188,7 @@
   list-style: none;
 }
 
-.rows li {
+.rows > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -197,7 +197,35 @@
   padding: 0.625rem 1rem;
 }
 
-.rows li + li {
+.places {
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--ink2);
+}
+
+.places summary {
+  cursor: pointer;
+}
+
+.places ul {
+  padding: 0;
+  list-style: none;
+}
+
+.places .mono {
+  overflow-wrap: anywhere;
+}
+
+.places li {
+  padding: 0.25rem 0;
+}
+
+.far progress {
+  width: 5.625rem;
+  accent-color: var(--ink2);
+}
+
+.rows > li + li {
   border-top: 1px solid var(--line);
 }
 

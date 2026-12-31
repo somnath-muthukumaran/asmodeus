@@ -84,10 +84,15 @@ func (s *Service) guess(ctx context.Context, person contracts.Person, in contrac
 	return g, err
 }
 
+// isTicketWish says whether a wish becomes a ticket at once, and no idea.
+func isTicketWish(kind contracts.WishKind) bool {
+	return kind == contracts.WishKindQuickFix || kind == contracts.WishKindExact || kind == contracts.WishKindBatch
+}
+
 // places are the repositories that a change of one place can be in. The one that
 // the message names comes first to mind.
 func (s *step) places(g *guess, appID string, kind contracts.WishKind, words string) error {
-	if kind != contracts.WishKindQuickFix && kind != contracts.WishKindExact {
+	if !isTicketWish(kind) {
 		return nil
 	}
 	all, err := s.repositoriesOf(appID)
@@ -151,10 +156,13 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 	note := contracts.NoteText{Text: said, Where: wishWhere, HowToCheck: "“" + title + "” works as described.", Points: &[]string{wish.Understood}}
 	urgent := wish.Urgent
 	switch wish.Kind {
-	case contracts.WishKindQuickFix, contracts.WishKindExact:
+	case contracts.WishKindQuickFix, contracts.WishKindExact, contracts.WishKindBatch:
 		path := contracts.TicketPathQuickFix
-		if wish.Kind == contracts.WishKindExact {
+		switch wish.Kind {
+		case contracts.WishKindExact:
 			path = contracts.TicketPathExact
+		case contracts.WishKindBatch:
+			path = contracts.TicketPathBatch
 		}
 		body := contracts.TicketNew{AppId: appID, Title: title, Kind: contracts.TicketKindSmallChange, Path: &path, Note: &note}
 		if place != "" {
@@ -337,7 +345,7 @@ func (s *step) answerWish(one *contracts.Message, id string, kind contracts.Wish
 		return err
 	}
 	feature := contracts.FeatureTickets
-	if kind != contracts.WishKindQuickFix && kind != contracts.WishKindExact {
+	if !isTicketWish(kind) {
 		feature = contracts.FeatureIdeas
 	}
 	if err := who.Need(feature, contracts.LevelView, false); err != nil {

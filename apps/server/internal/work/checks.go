@@ -461,6 +461,8 @@ func (s *Service) Checks(who access.Asker, ticketID string) (contracts.TicketChe
 		why = "This way of working writes no tests."
 	case w.untested:
 		why = "This app has no tests."
+	case it.ticket.Path != nil && *it.ticket.Path == contracts.TicketPathBatch:
+		why = "Code compared every place with the list. Whether it reads right, a person has to see."
 	case built:
 		why = "No test was written for it."
 	}

@@ -212,6 +212,7 @@ describe("the cards", () => {
     ["quick_fix", "It is a missing feature", "clear_change"],
     ["quick_fix", "It is only a question", "question"],
     ["exact", "It is an idea", "idea"],
+    ["batch", "It is an idea", "idea"],
     ["clear_change", "It is a small change", "quick_fix"],
     ["idea", "It is a small change", "quick_fix"],
     ["idea", "It is only a question", "question"],

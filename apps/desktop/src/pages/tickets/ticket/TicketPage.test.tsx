@@ -350,6 +350,39 @@ describe("the overview", () => {
     screen.getByText("1 of 2 merged");
   });
 
+  it("shows several copies of the Builder, and how many groups are done", async () => {
+    const files = (from: number, most: number) =>
+      Array.from({ length: most }, (_, i) => `texts/${from + i}.md`);
+    world.server.tasks = [
+      task(1, { group: "trial", files: files(0, 5), state: "done" }),
+      task(2, {
+        group: "group",
+        files: files(5, 25),
+        state: "done",
+        leftOut: [{ file: "texts/7.md", reason: "It quotes a letter." }],
+      }),
+      task(3, { group: "group", files: files(30, 25), state: "working" }),
+      task(4, { group: "group", files: files(55, 25), state: "working" }),
+      task(5, { group: "group", files: files(80, 2), state: "stopped" }),
+      task(6, { group: "shared", files: ["words.json"] }),
+    ];
+    world.server.runs = [
+      run("j1", { taskNumber: "GA-1-BE.T3" }),
+      run("j2", { taskNumber: "GA-1-BE.T4" }),
+    ];
+    await open(me, "/tickets/GA-1?tab=overview");
+    expect(text()).toContain("2 of 5 groups are done");
+    expect(text()).toContain(
+      "82 files, the same change in each. A trial with 5 files was checked first",
+    );
+    screen.getByText("1 of 3 groups");
+    screen.getByText("3 of them are left as they are");
+    expect(text()).toContain("texts/7.md It quotes a letter.");
+    expect(text()).toContain("texts/81.md A person skipped this group.");
+    expect(text()).toContain("Files that all places need");
+    expect(screen.getAllByText(/^Backend [34]$/)).toHaveLength(2);
+  });
+
   it("says why a ticket cannot be started without access to its code", async () => {
     first().repositories = [
       { repositoryId: "other", branch: "ticket/ga-1", merged: false },

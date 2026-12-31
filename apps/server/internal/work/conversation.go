@@ -197,6 +197,9 @@ func cameBackIn(r store.Reader, runs []contracts.StageRun) ([]contracts.ItemEntr
 	last := map[string]time.Time{}
 	for _, run := range runs {
 		reason, ok := strings.CutPrefix(text(run.Reason), rework)
+		if !ok {
+			reason, ok = strings.CutPrefix(text(run.Reason), trialWas)
+		}
 		if !ok || !run.SentBack {
 			continue
 		}

@@ -30,6 +30,10 @@ export interface More {
    * Without a file no code was changed.
    */
   patches?: { repository: string; file?: string; since?: string }[];
+  /** The trial of a change in many places, as a file, and what it changed. */
+  example?: { file: string; files: string[] } | undefined;
+  /** What such a change touched that is on no list. */
+  beside?: { repository: string; files: string[] }[];
   /** Where the agent draws, or where the drawn screens are to be looked at. */
   drawing?: { rules: string } | { files: string[] };
   /** The files of the tests that were written before the code. */
@@ -57,6 +61,10 @@ export const confirmsOf = (
     : {}),
   ...(material.idea?.promotes ? { promotes: true } : {}),
   ...(material.menu ? { menu: material.menu } : {}),
+  ...(material.batch ? { places: true } : {}),
+  ...(material.ticket?.path === "exact"
+    ? { script: material.scripts?.length ? "again" : "first" }
+    : {}),
   noTest: !!material.noTest,
   looksTheSame: !!material.looksTheSame,
   ...(material.checks.length
@@ -146,6 +154,12 @@ const reading: Partial<Record<StageRun["stage"], string[]>> = {
     "Does each say what stands there when it is empty, loads, fails, or may only be looked at? When no point says it, a simple message with a next step that is marked as assumed is right. It never blocks because no point asks for it, or because the map says something else.",
     "Is there a way back, and is it clear what to do next?",
   ],
+  build: [
+    "The same change is made in many places. These few were done first, as the example for all others. Does each of them follow the rule in the plan, completely?",
+    "Is something changed that the rule does not ask for? Is the meaning still the same where it should be?",
+    "Is a place that was left out rightly left out?",
+    "Would somebody who copies this example do the other places right?",
+  ],
   slicing: [
     "Is each point and each screen in a ticket, and is each ticket useful alone?",
     "Does a ticket wait for another one without needing it, or need one that it does not name?",
@@ -156,7 +170,7 @@ const reading: Partial<Record<StageRun["stage"], string[]>> = {
 
 const readingOf = (stage: StageRun["stage"]) =>
   lines([
-    "Read the document that was just written. Go through this list, one line after the other:",
+    `Read ${stage === "build" ? "the change" : "the document"} that was just ${stage === "build" ? "made" : "written"}. Go through this list, one line after the other:`,
     list(reading[stage] ?? []),
     "Hand in what is wrong, with the section or the point as “place” and the words that show it as “howToSee”. A finding blocks only when what is built from it would be wrong, or somebody would have to guess. Change nothing. When all is right, hand in none.",
   ]);
@@ -211,6 +225,68 @@ function todayOf({ menu }: JobMaterial) {
     ? `The screens of the app today:\n${list(menu.map((one) => `${one.id} = ${one.name}${one.under ? `, under ${one.under}` : ""}`))}`
     : "The app has no screens today.";
 }
+
+const howToFind =
+  "Code finds the places with your “search”: “paths” are files or patterns as seen from the folder of the repository, “contains” is what stands in a line of each place, and “gone” says that it stands nowhere any more afterwards. Leave “contains” out when every file of the paths is a place. Try the search with grep before you hand it in: every file that it finds has to be changed or gets a reason.";
+
+/** How a plan names places in the place of tasks. */
+const planPlaces = (path: string | undefined) =>
+  lines([
+    path === "batch"
+      ? "This ticket is the same change in many places. Hand in “batch” in the place of “tasks”, unless the code shows that the places have little in common."
+      : "When all of it is the same change in many places, hand in “batch” in the place of “tasks”.",
+    "With “batch”, write one page as the document: what changes, what stays, the words to use, two or three examples from the code before and after, and examples of what is left out. Several agents work through groups of files and know nothing but this page, so it has to answer what they would ask. A small trial is made and checked first.",
+    howToFind,
+    "“shared” are files that every place would need to change, such as a lock file or a list of texts. They are changed once, at the end.",
+  ]);
+
+/** What a job does of a change in many places. */
+function placesOf({ batch }: JobMaterial, second: boolean) {
+  if (!batch || second) return "";
+  const rule =
+    "The same change is made in many places. The ticket plan is the rule for all of them.";
+  const reason =
+    "When a place has to stay as it is, change nothing in it and name it in “leftOut” with the reason. Code compares your files with the list: each one is changed or has a reason.";
+  const only =
+    "Change only the files that are listed under “Files you may change”: a change of any other file is put back.";
+  switch (batch.group) {
+    case "trial":
+      return lines([
+        rule,
+        "You make the trial. Somebody checks it, and then it is the example for all others, so take the care that each place needs.",
+        only,
+        reason,
+      ]);
+    case "group":
+      return lines([
+        rule,
+        "Others work on the other files at the same time. Look at every file yourself: a script that changes all of them the same way misses what is special in one.",
+        only,
+        reason,
+      ]);
+    case "shared":
+      return lines([
+        rule,
+        "All places are done. You change the files that all of them need, so that everything fits together again.",
+        only,
+      ]);
+  }
+  return lines([
+    rule,
+    reason,
+    "You may also change what has to follow, such as a test that expects the old words.",
+  ]);
+}
+
+/** How an exact change is handed in. */
+const scripted = (first: boolean) =>
+  lines([
+    first
+      ? "This change is exact, so a script makes it and not you. Write it for Node, with nothing installed, as an ES module. It gets the names of the files on its standard input, one on each line, seen from the folder of the repository, where it runs. It changes only those files, leaves out what is not meant, such as a longer word that holds the old one, and changes nothing when it runs a second time. It has no internet."
+      : "A script made this change. Repair by hand what was found, or hand in a better script, which runs on the code as it is now.",
+    "Try it in your folder. The app runs what you hand in over every place that your search finds, and compares. A place that has to stay as it is gets a reason in “leftOut”.",
+    howToFind,
+  ]);
 
 /** What each stage does with the prototype that becomes a product. */
 const withPrototype: Partial<Record<StageRun["stage"], string>> = {
@@ -467,6 +543,119 @@ function parts(
     ]),
   });
   part({
+    key: "same-change",
+    title: "One change in many places",
+    source: "Built in",
+    text: lines([
+      placesOf(material, asked.second),
+      stageRun.stage === "build" && material.ticket?.path === "exact"
+        ? scripted(!material.scripts?.length)
+        : "",
+      more.example
+        ? `The trial that passed its check is in ${more.example.file}. Do the same in your files. It changed ${more.example.files.join(", ")}.`
+        : "",
+    ]),
+  });
+  part({
+    key: "places",
+    title: "The places of this change",
+    source: "Found by code",
+    marked: true,
+    most: limit.files,
+    text:
+      material.batch?.files || job.copy === "Second reader"
+        ? ""
+        : lines(
+            (material.batch?.places ?? []).map(({ repositoryId, files }) =>
+              lines([
+                `${name(repositoryId)}, ${files.length} files:`,
+                list(files),
+              ]),
+            ),
+          ),
+  });
+  const reviewed =
+    stageRun.stage === "review" && !job.copy?.startsWith("One point:");
+  const leftOut = [
+    ...(material.batch?.places ?? []),
+    ...(material.scripts ?? []),
+  ].flatMap(({ repositoryId, leftOut }) =>
+    leftOut.map(
+      ({ file, reason }) => `${name(repositoryId)}, ${file}: ${reason}`,
+    ),
+  );
+  part({
+    key: "about-places",
+    title: "How to read a change in many places",
+    source: "Built in",
+    text:
+      reviewed && (material.batch || material.scripts?.length)
+        ? lines([
+            "Code has compared the change with the list: every place is changed or left out with a reason. So you do not count them.",
+            leftOut.length
+              ? "Read every place that was left out, in the code. A reason that is wrong is a finding that blocks."
+              : "No place was left out.",
+            material.batch?.sample?.length
+              ? "Of the rest, read at least the places under “Places to read closely”, each as a whole. When one of them is wrong in a way that others may share, say so in the finding."
+              : "",
+            material.scripts?.length
+              ? "A script made the change. Look for what it changes too much or too little, and read some of the places it changed."
+              : "",
+            more.beside?.length
+              ? "Look closely at the files that are on no list: each of them needs a good reason."
+              : "",
+          ])
+        : "",
+  });
+  part({
+    key: "left-out",
+    title: "Places that were left out",
+    source: "The builders",
+    marked: true,
+    most: limit.document,
+    text: reviewed || stageRun.stage === "build" ? list(leftOut) : "",
+  });
+  part({
+    key: "sample",
+    title: "Places to read closely",
+    source: "Picked by code",
+    marked: true,
+    text: reviewed
+      ? list(
+          (material.batch?.sample ?? []).flatMap(({ repositoryId, files }) =>
+            files.map((file) => `${name(repositoryId)}, ${file}`),
+          ),
+        )
+      : "",
+  });
+  part({
+    key: "beside",
+    title: "Files that are on no list",
+    source: "Git, made by the app",
+    marked: true,
+    most: limit.files,
+    text: list(
+      (more.beside ?? []).flatMap(({ repository, files }) =>
+        files.map((file) => `${repository}, ${file}`),
+      ),
+    ),
+  });
+  part({
+    key: "scripts",
+    title: "The script that made the change",
+    source: "The builder",
+    marked: true,
+    most: limit.document,
+    text: lines(
+      (material.scripts ?? []).map(({ repositoryId, script }) =>
+        lines([
+          `${name(repositoryId)}, for the files ${script.search.paths.join(", ")}${script.search.contains ? ` with “${script.search.contains}”` : ""}:`,
+          script.text,
+        ]),
+      ),
+    ),
+  });
+  part({
     key: "with-main",
     title: "Main is in your folder",
     source: "Built in",
@@ -648,6 +837,9 @@ function parts(
         ? asked.second
           ? "Which points and screens each ticket has is also handed to the app as fields. A field that you do not see in the text is not missing."
           : rowsOf(documents)
+        : "",
+      stageRun.stage === "plan" && !asked.second
+        ? planPlaces(material.ticket?.path)
         : "",
       stageRun.stage === "slicing" ? staysOf(material) : "",
       stageRun.stage === "map" ? todayOf(material) : "",

@@ -316,9 +316,14 @@ func (s *step) setup(m *contracts.JobMaterial, job contracts.Job, run contracts.
 	if err != nil {
 		return err
 	}
+	task, before, err := s.triedBefore(job)
+	if err != nil {
+		return err
+	}
 	in := agents.Input{
 		Job: agents.Job{
-			Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: m.Ticket, Tries: triesUsed(runs, run.Stage),
+			Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: m.Ticket,
+			Tries: triesOf(runs, run.Stage, task, len(before)), Group: isGroup(task, contracts.TaskGroupGroup),
 		},
 		StrategyKey: run.StrategyKey, Strategy: run.Strategy,
 	}

@@ -43,6 +43,13 @@ import {
 import { type Places, tooMany } from "./places.ts";
 import type { Again, Breaks, Prove } from "./proof.ts";
 import { notRules, proposals } from "./rules.ts";
+import {
+  branchPoint,
+  comparePlaces,
+  type Judge,
+  listOf,
+  type PlaceList,
+} from "./samechange.ts";
 import { Away, Refused, type ServerClient } from "./server.ts";
 import {
   type BreakReason,
@@ -84,6 +91,10 @@ export interface Brief {
   protectedFiles?: string[];
   /** Tests that were written before the code. A change of them is put back. */
   writtenTests?: WrittenTests[];
+  /** The places that the work is compared with. */
+  list?: PlaceList;
+  /** Looks at what the agent hands in, while it can still correct it. */
+  judge?: Judge;
   /** What a review has to say yes or no to. */
   confirms?: Confirms;
   /** The sections that were finished before the work was stopped. */
@@ -436,9 +447,11 @@ export async function createWorker(options: WorkerOptions) {
       itemBranch(stageRun.itemId),
       start?.commit,
     ]);
-    const written = state
-      .now()
-      .working[job.id]?.written?.filter((w) => w.repositoryId === source.id);
+    const working = state.now().working[job.id];
+    const written = working?.written?.filter(
+      (w) => w.repositoryId === source.id,
+    );
+    const only = working?.list?.only;
     // They have to be here before they can be put back.
     for (const one of written ?? [])
       await git
@@ -446,6 +459,7 @@ export async function createWorker(options: WorkerOptions) {
         .then(() => git.start(source, [one.commit]));
     const saved = await git.save({
       ...(written ? { written } : {}),
+      ...(only ? { only } : {}),
       itemId: stageRun.itemId,
       source,
       jobId: job.id,
@@ -559,7 +573,7 @@ export async function createWorker(options: WorkerOptions) {
 
   /** The reports that follow from the end of a delivery. */
   const reportsOf = async (
-    { given, dir, usage, closed: closedFiles = [] }: Working,
+    { given, dir, usage, closed: closedFiles = [], list }: Working,
     ending: Ending,
     filled: boolean,
   ): Promise<Report[]> => {
@@ -623,6 +637,36 @@ export async function createWorker(options: WorkerOptions) {
           `The agent changed tests that were written before the code: ${putBack.join(", ")}. This was put back.`,
         ],
       };
+    if (saved?.outside.length)
+      made.handover = {
+        ...made.handover,
+        open: [
+          ...made.handover.open,
+          `The agent changed files that are not its own: ${saved.outside.slice(0, 20).join(", ")}. This was put back.`,
+        ],
+      };
+    const { script } = made;
+    const measure = script
+      ? {
+          search: script.search,
+          files: [],
+          shared: [],
+          leftOut: list?.leftOut ?? [],
+        }
+      : list;
+    if (saved && measure && stage === "build" && given.job.repositoryId) {
+      const source = await repository(given.job.repositoryId);
+      const base = await branchPoint(git, source, saved.commit);
+      const found = await comparePlaces(
+        git,
+        source,
+        measure,
+        { base, now: saved.commit },
+        made.leftOut,
+      );
+      made.leftOut = found.leftOut;
+      made.checks = [...made.checks, ...found.checks];
+    }
     let proposed: typeof ruleChanges;
     if (ruleChanges?.length && saved && given.job.repositoryId) {
       const source = await repository(given.job.repositoryId);
@@ -641,7 +685,9 @@ export async function createWorker(options: WorkerOptions) {
         open: [...made.handover.open, ...left],
       };
     }
-    const proved = saved && (stage === "tests" || stage === "build");
+    // A group is not tested alone. All tests run when the last one is in.
+    const proved =
+      saved && !list?.only && (stage === "tests" || stage === "build");
     const { newTests } = made;
     return [
       {
@@ -1064,6 +1110,39 @@ export async function createWorker(options: WorkerOptions) {
     };
   };
 
+  /** What code sees when all groups of a change in many places are in. */
+  const lookAtAll = async (
+    given: JobDelivery,
+    repositoryId: string,
+    commit: string,
+    dir: string,
+    one: Live,
+  ) => {
+    const { job, stageRun, token } = given;
+    if (!job.testsOnly || stageRun.stage !== "build") return { open: [] };
+    const material = await server.material(job.id, token, { tools: [] });
+    const list = listOf(material, repositoryId);
+    if (!list) return { open: [] };
+    const source = await repository(repositoryId);
+    const base = await branchPoint(git, source, commit);
+    const found = await comparePlaces(git, source, list, { base, now: commit });
+    const open = await options.breaks(
+      sender(given),
+      {
+        repositoryId,
+        commit,
+        starts: job.startCommits.map((s) =>
+          s.repositoryId === repositoryId ? { ...s, commit: base } : s,
+        ),
+      },
+      join(dir, "breaks"),
+      one.abort.signal,
+    );
+    const risks: NonNullable<Extract<Result, { kind: "done" }>["risks"]> =
+      open.length ? ["breaks_agreement"] : [];
+    return { ...found, open, ...(risks.length ? { risks } : {}) };
+  };
+
   /**
    * Runs the tests of a ticket again, after accepted rules or a conflict settled
    * by hand when the job is for those. No agent, no tool and no model.
@@ -1088,6 +1167,13 @@ export async function createWorker(options: WorkerOptions) {
       join(dir, "tests"),
       one.abort.signal,
     );
+    const { open, ...whole } = await lookAtAll(
+      given,
+      repositoryId,
+      commit,
+      dir,
+      one,
+    );
     one.abort.signal.throwIfAborted();
     at("tests ran");
     const result: Result = {
@@ -1096,9 +1182,10 @@ export async function createWorker(options: WorkerOptions) {
       testRuns: [run],
       checks: [],
       documents: [],
+      ...whole,
       handover: {
         done: [done],
-        open: [],
+        open,
         needs: [],
       },
     };
@@ -1135,10 +1222,11 @@ export async function createWorker(options: WorkerOptions) {
     const closedFiles = brief.protectedFiles;
     if (
       given.stageRun.stage === "build" &&
-      (written?.length || closedFiles?.length)
+      (written?.length || closedFiles?.length || brief.list)
     )
       await change((s) => {
         const working = s.working[job.id] as Working;
+        if (brief.list) working.list = brief.list;
         if (written?.length) working.written = written;
         if (closedFiles?.length) working.closed = closedFiles;
       });

@@ -4293,10 +4293,11 @@ components:
         clear_change: starts with a note that has numbered points.
     TicketPath:
       type: string
-      enum: [quick_fix, exact]
+      enum: [quick_fix, exact, batch]
       description: |
         quick_fix: a small fix in one known place, with a note.
         exact: the same change in many places, made by code.
+        batch: the same change in many places, and each one needs a look.
     NoteText:
       type: object
       properties:
@@ -6203,6 +6204,11 @@ components:
             state: { "$ref": "#/components/schemas/TaskState" }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
+            group: { "$ref": "#/components/schemas/TaskGroup" }
+            leftOut:
+              type: array
+              items: { "$ref": "#/components/schemas/LeftOut" }
+              description: Places that stay as they are, each with the reason
           required:
             [
               number,
@@ -7156,6 +7162,11 @@ components:
             The ticket builds the base of a new product. The runner finds out by
             itself how to start and test it
         merge: { "$ref": "#/components/schemas/MergeWork" }
+        batch: { "$ref": "#/components/schemas/BatchWork" }
+        scripts:
+          type: array
+          items: { "$ref": "#/components/schemas/ScriptOf" }
+          description: What made an exact change until now
         journeys:
           type: array
           items: { "$ref": "#/components/schemas/Journey" }
@@ -8576,6 +8587,123 @@ components:
           risks,
         ]
       additionalProperties: false
+    TaskGroup:
+      type: string
+      enum: [trial, group, shared]
+      description: |
+        Only for the same change in many places.
+        trial: a few files that are checked first, and are the example for the others.
+        group: some of the files, for one copy of the builder.
+        shared: files that all groups need, made once at the end.
+    LeftOut:
+      type: object
+      description: A place of the list that is not changed
+      properties:
+        file: { type: string, minLength: 1, maxLength: 1000 }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+      required: [file, reason]
+      additionalProperties: false
+    SearchFor:
+      type: object
+      description: How code finds every place of a change in a repository
+      properties:
+        paths:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 500 }
+          description: Files or patterns, seen from the folder of the repository
+          example: ["src/**/*.ts"]
+        contains:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: >-
+            A regular expression as Perl knows it. Only files with a line that fits are
+            places. Left out when every file of the paths is one
+        gone:
+          type: boolean
+          description: What contains finds is in no place any more afterwards
+      required: [paths]
+      additionalProperties: false
+    PlaceSearch:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        part: { "$ref": "#/components/schemas/PartName" }
+        search: { "$ref": "#/components/schemas/SearchFor" }
+        shared:
+          type: array
+          maxItems: 100
+          items: { type: string, minLength: 1 }
+          description: Files that all places need. They are changed once, at the end
+      required: [repositoryId, part, search, shared]
+      additionalProperties: false
+    FoundPlaces:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        files:
+          type: array
+          maxItems: 20000
+          items: { type: string }
+      required: [repositoryId, files]
+      additionalProperties: false
+    HandedScript:
+      type: object
+      description: >-
+        Makes an exact change. The runner starts it with Node in the folder of the
+        repository, and gives it the names of the files on its standard input, one
+        on each line
+      properties:
+        text: { type: string, minLength: 1, maxLength: 100000 }
+        search: { "$ref": "#/components/schemas/SearchFor" }
+      required: [text, search]
+      additionalProperties: false
+    ScriptOf:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        script: { "$ref": "#/components/schemas/HandedScript" }
+        leftOut:
+          type: array
+          items: { "$ref": "#/components/schemas/LeftOut" }
+      required: [repositoryId, script, leftOut]
+      additionalProperties: false
+    BatchPlaces:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        search: { "$ref": "#/components/schemas/SearchFor" }
+        files: { type: array, items: { type: string } }
+        shared: { type: array, items: { type: string } }
+        leftOut:
+          type: array
+          items: { "$ref": "#/components/schemas/LeftOut" }
+      required: [repositoryId, search, files, shared, leftOut]
+      additionalProperties: false
+    BatchWork:
+      type: object
+      description: The same change in many places, and what a job does of it
+      properties:
+        places:
+          type: array
+          items: { "$ref": "#/components/schemas/BatchPlaces" }
+          description: Every place. This list is the measure for being done
+        group: { "$ref": "#/components/schemas/TaskGroup" }
+        files:
+          type: array
+          items: { type: string }
+          description: The only files that this job may change. Left out when it may change any
+        sample:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundPlaces" }
+          description: Only for a review. Places that code picked for it to read
+        example:
+          allOf: [{ "$ref": "#/components/schemas/WrittenTests" }]
+          description: The trial, which passed its check
+      required: [places]
+      additionalProperties: false
     HandedTask:
       type: object
       description: One task of a ticket plan
@@ -9268,6 +9396,26 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/HandedTask" }
           description: Only for a ticket plan
+        batch:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { "$ref": "#/components/schemas/PlaceSearch" }
+          description: >-
+            Only for a ticket plan, in the place of its tasks. One for each
+            repository
+        places:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundPlaces" }
+          description: What code found with batch. An agent never writes this
+        script:
+          allOf: [{ "$ref": "#/components/schemas/HandedScript" }]
+          description: Only for the build of an exact change
+        leftOut:
+          type: array
+          maxItems: 20000
+          items: { "$ref": "#/components/schemas/LeftOut" }
+          description: Only for a build of the same change in many places
         findings:
           type: array
           items: { "$ref": "#/components/schemas/Finding" }

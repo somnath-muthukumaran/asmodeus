@@ -3651,9 +3651,10 @@ export interface components {
     /**
      * @description quick_fix: a small fix in one known place, with a note.
      *     exact: the same change in many places, made by code.
+     *     batch: the same change in many places, and each one needs a look.
      * @enum {string}
      */
-    TicketPath: "quick_fix" | "exact";
+    TicketPath: "quick_fix" | "exact" | "batch";
     NoteText: {
       /** @description What is wrong or wanted */
       text: string;
@@ -4783,6 +4784,9 @@ export interface components {
       agreementIds: string[];
       state: components["schemas"]["TaskState"];
       flags: components["schemas"]["Flag"][];
+      group?: components["schemas"]["TaskGroup"];
+      /** @description Places that stay as they are, each with the reason */
+      leftOut?: components["schemas"]["LeftOut"][];
     };
     Run: components["schemas"]["Stored"] & {
       jobId?: string;
@@ -5379,6 +5383,9 @@ export interface components {
       /** @description The ticket builds the base of a new product. The runner finds out by itself how to start and test it */
       base?: boolean;
       merge?: components["schemas"]["MergeWork"];
+      batch?: components["schemas"]["BatchWork"];
+      /** @description What made an exact change until now */
+      scripts?: components["schemas"]["ScriptOf"][];
       /** @description The ways through the app that need this ticket */
       journeys?: components["schemas"]["Journey"][];
       settle?: components["schemas"]["SettleWork"];
@@ -6278,6 +6285,73 @@ export interface components {
       /** @description Needed when the idea makes a product of a prototype */
       fromPrototype?: components["schemas"]["PrototypePart"];
     };
+    /**
+     * @description Only for the same change in many places.
+     *     trial: a few files that are checked first, and are the example for the others.
+     *     group: some of the files, for one copy of the builder.
+     *     shared: files that all groups need, made once at the end.
+     * @enum {string}
+     */
+    TaskGroup: "trial" | "group" | "shared";
+    /** @description A place of the list that is not changed */
+    LeftOut: {
+      file: string;
+      reason: string;
+    };
+    /** @description How code finds every place of a change in a repository */
+    SearchFor: {
+      /**
+       * @description Files or patterns, seen from the folder of the repository
+       * @example [
+       *       "src/**\/*.ts"
+       *     ]
+       */
+      paths: string[];
+      /** @description A regular expression as Perl knows it. Only files with a line that fits are places. Left out when every file of the paths is one */
+      contains?: string;
+      /** @description What contains finds is in no place any more afterwards */
+      gone?: boolean;
+    };
+    PlaceSearch: {
+      repositoryId: string;
+      part: components["schemas"]["PartName"];
+      search: components["schemas"]["SearchFor"];
+      /** @description Files that all places need. They are changed once, at the end */
+      shared: string[];
+    };
+    FoundPlaces: {
+      repositoryId: string;
+      files: string[];
+    };
+    /** @description Makes an exact change. The runner starts it with Node in the folder of the repository, and gives it the names of the files on its standard input, one on each line */
+    HandedScript: {
+      text: string;
+      search: components["schemas"]["SearchFor"];
+    };
+    ScriptOf: {
+      repositoryId: string;
+      script: components["schemas"]["HandedScript"];
+      leftOut: components["schemas"]["LeftOut"][];
+    };
+    BatchPlaces: {
+      repositoryId: string;
+      search: components["schemas"]["SearchFor"];
+      files: string[];
+      shared: string[];
+      leftOut: components["schemas"]["LeftOut"][];
+    };
+    /** @description The same change in many places, and what a job does of it */
+    BatchWork: {
+      /** @description Every place. This list is the measure for being done */
+      places: components["schemas"]["BatchPlaces"][];
+      group?: components["schemas"]["TaskGroup"];
+      /** @description The only files that this job may change. Left out when it may change any */
+      files?: string[];
+      /** @description Only for a review. Places that code picked for it to read */
+      sample?: components["schemas"]["FoundPlaces"][];
+      /** @description The trial, which passed its check */
+      example?: components["schemas"]["WrittenTests"];
+    };
     /** @description One task of a ticket plan */
     HandedTask: {
       key: string;
@@ -6725,6 +6799,14 @@ export interface components {
       tickets?: components["schemas"]["HandedTicket"][];
       /** @description Only for a ticket plan */
       tasks?: components["schemas"]["HandedTask"][];
+      /** @description Only for a ticket plan, in the place of its tasks. One for each repository */
+      batch?: components["schemas"]["PlaceSearch"][];
+      /** @description What code found with batch. An agent never writes this */
+      places?: components["schemas"]["FoundPlaces"][];
+      /** @description Only for the build of an exact change */
+      script?: components["schemas"]["HandedScript"];
+      /** @description Only for a build of the same change in many places */
+      leftOut?: components["schemas"]["LeftOut"][];
       /** @description Only for a review or a second reader */
       findings?: components["schemas"]["Finding"][];
       /** @description What the agent looked for and did not find */

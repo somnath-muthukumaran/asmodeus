@@ -232,9 +232,12 @@ func oneRepositoryEach(tasks []contracts.HandedTask, names map[string]string, fi
 
 // takePlan creates the tasks of a ticket plan, or says what is wrong with it.
 func (s *step) takePlan(it item, reports []report) ([]string, error) {
-	i := slices.IndexFunc(reports, func(r report) bool { return r.Tasks != nil })
+	i := slices.IndexFunc(reports, func(r report) bool { return r.Tasks != nil || r.Batch != nil })
 	if i < 0 {
 		return nil, nil
+	}
+	if reports[i].Batch != nil {
+		return s.takeBatch(it, reports[i])
 	}
 	handed := *reports[i].Tasks
 	old, err := s.tasksOf(it.ticket.Id)
@@ -261,11 +264,33 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 	if found := checkTasks(handed, *it.ticket, agreements); len(found) > 0 {
 		return found, nil
 	}
+	_, err = s.makeTasks(it, handed, nil)
+	return nil, err
+}
+
+// makeTasks puts the tasks of a new plan in the place of those that are not done.
+// kinds says which of them are groups of a batch.
+func (s *step) makeTasks(it item, handed []contracts.HandedTask, kinds []contracts.TaskGroup) ([]contracts.Task, error) {
+	old, err := s.tasksOf(it.ticket.Id)
+	if err != nil {
+		return nil, err
+	}
+	_, agreements, err := s.readBy(it.ticket.AppId)
+	if err != nil {
+		return nil, err
+	}
 	app, err := store.Get[contracts.App](s, it.ticket.AppId)
 	if err != nil {
 		return nil, err
 	}
 	for _, t := range old {
+		if t.State == contracts.TaskStateDone && isGrouped(t) {
+			// The new list has its places again.
+			t.State = contracts.TaskStateWorking
+			if err := s.save(&t); err != nil {
+				return nil, err
+			}
+		}
 		if t.State != contracts.TaskStateDone && t.State != contracts.TaskStateStopped {
 			t.State = contracts.TaskStateStopped
 			if err := s.save(&t); err != nil {
@@ -290,6 +315,9 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 			Files: append([]string{}, h.Files...), DependsOnIds: []string{}, AgreementIds: []string{},
 			Flags: []contracts.Flag{}, State: contracts.TaskStateNotStarted,
 		}
+		if i < len(kinds) && kinds[i] != "" {
+			made[i].Group = &kinds[i]
+		}
 		for _, a := range agreements {
 			if a.FromRepositoryId == h.RepositoryId || a.ToRepositoryId == h.RepositoryId {
 				made[i].AgreementIds = append(made[i].AgreementIds, a.Id)
@@ -313,7 +341,7 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 			}
 		}
 	}
-	return nil, s.save(it.ticket)
+	return made, s.save(it.ticket)
 }
 
 // buildState says for each task whether it was built in a run or is being built.
@@ -389,6 +417,10 @@ func (s *step) taskWaits(job contracts.Job, run contracts.StageRun) (bool, error
 		return false, nil
 	}
 	own := tasks[i]
+	if isGrouped(own) {
+		// It got its job when what it waits for was done, and shares no file.
+		return false, nil
+	}
 	return slices.ContainsFunc(tasks, func(t contracts.Task) bool {
 		if t.Id == own.Id || t.State == contracts.TaskStateStopped {
 			return false
@@ -410,6 +442,13 @@ func (s *step) buildComplete(it item, run contracts.StageRun) (bool, error) {
 	if partBuild(run) {
 		// Every task was built before.
 		return true, nil
+	}
+	b, groups, err := s.batchOf(it.ticket.Id)
+	if err != nil {
+		return false, err
+	}
+	if b != nil && slices.ContainsFunc(groups, isGrouped) {
+		return s.batchBuild(it, run, groups)
 	}
 	tasks, err := s.tasksOf(it.ticket.Id)
 	if err != nil || len(tasks) == 0 {

@@ -324,6 +324,65 @@ export function repositoriesOf(
   };
 }
 
+const isDone = (task: Task) => task.state === "done";
+
+/** The groups of the same change in many places. Nothing for other tickets. */
+export function groupsOf(tasks: Task[], known: AppShort["repositories"]) {
+  const all = tasks.filter((task) => task.group);
+  const live = all.filter((task) => task.state !== "stopped");
+  if (!live.length) return undefined;
+  const at = (task: Task, file: string) => `${task.repositoryId} ${file}`;
+  // A task that was made again has its files in the new one.
+  const covered = new Set(
+    live.flatMap((task) => task.files.map((file) => at(task, file))),
+  );
+  const row = (key: string, name: string, own: Task[]) => {
+    const groups = own.filter((task) => task.state !== "stopped");
+    const skipped = own.flatMap((task) =>
+      task.state === "stopped"
+        ? task.files
+            .filter((file) => !covered.has(at(task, file)))
+            .map((file) => ({ file, reason: "A person skipped this group." }))
+        : [],
+    );
+    const files =
+      skipped.length +
+      groups.reduce((sum, { files: { length } }) => sum + length, 0);
+    const done = groups.filter(isDone).length;
+    return {
+      key,
+      name,
+      files,
+      leftOut: [...groups.flatMap((task) => task.leftOut ?? []), ...skipped],
+      done,
+      total: groups.length,
+    };
+  };
+  const of = (kind: Task["group"]) => all.filter((t) => t.group === kind);
+  const groups = of("group");
+  const ids = [...new Set(groups.map((task) => task.repositoryId))];
+  const places = [
+    row("trial", "Trial", of("trial")),
+    ...ids.map((id, i) =>
+      row(
+        id,
+        known.find((r) => r.id === id)?.name ?? `Repository ${i + 1}`,
+        groups.filter((task) => task.repositoryId === id),
+      ),
+    ),
+  ].filter((one) => one.files);
+  const shared = row("shared", "Files that all places need", of("shared"));
+  return {
+    rows: shared.files ? [...places, shared] : places,
+    files: places.reduce((sum, one) => sum + one.files, 0),
+    done: live.filter(isDone).length,
+    total: live.length,
+    trial: places.find((one) => one.key === "trial")?.files ?? 0,
+    // The groups only start after a second agent has read the trial.
+    checked: groups.some((task) => task.state !== "not_started"),
+  };
+}
+
 const standing: Record<TicketState, string> = {
   waiting_for_screens:
     "Its screens are not signed yet. Agents build a screen only after it is signed, so nothing is built before that.",

@@ -68,6 +68,14 @@ var (
 		"The merge did not work in every repository. What now?", "What was merged stays in main.",
 		"What you choose happens.", "The work stays as it is.",
 	}
+	ruleText = cardText{
+		"The same change failed in several groups for the same reason. What now?", "The rule for the change does not fit all places.",
+		"The trial is made again with what the groups ran into. The open groups follow it.", "The work stays as it is.",
+	}
+	groupsText = cardText{
+		"Some groups of this change did not work. What now?", "Each of them was tried twice.",
+		"What you choose happens. What is done stays done.", "The work stays as it is.",
+	}
 	newWorkText = cardText{
 		"Should an agent start on “{title}”?", "Somebody who may not start work wrote this down.",
 		"An agent starts at once.", "It stays in Tickets, and nothing starts.",
@@ -112,6 +120,7 @@ var (
 // start with rework count as a try of the agent.
 const (
 	rework        = "Rework: "
+	trialWas      = "Trial: "
 	sentBack      = "Sent back: "
 	tryAgain      = "Try again"
 	takenBack     = "Taken back"

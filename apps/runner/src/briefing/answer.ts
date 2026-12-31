@@ -8,18 +8,23 @@ import type {
   Failure,
   Finding,
   HandedDocument,
+  HandedScript,
   HandedTask,
   HandedTicket,
   Job,
   JobDelivery,
+  LeftOut,
   MapRow,
   MenuScreen,
   NewTest,
   OwnDocument,
+  PlaceSearch,
   RuleChange,
+  SearchFor,
   StageKey,
 } from "@asmodeus/contracts";
 import { collect, type Drawing } from "../design/draw.ts";
+import type { Judge } from "../jobs/samechange.ts";
 import type { Result } from "../jobs/state.ts";
 import type { Place } from "../jobs/worker.ts";
 import type { Run, Step } from "../providers/types.ts";
@@ -61,6 +66,10 @@ export interface Confirms {
   promotes?: boolean;
   /** The screens of the app today. Left out when nobody knows them yet. */
   menu?: MenuScreen[];
+  /** It works on a list of places, and measured by that list. */
+  places?: boolean;
+  /** An exact change is made by a script: the first one, or one more. */
+  script?: "first" | "again";
 }
 
 /** Only what a review found can be contested, and only until it is final. */
@@ -122,6 +131,8 @@ const mostInABrief = 800;
 
 const finding = `{"text": "...", "place": "file:line", "howToSee": "...", "blocks": true}`;
 
+const aSearchOf = `"search": {"paths": ["src/**/*.ts"], "contains": "a regular expression that a line of each place fits, left out when every file of the paths is one", "gone": true}`;
+
 /** The fields of a stage, as the agent is shown them. */
 function fields(asked: Wanted): string[] {
   const { stage, second, own, confirms, failures, proposes } = asked;
@@ -158,13 +169,27 @@ function fields(asked: Wanted): string[] {
     ],
     plan: [
       content,
-      `"tasks": [{"key": "a", "title": "...", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}]`,
+      `"tasks": [{"key": "a", "title": "...", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}] or, for the same change in many places, "batch": [{"repositoryId": "...", "part": "WEB", ${aSearchOf}, "shared": ["files that all places need, changed once at the end"]}]`,
     ],
     tests: [
       `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output, that show the expected reason", "check": "AC1"}]`,
     ],
     build: [
-      `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output"${check ? `, "check": "${check}"` : ""}}] or "noTest": "why no new test makes sense"`,
+      ...(confirms.script
+        ? [
+            `"script": {"text": "the whole script", ${aSearchOf}}${confirms.script === "again" ? " (only when a script has to run again)" : ""}`,
+          ]
+        : []),
+      ...(confirms.script || confirms.places
+        ? [
+            `"leftOut": [{"file": "a place that stays as it is", "reason": "why, in one plain sentence"}]`,
+          ]
+        : []),
+      ...(confirms.places
+        ? []
+        : [
+            `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output"${check ? `, "check": "${check}"` : ""}}] or "noTest": "why no new test makes sense"`,
+          ]),
       `"looksTheSame": "whenever nobody can see a difference on a screen, such as a clean-up or more speed: what changed, with the numbers before and after. Leave it out when anything looks or behaves differently for a person"`,
       seen,
       ...(proposes
@@ -399,6 +424,48 @@ const aTask = (value: unknown, at: string): HandedTask => {
     dependsOn: texts(one.dependsOn, `${at}.dependsOn`),
   };
 };
+const aSearch = (value: unknown, at: string): SearchFor => {
+  const one = object(value, at);
+  const paths = texts(one.paths, `${at}.paths`);
+  if (!paths.length || paths.length > 50)
+    throw new Wrong(`“${at}.paths” has to name 1 to 50 files or patterns.`);
+  const search = {
+    paths,
+    ...maybe(one, "contains", text, `${at}.`),
+    ...maybe(one, "gone", boolean, `${at}.`),
+  };
+  if ([...paths, search.contains ?? ""].some((each) => each.length > 500))
+    throw new Wrong(`“${at}” is too long.`);
+  if (search.gone && !search.contains)
+    throw new Wrong(`“${at}.gone” needs “contains”: what is gone afterwards.`);
+  return search;
+};
+const aPlaceSearch = (value: unknown, at: string): PlaceSearch => {
+  const one = object(value, at);
+  const part = text(one.part, `${at}.part`);
+  if (!/^[A-Z]{2,4}$/.test(part))
+    throw new Wrong(`“${at}.part” has to be 2 to 4 capital letters.`);
+  return {
+    repositoryId: text(one.repositoryId, `${at}.repositoryId`),
+    part,
+    search: aSearch(one.search, `${at}.search`),
+    shared: texts(one.shared ?? [], `${at}.shared`),
+  };
+};
+const aScript = (value: unknown, at: string): HandedScript => {
+  const one = object(value, at);
+  return {
+    text: text(one.text, `${at}.text`),
+    search: aSearch(one.search, `${at}.search`),
+  };
+};
+const aLeftOut = (value: unknown, at: string): LeftOut => {
+  const one = object(value, at);
+  return {
+    file: text(one.file, `${at}.file`),
+    reason: text(one.reason, `${at}.reason`).slice(0, 1000),
+  };
+};
 const aCheck = (value: unknown, at: string): CheckResult => {
   const one = object(value, at);
   const check = text(one.check, `${at}.check`);
@@ -603,7 +670,15 @@ function build(given: Record_, asked: Wanted): Result {
             `“tickets[${i}]” needs “fromPrototype” (${fromPrototype.join(", ")}) and “range”.`,
           );
   }
-  if (stage === "plan") result.tasks = list(given.tasks, "tasks", aTask);
+  if (stage === "plan") {
+    if ((given.tasks === undefined) === (given.batch === undefined))
+      throw new Wrong("Hand in “tasks” or “batch”, one of the two.");
+    if (given.batch === undefined)
+      result.tasks = list(given.tasks, "tasks", aTask);
+    else result.batch = list(given.batch, "batch", aPlaceSearch);
+    if (result.batch && !result.batch.length)
+      throw new Wrong("“batch” names one search for each repository.");
+  }
   if (stage === "tests" || stage === "build")
     Object.assign(
       result,
@@ -614,6 +689,17 @@ function build(given: Record_, asked: Wanted): Result {
       ),
     );
   if (stage === "build") {
+    if (asked.confirms.script === "first" && given.script === undefined)
+      throw new Wrong(
+        "This change is made by a script. Hand it in as “script”, with its search.",
+      );
+    if (asked.confirms.script)
+      Object.assign(result, maybe(given, "script", aScript));
+    if (asked.confirms.script || asked.confirms.places)
+      Object.assign(
+        result,
+        maybe(given, "leftOut", (value, at) => list(value, at, aLeftOut)),
+      );
     Object.assign(
       result,
       maybe(given, "noTest", text),
@@ -709,7 +795,7 @@ export async function read(
   given: JobDelivery,
   run: Run,
   place: Pick<Place, "folder">,
-  brief: { confirms?: Confirms; draft?: string },
+  brief: { confirms?: Confirms; draft?: string; judge?: Judge },
 ): Promise<Result> {
   const asked = wanted(
     given.job,
@@ -718,8 +804,10 @@ export async function read(
     brief.draft,
   );
   const drawing = drawingFor(asked);
-  const take = async (said: string) => {
+  const take = async (said: string, last = false) => {
     const found = parse(said, asked);
+    if (!("problem" in found) && brief.judge)
+      return brief.judge(found.result, last);
     if (!drawing || "problem" in found || found.result.kind !== "done")
       return found;
     const files = await collect(place.folder, drawing, true);
@@ -736,7 +824,7 @@ export async function read(
     if (ended.outcome !== "done")
       throw new Error(ended.reason ?? "The agent ended without a result.");
     steps = await run.steps();
-    found = await take(lastTurn(steps.slice(before)));
+    found = await take(lastTurn(steps.slice(before)), true);
     if ("problem" in found)
       throw new Error(
         `The agent did not hand in a result that can be used: ${found.problem}`,

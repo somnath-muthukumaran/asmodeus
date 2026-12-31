@@ -1,6 +1,7 @@
 // Takes one wish the whole way, from a sentence to main, without a page.
 //   pnpm ticket connect <folder> --about <file>
 //   pnpm ticket new "The button says Go. It should say Say hello."
+//     [--as quick_fix | exact | batch | clear_change]
 //   pnpm ticket go | show | try | yes | no "what is wrong"   [--ticket TST-1]
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -46,9 +47,13 @@ const { values, positionals } = parseArgs({
     where: { type: "string" },
     check: { type: "string" },
     ticket: { type: "string" },
+    /** Reads the wish as another kind. */
+    as: { type: "string" },
     yes: { type: "boolean", default: false },
   },
 });
+/** What becomes one ticket. */
+const small = ["quick_fix", "exact", "batch"] as const;
 const [what, ...words] = positionals;
 const from = (path: string) =>
   resolve(process.env.INIT_CWD ?? process.cwd(), path);
@@ -236,25 +241,26 @@ async function start(message: string) {
   const [wish] = found;
   if (found.length > 1 || !wish?.sure)
     throw new Error("Say one wish at a time, and so that it is clear.");
-  if (wish.kind !== "quick_fix" && wish.kind !== "clear_change")
-    throw new Error("This command takes a quick fix or a clear change.");
+  const kind = values.as ?? wish.kind;
+  const quick = small.find((one) => one === kind);
+  if (!quick && kind !== "clear_change")
+    throw new Error(
+      "This command takes a quick fix, the same change in many places, or a clear change.",
+    );
   await withEngine(true, async (engine) => {
     const note = {
       text: message,
       where: values.where ?? "Not named. See the text.",
       howToCheck:
         values.check ?? "Open the app and look at what the text names.",
-      ...(values.point && wish.kind === "clear_change"
-        ? { points: values.point }
-        : {}),
+      ...(values.point && !quick ? { points: values.point } : {}),
     };
     const about = { appId: engine.known.app, title: wish.understood, note };
-    const quick = wish.kind === "quick_fix";
     const made = quick
       ? await engine.ask<Ticket>("/tickets", {
           ...about,
           kind: "feature",
-          path: "quick_fix",
+          path: quick,
         })
       : await engine.ask<Idea>("/ideas", { ...about, path: "clear_change" });
     const item: Item = { kind: quick ? "ticket" : "idea", id: made.id };

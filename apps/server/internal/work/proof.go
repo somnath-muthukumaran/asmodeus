@@ -52,7 +52,7 @@ func (c cameBack) has(line string) bool {
 
 // sentBackRow are the runs of a stage that were sent back one after another, the
 // latest first. A word of a person ends the row.
-func sentBackRow(runs []contracts.StageRun, stage contracts.StageKey) []contracts.StageRun {
+func sentBackRow(runs []contracts.StageRun, stage contracts.StageKey, why string) []contracts.StageRun {
 	mine := slices.DeleteFunc(slices.Clone(runs), func(r contracts.StageRun) bool { return r.Stage != stage })
 	slices.SortStableFunc(mine, func(a, b contracts.StageRun) int { return b.Attempt - a.Attempt })
 	var row []contracts.StageRun
@@ -63,7 +63,7 @@ func sentBackRow(runs []contracts.StageRun, stage contracts.StageKey) []contract
 		if run.Reason != nil && *run.Reason == changedSince {
 			continue
 		}
-		if run.Reason == nil || !strings.HasPrefix(*run.Reason, rework) {
+		if run.Reason == nil || !strings.HasPrefix(*run.Reason, why) {
 			break
 		}
 		row = append(row, run)
@@ -72,9 +72,9 @@ func sentBackRow(runs []contracts.StageRun, stage contracts.StageKey) []contract
 }
 
 // before is what the runs of the row were sent back with.
-func (s *step) before(runs []contracts.StageRun, stage contracts.StageKey) ([]cameBack, error) {
+func (s *step) before(runs []contracts.StageRun, stage contracts.StageKey, why string) ([]cameBack, error) {
 	var all []cameBack
-	for _, run := range sentBackRow(runs, stage) {
+	for _, run := range sentBackRow(runs, stage, why) {
 		var one cameBack
 		if err := s.kept(cameBackKey(run.Id), &one); err != nil {
 			return nil, err
@@ -88,11 +88,16 @@ func (s *step) before(runs []contracts.StageRun, stage contracts.StageKey) ([]ca
 // extra tries a person is asked, and earlier when the same error came three
 // times. also names the stages that run again with it.
 func (s *step) retry(it item, stage contracts.StageKey, found []contracts.Failure, also ...contracts.StageKey) error {
+	return s.retryAs(rework, it, stage, found, also...)
+}
+
+// retryAs counts only the tries with the same reason.
+func (s *step) retryAs(why string, it item, stage contracts.StageKey, found []contracts.Failure, also ...contracts.StageKey) error {
 	runs, err := runsOf(s, it.kind, it.id())
 	if err != nil {
 		return err
 	}
-	before, err := s.before(runs, stage)
+	before, err := s.before(runs, stage, why)
 	if err != nil {
 		return err
 	}
@@ -130,11 +135,11 @@ func (s *step) retry(it item, stage contracts.StageKey, found []contracts.Failur
 		question = &unchangedText
 	case same > 2:
 		question = &sameText
-	case triesUsed(runs, stage) >= extraTries:
+	case triesUsed(runs, stage, why) >= extraTries:
 		question = &triesText
 	}
 	if question != nil {
-		all, err := s.earlierTries(runs, stage)
+		all, err := s.earlierTries(runs, stage, why)
 		if err != nil {
 			return err
 		}
@@ -147,7 +152,7 @@ func (s *step) retry(it item, stage contracts.StageKey, found []contracts.Failur
 		}
 		return s.stuck(it, *question, stuckOptions, nil, all)
 	}
-	return s.sendBackStages(it, rework+strings.Join(lines, "\n"), stages...)
+	return s.sendBackStages(it, why+strings.Join(lines, "\n"), stages...)
 }
 
 // keepCameBack writes down what a person wants repaired.
@@ -208,7 +213,7 @@ func (s *step) failuresOf(runs []contracts.StageRun, stage contracts.StageKey) (
 		return back, err
 	}
 	reason := *runs[i].Reason
-	if len(back.Failures) > 0 && (strings.HasPrefix(reason, rework) || reason == tryAgain) {
+	if len(back.Failures) > 0 && (strings.HasPrefix(reason, rework) || strings.HasPrefix(reason, trialWas) || reason == tryAgain) {
 		return back, nil
 	}
 	if words, ok := strings.CutPrefix(reason, sentBack); ok {
@@ -216,7 +221,7 @@ func (s *step) failuresOf(runs []contracts.StageRun, stage contracts.StageKey) (
 			return back, err
 		}
 	}
-	reason = strings.TrimPrefix(strings.TrimPrefix(reason, rework), sentBack)
+	reason = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(reason, rework), trialWas), sentBack)
 	back.Failures = append(back.Failures, sentBackWith(strings.Split(reason, "\n"))...)
 	return back, nil
 }
@@ -306,7 +311,12 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 		if err != nil {
 			return err
 		}
-		if hasTests(app, repository) && (cmd.TestRuns == nil || len(*cmd.TestRuns) == 0) {
+		task, _, err := s.triedBefore(job)
+		if err != nil {
+			return err
+		}
+		// A group is not tested alone. All tests run when the last one is in.
+		if !isGrouped(task) && hasTests(app, repository) && (cmd.TestRuns == nil || len(*cmd.TestRuns) == 0) {
 			return invalid("The tests of this repository did not run.")
 		}
 		if isBase(app, run.ItemId) {
@@ -548,6 +558,16 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 	if len(journeys) > 0 {
 		m.Journeys = &journeys
 	}
+	if err := s.batchMaterial(m, it, run, job); err != nil {
+		return err
+	}
+	scripts, err := s.scriptsOf(it, run, job)
+	if err != nil {
+		return err
+	}
+	if len(scripts) > 0 {
+		m.Scripts = &scripts
+	}
 	switch run.Stage {
 	case contracts.StageKeyRelease:
 		if m.Settle, err = s.settleMaterial(job); err != nil {
@@ -566,8 +586,9 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		if err != nil {
 			return err
 		}
-		// All tests of a base are new, and nothing was there without it.
-		if needs && !isTrue(m.Base) {
+		// All tests of a base are new, and nothing was there without it. A change
+		// in many places is measured by the list.
+		if needs && !isTrue(m.Base) && m.Batch == nil {
 			m.NeedsTest = &needs
 		}
 		written, err := s.writtenTests(it, runs)

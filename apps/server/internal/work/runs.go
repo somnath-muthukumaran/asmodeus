@@ -138,8 +138,8 @@ func (s *step) skipRun(it item, stage contracts.StageKey, key string, strategy c
 }
 
 // triesUsed counts the attempts of a stage that the agent used up since a person
-// last said something.
-func triesUsed(runs []contracts.StageRun, stage contracts.StageKey) int {
+// last said something. Why is rework, or trialWas for the trial of a batch.
+func triesUsed(runs []contracts.StageRun, stage contracts.StageKey, why string) int {
 	used := 0
 	mine := slices.DeleteFunc(slices.Clone(runs), func(r contracts.StageRun) bool { return r.Stage != stage })
 	slices.SortStableFunc(mine, func(a, b contracts.StageRun) int { return a.Attempt - b.Attempt })
@@ -148,7 +148,7 @@ func triesUsed(runs []contracts.StageRun, stage contracts.StageKey) int {
 			continue
 		}
 		switch {
-		case strings.HasPrefix(*run.Reason, rework):
+		case strings.HasPrefix(*run.Reason, why):
 			used++
 		case *run.Reason != changedSince:
 			used = 0

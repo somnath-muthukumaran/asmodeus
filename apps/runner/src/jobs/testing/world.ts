@@ -95,13 +95,21 @@ async function freePort(): Promise<number> {
 export async function createWorld(
   programs: string,
   /** Starts an idea that goes as far as its tickets, and not the ticket. */
-  { idea = false } = {},
+  { idea = false, places = 0 } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "jobs-"));
   const at = (path: string) => join(root, path);
   await mkdir(at("person"));
   await mkdir(at("server"));
   await writeFile(at("person/a.txt"), "one\n");
+  if (places) {
+    // The same change in many files, of which some are special.
+    await mkdir(at("person/texts"));
+    for (let i = 0; i < places; i++)
+      await writeFile(at(`person/texts/${i}.md`), `Text ${i}\nHallo Sie\n`);
+    await writeFile(at("person/other.md"), "Hallo Sie\n");
+    await writeFile(at("person/words.txt"), "Sie\n");
+  }
   await writeFile(at("record"), "");
   const git = (dir: string, ...args: string[]) =>
     execFileSync(
@@ -177,7 +185,7 @@ export async function createWorld(
       appId: app,
       title: "A fix",
       kind: "bug",
-      path: "quick_fix",
+      path: places ? "batch" : "quick_fix",
       note: { text: "It is wrong", where: "a.txt", howToCheck: "Look" },
     });
   const ticket = await fix();

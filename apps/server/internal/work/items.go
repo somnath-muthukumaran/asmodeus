@@ -349,6 +349,9 @@ func (s *Service) ChangeTask(ctx context.Context, person contracts.Person, id st
 		if task.State != contracts.TaskStateNotStarted {
 			return refuse(contracts.ErrorCodeWrongStep, "The work on this task has begun, so its plan stays as it is.")
 		}
+		if isGrouped(task) {
+			return refuse(contracts.ErrorCodeWrongStep, "The list of places decides what this group does.")
+		}
 		if c.DependsOnIds != nil {
 			for _, other := range *c.DependsOnIds {
 				needed, err := store.Get[contracts.Task](st, other)

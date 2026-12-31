@@ -52,7 +52,7 @@ export const urgent = "It goes before all other work. No check is left out.";
 
 /** A small change is a ticket. Everything bigger is an idea. */
 export const isTicket = (kind: WishKind) =>
-  kind === "quick_fix" || kind === "exact";
+  ["quick_fix", "exact", "batch"].includes(kind);
 
 export function price(wish: Wish) {
   if (wish.priceNotKnown) return "Price not known";

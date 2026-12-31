@@ -19,6 +19,8 @@ import type {
   WrittenTests,
 } from "@asmodeus/contracts";
 
+import type { PlaceList } from "./samechange.ts";
+
 /** What an agent made, without what the runner adds. */
 export type Made = Omit<
   HandInCommand,
@@ -45,6 +47,8 @@ export interface Working {
   written?: WrittenTests[];
   /** Files that stay closed, also for a proposed text of rules. */
   closed?: string[];
+  /** The places that the work is compared with. */
+  list?: PlaceList;
   /** Set as soon as the agent is ready, so that nothing is paid for twice. */
   result?: Result;
   usage: Usage[];

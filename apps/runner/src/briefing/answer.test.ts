@@ -541,3 +541,74 @@ it("wants to know what happens to each part of a prototype", () => {
   expect(of({ fromPrototype: "burn", range })).toContain("keep, change, again");
   expect(of({ fromPrototype: "keep", range })).toBeUndefined();
 });
+
+describe("the same change in many places", () => {
+  const search = { paths: ["src/**"], contains: "Sie", gone: true };
+  const place = { repositoryId: "r1", part: "WEB", search, shared: ["w.json"] };
+  const content = "# Rule";
+
+  it("is planned with a search, in the place of tasks", () => {
+    const plan = asked("plan");
+    expect(shape(plan)).toContain('"batch"');
+    expect(resultOf(plan, { content, batch: [place] })).toMatchObject({
+      batch: [place],
+    });
+    for (const [more, says] of [
+      [{ batch: [place], tasks: [] }, "one of the two"],
+      [{}, "one of the two"],
+      [{ batch: [] }, "one search for each repository"],
+      [
+        { batch: [{ ...place, search: { paths: ["a"], gone: true } }] },
+        "needs “contains”",
+      ],
+      [{ batch: [{ ...place, search: { paths: [] } }] }, "1 to 50"],
+      [
+        { batch: [{ ...place, search: { paths: ["x".repeat(501)] } }] },
+        "too long",
+      ],
+      [{ batch: [{ ...place, part: "web" }] }, "capital letters"],
+    ] as const)
+      expect(problemOf(plan, { content, ...more })).toContain(says);
+  });
+
+  it("is built with reasons for what stays, and without new tests", () => {
+    const leftOut = [{ file: "a.ts", reason: "A name." }];
+    const build = asked("build", { confirms: { places: true } });
+    expect(shape(build)).toContain('"leftOut"');
+    expect(shape(build)).not.toContain('"newTests"');
+    expect(resultOf(build, { leftOut })).toMatchObject({ leftOut });
+    expect(shape(asked("build"))).not.toContain('"leftOut"');
+  });
+
+  it("is made by a script when it is exact", () => {
+    const script = { text: "// change", search };
+    const first = asked("build", { confirms: { script: "first" } });
+    expect(problemOf(first, { noTest: "None" })).toContain("by a script");
+    expect(resultOf(first, { script, noTest: "None" })).toMatchObject({
+      script,
+    });
+    const again = asked("build", { confirms: { script: "again" } });
+    expect(problemOf(again, { noTest: "None" })).toBeUndefined();
+  });
+
+  it("is told what is wrong once, and the second answer counts", async () => {
+    const heard: boolean[] = [];
+    const text = block({ ...handover, leftOut: [] });
+    const { run, sent } = agent(text, text);
+    const result = await read(
+      given,
+      run,
+      { folder: "" },
+      {
+        confirms: { places: true },
+        judge: async (found, last) => {
+          heard.push(last);
+          return last ? { result: found } : { problem: "b.ts is missing." };
+        },
+      },
+    );
+    expect(heard).toEqual([false, true]);
+    expect(sent[0]).toContain("b.ts is missing.");
+    expect(result).toMatchObject({ kind: "done" });
+  });
+});

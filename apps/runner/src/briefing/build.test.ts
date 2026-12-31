@@ -726,3 +726,96 @@ describe("the ways through the app", () => {
     expect(told("build", { holds: true })["with-main"]).toBeUndefined();
   });
 });
+
+describe("the same change in many places", () => {
+  const search = { paths: ["texts/**"], contains: "Sie", gone: true };
+  const leftOut = [{ file: "texts/7.md", reason: "It quotes a letter." }];
+  const places = [
+    {
+      repositoryId: "r1",
+      search,
+      files: ["texts/1.md", "texts/2.md", "texts/7.md"],
+      shared: ["words.json"],
+      leftOut,
+    },
+  ];
+  const ticket = (path: string) =>
+    ({ ...material().ticket, path }) as NonNullable<
+      ReturnType<typeof material>["ticket"]
+    >;
+  const told = (
+    stage: StageRun["stage"],
+    more: Parameters<typeof material>[0],
+    own: Parameters<typeof job>[0] = {},
+    extra: Parameters<typeof buildBriefing>[3] = {},
+  ) =>
+    buildBriefing(material(more), job(own), { ...stageRun, stage }, extra).text;
+
+  it("is planned as one page with a search", () => {
+    const text = told("plan", { ticket: ticket("batch") });
+    expect(text).toContain("Hand in “batch” in the place of “tasks”");
+    expect(text).toContain("know nothing but this page");
+    expect(told("build", {})).not.toContain("One change in many places");
+  });
+
+  it("tells a group its files, the example, and nothing of the others", () => {
+    const text = told(
+      "build",
+      {
+        ticket: ticket("batch"),
+        batch: { places, group: "group", files: ["texts/2.md"] },
+      },
+      {},
+      { example: { file: "/briefing/example.patch", files: ["texts/1.md"] } },
+    );
+    expect(text).toContain("a change of any other file is put back");
+    expect(text).toContain("/briefing/example.patch");
+    expect(text).toContain("“leftOut”");
+    expect(text).not.toContain("The places of this change");
+    const trial = told("build", {
+      batch: { places, group: "trial", files: ["texts/1.md"] },
+    });
+    expect(trial).toContain("You make the trial");
+  });
+
+  it("has its trial read by a second agent", () => {
+    const text = told(
+      "build",
+      { batch: { places } },
+      { copy: "Second reader" },
+      { patches: [] },
+    );
+    expect(text).toContain("Does each of them follow the rule");
+    expect(text).not.toContain("You make the trial");
+  });
+
+  it("is made by a script when it is exact", () => {
+    const exact = { ticket: ticket("exact") };
+    expect(told("build", exact)).toContain("a script makes it and not you");
+    const scripts = [
+      { repositoryId: "r1", script: { text: "// change", search }, leftOut },
+    ];
+    const again = told("build", { ...exact, scripts });
+    expect(again).toContain("Repair by hand what was found");
+    expect(again).toContain("// change");
+  });
+
+  it("shows a review the exceptions, a sample and what is on no list", () => {
+    const text = told(
+      "review",
+      {
+        batch: {
+          places,
+          sample: [{ repositoryId: "r1", files: ["texts/2.md"] }],
+        },
+      },
+      {},
+      { beside: [{ repository: "web", files: ["other.md"] }] },
+    );
+    expect(text).toContain("Read every place that was left out");
+    expect(text).toContain("web, texts/7.md: It quotes a letter.");
+    expect(text).toContain("Places to read closely");
+    expect(text).toContain("Files that are on no list");
+    expect(text).toContain("web, other.md");
+  });
+});

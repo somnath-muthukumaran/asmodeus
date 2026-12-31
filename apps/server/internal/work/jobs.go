@@ -572,8 +572,8 @@ func checkHanded(run contracts.StageRun, job contracts.Job, cmd contracts.HandIn
 	if run.Stage == contracts.StageKeySlicing && cmd.Tickets == nil {
 		return invalid("A split hands in its tickets.")
 	}
-	if run.Stage == contracts.StageKeyPlan && cmd.Tasks == nil {
-		return invalid("A ticket plan hands in its tasks.")
+	if run.Stage == contracts.StageKeyPlan && (cmd.Tasks == nil) == (cmd.Batch == nil) {
+		return invalid("A ticket plan hands in its tasks, or how the places of one change are found.")
 	}
 	return nil
 }
@@ -717,6 +717,9 @@ func (s *step) record(run contracts.StageRun, job contracts.Job, cmd contracts.H
 		return nil, nil
 	}
 	if err := s.proposeTickets(it, cmd); err != nil {
+		return nil, err
+	}
+	if err := s.keepLeftOut(it, job, cmd); err != nil {
 		return nil, err
 	}
 	if job.TaskId != nil && len(failures([]report{{HandInCommand: cmd}})) == 0 {

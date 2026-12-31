@@ -3325,6 +3325,27 @@ func (e SuggestionKind) Valid() bool {
 	}
 }
 
+// Defines values for TaskGroup.
+const (
+	TaskGroupGroup  TaskGroup = "group"
+	TaskGroupShared TaskGroup = "shared"
+	TaskGroupTrial  TaskGroup = "trial"
+)
+
+// Valid indicates whether the value is a known member of the TaskGroup enum.
+func (e TaskGroup) Valid() bool {
+	switch e {
+	case TaskGroupGroup:
+		return true
+	case TaskGroupShared:
+		return true
+	case TaskGroupTrial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaskState.
 const (
 	TaskStateDone       TaskState = "done"
@@ -3432,6 +3453,7 @@ func (e TicketKind) Valid() bool {
 
 // Defines values for TicketPath.
 const (
+	TicketPathBatch    TicketPath = "batch"
 	TicketPathExact    TicketPath = "exact"
 	TicketPathQuickFix TicketPath = "quick_fix"
 )
@@ -3439,6 +3461,8 @@ const (
 // Valid indicates whether the value is a known member of the TicketPath enum.
 func (e TicketPath) Valid() bool {
 	switch e {
+	case TicketPathBatch:
+		return true
 	case TicketPathExact:
 		return true
 	case TicketPathQuickFix:
@@ -4227,6 +4251,38 @@ type AttachmentChange struct {
 
 	// ItemKind chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 	ItemKind *AttachedTo `json:"itemKind,omitempty"`
+}
+
+// BatchPlaces defines model for BatchPlaces.
+type BatchPlaces struct {
+	Files        []string  `json:"files"`
+	LeftOut      []LeftOut `json:"leftOut"`
+	RepositoryId string    `json:"repositoryId"`
+
+	// Search How code finds every place of a change in a repository
+	Search SearchFor `json:"search"`
+	Shared []string  `json:"shared"`
+}
+
+// BatchWork The same change in many places, and what a job does of it
+type BatchWork struct {
+	// Example The trial, which passed its check
+	Example *WrittenTests `json:"example,omitempty"`
+
+	// Files The only files that this job may change. Left out when it may change any
+	Files *[]string `json:"files,omitempty"`
+
+	// Group Only for the same change in many places.
+	// trial: a few files that are checked first, and are the example for the others.
+	// group: some of the files, for one copy of the builder.
+	// shared: files that all groups need, made once at the end.
+	Group *TaskGroup `json:"group,omitempty"`
+
+	// Places Every place. This list is the measure for being done
+	Places []BatchPlaces `json:"places"`
+
+	// Sample Only for a review. Places that code picked for it to read
+	Sample *[]FoundPlaces `json:"sample,omitempty"`
 }
 
 // BeginProduct defines model for BeginProduct.
@@ -5970,6 +6026,12 @@ type FoundCall struct {
 	Names []string `json:"names"`
 }
 
+// FoundPlaces defines model for FoundPlaces.
+type FoundPlaces struct {
+	Files        []string `json:"files"`
+	RepositoryId string   `json:"repositoryId"`
+}
+
 // FoundRepository What code read in one folder. No model saw it
 type FoundRepository struct {
 	// BelongsTo The app that has this repository already
@@ -6115,7 +6177,9 @@ type HandBackCommand struct {
 
 // HandInCommand defines model for HandInCommand.
 type HandInCommand struct {
-	Checks []CheckResult `json:"checks"`
+	// Batch Only for a ticket plan, in the place of its tasks. One for each repository
+	Batch  *[]PlaceSearch `json:"batch,omitempty"`
+	Checks []CheckResult  `json:"checks"`
 
 	// CommandId A UUID that the sender makes up, once for each command
 	//
@@ -6141,6 +6205,9 @@ type HandInCommand struct {
 	Handover Handover   `json:"handover"`
 	JobId    string     `json:"jobId"`
 
+	// LeftOut Only for a build of the same change in many places
+	LeftOut *[]LeftOut `json:"leftOut,omitempty"`
+
 	// LooksTheSame Only for a build where nothing can be seen, such as a clean-up or more speed. What changed, with the numbers before and after if there are any. Without it, or when a reviewer does not confirm it, a person looks at the result before it goes to main
 	LooksTheSame *string `json:"looksTheSame,omitempty"`
 
@@ -6159,6 +6226,9 @@ type HandInCommand struct {
 	// NotFound What the agent looked for and did not find
 	NotFound *[]string `json:"notFound,omitempty"`
 
+	// Places What code found with batch. An agent never writes this
+	Places *[]FoundPlaces `json:"places,omitempty"`
+
 	// Risks Seen in the files that were touched
 	Risks *[]RiskKind `json:"risks,omitempty"`
 
@@ -6167,6 +6237,9 @@ type HandInCommand struct {
 
 	// ScreensChange Only for requirements
 	ScreensChange *bool `json:"screensChange,omitempty"`
+
+	// Script Only for the build of an exact change
+	Script *HandedScript `json:"script,omitempty"`
 
 	// Tasks Only for a ticket plan
 	Tasks *[]HandedTask `json:"tasks,omitempty"`
@@ -6198,6 +6271,13 @@ type HandedDocument struct {
 	// Screens The rows of a screen map
 	Screens *[]MapRow    `json:"screens,omitempty"`
 	Type    DocumentType `json:"type"`
+}
+
+// HandedScript Makes an exact change. The runner starts it with Node in the folder of the repository, and gives it the names of the files on its standard input, one on each line
+type HandedScript struct {
+	// Search How code finds every place of a change in a repository
+	Search SearchFor `json:"search"`
+	Text   string    `json:"text"`
 }
 
 // HandedTask One task of a ticket plan
@@ -6692,8 +6772,11 @@ type JobMaterial struct {
 	Attachments *[]Attachment `json:"attachments,omitempty"`
 
 	// Base The ticket builds the base of a new product. The runner finds out by itself how to start and test it
-	Base   *bool   `json:"base,omitempty"`
-	Checks []Check `json:"checks"`
+	Base *bool `json:"base,omitempty"`
+
+	// Batch The same change in many places, and what a job does of it
+	Batch  *BatchWork `json:"batch,omitempty"`
+	Checks []Check    `json:"checks"`
 
 	// Contested The one point that this reviewer looks at, and nothing else
 	Contested     *ContestedPoint `json:"contested,omitempty"`
@@ -6754,6 +6837,9 @@ type JobMaterial struct {
 
 	// RuleChanges Nothing else is done. The runner puts these texts in, which a person has accepted, outside the closed space and without an agent
 	RuleChanges *[]RuleChange `json:"ruleChanges,omitempty"`
+
+	// Scripts What made an exact change until now
+	Scripts *[]ScriptOf `json:"scripts,omitempty"`
 
 	// Settle Only for a build that brings main into a ticket, because both changed the same place
 	Settle *SettleWork `json:"settle,omitempty"`
@@ -6842,6 +6928,12 @@ type KnowledgeExtract struct {
 
 // Lands defines model for Lands.
 type Lands string
+
+// LeftOut A place of the list that is not changed
+type LeftOut struct {
+	File   string `json:"file"`
+	Reason string `json:"reason"`
+}
 
 // Level defines model for Level.
 type Level string
@@ -7784,6 +7876,21 @@ type PersonShort struct {
 // PersonShortStatus defines model for PersonShort.Status.
 type PersonShortStatus string
 
+// PlaceSearch defines model for PlaceSearch.
+type PlaceSearch struct {
+	// Part Short name of a part of a ticket
+	//
+	// Example: BE
+	Part         PartName `json:"part"`
+	RepositoryId string   `json:"repositoryId"`
+
+	// Search How code finds every place of a change in a repository
+	Search SearchFor `json:"search"`
+
+	// Shared Files that all places need. They are changed once, at the end
+	Shared []string `json:"shared"`
+}
+
 // PlanWindow defines model for PlanWindow.
 type PlanWindow struct {
 	// Minutes How long the period is. Left out when the tool does not say; then nothing can be said about the pace
@@ -8704,6 +8811,29 @@ type ScreenPart struct {
 // ScreenState defines model for ScreenState.
 type ScreenState string
 
+// ScriptOf defines model for ScriptOf.
+type ScriptOf struct {
+	LeftOut      []LeftOut `json:"leftOut"`
+	RepositoryId string    `json:"repositoryId"`
+
+	// Script Makes an exact change. The runner starts it with Node in the folder of the repository, and gives it the names of the files on its standard input, one on each line
+	Script HandedScript `json:"script"`
+}
+
+// SearchFor How code finds every place of a change in a repository
+type SearchFor struct {
+	// Contains A regular expression as Perl knows it. Only files with a line that fits are places. Left out when every file of the paths is one
+	Contains *string `json:"contains,omitempty"`
+
+	// Gone What contains finds is in no place any more afterwards
+	Gone *bool `json:"gone,omitempty"`
+
+	// Paths Files or patterns, seen from the folder of the repository
+	//
+	// Example: ["src/**/*.ts"]
+	Paths []string `json:"paths"`
+}
+
 // SendBackCommand defines model for SendBackCommand.
 type SendBackCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -9196,7 +9326,16 @@ type Task struct {
 	// Files Files the task may change
 	Files []string `json:"files"`
 	Flags []Flag   `json:"flags"`
-	Id    string   `json:"id"`
+
+	// Group Only for the same change in many places.
+	// trial: a few files that are checked first, and are the example for the others.
+	// group: some of the files, for one copy of the builder.
+	// shared: files that all groups need, made once at the end.
+	Group *TaskGroup `json:"group,omitempty"`
+	Id    string     `json:"id"`
+
+	// LeftOut Places that stay as they are, each with the reason
+	LeftOut *[]LeftOut `json:"leftOut,omitempty"`
 
 	// Number Example: PAY-131-BE.T3
 	Number TaskNumber `json:"number"`
@@ -9223,6 +9362,12 @@ type TaskChange struct {
 	Files        *[]string `json:"files,omitempty"`
 	Revision     int       `json:"revision"`
 }
+
+// TaskGroup Only for the same change in many places.
+// trial: a few files that are checked first, and are the example for the others.
+// group: some of the files, for one copy of the builder.
+// shared: files that all groups need, made once at the end.
+type TaskGroup string
 
 // TaskNumber Example: PAY-131-BE.T3
 type TaskNumber = string
@@ -9459,6 +9604,7 @@ type TicketNew struct {
 
 	// Path quick_fix: a small fix in one known place, with a note.
 	// exact: the same change in many places, made by code.
+	// batch: the same change in many places, and each one needs a look.
 	Path *TicketPath `json:"path,omitempty"`
 
 	// ReleaseId Only for people who may change releases
@@ -9489,6 +9635,7 @@ type TicketOriginQuestion struct {
 
 // TicketPath quick_fix: a small fix in one known place, with a note.
 // exact: the same change in many places, made by code.
+// batch: the same change in many places, and each one needs a look.
 type TicketPath string
 
 // TicketProgress defines model for TicketProgress.

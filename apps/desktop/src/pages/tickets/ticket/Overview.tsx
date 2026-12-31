@@ -15,8 +15,9 @@ import { useParts } from "../../../parts/context.ts";
 import { TakeOver } from "../../../parts/takeover/TakeOver.tsx";
 import { useTechnical } from "../../../parts/technical.tsx";
 import { doingText } from "../../running/rows.ts";
-import { dayOf, partName } from "../words.ts";
+import { count, dayOf, partName } from "../words.ts";
 import {
+  groupsOf,
   nextOf,
   type Part,
   repositoriesOf,
@@ -63,6 +64,7 @@ export function Overview(props: Props) {
     props.tasks,
     me.person.unreachable,
   );
+  const groups = groupsOf(props.tasks, app?.repositories ?? []);
   const next = nextOf(ticket, { alone: me.alone, accept });
   const rest = runs.filter(
     (run) => !parts.some((part) => part.part === run.part),
@@ -75,7 +77,9 @@ export function Overview(props: Props) {
         <p className={styles.summary}>{summaryOf(ticket, props).join(" ")}</p>
       </section>
 
-      {repositories.all.length > 1 && (
+      {groups && <Groups {...groups} />}
+
+      {!groups && repositories.all.length > 1 && (
         <section>
           <h2 className={styles.heading}>Where it changes</h2>
           <p className={styles.quiet}>{repositories.merged}</p>
@@ -176,6 +180,78 @@ export function Overview(props: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+/** How far the same change in many places is. */
+function Groups({
+  rows,
+  files,
+  done,
+  total,
+  trial,
+  checked,
+}: NonNullable<ReturnType<typeof groupsOf>>) {
+  return (
+    <section>
+      <h2 className={styles.heading}>Where it changes</h2>
+      <p>
+        {done} of {count(total, "group")} {total === 1 ? "is" : "are"} done
+      </p>
+      <p className={styles.quiet}>
+        {count(files, "file")}, the same change in each.
+        {trial > 0 &&
+          (checked
+            ? ` A trial with ${count(trial, "file")} was checked first, and is the example for all others.`
+            : ` A trial with ${count(trial, "file")} is made and checked first, as the example for all others.`)}
+      </p>
+      <ul className={styles.rows}>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <strong>{row.name}</strong>
+            <div className={styles.places}>
+              {count(row.files, "file")}
+              {row.leftOut.length > 0 && (
+                <details>
+                  <summary>
+                    {row.leftOut.length} of them{" "}
+                    {row.leftOut.length === 1
+                      ? "is left as it is"
+                      : "are left as they are"}
+                  </summary>
+                  <ul>
+                    {row.leftOut.map(({ file, reason }) => (
+                      <li key={file}>
+                        <span className={styles.mono}>{file}</span> {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+            <span className={styles.far}>
+              {row.done < row.total && (
+                <progress
+                  value={row.done}
+                  max={row.total}
+                  aria-label={row.name}
+                />
+              )}
+              {row.total === 0 ? (
+                <Flag tone="neutral" word="Skipped" />
+              ) : row.done === row.total ? (
+                <Flag tone="good" word="Done" />
+              ) : (
+                <Flag
+                  tone={row.done ? "info" : "neutral"}
+                  word={`${row.done} of ${count(row.total, "group")}`}
+                />
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

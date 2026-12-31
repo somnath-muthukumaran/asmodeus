@@ -22,15 +22,23 @@ func (s *step) addJob(it item, run contracts.StageRun, job contracts.Job) (contr
 		return job, err
 	}
 	job.StageRunId, job.Attempt, job.Versions = run.Id, run.Attempt, versions
+	task, before, err := s.triedBefore(job)
+	if err != nil {
+		return job, err
+	}
 	_, job.Size = s.agents.Work(agents.Job{
 		Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: it.ticket,
-		Tries: triesUsed(runs, run.Stage),
+		Tries: triesOf(runs, run.Stage, task, len(before)), Group: isGroup(task, contracts.TaskGroupGroup),
 	})
 	back, err := s.failuresOf(runs, run.Stage)
 	if err != nil {
 		return job, err
 	}
 	job.Failures = back.Failures
+	if !isGroup(task, contracts.TaskGroupTrial) && isGrouped(task) || len(before) > 0 {
+		// What came back is about other places. Only its own try counts.
+		job.Failures = append([]contracts.Failure{}, failures(before)...)
+	}
 	if contests(job) {
 		// It looks at one point, with a mind of its own.
 		job.Failures = []contracts.Failure{}

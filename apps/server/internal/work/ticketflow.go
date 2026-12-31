@@ -36,14 +36,17 @@ type ticketWork struct {
 	untested bool
 }
 
-// quickPath marks a ticket with a note and no plan.
+// quickPath marks a ticket with a note, that skips the stages in between.
 func quickPath(t contracts.Ticket) bool { return t.Path != nil }
+
+// isBatch marks a ticket whose plan names the places of one change.
+func isBatch(t contracts.Ticket) bool { return t.Path != nil && *t.Path == contracts.TicketPathBatch }
 
 func (w ticketWork) stageOn(stage contracts.StageKey) bool {
 	off := contracts.StageDepthOff
 	switch stage {
 	case contracts.StageKeyPlan:
-		return w.strategy.Stages.Plan != off && !quickPath(*w.ticket) && w.rules.Class != contracts.ClassSmall
+		return w.strategy.Stages.Plan != off && (isBatch(*w.ticket) || !quickPath(*w.ticket) && w.rules.Class != contracts.ClassSmall)
 	case contracts.StageKeyTests:
 		return !quickPath(*w.ticket) && w.strategy.Lands == contracts.LandsMain &&
 			w.rules.Tests != contracts.TestScopeNone && w.rules.TestsBy == contracts.AgentKeyTester
@@ -259,7 +262,8 @@ func (s *step) beginTicketStage(w ticketWork, stage contracts.StageKey) error {
 			}
 			return err
 		}
-		return s.scheduleTasks(w.item, run)
+		_, err = s.buildComplete(w.item, run)
+		return err
 	case contracts.StageKeyReview:
 		for i := range w.rules.Reviewers {
 			job := contracts.Job{}
@@ -322,7 +326,7 @@ func (s *step) ticketRun(w ticketWork, run contracts.StageRun) error {
 			return s.retry(w.item, run.Stage, sentBackWith(found))
 		}
 	case contracts.StageKeyTests, contracts.StageKeyBuild:
-		reports = withoutReason(reports)
+		reports = lastOfEach(withoutReason(reports))
 		tests, err := s.testFailures(w.item, reports)
 		if err != nil {
 			return err

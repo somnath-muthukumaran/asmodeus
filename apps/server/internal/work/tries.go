@@ -59,10 +59,10 @@ func (s *step) runTry(run contracts.StageRun, found []string) (contracts.Try, er
 
 // earlierTries are the attempts of a stage that were sent back before the latest
 // one, the oldest first.
-func (s *step) earlierTries(runs []contracts.StageRun, stage contracts.StageKey) ([]contracts.Try, error) {
+func (s *step) earlierTries(runs []contracts.StageRun, stage contracts.StageKey, why string) ([]contracts.Try, error) {
 	latest, _ := latestRun(runs, stage)
 	var all []contracts.Try
-	for _, run := range slices.Backward(sentBackRow(runs, stage)) {
+	for _, run := range slices.Backward(sentBackRow(runs, stage, why)) {
 		if run.Id == latest.Id {
 			continue
 		}
@@ -93,7 +93,7 @@ func (s *step) blockedTries(run contracts.StageRun, job contracts.Job, said []st
 	if err != nil {
 		return nil, err
 	}
-	all, err := s.earlierTries(runs, run.Stage)
+	all, err := s.earlierTries(runs, run.Stage, rework)
 	if err != nil {
 		return nil, err
 	}
