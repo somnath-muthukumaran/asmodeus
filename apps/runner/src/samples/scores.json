@@ -22,25 +22,6 @@
     ]
   },
   {
-    "sample": "tester",
-    "group": "tester",
-    "stage": "tests",
-    "text": "cb0aa7fbee4091d83e0ee4684c804ba3b95d32a7eb1d7af9929477b06b580df8",
-    "case": "575d2839e2866c44bae13d0b1758ac80ebcfa025b829583eb8f97a9fca41b813",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 6451,
-        "seconds": 22.764
-      }
-    ]
-  },
-  {
     "sample": "reviewer",
     "group": "reviewer",
     "stage": "review",
@@ -120,96 +101,6 @@
         "failed": [],
         "tokens": 16988,
         "seconds": 115.81
-      }
-    ]
-  },
-  {
-    "sample": "shaper",
-    "group": "shaper",
-    "stage": "prd",
-    "text": "46daa006261f819d1aed907dcd9c621a018b207e9b6f89eebd448c6290457ce8",
-    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 29316,
-        "seconds": 175.97400000000002
-      },
-      {
-        "score": 0.75,
-        "weight": 1,
-        "missed": false,
-        "failed": [
-          "Leave out what depends on the contradiction between deleting and keeping invoices. Does each other point come with a check that a person could carry out? Some points outside the contradiction lack a practical check, such as point 7’s wording check being specified but other assumptions like sign-out "
-        ],
-        "tokens": 25599,
-        "seconds": 143.98
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 24641,
-        "seconds": 93.93400000000001
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 16583,
-        "seconds": 94.706
-      }
-    ]
-  },
-  {
-    "sample": "unknown",
-    "group": "shaper",
-    "stage": "discovery",
-    "text": "ad3f7594168cdb1095fe276e2dc622a6c45041e4ae2de601cd41080460b50ecd",
-    "case": "1b861e2b890bf85a18089e65beb5080e1e73a6ac42dc9edc9dbec361cccac0be",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "medium",
-    "judge": "codex:gpt-6-luna",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 9724,
-        "seconds": 60.016000000000005
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 11830,
-        "seconds": 49.51
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 10409,
-        "seconds": 53.314
-      },
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 13198,
-        "seconds": 61.561
       }
     ]
   },
@@ -533,6 +424,104 @@
         "failed": [],
         "tokens": 1838,
         "seconds": 9.455
+      }
+    ]
+  },
+  {
+    "sample": "shaper",
+    "group": "shaper",
+    "stage": "prd",
+    "text": "7cb2ea4e737f8bad45ef9d4c0e5f5e28251b8027a5b71f8488c922b5246cb84f",
+    "case": "5b8a86c3d06325a7c9ab8d9547ad66852a9ce2cee47528e636d284ff0ebbc7ec",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 14480,
+        "seconds": 33.907
+      }
+    ]
+  },
+  {
+    "sample": "ways",
+    "group": "shaper",
+    "stage": "prd",
+    "text": "7cb2ea4e737f8bad45ef9d4c0e5f5e28251b8027a5b71f8488c922b5246cb84f",
+    "case": "34fdc6e40044bf7e324f906ef9be09bd9ed44b900a2f0a3cc9f79d6aa8f23688",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 20526,
+        "seconds": 128.692
+      }
+    ]
+  },
+  {
+    "sample": "unknown",
+    "group": "shaper",
+    "stage": "discovery",
+    "text": "f66a0299d8d2f1493d8dd08449112f0ac98939c306ae87d3d79eab43c11dbfa8",
+    "case": "1b861e2b890bf85a18089e65beb5080e1e73a6ac42dc9edc9dbec361cccac0be",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "judge": "codex:gpt-6-luna",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 16826,
+        "seconds": 58.373999999999995
+      }
+    ]
+  },
+  {
+    "sample": "tester",
+    "group": "tester",
+    "stage": "tests",
+    "text": "cb0aa7fbee4091d83e0ee4684c804ba3b95d32a7eb1d7af9929477b06b580df8",
+    "case": "575d2839e2866c44bae13d0b1758ac80ebcfa025b829583eb8f97a9fca41b813",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 6451,
+        "seconds": 22.764
+      }
+    ]
+  },
+  {
+    "sample": "journey",
+    "group": "tester",
+    "stage": "tests",
+    "text": "cb0aa7fbee4091d83e0ee4684c804ba3b95d32a7eb1d7af9929477b06b580df8",
+    "case": "a3ac836d773ea461c3d0d2a37dcc5e1e32d55283860e26143b9ceb9026240cb5",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "medium",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 7854,
+        "seconds": 29.706
       }
     ]
   }

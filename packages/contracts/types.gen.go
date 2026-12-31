@@ -6613,7 +6613,7 @@ type Job struct {
 	Failures []Failure `json:"failures"`
 	Id       string    `json:"id"`
 
-	// Joins A commit of main that comes into the ticket before the work begins, because both changed the same place
+	// Joins A commit of main that comes into the ticket before the work begins, because both changed the same place, or because their tests failed together
 	Joins *string `json:"joins,omitempty"`
 
 	// LeaseUntil After this the job waits for its computer
@@ -6711,8 +6711,11 @@ type JobMaterial struct {
 	Idea   *Idea        `json:"idea,omitempty"`
 
 	// Instructions For the coding tool only. It is never shown, logged or kept
-	Instructions string             `json:"instructions"`
-	Knowledge    []KnowledgeExtract `json:"knowledge"`
+	Instructions string `json:"instructions"`
+
+	// Journeys The ways through the app that need this ticket
+	Journeys  *[]Journey         `json:"journeys,omitempty"`
+	Knowledge []KnowledgeExtract `json:"knowledge"`
 
 	// LooksTheSame Only for a review. What changed, when the builder says that nothing can be seen
 	LooksTheSame *string `json:"looksTheSame,omitempty"`
@@ -6805,6 +6808,21 @@ type JobsByHand struct {
 // JobsByHandQuestion defines model for JobsByHandQuestion.
 type JobsByHandQuestion struct {
 	Computer string `json:"computer"`
+}
+
+// Journey A way that somebody takes through the app, from the requirements of an idea. A test walks it in the running app. Several tickets can belong to it
+type Journey struct {
+	// Holds All other tickets of it are in the code that is tested, so it has to work. Before that its test may fail
+	Holds bool `json:"holds"`
+
+	// Mark Stands in the name of its test, so that code finds it
+	//
+	// Example: Journey IDEA-7 J1
+	Mark string `json:"mark"`
+	Text string `json:"text"`
+
+	// Writes This job writes its test
+	Writes bool `json:"writes"`
 }
 
 // KeepCodeMap defines model for KeepCodeMap.
@@ -9227,7 +9245,7 @@ type TestRun struct {
 	// Failure Set when it failed
 	Failure *Failure `json:"failure,omitempty"`
 
-	// Known Tests that already failed before the ticket. They do not count
+	// Known Tests that already failed before the ticket, or of a journey that waits for another ticket. They do not count
 	Known []string `json:"known"`
 
 	// Languages Comes with recipe

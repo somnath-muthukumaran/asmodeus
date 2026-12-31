@@ -7156,6 +7156,10 @@ components:
             The ticket builds the base of a new product. The runner finds out by
             itself how to start and test it
         merge: { "$ref": "#/components/schemas/MergeWork" }
+        journeys:
+          type: array
+          items: { "$ref": "#/components/schemas/Journey" }
+          description: The ways through the app that need this ticket
         settle: { "$ref": "#/components/schemas/SettleWork" }
         testsOnly:
           type: boolean
@@ -7292,6 +7296,27 @@ components:
         start: { type: string, description: The commit before the tests }
         commit: { type: string, description: The commit with the tests }
       required: [repositoryId, start, commit]
+    Journey:
+      type: object
+      description: >-
+        A way that somebody takes through the app, from the requirements of an idea.
+        A test walks it in the running app. Several tickets can belong to it
+      properties:
+        mark:
+          type: string
+          description: Stands in the name of its test, so that code finds it
+          example: Journey IDEA-7 J1
+        text: { type: string }
+        writes:
+          type: boolean
+          description: This job writes its test
+        holds:
+          type: boolean
+          description: >-
+            All other tickets of it are in the code that is tested, so it has to
+            work. Before that its test may fail
+      required: [mark, text, writes, holds]
+      additionalProperties: false
     MergeWork:
       type: object
       description: >-
@@ -7872,7 +7897,8 @@ components:
               type: string
               description: >-
                 A commit of main that comes into the ticket before the work begins,
-                because both changed the same place
+                because both changed the same place, or because their tests failed
+                together
             settledOnly:
               type: boolean
               description: >-
@@ -8391,7 +8417,9 @@ components:
         known:
           type: array
           items: { type: string }
-          description: Tests that already failed before the ticket. They do not count
+          description: >-
+            Tests that already failed before the ticket, or of a journey that waits
+            for another ticket. They do not count
         unreliable:
           type: array
           items: { type: string }

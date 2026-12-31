@@ -206,6 +206,16 @@ export function failingTests(output: string): string[] {
   return names.filter((name) => !short.has(name));
 }
 
+/**
+ * Whether the name of a test carries the mark of a journey. Some languages allow
+ * no spaces or lines in a name.
+ */
+export const carries = (name: string, mark: string) =>
+  new RegExp(
+    `${(mark.match(/[a-z]+|\d+/gi) ?? []).join("[^\\p{L}\\p{N}]*")}(?!\\d)`,
+    "iu",
+  ).test(name);
+
 /** Only its letters and numbers: a quotation mark or a line break is no other reason. */
 const bare = (text: string) =>
   ` ${text.replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
@@ -730,7 +740,13 @@ export function createProof(options: {
       return good(testRun(asked, "passed", { unreliable }));
     const before =
       asked.base === commit ? now : await settle(asked, asked.base);
-    const isKnown = (name: string) => before.names.includes(name);
+    const journeys = asked.material.journeys ?? [];
+    const isOf = (name: string, holds: boolean) =>
+      journeys.some((one) => one.holds === holds && carries(name, one.mark));
+    // A journey may fail while others still build a part of it. After that it has
+    // to work, also when it already failed on main.
+    const isKnown = (name: string) =>
+      isOf(name, false) || (before.names.includes(name) && !isOf(name, true));
     const seen = now.runs.reduce<string[]>(both, []);
     const known = seen.filter(isKnown);
     const rest = seen.filter((name) => !isKnown(name));
@@ -953,6 +969,21 @@ export function createProof(options: {
           output,
         );
       if (!testsOnly) return judge(asked);
+      const unnamed = (asked.material.journeys ?? [])
+        .filter(
+          ({ writes, mark }) =>
+            writes && !ran.names.some((name) => carries(name, mark)),
+        )
+        .map((one) => `“${one.mark}”`);
+      if (unnamed.length)
+        return testRun(asked, "failed", {
+          failure: failure(
+            "Tests of the journeys",
+            "One test for each journey, with its mark in the name. It fails now.",
+            `No failing test has this in its name: ${listed(unnamed)}.`,
+            output,
+          ),
+        });
       const end = endOf(ran.log);
       return testRun(asked, "passed", end ? { log: end } : {});
     }

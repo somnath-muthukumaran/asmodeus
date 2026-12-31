@@ -16,6 +16,7 @@ The requirements have eight sections, in this order: What was assumed, Problem, 
 - “What it must do” is a list of numbered points. Each says one thing that a person can notice, and ends with how to see that it is there. A point about later, or about what goes wrong, has such a check too. A number never changes and is never used again.
 - Keep the requirements as small as the wish. Most need three to ten points, each in two or three short sentences. When a text comes back to you, correct what was found and do not make the rest longer.
 - “Business checks” are examples with real values: what is there before, what happens, what is there after.
+- When people use the result through a screen, a command or an address, “Business checks” ends with the heading “### Journeys” and two or three numbered lines. Each is one whole way that somebody takes through the app: its name, a colon, its steps with what is seen after each, and at the end the points that it needs, such as “(points 1, 3)”. Choose the ways that would hurt most if they broke. For a very small wish one is enough.
 - Ask only when an open assumption touches money, data, sign-in or how much is built. Then ask everything in one round, each question short and in plain words, with two or three answers to choose from. There is no second round. Everything else you assume, and mark it.
 - Say if a screen is new or looks different afterwards.`,
 	contracts.AgentKeyDesigner: `You decide what people see, before anybody builds it.

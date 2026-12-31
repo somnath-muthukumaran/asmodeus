@@ -1,3 +1,4 @@
+import type { Journey, StageRun } from "@asmodeus/contracts";
 import { describe, expect, it } from "vitest";
 import { noteFromOutside } from "../sandbox/outside.ts";
 import { buildBriefing, goOn } from "./build.ts";
@@ -680,5 +681,48 @@ describe("the checks of a ticket", () => {
     expect(told("testing")).toContain(
       "One result for each check of the list, named by its number",
     );
+  });
+});
+
+describe("the ways through the app", () => {
+  const way = (more: object): Journey[] => [
+    {
+      mark: "Journey IDEA-7 J1",
+      text: "Pay: open it.",
+      writes: false,
+      holds: false,
+      ...more,
+    },
+  ];
+  const told = (stage: StageRun["stage"], more: object, own: object = {}) =>
+    byKey(
+      buildBriefing(
+        material({ journeys: way(more) }),
+        { ...job(), ...own },
+        { ...stageRun, stage },
+      ),
+    );
+
+  it("are written as tests by the one who writes them first", () => {
+    const { journeys } = told("tests", { writes: true });
+    expect(journeys?.text).toContain("- Journey IDEA-7 J1: Pay: open it.");
+    expect(journeys?.text).toContain("Write one more test");
+    expect(journeys?.text).toContain("a PNG file");
+    expect(journeys?.text).not.toContain("Never make");
+  });
+
+  it("wait for other tickets, or have to work now", () => {
+    expect(told("build", {}).journeys?.text).toContain("need other tickets");
+    const last = told("build", { holds: true }).journeys?.text;
+    expect(last).toContain("have to work now");
+    expect(last).toContain("Never make the test of such a way easier");
+    expect(told("review", {}).journeys?.text).toContain("blocks");
+    expect(told("testing", {}).journeys).toBeUndefined();
+  });
+
+  it("come with main when they broke only together", () => {
+    const after = told("build", { holds: true }, { joins: "c1" });
+    expect(after["with-main"]?.text).toContain("Main is now in your folder");
+    expect(told("build", { holds: true })["with-main"]).toBeUndefined();
   });
 });

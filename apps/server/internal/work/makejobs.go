@@ -43,6 +43,11 @@ func (s *step) addJob(it item, run contracts.StageRun, job contracts.Job) (contr
 			return job, err
 		}
 	}
+	if run.Stage == contracts.StageKeyBuild && job.RepositoryId != nil && job.Joins == nil && !withoutAgent(job) {
+		if job.Joins, err = s.failedWith(runs, *job.RepositoryId); err != nil {
+			return job, err
+		}
+	}
 	if withoutAgent(job) {
 		// It works on what the ticket has now, and brings nothing back to an agent.
 		job.Failures = []contracts.Failure{}

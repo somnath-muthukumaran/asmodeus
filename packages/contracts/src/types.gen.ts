@@ -5379,6 +5379,8 @@ export interface components {
       /** @description The ticket builds the base of a new product. The runner finds out by itself how to start and test it */
       base?: boolean;
       merge?: components["schemas"]["MergeWork"];
+      /** @description The ways through the app that need this ticket */
+      journeys?: components["schemas"]["Journey"][];
       settle?: components["schemas"]["SettleWork"];
       /** @description Nothing is written. The tests run again on the start commit of the job, without an agent and without a model */
       testsOnly?: boolean;
@@ -5447,6 +5449,19 @@ export interface components {
       start: string;
       /** @description The commit with the tests */
       commit: string;
+    };
+    /** @description A way that somebody takes through the app, from the requirements of an idea. A test walks it in the running app. Several tickets can belong to it */
+    Journey: {
+      /**
+       * @description Stands in the name of its test, so that code finds it
+       * @example Journey IDEA-7 J1
+       */
+      mark: string;
+      text: string;
+      /** @description This job writes its test */
+      writes: boolean;
+      /** @description All other tickets of it are in the code that is tested, so it has to work. Before that its test may fail */
+      holds: boolean;
     };
     /** @description Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with */
     MergeWork: {
@@ -5825,7 +5840,7 @@ export interface components {
       rulesOnly?: boolean;
       /** @description The tests run again. No agent works, and it costs nothing */
       testsOnly?: boolean;
-      /** @description A commit of main that comes into the ticket before the work begins, because both changed the same place */
+      /** @description A commit of main that comes into the ticket before the work begins, because both changed the same place, or because their tests failed together */
       joins?: string;
       /** @description The runner puts in what a person settled by hand and runs types and tests. No agent. Before the merge it is only a check */
       settledOnly?: boolean;
@@ -6180,7 +6195,7 @@ export interface components {
       failure?: components["schemas"]["Failure"];
       /** @description Set when nothing was run */
       reason?: string;
-      /** @description Tests that already failed before the ticket. They do not count */
+      /** @description Tests that already failed before the ticket, or of a journey that waits for another ticket. They do not count */
       known: string[];
       /** @description Tests that failed and passed on the same commit. They do not count */
       unreliable: string[];

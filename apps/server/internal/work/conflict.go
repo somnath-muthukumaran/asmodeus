@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/access"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -413,13 +414,75 @@ func (s *step) settleMaterial(job contracts.Job) (*contracts.SettleWork, error) 
 		return nil, nil
 	}
 	var about settling
-	err := s.kept(settleKey(job.Id), &about)
-	return &about.SettleWork, err
+	// Without a file to settle, main only came in for the tests.
+	if err := s.kept(settleKey(job.Id), &about); err != nil || len(about.Paths) == 0 {
+		return nil, err
+	}
+	return &about.SettleWork, nil
 }
 
 // joinedSince says whether main came into a ticket after a run has begun.
-func joinedSince(runs []contracts.StageRun, before contracts.StageRun) bool {
-	return slices.ContainsFunc(runs, func(r contracts.StageRun) bool {
-		return r.Stage == contracts.StageKeyBuild && text(r.Reason) == conflictSettled && !r.CreatedAt.Before(before.CreatedAt)
-	})
+func (s *step) joinedSince(runs []contracts.StageRun, before contracts.StageRun) (bool, error) {
+	came, err := s.mainCame(runs)
+	return err == nil && !came.IsZero() && !came.Before(before.CreatedAt), err
+}
+
+// mainCame is when main last came into a ticket after its work had begun.
+func (s *step) mainCame(runs []contracts.StageRun) (last time.Time, err error) {
+	for _, r := range runs {
+		at := r.CreatedAt
+		switch {
+		case r.Stage == contracts.StageKeyBuild && text(r.Reason) == conflictSettled:
+		case r.Stage == contracts.StageKeyRelease:
+			var with testedWith
+			if err := s.kept(testedWithKey(r.Id), &with); err != nil {
+				return last, err
+			}
+			at = with.At
+		default:
+			continue
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	return last, nil
+}
+
+func testedWithKey(runID string) string { return "tested-with/" + runID }
+
+// testedWith is the main that the tests of a merge failed with.
+type testedWith struct {
+	Commits []contracts.RepositoryCommit `json:"commits"`
+	At      time.Time                    `json:"at"`
+}
+
+// keepTestedWith remembers main for the builder, who else would not see what
+// fails only together with it.
+func (s *step) keepTestedWith(merge contracts.StageRun) error {
+	jobs, err := jobsOf(s, merge.Id)
+	if err != nil || len(jobs) == 0 {
+		return err
+	}
+	last := jobs[len(jobs)-1]
+	return s.keep(testedWithKey(merge.Id), testedWith{last.StartCommits, last.CreatedAt})
+}
+
+// failedWith is the commit of main that a build begins with, when the last merge
+// failed its tests.
+func (s *step) failedWith(runs []contracts.StageRun, repositoryID string) (*string, error) {
+	merge, ok := latestRun(runs, contracts.StageKeyRelease)
+	if !ok {
+		return nil, nil
+	}
+	var with testedWith
+	if err := s.kept(testedWithKey(merge.Id), &with); err != nil {
+		return nil, err
+	}
+	for _, c := range with.Commits {
+		if c.RepositoryId == repositoryID {
+			return &c.Commit, nil
+		}
+	}
+	return nil, nil
 }

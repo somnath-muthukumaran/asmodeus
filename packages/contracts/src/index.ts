@@ -208,6 +208,7 @@ export type Job = Schemas["Job"];
 export type JobDelivery = Schemas["JobDelivery"];
 export type JobEnd = Schemas["JobEnd"];
 export type JobKept = Schemas["JobKept"];
+export type Journey = Schemas["Journey"];
 export type JobMaterial = Schemas["JobMaterial"];
 export type JobMessage = Schemas["JobMessage"];
 export type JobsByHand = Schemas["JobsByHand"];

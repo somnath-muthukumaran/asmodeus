@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spaceReady } from "../sandbox/ready.ts";
-import { agents, findings, invoice, shipping, split } from "./agents.ts";
+import {
+  agents,
+  findings,
+  invoice,
+  namesWays,
+  shipping,
+  split,
+} from "./agents.ts";
 import { report } from "./report.ts";
 import {
   type Agent,
@@ -272,6 +279,25 @@ describe("the samples of the agents", () => {
     ticket("a", [1, 2, 3]),
     ticket("b", [4, 5, 6], { needs: ["a"] }),
   ];
+
+  it.each([
+    [
+      "1. Pay: open it, see it. (points 1, 3)\n2. Look: open it. (point 2)",
+      true,
+    ],
+    [
+      "1. Pay: open it,\n   see it. (points 1 and 2)\n\n## Out of scope\n\n1. More",
+      true,
+    ],
+    ["1. Pay: open it.", false],
+    ["None.", false],
+    ["1. A (point 1)\n2. B (point 1)\n3. C (point 1)\n4. D (point 1)", false],
+  ])("shaper: whether code can read the ways %j", (lines, ok) => {
+    expect(namesWays(`## Business checks\n\n### Journeys\n\n${lines}\n`)).toBe(
+      ok,
+    );
+    expect(namesWays(lines)).toBe(false);
+  });
 
   it("planner: what code sees of a split", () => {
     const wrong = (tickets: ReturnType<typeof ticket>[]) =>

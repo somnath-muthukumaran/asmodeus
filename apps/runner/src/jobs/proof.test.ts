@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { JobMaterial, Repository } from "@asmodeus/contracts";
+import type { JobMaterial, Journey, Repository } from "@asmodeus/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { material } from "../briefing/testing.ts";
 import { nodeFolder } from "../computer.ts";
@@ -11,6 +11,7 @@ import { spaceReady } from "../sandbox/ready.ts";
 import { createGit } from "./git.ts";
 import {
   type Asked,
+  carries,
   createProof,
   failingTests,
   noTestCommand,
@@ -510,6 +511,80 @@ describe("what a failed run means", () => {
       expect(readFileSync(join(w.data, "proof", name), "utf8")).not.toContain(
         key,
       );
+  });
+});
+
+describe("a journey through the app", () => {
+  const way = (more: Partial<Journey>): { journeys: Journey[] } => ({
+    journeys: [
+      {
+        mark: "Journey IDEA-7 J1",
+        text: "Pay",
+        writes: false,
+        holds: false,
+        ...more,
+      },
+    ],
+  });
+  const name = "Journey IDEA-7 J1: pay";
+
+  it.each([
+    ["src/way.test.ts > Journey IDEA-7 J1: pay > step 2", true],
+    ["TestJourneyIDEA7J1/pay", true],
+    ["tests/test_way.py::test_journey_idea_7_j1_pay", true],
+    ["Journey IDEA-7 J12: look", false],
+    ["Journey IDEA-71 J1: look", false],
+    ["Journey: pay", false],
+  ])("is found in %s: %s", (given, found) => {
+    expect(carries(given, "Journey IDEA-7 J1")).toBe(found);
+  });
+
+  it("may fail while another ticket still builds a part of it", async () => {
+    const only = (which: string) =>
+      which === "base" ? passing : failing(name);
+    const waits = await played(only, way({ holds: false }));
+    expect(await waits.judge()).toMatchObject({
+      outcome: "passed",
+      known: [name],
+    });
+    const beside = await played(
+      (which) => (which === "base" ? passing : failing(name, "own")),
+      way({ holds: false }),
+    );
+    expect((await beside.judge()).failure?.happened).toBe(
+      "These tests fail: own.",
+    );
+  });
+
+  it("has to work at the end, also when it already failed on main", async () => {
+    const w = await played(() => failing(name, "old"), way({ holds: true }));
+    expect(await w.judge()).toMatchObject({
+      outcome: "failed",
+      known: ["old"],
+      failure: { happened: `These tests fail: ${name}.` },
+    });
+  });
+
+  it("needs a test that code can find by its name", async () => {
+    const prove = async (named: string) => {
+      const w = await setup(
+        { "a.txt": "one\n" },
+        async (asked) =>
+          asked.all[0]?.commit === w.base ? passing : failing(named),
+        way({ writes: true, holds: true }),
+      );
+      const commit = await w.commit({ "way.test.js": "x\n" });
+      return w.proof.newTests({
+        ...w.asked(commit),
+        newTests: [{ file: "way.test.js", failsWith: named }],
+        testsOnly: true,
+      });
+    };
+    expect((await prove(name)).outcome).toBe("passed");
+    expect((await prove("pays")).failure).toMatchObject({
+      check: "Tests of the journeys",
+      happened: "No failing test has this in its name: “Journey IDEA-7 J1”.",
+    });
   });
 });
 

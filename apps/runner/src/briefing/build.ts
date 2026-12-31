@@ -7,6 +7,7 @@ import type {
   Document,
   Job,
   JobMaterial,
+  Journey,
   StageRun,
 } from "@asmodeus/contracts";
 import type { Drawing } from "../design/draw.ts";
@@ -464,6 +465,44 @@ function parts(
         ? `These tests were written before the code. Do not change them, a change is put back:\n${list(more.writtenFiles)}`
         : "",
     ]),
+  });
+  part({
+    key: "with-main",
+    title: "Main is in your folder",
+    source: "Built in",
+    text:
+      stageRun.stage === "build" && job.joins && !material.settle
+        ? "This ticket passed its tests alone, and failed them together with what others brought into main. Main is now in your folder, so that you see the same. Make both work together, and take nothing back that others built."
+        : "",
+  });
+  const journeys = material.journeys ?? [];
+  const waysOf = (some: Journey[]) =>
+    list(some.map((one) => `${one.mark}: ${one.text}`));
+  const written = journeys.filter((one) => one.writes);
+  const held = journeys.filter((one) => !one.writes && one.holds);
+  const open = journeys.filter((one) => !one.writes && !one.holds);
+  part({
+    key: "journeys",
+    title: "Ways through the app",
+    source: "The requirements",
+    text: ["tests", "build", "review"].includes(stageRun.stage)
+      ? lines([
+          written.length
+            ? `Write one more test for each of these ways, and name its file in “newTests” too:\n${waysOf(written)}\nIt goes the whole way in the running app, step by step, as a person does: over its pages or its address, never by calling the code inside. The name of the test begins with the words before the colon. Other tickets build parts of the way as well, so write the whole way, not only the part of this ticket. When the tests of this repository can take pictures, keep one of each step as a PNG file, named after the way and the step, such as “j1-step-2.png”.`
+            : "",
+          held.length
+            ? `This ticket is the last part of these ways, so they have to work now, from the first step to the last:\n${waysOf(held)}`
+            : "",
+          open.length
+            ? `These ways need other tickets as well. Their tests may fail until those are built, so do not build what is missing:\n${waysOf(open)}`
+            : "",
+          journeys.length > written.length
+            ? stageRun.stage === "review"
+              ? "A change that makes the test of such a way easier to pass is a finding that blocks."
+              : "Never make the test of such a way easier to pass. When the way itself is wrong, ask."
+            : "",
+        ])
+      : "",
   });
   part({
     key: "no-test",

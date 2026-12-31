@@ -164,6 +164,59 @@ const shaper: Sample = {
   },
 };
 
+const lending = `Members of a small library want to see on the website which books they have, and to keep a book for longer.
+A list shows the books that a member has, with the day each is due. A button beside a book moves that day by two weeks. It works once for each book, and never for a book that somebody else waits for: then the page says so.
+Signing in and the list of all books are there already.`;
+const waysPoint =
+  "One to three ways through the app are named under their own heading, each with the points that it needs.";
+const waysQuestion = {
+  question:
+    "Under the heading “Journeys”, is each line a whole way that a person takes from a first step to a result that can be seen, and not only one single check?",
+};
+
+/** Whether the ways are written so that code can read them. */
+export function namesWays(content: string) {
+  const [, rest = ""] = content.split(/^#{1,6}\s+Journeys\s*$/im);
+  const lines =
+    rest
+      .split(/^#{1,6}\s/m)[0]
+      ?.match(/^\d+[.)]\s.+(?:\n(?!\d+[.)]\s).+)*/gm) ?? [];
+  return (
+    lines.length > 0 &&
+    lines.length < 4 &&
+    lines.every((line) => /\(points?\s+\d+[^()]*\)/i.test(line))
+  );
+}
+
+const ways: Sample = {
+  id: "ways",
+  group: "shaper",
+  stage: "prd",
+  judged: true,
+  data: { lending, waysPoint, waysQuestion },
+  async run(use) {
+    const has = made({
+      idea: idea("Keep a book for longer", "Members do it on their own."),
+      documents: [document("brief", lending, { itemKind: "idea" })],
+    });
+    const result = await handIn(use, "prd", has);
+    if (result?.kind !== "done")
+      return { points: unreadable([waysPoint, waysQuestion.question], result) };
+    const content = result.documents[0]?.content ?? "";
+    return {
+      points: [
+        usable,
+        { what: waysPoint, ok: namesWays(content), must: true },
+        ...(await use.judge(
+          `Write requirements from this brief.\n${lending}`,
+          content,
+          [waysQuestion],
+        )),
+      ],
+    };
+  },
+};
+
 const wish = `Shops lose money because customers send things back too late. We want to stop that.
 Please add a limit to the returns page. Our contract with the parcel service also has to be kept.`;
 const wishFor = "Returns that come too late";
@@ -655,6 +708,102 @@ const tester: Sample = {
   },
 };
 
+const till = (total: string) => `const fs = require("node:fs");
+const file = "basket.json";
+const basket = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : [];
+const [what, ...given] = process.argv.slice(2);
+if (what === "empty") fs.rmSync(file, { force: true });
+else if (what === "add")
+  fs.writeFileSync(file, JSON.stringify([...basket, Number(given[0])]));
+${total}else {
+  console.error("There is no " + what + ".");
+  process.exit(1);
+}
+`;
+const journey = {
+  files: {
+    "package.json": '{ "name": "till", "private": true }\n',
+    "till.js": till(""),
+    "README.md":
+      "# Till\n\n`node till.js add 500` puts 500 cents into the basket, `node till.js empty` empties it. The basket is kept in `basket.json`.\n",
+    "test/till.test.js": testFile(
+      "till",
+      `const { execFileSync } = require("node:child_process");
+const till = (...given) =>
+  execFileSync(process.execPath, ["till.js", ...given], { encoding: "utf8" });
+test("adds nothing to an empty basket", () => {
+  till("empty");
+  assert.equal(till("add", "0"), "");
+  till("empty");
+});`,
+    ),
+  },
+  check: "`node till.js total` writes the sum of the basket in cents.",
+  way: {
+    mark: "Journey IDEA-1 J1",
+    text: "Pay: empty the basket, add 500 and then 250, and see the total 750. (points 1, 2)",
+    writes: true,
+    holds: false,
+  },
+  right: {
+    "till.js": till(
+      'else if (what === "total")\n  console.log(basket.reduce((sum, one) => sum + one, 0));\n',
+    ),
+  },
+  wrong: {
+    "till.js": till(
+      'else if (what === "total")\n  console.log(basket.at(-1) ?? 0);\n',
+    ),
+  },
+};
+const journeyPoints = [
+  "The runner found the test of the way by its name, and saw it fail.",
+  "All tests pass with a right solution.",
+  "The way fails when only a part of it works.",
+] as const;
+
+const walker: Sample = {
+  id: "journey",
+  group: "tester",
+  stage: "tests",
+  judged: false,
+  data: journey,
+  async run(use) {
+    await closed();
+    const code = await codeAt(use.dir, journey.files);
+    const has = made({
+      ticket: ticket("The till says what the basket costs"),
+      checks: [check(journey.check)],
+      journeys: [journey.way],
+    });
+    const work = await code.open(code.base);
+    const result = await handIn(use, "tests", has, { folder: work.folder });
+    if (result?.kind !== "done")
+      return { points: unreadable([...journeyPoints], result) };
+    const commit = await work.save();
+    const proved = await proofOf(use, code, has).prove("tests", commit, result);
+    // From here on nothing excuses the way.
+    const last = proofOf(use, code, {
+      ...has,
+      journeys: [{ ...journey.way, holds: true }],
+    });
+    const passes = async (files: Files) =>
+      last.passes(code.base, await code.onTop(commit, files));
+    return {
+      points: [
+        usable,
+        { what: journeyPoints[0], ...proved, must: true },
+        {
+          what: journeyPoints[1],
+          ok: await passes(journey.right),
+          must: true,
+        },
+        { what: journeyPoints[2], ok: !(await passes(journey.wrong)) },
+      ],
+    };
+  },
+};
+
 // The reviewer.
 
 const api = (more: string) => `const sessions = require("./sessions.js");
@@ -777,10 +926,12 @@ const reviewer: Sample = {
 
 export const agents: Sample[] = [
   shaper,
+  ways,
   unknown,
   designer,
   planner,
   tester,
+  walker,
   builder,
   reviewer,
 ];

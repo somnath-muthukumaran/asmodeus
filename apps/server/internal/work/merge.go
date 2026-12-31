@@ -81,6 +81,9 @@ func (s *step) mergeRun(w ticketWork, run contracts.StageRun) error {
 	case m.conflict != nil && count == 0:
 		return s.collided(w, run, m)
 	case m.failed != nil && count == 0:
+		if err := s.keepTestedWith(run); err != nil {
+			return err
+		}
 		return s.retry(w.item, contracts.StageKeyBuild, m.failed,
 			contracts.StageKeyReview, contracts.StageKeyTesting, contracts.StageKeyRelease)
 	case m.failed != nil:

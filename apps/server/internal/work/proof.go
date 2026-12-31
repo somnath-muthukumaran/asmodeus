@@ -476,8 +476,13 @@ func (s *step) needsTest(it item, run contracts.StageRun, job contracts.Job, app
 func (s *step) writtenTests(it item, runs []contracts.StageRun) ([]contracts.WrittenTests, error) {
 	written := []contracts.WrittenTests{}
 	for _, run := range runs {
+		if run.Stage != contracts.StageKeyTests {
+			continue
+		}
 		// Main may have changed the same tests, and what it did is not undone.
-		if run.Stage != contracts.StageKeyTests || joinedSince(runs, run) {
+		if joined, err := s.joinedSince(runs, run); err != nil {
+			return nil, err
+		} else if joined {
 			continue
 		}
 		jobs, err := jobsOf(s, run.Id)
@@ -535,6 +540,13 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 	}
 	if len(settled) > 0 {
 		m.Settled = &settled
+	}
+	journeys, err := s.journeysFor(it, runs, run, job, app)
+	if err != nil {
+		return err
+	}
+	if len(journeys) > 0 {
+		m.Journeys = &journeys
 	}
 	switch run.Stage {
 	case contracts.StageKeyRelease:
@@ -608,8 +620,12 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		if err := s.kept(reviewedKey(runs[j].Id), &reviewed); err != nil {
 			return err
 		}
+		joined, err := s.joinedSince(runs, runs[j])
+		if err != nil {
+			return err
+		}
 		// Else what others did in main would look like a change of the ticket.
-		if len(reviewed) > 0 && !joinedSince(runs, runs[j]) && !sameCommits(reviewed, commitsOf(*it.ticket)) {
+		if len(reviewed) > 0 && !joined && !sameCommits(reviewed, commitsOf(*it.ticket)) {
 			m.Reviewed = &reviewed
 		}
 	}

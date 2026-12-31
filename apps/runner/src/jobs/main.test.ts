@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type {
   JobDelivery,
   JobMaterial,
+  Journey,
   Repository as Known,
   RunRecipe,
 } from "@asmodeus/contracts";
@@ -126,6 +127,7 @@ interface Asked {
   takeBack?: boolean;
   job?: string;
   recipe?: RunRecipe;
+  journeys?: Journey[];
   at?: (step: string) => void | Promise<void>;
 }
 
@@ -141,6 +143,7 @@ async function merge(one: Repo, commit: string, asked: Asked = {}) {
     repositories: [...repos.values()].map((r) => r.known),
     agreements: [],
     ...(asked.recipe ? { recipe: asked.recipe } : {}),
+    ...(asked.journeys ? { journeys: asked.journeys } : {}),
   };
   const later: Promise<void>[] = [];
   const result = await merging.merge(
@@ -322,6 +325,76 @@ describe("main", () => {
       expect(good.commit).toBe(web.head());
       expect(good.handover.open).toEqual([]);
     },
+  );
+});
+
+describe("a journey over two tickets", () => {
+  const way = (holds: boolean): Journey[] => [
+    {
+      mark: "Journey IDEA-7 J1",
+      text: "Pay: put two things in, see the total. (points 1, 2)",
+      writes: false,
+      holds,
+    },
+  ];
+  const says = (name: string, args: string, wanted: string) =>
+    `require("node:test")("${name}", () => {
+  const out = require("node:child_process").execFileSync(process.execPath, ["app.js", ${args}], { encoding: "utf8" });
+  require("node:assert").equal(out.trim(), "${wanted}");
+});
+`;
+  /** The one gives everything a new price, the other adds up what was put in. */
+  const shop = async () => {
+    const web = await repo(
+      "web",
+      {
+        "app.js":
+          'const price = require("./price.js");\nconsole.log(price(Number(process.argv[2])));\n',
+        "price.js": "module.exports = (n) => n;\n",
+      },
+      { test: "node --test" },
+    );
+    const prices = await work(web, {
+      "price.js": "module.exports = (n) => (n * 0.9).toFixed(0);\n",
+      "price.test.js": says("a new price", '"100"', "90"),
+      "way.test.js": says("Journey IDEA-7 J1: pay", '"100", "100"', "180"),
+    });
+    const total = (sum: string, item: string) =>
+      work(
+        web,
+        {
+          "app.js": `const price = require("./price.js");\nconsole.log(process.argv.slice(2).map((n) => price(Number(n))).reduce((a, b) => ${sum}));\n`,
+          "total.test.js": says("the total", '"0", "5"', "5"),
+        },
+        item,
+      );
+    return { web, prices, total };
+  };
+
+  runs(
+    "stops the last one when both pass alone and break it together",
+    async () => {
+      const { web, prices, total } = await shop();
+      const broken = await total("a + b", "t2");
+      // The way cannot be gone yet, and that holds nobody up.
+      const first = await merge(web, prices, { journeys: way(false) });
+      expect(first.commit).toBe(web.head());
+      expect(first.testRuns?.[0]).toMatchObject({
+        outcome: "passed",
+        known: ["Journey IDEA-7 J1: pay"],
+      });
+      const main = web.head();
+      const second = await merge(web, broken, { journeys: way(true) });
+      expect(second.commit).toBeUndefined();
+      expect(second.checks[0]?.failure?.happened).toContain(
+        "Journey IDEA-7 J1: pay",
+      );
+      expect(web.head()).toBe(main);
+      const right = await total("Number(a) + Number(b)", "t3");
+      const third = await merge(web, right, { journeys: way(true) });
+      expect(third.commit).toBe(web.head());
+    },
+    90_000,
   );
 });
 
