@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Refused } from "../jobs/server.ts";
 import { addRules, createHandle } from "./index.ts";
-import { checkAddress, lookAt, Problem } from "./read.ts";
+import { checkAddress, lookAt, lookAtEach, Problem } from "./read.ts";
 import { beginGit, saveChanges } from "./save.ts";
 import {
   computer,
@@ -36,6 +36,24 @@ const shop = () => join(home(), "shop");
 const committed = () => run(shop(), "ls-files").split("\n");
 
 describe("looking", () => {
+  test("reads the repositories of an app again, each where it is", async () => {
+    await repository(join(shop(), "web"), project);
+    await repository(join(root, "far"), project);
+    const app = [
+      { key: "id1", name: "web", place: join(shop(), "web") },
+      { key: "id2", name: "billing", place: join(root, "far") },
+    ];
+    const reads = { data: data(), computer, home: home() };
+    const found = await lookAtEach(app, reads);
+    expect(found.map(({ key, name }) => [key, name])).toEqual([
+      ["id1", "web"],
+      ["id2", "billing"],
+    ]);
+    expect(found[1]).toMatchObject({ git: "ready", mainBranch: "main" });
+    await rm(join(root, "far"), { recursive: true });
+    await expect(lookAtEach(app, reads)).rejects.toThrow("“billing”");
+  });
+
   test("finds every repository in a folder", async () => {
     for (let n = 10; n < 22; n++)
       await repository(

@@ -107,6 +107,11 @@ export interface Asked {
    * the port that the part would have.
    */
   standIns?: Record<string, Record<string, unknown>>;
+  /**
+   * Parts that are not run here, with the address where their test environment
+   * answers. Only the parts that need one of them may reach its host.
+   */
+  elsewhere?: Record<string, string>;
   /** Values the person gave. */
   settings?: Record<string, string>;
   /** Values that are made here, such as where emails go. They are no secrets. */
@@ -149,8 +154,11 @@ export function createApps(options: {
   return {
     async open(asked: Asked): Promise<Running> {
       const { recipe, settings: given = {}, standIns = {} } = asked;
+      const elsewhere = asked.elsewhere ?? {};
+      const isElsewhere = (id: string) => Object.hasOwn(elsewhere, id);
       const isReal = (one: { repositoryId: string }) =>
-        !Object.hasOwn(standIns, one.repositoryId);
+        !Object.hasOwn(standIns, one.repositoryId) &&
+        !isElsewhere(one.repositoryId);
       checkRecipe(recipe, Object.keys(asked.folders));
       const { data, apps } = await places();
       const folders = await ownFolders(asked, data, apps);
@@ -209,16 +217,24 @@ export function createApps(options: {
         return { child, ...log.follow(one.part.repositoryId, child) };
       };
       const reaches = (one: Part) => [
-        ...(one.part.needs ?? []).map((need) => find(need.repositoryId).port),
+        ...(one.part.needs ?? [])
+          .filter((need) => !isElsewhere(need.repositoryId))
+          .map((need) => find(need.repositoryId).port),
         ...(one.database === undefined ? [] : [one.database]),
         ...(asked.ports ?? []),
       ];
       const hosts = (one: Part) => [
-        ...new Set(
-          Object.keys(one.settings).flatMap(
+        ...new Set([
+          ...Object.keys(one.settings).flatMap(
             (name) => asked.hosts?.[name] ?? [],
           ),
-        ),
+          ...(one.part.needs ?? [])
+            .filter((need) => isElsewhere(need.repositoryId))
+            .map(
+              (need) =>
+                new URL(elsewhere[need.repositoryId] as string).hostname,
+            ),
+        ]),
       ];
       const find = (id: string) =>
         parts.find((p) => p.part.repositoryId === id) as Part;
@@ -332,8 +348,9 @@ export function createApps(options: {
               delete one.settings[name];
             }
           for (const need of one.part.needs ?? [])
-            one.env[need.setting] = find(need.repositoryId).state
-              .address as string;
+            one.env[need.setting] = isElsewhere(need.repositoryId)
+              ? (elsewhere[need.repositoryId] as string)
+              : (find(need.repositoryId).state.address as string);
         }
         let testsOnly: Running["testsOnly"];
         if (real.size > 0)
@@ -419,6 +436,10 @@ export function createApps(options: {
         for (const one of testsOnly ? [] : parts) {
           const { part, state } = one;
           if (part.kind === "tests_only") continue;
+          if (isElsewhere(part.repositoryId)) {
+            state.state = "running";
+            continue;
+          }
           if (!isReal(part)) {
             const description = standIns[part.repositoryId] ?? {};
             const answering = await startStandIn(description, one.port);

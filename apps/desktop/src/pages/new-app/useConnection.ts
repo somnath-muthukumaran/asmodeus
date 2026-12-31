@@ -126,6 +126,14 @@ export function useConnection(id: string, keep: (id: string) => void) {
           body: { from } satisfies ConnectCode,
         }),
       ),
+    /** Reads the repositories that an app has already. */
+    lookAgain: (appId: string, from: string) =>
+      void send(() =>
+        api.request<Connection>("/connections", {
+          method: "POST",
+          body: { from, appId } satisfies ConnectCode,
+        }),
+      ),
     step: (body: ConnectionStep) =>
       void send(() =>
         api.request<Connection>(`/connections/${current.current}`, {

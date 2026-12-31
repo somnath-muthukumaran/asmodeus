@@ -139,6 +139,14 @@ it("says what an update is and where a thing stands", () => {
   ).toBe(
     "Dan Ruiz asks you to sign in to Codex. Until then your tasks use another provider.",
   );
+  const wished = { kind: "person", id: "d1", title: "New app" } as const;
+  expect(words(news("app_agreed", wished, { by: "Dan Ruiz" })).text).toBe(
+    "Dan Ruiz agreed to the app you asked for. It is added next.",
+  );
+  expect(
+    words(news("app_declined", wished, { by: "Dan Ruiz", why: "Too early." }))
+      .text,
+  ).toBe("Dan Ruiz declined the app you asked for: Too early.");
   const asks = { asks: "Dan Ruiz", jobId: "j1" };
   expect(words(news("asked", item, { ...asks, byHand: true })).text).toBe(
     "Dan Ruiz asks: do you still work on this? The agent waits until you hand it back.",

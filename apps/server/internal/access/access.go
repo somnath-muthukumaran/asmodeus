@@ -299,6 +299,10 @@ func (a Asker) SeeCard(card contracts.Decision) error {
 	if slices.ContainsFunc(card.MayDecide, func(r contracts.Role) bool { return slices.Contains(a.Person.Roles, r) }) {
 		return nil
 	}
+	if card.ItemKind == contracts.ObjectKindPerson && !a.owns(card.ItemId) {
+		// What somebody asked for is between them and those who decide.
+		return store.ErrNotFound
+	}
 	return a.See(card.ItemKind, card.ItemId)
 }
 

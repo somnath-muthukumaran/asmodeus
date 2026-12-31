@@ -2027,6 +2027,170 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/details": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** All apps with their code, which calls which, and when something last happened */
+    get: operations["listAppDetails"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Changes the name, the key and where the documents of an app live
+     * @description Tickets keep the number they have. A new key is for later ones
+     */
+    put: operations["changeApp"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/archived": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Archives or restores an app
+     * @description Agents stop at a safe point, nothing new starts, and nothing in the app can be changed until it is restored
+     */
+    put: operations["archiveApp"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/repositories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Adds repositories that were looked at to an app */
+    post: operations["addRepositories"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/repositories/{repositoryId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        repositoryId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Corrects the languages of a repository and how it runs */
+    put: operations["changeRepository"];
+    post?: never;
+    /**
+     * Takes a repository out of its app
+     * @description Its code stays as it is. It is refused while a ticket works in it, and for the last one
+     */
+    delete: operations["takeOutRepository"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/calls": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Takes over what a new look found about which repository calls which */
+    put: operations["changeCalls"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/repositories/{repositoryId}/test-environment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        repositoryId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Says yes to an address where a test environment of a service answers
+     * @description It answers when a person opens a result and the service cannot run on their computer. Agents never reach it
+     */
+    put: operations["nameTestEnvironment"];
+    post?: never;
+    /** Takes the yes for that address back */
+    delete: operations["forgetTestEnvironment"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/app-requests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Asks those who make apps for a new one */
+    post: operations["requestApp"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/strategy": {
     parameters: {
       query?: never;
@@ -4125,6 +4289,8 @@ export interface components {
       names?: string[];
       version: number;
       tests: string[];
+      /** @description It is not in the code any more. Old tickets still name it */
+      removed?: boolean;
     };
     /** @description How one repository of an app runs. {port} in start, address, ready when and tests stands for the port that this run was given. It is also in PORT */
     RunPart: {
@@ -4142,6 +4308,7 @@ export interface components {
       /** @description Other parts that it calls */
       needs?: components["schemas"]["RunNeed"][];
       database?: components["schemas"]["RunDatabase"];
+      testEnvironment?: components["schemas"]["TestEnvironment"];
     };
     RunNeed: {
       repositoryId: string;
@@ -6042,6 +6209,8 @@ export interface components {
       missing: string[];
       /** @description Names of the services that could not run here. They were answered from their description */
       standIns?: string[];
+      /** @description Names of the services that could not run here. Their test environment answered */
+      elsewhere?: string[];
       /** @description The ticket has other code by now */
       outOfDate?: boolean;
       /** @description What the app wanted to send, the newest first */
@@ -6105,6 +6274,8 @@ export interface components {
       missing?: string[];
       /** @description The repositories that were answered from their description */
       standIns?: string[];
+      /** @description The repositories whose test environment answered */
+      elsewhere?: string[];
     };
     TicketChanges: {
       /** @enum {string} */
@@ -7736,6 +7907,8 @@ export interface components {
     ConnectCode: {
       /** @description A folder on this computer, or the address of a repository */
       from: string;
+      /** @description Looks at the repositories of this app instead. Then from is only a name */
+      appId?: string;
     };
     /** @enum {string} */
     ConnectionState:
@@ -7910,6 +8083,8 @@ export interface components {
       addTests?: boolean;
       /** @description Those that were found and that the person confirmed */
       calls?: components["schemas"]["FoundCall"][];
+      /** @description Who works in it. One of them can sign Plan and price. Left out, it is the person who makes it */
+      peopleIds?: string[];
     };
     ToolsReport: {
       tools: components["schemas"]["ToolHere"][];
@@ -8078,7 +8253,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours
        * @enum {string}
        */
       kind:
@@ -8089,7 +8264,9 @@ export interface components {
         | "declined"
         | "wrote"
         | "handed"
-        | "sign_in";
+        | "sign_in"
+        | "app_agreed"
+        | "app_declined";
       item: components["schemas"]["InboxItem"];
       /**
        * Format: date-time
@@ -8102,7 +8279,7 @@ export interface components {
       agents?: number;
       /** @description Of asked, the name of who asks */
       asks?: string;
-      /** @description Of declined, wrote, handed and sign_in, the name of who said it */
+      /** @description Of declined, wrote, handed, sign_in and those about an app, the name of who said it */
       by?: string;
       /** @description Of declined the reason, of wrote the message */
       why?: string;
@@ -8188,6 +8365,60 @@ export interface components {
     };
     InvitePeople: {
       invites: components["schemas"]["Invite"][];
+    };
+    AppDetails: {
+      app: components["schemas"]["App"];
+      repositories: components["schemas"]["Repository"][];
+      /** @description What they call, and by what they are called, also of other apps */
+      agreements: components["schemas"]["Agreement"][];
+      /** Format: date-time */
+      lastActiveAt: string;
+    };
+    AppChange: {
+      /** @description The revision of the app the person started from */
+      revision: number;
+      name: string;
+      key: components["schemas"]["AppKey"];
+      /** @description The repository that holds the documents. Left out for none */
+      docsRepositoryId?: string;
+    };
+    ArchiveApp: {
+      archived: boolean;
+    };
+    MoreRepositories: {
+      connectionId: string;
+      repositories: components["schemas"]["ChosenRepository"][];
+      /** @description Those that were found and that the person confirmed */
+      calls?: components["schemas"]["FoundCall"][];
+    };
+    RepositoryChange: {
+      /** @description The revision of the app the person started from */
+      revision: number;
+      languages: string[];
+      run: components["schemas"]["FoundRun"];
+    };
+    CallsChange: {
+      /** @description The look at the repositories of this app */
+      connectionId: string;
+      /** @description New ones, and those that are about other names by now. The keys are the ids of the repositories */
+      add: components["schemas"]["FoundCall"][];
+      /** @description Agreements that are not in the code any more */
+      removeIds: string[];
+    };
+    TestAddress: {
+      address: string;
+    };
+    /** @description Where a service answers that cannot run on every computer */
+    TestEnvironment: {
+      address: string;
+      /** @description Who said yes to it */
+      personId: string;
+      /** Format: date-time */
+      at: string;
+    };
+    AppRequest: {
+      /** @description Which app, and what for */
+      text: string;
     };
     AppShort: {
       id: string;
@@ -11874,6 +12105,299 @@ export interface operations {
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  listAppDetails: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The apps, also those that are archived */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  changeApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppChange"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  archiveApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ArchiveApp"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  addRepositories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoreRepositories"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        repositoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RepositoryChange"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  takeOutRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        repositoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeCalls: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CallsChange"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  nameTestEnvironment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        repositoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TestAddress"];
+      };
+    };
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  forgetTestEnvironment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+        repositoryId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The app as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppDetails"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  requestApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppRequest"];
+      };
+    };
+    responses: {
+      /** @description The card that waits for them */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Decision"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
       409: components["responses"]["Refused"];
     };
   };

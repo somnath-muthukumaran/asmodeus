@@ -30,8 +30,10 @@ export type CodeProps = {
   form: Form;
   change: (part: Partial<Form>) => void;
   code: ReturnType<typeof useConnection>;
-  apps: AppShort[];
+  apps: Pick<AppShort, "id" | "name">[];
   offline: boolean;
+  /** More code for an app that is there. */
+  more?: boolean;
 };
 
 export function Code(props: CodeProps) {
@@ -124,6 +126,7 @@ export function Code(props: CodeProps) {
               change={change}
               code={code}
               offline={offline}
+              more={props.more}
             />
           </>
         )
@@ -259,7 +262,7 @@ function Source({
   );
 }
 
-function state(one: FoundRepository, out: boolean, apps: AppShort[]) {
+function state(one: FoundRepository, out: boolean, apps: CodeProps["apps"]) {
   if (one.belongsTo) {
     const app = apps.find((app) => app.id === one.belongsTo);
     return {

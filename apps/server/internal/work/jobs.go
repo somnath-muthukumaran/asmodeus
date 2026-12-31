@@ -364,10 +364,13 @@ func (s *step) held(it item, job contracts.Job) (bool, error) {
 	return false, nil
 }
 
-// jobPaused looks at the organisation, and at the task, the item and the idea of
-// a job.
+// jobPaused looks at the organisation and the app, and at the task, the item and
+// the idea of a job.
 func (s *step) jobPaused(job contracts.Job, it item) (bool, error) {
 	if org, _, err := organisation(s); err != nil || org.AgentsPaused != nil {
+		return true, err
+	}
+	if archived, err := s.archived(it); err != nil || archived {
 		return true, err
 	}
 	if job.TaskId != nil {

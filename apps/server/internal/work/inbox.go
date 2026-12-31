@@ -63,7 +63,15 @@ func (s *Service) Inbox(who access.Asker) (contracts.Inbox, error) {
 	if err != nil {
 		return inbox, err
 	}
+	apps, err := unused(r)
+	if err != nil {
+		return inbox, err
+	}
 	cards = slices.DeleteFunc(cards, func(c contracts.Decision) bool {
+		if isOpen(c) && apps[text(c.AppId)] {
+			// Nobody can answer it until its app is restored.
+			return true
+		}
 		answered := c.State == contracts.DecisionStateDone || c.State == contracts.DecisionStateSentBack
 		return !isOpen(c) && (!answered || c.UpdatedAt.Before(since))
 	})
@@ -171,6 +179,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 		return err
 	}
 	if err := s.toSignIn(who.Person.Id, inbox); err != nil {
+		return err
+	}
+	if err := s.askedForApps(who.Person.Id, since, inbox); err != nil {
 		return err
 	}
 	slices.SortStableFunc(inbox.News, func(a, b contracts.InboxNews) int {

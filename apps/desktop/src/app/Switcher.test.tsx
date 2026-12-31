@@ -143,7 +143,8 @@ describe("the app switcher", () => {
     ready("/", person(["developer"], { access }));
     open();
     await userEvent.click(await switcher());
-    expect(screen.queryByRole("menuitem", { name: /New app/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /^New app/ })).toBeNull();
+    screen.getByRole("menuitem", { name: "Ask for a new app" });
     expect(screen.queryByRole("menuitem", { name: /Manage apps/ })).toBeNull();
     screen.getByRole("menuitem", { name: /Join or create/ });
   });

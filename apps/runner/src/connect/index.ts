@@ -8,7 +8,7 @@ import { createGit, isAddress, NeedsPerson } from "../jobs/git.ts";
 import { findCalls } from "./calls.ts";
 import { createConnect, type Handle } from "./loop.ts";
 import { makeProduct } from "./product.ts";
-import { idOf, look, lookAt, Problem } from "./read.ts";
+import { idOf, look, lookAt, lookAtEach, Problem } from "./read.ts";
 import { beginGit, saveChanges } from "./save.ts";
 import { endStarts, type Starting, startCode } from "./start.ts";
 
@@ -76,11 +76,14 @@ export function createHandle(options: Connecting): Handle {
     };
     try {
       if (work.do === "look") {
-        const list = await lookAt(work.from, {
+        const reads = {
           data,
           computer: await computer(),
           ...(env.HOME ? { home: env.HOME } : {}),
-        });
+        };
+        const list = work.repositories.length
+          ? await lookAtEach(work.repositories, reads)
+          : await lookAt(work.from, reads);
         found.set(work.id, list);
         await report({ found: list, calls: await findCalls(list) });
         return;

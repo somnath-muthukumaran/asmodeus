@@ -1761,19 +1761,25 @@ func (e IdeaUntil) Valid() bool {
 
 // Defines values for InboxNewsKind.
 const (
-	InboxNewsKindAsked    InboxNewsKind = "asked"
-	InboxNewsKindDeclined InboxNewsKind = "declined"
-	InboxNewsKindFinished InboxNewsKind = "finished"
-	InboxNewsKindHanded   InboxNewsKind = "handed"
-	InboxNewsKindMerged   InboxNewsKind = "merged"
-	InboxNewsKindSignIn   InboxNewsKind = "sign_in"
-	InboxNewsKindWorking  InboxNewsKind = "working"
-	InboxNewsKindWrote    InboxNewsKind = "wrote"
+	InboxNewsKindAppAgreed   InboxNewsKind = "app_agreed"
+	InboxNewsKindAppDeclined InboxNewsKind = "app_declined"
+	InboxNewsKindAsked       InboxNewsKind = "asked"
+	InboxNewsKindDeclined    InboxNewsKind = "declined"
+	InboxNewsKindFinished    InboxNewsKind = "finished"
+	InboxNewsKindHanded      InboxNewsKind = "handed"
+	InboxNewsKindMerged      InboxNewsKind = "merged"
+	InboxNewsKindSignIn      InboxNewsKind = "sign_in"
+	InboxNewsKindWorking     InboxNewsKind = "working"
+	InboxNewsKindWrote       InboxNewsKind = "wrote"
 )
 
 // Valid indicates whether the value is a known member of the InboxNewsKind enum.
 func (e InboxNewsKind) Valid() bool {
 	switch e {
+	case InboxNewsKindAppAgreed:
+		return true
+	case InboxNewsKindAppDeclined:
+		return true
 	case InboxNewsKindAsked:
 		return true
 	case InboxNewsKindDeclined:
@@ -4084,6 +4090,9 @@ type Agreement struct {
 	// Names The messages, services or tables it is about
 	Names *[]string `json:"names,omitempty"`
 
+	// Removed It is not in the code any more. Old tickets still name it
+	Removed *bool `json:"removed,omitempty"`
+
 	// Revision Goes up by one with each save. Not the version people see
 	Revision       int       `json:"revision"`
 	Tests          []string  `json:"tests"`
@@ -4205,6 +4214,30 @@ type AppBase struct {
 	TicketId *string `json:"ticketId,omitempty"`
 }
 
+// AppChange defines model for AppChange.
+type AppChange struct {
+	// DocsRepositoryId The repository that holds the documents. Left out for none
+	DocsRepositoryId *string `json:"docsRepositoryId,omitempty"`
+
+	// Key IDEA is reserved, so that ticket and idea numbers never match
+	//
+	// Example: PAY
+	Key  AppKey `json:"key"`
+	Name string `json:"name"`
+
+	// Revision The revision of the app the person started from
+	Revision int `json:"revision"`
+}
+
+// AppDetails defines model for AppDetails.
+type AppDetails struct {
+	// Agreements What they call, and by what they are called, also of other apps
+	Agreements   []Agreement  `json:"agreements"`
+	App          App          `json:"app"`
+	LastActiveAt time.Time    `json:"lastActiveAt"`
+	Repositories []Repository `json:"repositories"`
+}
+
 // AppKey IDEA is reserved, so that ticket and idea numbers never match
 //
 // Example: PAY
@@ -4217,6 +4250,12 @@ type AppMap struct {
 	At       time.Time          `json:"at"`
 	Parts    []MapPart          `json:"parts"`
 	PersonId string             `json:"personId"`
+}
+
+// AppRequest defines model for AppRequest.
+type AppRequest struct {
+	// Text Which app, and what for
+	Text string `json:"text"`
 }
 
 // AppShort defines model for AppShort.
@@ -4239,6 +4278,11 @@ type AppShort struct {
 
 	// Strategy Key of the strategy
 	Strategy string `json:"strategy"`
+}
+
+// ArchiveApp defines model for ArchiveApp.
+type ArchiveApp struct {
+	Archived bool `json:"archived"`
 }
 
 // ArchiveCommand defines model for ArchiveCommand.
@@ -4671,6 +4715,18 @@ type ByHandTests struct {
 
 // ByHandTestsOutcome none means that the repository has no tests that can run
 type ByHandTestsOutcome string
+
+// CallsChange defines model for CallsChange.
+type CallsChange struct {
+	// Add New ones, and those that are about other names by now. The keys are the ids of the repositories
+	Add []FoundCall `json:"add"`
+
+	// ConnectionId The look at the repositories of this app
+	ConnectionId string `json:"connectionId"`
+
+	// RemoveIds Agreements that are not in the code any more
+	RemoveIds []string `json:"removeIds"`
+}
 
 // CancelCommand defines model for CancelCommand.
 type CancelCommand struct {
@@ -5257,6 +5313,9 @@ type ConflictKind string
 
 // ConnectCode defines model for ConnectCode.
 type ConnectCode struct {
+	// AppId Looks at the repositories of this app instead. Then from is only a name
+	AppId *string `json:"appId,omitempty"`
+
 	// From A folder on this computer, or the address of a repository
 	From string `json:"from"`
 }
@@ -6715,7 +6774,7 @@ type InboxNews struct {
 	// At When it began, or happened
 	At time.Time `json:"at"`
 
-	// By Of declined, wrote, handed and sign_in, the name of who said it
+	// By Of declined, wrote, handed, sign_in and those about an app, the name of who said it
 	By *string `json:"by,omitempty"`
 
 	// ByHand Of asked, whether the reader works on it themselves
@@ -6727,7 +6786,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -6737,7 +6796,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -7529,6 +7588,14 @@ type ModelPrice struct {
 // ModelSize defines model for ModelSize.
 type ModelSize string
 
+// MoreRepositories defines model for MoreRepositories.
+type MoreRepositories struct {
+	// Calls Those that were found and that the person confirmed
+	Calls        *[]FoundCall       `json:"calls,omitempty"`
+	ConnectionId string             `json:"connectionId"`
+	Repositories []ChosenRepository `json:"repositories"`
+}
+
 // MoveChat defines model for MoveChat.
 type MoveChat struct {
 	AppId string `json:"appId"`
@@ -7556,6 +7623,9 @@ type NewApp struct {
 	// Example: PAY
 	Key  AppKey `json:"key"`
 	Name string `json:"name"`
+
+	// PeopleIds Who works in it. One of them can sign Plan and price. Left out, it is the person who makes it
+	PeopleIds *[]string `json:"peopleIds,omitempty"`
 
 	// Repositories In the order they start
 	Repositories []ChosenRepository `json:"repositories"`
@@ -7796,6 +7866,9 @@ type Opening struct {
 	// Doing What happens now
 	Doing *string `json:"doing,omitempty"`
 
+	// Elsewhere Names of the services that could not run here. Their test environment answered
+	Elsewhere *[]string `json:"elsewhere,omitempty"`
+
 	// Emails What the app wanted to send, the newest first
 	Emails *[]CaughtEmail `json:"emails,omitempty"`
 
@@ -7824,10 +7897,13 @@ type Opening struct {
 
 // OpeningReport defines model for OpeningReport.
 type OpeningReport struct {
-	Address *string        `json:"address,omitempty"`
-	Doing   *string        `json:"doing,omitempty"`
-	Emails  *[]CaughtEmail `json:"emails,omitempty"`
-	Lines   *[]string      `json:"lines,omitempty"`
+	Address *string `json:"address,omitempty"`
+	Doing   *string `json:"doing,omitempty"`
+
+	// Elsewhere The repositories whose test environment answered
+	Elsewhere *[]string      `json:"elsewhere,omitempty"`
+	Emails    *[]CaughtEmail `json:"emails,omitempty"`
+	Lines     *[]string      `json:"lines,omitempty"`
 
 	// Messages Recorded messages of a payment service. It cannot reach an app on this
 	// computer, so they are played to it.
@@ -8585,6 +8661,17 @@ type Repository struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// RepositoryChange defines model for RepositoryChange.
+type RepositoryChange struct {
+	Languages []string `json:"languages"`
+
+	// Revision The revision of the app the person started from
+	Revision int `json:"revision"`
+
+	// Run How one repository runs, as code read it or a person corrected it. {port} stands for the port it is given
+	Run FoundRun `json:"run"`
+}
+
 // RepositoryCommit defines model for RepositoryCommit.
 type RepositoryCommit struct {
 	Commit       string `json:"commit"`
@@ -8871,7 +8958,10 @@ type RunPart struct {
 	// Settings Names of the settings it needs, never their values
 	Settings []string `json:"settings"`
 	Start    *string  `json:"start,omitempty"`
-	Tests    *string  `json:"tests,omitempty"`
+
+	// TestEnvironment Where a service answers that cannot run on every computer
+	TestEnvironment *TestEnvironment `json:"testEnvironment,omitempty"`
+	Tests           *string          `json:"tests,omitempty"`
 }
 
 // RunRecipe defines model for RunRecipe.
@@ -9756,6 +9846,20 @@ type TaskNumber = string
 // TaskState defines model for TaskState.
 type TaskState string
 
+// TestAddress defines model for TestAddress.
+type TestAddress struct {
+	Address string `json:"address"`
+}
+
+// TestEnvironment Where a service answers that cannot run on every computer
+type TestEnvironment struct {
+	Address string    `json:"address"`
+	At      time.Time `json:"at"`
+
+	// PersonId Who said yes to it
+	PersonId string `json:"personId"`
+}
+
 // TestPicture defines model for TestPicture.
 type TestPicture struct {
 	Id string `json:"id"`
@@ -10600,8 +10704,20 @@ type GetUsageParams struct {
 // ChangeAccessJSONRequestBody defines body for ChangeAccess for application/json ContentType.
 type ChangeAccessJSONRequestBody = AccessChange
 
+// RequestAppJSONRequestBody defines body for RequestApp for application/json ContentType.
+type RequestAppJSONRequestBody = AppRequest
+
 // CreateAppJSONRequestBody defines body for CreateApp for application/json ContentType.
 type CreateAppJSONRequestBody = NewApp
+
+// ChangeAppJSONRequestBody defines body for ChangeApp for application/json ContentType.
+type ChangeAppJSONRequestBody = AppChange
+
+// ArchiveAppJSONRequestBody defines body for ArchiveApp for application/json ContentType.
+type ArchiveAppJSONRequestBody = ArchiveApp
+
+// ChangeCallsJSONRequestBody defines body for ChangeCalls for application/json ContentType.
+type ChangeCallsJSONRequestBody = CallsChange
 
 // ChangeDecisionRuleJSONRequestBody defines body for ChangeDecisionRule for application/json ContentType.
 type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange
@@ -10614,6 +10730,15 @@ type KeepCodeMapJSONRequestBody = KeepCodeMap
 
 // ReadCodeJSONRequestBody defines body for ReadCode for application/json ContentType.
 type ReadCodeJSONRequestBody = ReadCode
+
+// AddRepositoriesJSONRequestBody defines body for AddRepositories for application/json ContentType.
+type AddRepositoriesJSONRequestBody = MoreRepositories
+
+// ChangeRepositoryJSONRequestBody defines body for ChangeRepository for application/json ContentType.
+type ChangeRepositoryJSONRequestBody = RepositoryChange
+
+// NameTestEnvironmentJSONRequestBody defines body for NameTestEnvironment for application/json ContentType.
+type NameTestEnvironmentJSONRequestBody = TestAddress
 
 // MoveAppJSONRequestBody defines body for MoveApp for application/json ContentType.
 type MoveAppJSONRequestBody = StrategyChoice

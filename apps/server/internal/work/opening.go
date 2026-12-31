@@ -234,6 +234,11 @@ func (s *Service) ReportOpening(person contracts.Person, id string, body contrac
 	if m := body.Messages; m != nil && body.Reached == contracts.OpeningStateOpen && ownPath.MatchString(m.Path) && len(m.Samples) <= 20 {
 		o.Messages = m
 	}
+	if body.Elsewhere != nil {
+		if names := namesOf(o.work.Repositories, *body.Elsewhere); len(names) > 0 {
+			o.Elsewhere = &names
+		}
+	}
 	if body.StandIns != nil {
 		if names := namesOf(o.work.Repositories, *body.StandIns); len(names) > 0 {
 			o.StandIns = &names

@@ -2434,6 +2434,216 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/details":
+    get:
+      operationId: listAppDetails
+      summary: All apps with their code, which calls which, and when something last happened
+      responses:
+        "200":
+          description: The apps, also those that are archived
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/AppDetails" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/apps/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    put:
+      operationId: changeApp
+      summary: Changes the name, the key and where the documents of an app live
+      description: Tickets keep the number they have. A new key is for later ones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AppChange" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/archived":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    put:
+      operationId: archiveApp
+      summary: Archives or restores an app
+      description: >-
+        Agents stop at a safe point, nothing new starts, and nothing in the app
+        can be changed until it is restored
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ArchiveApp" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/repositories":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: addRepositories
+      summary: Adds repositories that were looked at to an app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MoreRepositories" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/repositories/{repositoryId}":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+      - {
+          name: repositoryId,
+          in: path,
+          required: true,
+          schema: { type: string },
+        }
+    put:
+      operationId: changeRepository
+      summary: Corrects the languages of a repository and how it runs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/RepositoryChange" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: takeOutRepository
+      summary: Takes a repository out of its app
+      description: >-
+        Its code stays as it is. It is refused while a ticket works in it, and
+        for the last one
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/calls":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    put:
+      operationId: changeCalls
+      summary: Takes over what a new look found about which repository calls which
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/CallsChange" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/repositories/{repositoryId}/test-environment":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+      - {
+          name: repositoryId,
+          in: path,
+          required: true,
+          schema: { type: string },
+        }
+    put:
+      operationId: nameTestEnvironment
+      summary: Says yes to an address where a test environment of a service answers
+      description: >-
+        It answers when a person opens a result and the service cannot run on
+        their computer. Agents never reach it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/TestAddress" }
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: forgetTestEnvironment
+      summary: Takes the yes for that address back
+      responses:
+        "200":
+          description: The app as it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AppDetails" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/app-requests":
+    post:
+      operationId: requestApp
+      summary: Asks those who make apps for a new one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AppRequest" }
+      responses:
+        "200":
+          description: The card that waits for them
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Decision" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/apps/{id}/strategy":
     parameters: [{ "$ref": "#/components/parameters/id" }]
     put:
@@ -4960,6 +5170,9 @@ components:
               description: The messages, services or tables it is about
             version: { type: integer }
             tests: { type: array, items: { type: string } }
+            removed:
+              type: boolean
+              description: It is not in the code any more. Old tickets still name it
           required:
             [fromRepositoryId, toRepositoryId, kind, file, version, tests]
     RunPart:
@@ -4990,6 +5203,7 @@ components:
           items: { "$ref": "#/components/schemas/RunNeed" }
           description: Other parts that it calls
         database: { "$ref": "#/components/schemas/RunDatabase" }
+        testEnvironment: { "$ref": "#/components/schemas/TestEnvironment" }
       required: [repositoryId, kind, settings]
     RunNeed:
       type: object
@@ -8094,6 +8308,12 @@ components:
           description: >-
             Names of the services that could not run here. They were answered from
             their description
+        elsewhere:
+          type: array
+          items: { type: string }
+          description: >-
+            Names of the services that could not run here. Their test environment
+            answered
         outOfDate:
           type: boolean
           description: The ticket has other code by now
@@ -8206,6 +8426,11 @@ components:
           maxItems: 50
           items: { type: string }
           description: The repositories that were answered from their description
+        elsewhere:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: The repositories whose test environment answered
       required: [reached]
       additionalProperties: false
     TicketChanges:
@@ -10682,6 +10907,9 @@ components:
         from:
           type: string
           description: A folder on this computer, or the address of a repository
+        appId:
+          type: string
+          description: Looks at the repositories of this app instead. Then from is only a name
       required: [from]
       additionalProperties: false
     ConnectionState:
@@ -10944,6 +11172,12 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/FoundCall" }
           description: Those that were found and that the person confirmed
+        peopleIds:
+          type: array
+          items: { type: string }
+          description: >-
+            Who works in it. One of them can sign Plan and price. Left out, it is
+            the person who makes it
       required: [name, key, strategy, connectionId, repositories]
       additionalProperties: false
     ToolsReport:
@@ -11210,7 +11444,16 @@ components:
         kind:
           type: string
           enum:
-            [working, merged, finished, asked, declined, wrote, handed, sign_in]
+            - working
+            - merged
+            - finished
+            - asked
+            - declined
+            - wrote
+            - handed
+            - sign_in
+            - app_agreed
+            - app_declined
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -11219,7 +11462,9 @@ components:
             to the reader about their idea, since the last 26 hours. handed:
             somebody gave a comment on a screen to the reader, until it is
             resolved. sign_in: somebody asks the reader to sign in to a coding
-            tool, whose key is the id of the item, until they are connected
+            tool, whose key is the id of the item, until they are connected.
+            app_agreed, app_declined: what became of the app that the reader
+            asked for, since the last 26 hours
         item: { "$ref": "#/components/schemas/InboxItem" }
         at:
           type: string
@@ -11236,7 +11481,7 @@ components:
         by:
           {
             type: string,
-            description: "Of declined, wrote, handed and sign_in, the name of who said it",
+            description: "Of declined, wrote, handed, sign_in and those about an app, the name of who said it",
           }
         why:
           {
@@ -11367,6 +11612,105 @@ components:
           maxItems: 50
           items: { "$ref": "#/components/schemas/Invite" }
       required: [invites]
+      additionalProperties: false
+    AppDetails:
+      type: object
+      properties:
+        app: { "$ref": "#/components/schemas/App" }
+        repositories:
+          type: array
+          items: { "$ref": "#/components/schemas/Repository" }
+        agreements:
+          type: array
+          items: { "$ref": "#/components/schemas/Agreement" }
+          description: What they call, and by what they are called, also of other apps
+        lastActiveAt: { type: string, format: date-time }
+      required: [app, repositories, agreements, lastActiveAt]
+    AppChange:
+      type: object
+      properties:
+        revision:
+          type: integer
+          description: The revision of the app the person started from
+        name: { type: string }
+        key: { "$ref": "#/components/schemas/AppKey" }
+        docsRepositoryId:
+          type: string
+          description: The repository that holds the documents. Left out for none
+      required: [revision, name, key]
+      additionalProperties: false
+    ArchiveApp:
+      type: object
+      properties: { archived: { type: boolean } }
+      required: [archived]
+      additionalProperties: false
+    MoreRepositories:
+      type: object
+      properties:
+        connectionId: { type: string }
+        repositories:
+          type: array
+          minItems: 1
+          items: { "$ref": "#/components/schemas/ChosenRepository" }
+        calls:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundCall" }
+          description: Those that were found and that the person confirmed
+      required: [connectionId, repositories]
+      additionalProperties: false
+    RepositoryChange:
+      type: object
+      properties:
+        revision:
+          type: integer
+          description: The revision of the app the person started from
+        languages:
+          type: array
+          maxItems: 20
+          items: { type: string }
+        run: { "$ref": "#/components/schemas/FoundRun" }
+      required: [revision, languages, run]
+      additionalProperties: false
+    CallsChange:
+      type: object
+      properties:
+        connectionId:
+          type: string
+          description: The look at the repositories of this app
+        add:
+          type: array
+          items: { "$ref": "#/components/schemas/FoundCall" }
+          description: >-
+            New ones, and those that are about other names by now. The keys are
+            the ids of the repositories
+        removeIds:
+          type: array
+          items: { type: string }
+          description: Agreements that are not in the code any more
+      required: [connectionId, add, removeIds]
+      additionalProperties: false
+    TestAddress:
+      type: object
+      properties: { address: { type: string, maxLength: 500 } }
+      required: [address]
+      additionalProperties: false
+    TestEnvironment:
+      type: object
+      description: Where a service answers that cannot run on every computer
+      properties:
+        address: { type: string }
+        personId: { type: string, description: Who said yes to it }
+        at: { type: string, format: date-time }
+      required: [address, personId, at]
+    AppRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Which app, and what for
+      required: [text]
       additionalProperties: false
     AppShort:
       type: object

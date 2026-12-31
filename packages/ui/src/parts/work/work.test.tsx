@@ -213,6 +213,18 @@ describe("decision card", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
+  it("passes on what is typed into the note", async () => {
+    const onValueChange = vi.fn();
+    render(
+      <DecisionCard
+        {...card}
+        note={{ label: "Note", value: "", onValueChange }}
+      />,
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "a");
+    expect(onValueChange).toHaveBeenCalledWith("a");
+  });
+
   it("keeps the note but not the answers offline", () => {
     render(
       <DecisionCard

@@ -55,7 +55,7 @@ export const kindWords: Record<DecisionKind, Words> = {
   stuck: { facts: "What was tried", yes: "Try again", no: "" },
   idea: { facts: "What it is about", yes: "Yes, do it", no: "Not now" },
   bug: { facts: "What it is about", yes: "Plan it now", no: "Not now" },
-  app: { facts: "What it is about", yes: "Create the app", no: "Decline" },
+  app: { facts: "What it is about", yes: "Agree", no: "Decline" },
   page: {
     facts: "What changes",
     yes: "Approve the change",

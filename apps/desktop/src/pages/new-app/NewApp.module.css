@@ -117,6 +117,21 @@
   border-top: 1px solid var(--line);
 }
 
+.person {
+  padding: 0.625rem 0.875rem;
+}
+
+.person + .person {
+  border-top: 1px solid var(--line);
+}
+
+.said {
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .command {
   overflow-wrap: anywhere;
   color: var(--ink2);

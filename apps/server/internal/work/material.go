@@ -532,7 +532,8 @@ func (s *step) readBy(appID string) ([]contracts.Repository, []contracts.Agreeme
 func (s *step) agreementsOf(repositories []contracts.Repository) ([]contracts.Agreement, error) {
 	all, err := store.List[contracts.Agreement](s, store.Of{})
 	return append([]contracts.Agreement{}, slices.DeleteFunc(all, func(a contracts.Agreement) bool {
-		return !slices.ContainsFunc(repositories, func(r contracts.Repository) bool { return r.Id == a.FromRepositoryId || r.Id == a.ToRepositoryId })
+		return isTrue(a.Removed) ||
+			!slices.ContainsFunc(repositories, func(r contracts.Repository) bool { return r.Id == a.FromRepositoryId || r.Id == a.ToRepositoryId })
 	})...), err
 }
 

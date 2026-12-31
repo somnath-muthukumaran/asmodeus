@@ -100,8 +100,12 @@ func nextMessage(r store.Reader, person contracts.Person, now time.Time) (next *
 	if err != nil {
 		return nil, in, err
 	}
+	apps, err := unused(r)
+	if err != nil {
+		return nil, in, err
+	}
 	for _, c := range chats {
-		if isTrue(c.Removed) || now.Sub(c.LastAt) > answersFor {
+		if isTrue(c.Removed) || apps[text(c.AppId)] || now.Sub(c.LastAt) > answersFor {
 			continue
 		}
 		all, err := messagesOf(r, c.Id)

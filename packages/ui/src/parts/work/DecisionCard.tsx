@@ -188,7 +188,15 @@ export function DecisionCard({
             busy={busy === "yes" || busy === "no" ? undefined : busy}
           />
         )}
-        {answerable && note && <TextArea {...note} />}
+        {answerable && note && (
+          <TextArea
+            label={note.label}
+            value={note.value}
+            onChange={(event) => note.onValueChange(event.target.value)}
+            {...(note.hint && { hint: note.hint })}
+            {...(note.error && { error: note.error })}
+          />
+        )}
       </div>
       {answerable && (yes || no || more) && (
         <Answers

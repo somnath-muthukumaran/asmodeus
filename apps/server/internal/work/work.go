@@ -114,6 +114,9 @@ func (s *step) save(object any) error {
 
 func (s *step) change(c store.Change) error {
 	c.Actor, c.Command = s.actor, s.command
+	if err := s.stillInUse(c.Object); err != nil {
+		return err
+	}
 	return s.Tx.Save(c)
 }
 

@@ -1,6 +1,11 @@
 // A new app: its name, its code and how careful agents are with it. Nothing is
 // made before the last step.
-import { type AppShort, may, type NewApp as Wanted } from "@asmodeus/contracts";
+import {
+  type AppShort,
+  may,
+  type PersonShort,
+  type NewApp as Wanted,
+} from "@asmodeus/contracts";
 import {
   Button,
   Choice,
@@ -9,12 +14,12 @@ import {
   PageState,
   SettingsGroup,
   SettingsRow,
+  Spinner,
   Steps,
   TextField,
 } from "@asmodeus/ui";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../app/api.ts";
-import { whoCan } from "../../app/words.ts";
 import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { ActButton } from "../../parts/ActButton.tsx";
@@ -24,6 +29,8 @@ import { useRun } from "../home/useRun.ts";
 import { useAfterApp } from "../setup/steps.ts";
 import { Code, codeHint } from "./Code.tsx";
 import styles from "./NewApp.module.css";
+import { People } from "./People.tsx";
+import { Request } from "./Request.tsx";
 import { useConnection } from "./useConnection.ts";
 import {
   callKey,
@@ -34,7 +41,9 @@ import {
   firstQuestion,
   keyFrom,
   keyPattern,
-  steps,
+  listed,
+  peopleHint,
+  stepsFor,
   strategies,
   titles,
 } from "./words.ts";
@@ -61,15 +70,27 @@ export function NewApp() {
   const code = useConnection(form.connection, (connection) =>
     change({ connection }),
   );
-  const [made, setMade] = useState<{ app: AppShort; strategy: string }>();
+  const [made, setMade] = useState<{
+    app: AppShort;
+    strategy: string;
+    people: number;
+  }>();
   const offline = line.wait !== undefined;
+  const people = useLoaded<PersonShort[]>("/people", ["person"]);
+  const active = people.data?.filter((one) => one.status !== "deactivated");
+  const team = [
+    me.person.id,
+    ...(form.people ?? []).filter((id) => id !== me.person.id),
+  ];
+  const steps = stepsFor(me.alone);
+  const last = steps.length - 1;
 
   const found = code.connection;
   // The later steps need the code that was looked at.
-  const step =
-    form.connection && (!found || found.repositories.length)
-      ? form.step
-      : Math.min(form.step, 1);
+  const step = Math.min(
+    form.step,
+    form.connection && (!found || found.repositories.length) ? last : 1,
+  );
   const waits = step > 1 && !found;
 
   // The title of a new step takes the focus, but not that of the first one.
@@ -101,11 +122,7 @@ export function NewApp() {
       <div className={styles.page}>
         {head}
         <div className={styles.content}>
-          <h1 className={styles.title}>New app</h1>
-          <PageState
-            kind="view_only"
-            text={`${whoCan(me.access, "apps", "on")} can create apps.`}
-          />
+          <Request onLeave={leave} />
         </div>
       </div>
     );
@@ -127,7 +144,7 @@ export function NewApp() {
       : undefined,
     codeHint({ form, code }),
     form.strategy ? undefined : "Choose one to go on.",
-    undefined,
+    step < last ? peopleHint(active, team) : undefined,
   ][step];
 
   if (made) {
@@ -141,6 +158,8 @@ export function NewApp() {
           </h1>
           <p className={styles.text}>
             Key {made.app.key} · {at(made.strategy)?.strategy.name}
+            {!me.alone &&
+              ` · ${made.people} ${made.people === 1 ? "person" : "people"}`}
           </p>
           <div className={styles.line}>
             <Button
@@ -152,6 +171,14 @@ export function NewApp() {
               Let agents read the code
             </Button>
             <Button onClick={() => after(made.app.id)}>{label}</Button>
+            <Button
+              variant="quiet"
+              onClick={() =>
+                after(made.app.id, `/settings/apps?open=${made.app.id}`)
+              }
+            >
+              Open its settings
+            </Button>
           </div>
           <p className={styles.hint}>
             They draw a first map of what exists. You see the time and the cost
@@ -162,7 +189,7 @@ export function NewApp() {
     );
   }
 
-  const [heading, sub] = titles[step] ?? titles[0] ?? ["", ""];
+  const [heading, sub] = titles[steps[step] ?? "Name"] ?? ["", ""];
 
   return (
     <div className={styles.page}>
@@ -279,15 +306,31 @@ export function NewApp() {
                 />
               </div>
             )}
-            {step === 3 && found && (
+            {step === 3 && step < last && !waits && (
+              <People
+                people={active}
+                me={me.person.id}
+                ids={team}
+                error={people.error}
+                onRetry={people.reload}
+                onChange={(people) => change({ people })}
+              />
+            )}
+            {step === last && found && (
               <Review
                 form={form}
                 change={change}
                 code={code}
                 name={name}
                 appKey={key}
+                team={(active ?? []).filter((one) => team.includes(one.id))}
+                ids={team}
                 onMade={(app) => {
-                  setMade({ app, strategy: form.strategy });
+                  setMade({
+                    app,
+                    strategy: form.strategy,
+                    people: team.length,
+                  });
                   latest.current = empty;
                   draft.clear();
                 }}
@@ -302,7 +345,7 @@ export function NewApp() {
           <span className={styles.hint} role="status">
             {hint ?? `Step ${step + 1} of ${steps.length}`}
           </span>
-          {step < 3 && (
+          {step < last && (
             <Button
               variant="main"
               className={styles.next ?? ""}
@@ -324,6 +367,8 @@ function Review({
   code,
   name,
   appKey,
+  team,
+  ids,
   onMade,
 }: {
   form: Form;
@@ -331,8 +376,11 @@ function Review({
   code: ReturnType<typeof useConnection>;
   name: string;
   appKey: string;
+  team: PersonShort[];
+  ids: string[];
   onMade: (app: AppShort) => void;
 }) {
+  const { me } = useParts();
   const { api } = useSession();
   const { at } = useStrategies();
   const { busy, refused, run } = useRun();
@@ -351,6 +399,15 @@ function Review({
       text: at(form.strategy)?.strategy.name ?? "",
       step: 2,
     },
+    ...(me.alone
+      ? []
+      : [
+          {
+            label: "People",
+            text: listed(team.map((one) => one.name)),
+            step: 3,
+          },
+        ]),
   ];
   const create = () =>
     run(async () => {
@@ -362,6 +419,7 @@ function Review({
             key: appKey,
             strategy: form.strategy,
             connectionId: form.connection,
+            peopleIds: ids,
             repositories: belong.map((one) => ({
               key: one.key,
               run: form.runs[one.key] ?? one.run,
@@ -406,6 +464,12 @@ function Review({
       {refused && (
         <p role="alert" className={styles.error}>
           {refused}
+        </p>
+      )}
+      {busy && (
+        <p role="status" className={styles.line}>
+          <Spinner />
+          {`Connecting ${belong.length === 1 ? "1 repository" : `${belong.length} repositories`}${me.alone ? "" : ` and adding ${ids.length === 1 ? "1 person" : `${ids.length} people`}`}`}
         </p>
       )}
       <div className={styles.line}>

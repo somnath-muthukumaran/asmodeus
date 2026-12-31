@@ -28,7 +28,8 @@ const again = { starting: 1000, open: 10_000, trying: 2000 };
 export const notReal = ({
   missing,
   standIns = [],
-}: Pick<Opening, "missing" | "standIns">) => [
+  elsewhere = [],
+}: Pick<Opening, "missing" | "standIns" | "elsewhere">) => [
   ...(missing.length
     ? [
         `Not real here: ${visible(missing.join(", "))} ${missing.length === 1 ? "has" : "have"} no value on this computer.`,
@@ -37,6 +38,11 @@ export const notReal = ({
   ...(standIns.length
     ? [
         `Not real here: ${visible(standIns.join(", "))} could not run on this computer, so ${standIns.length === 1 ? "its description answers" : "their descriptions answer"}.`,
+      ]
+    : []),
+  ...(elsewhere.length
+    ? [
+        `${visible(elsewhere.join(", "))} could not run on this computer, so ${elsewhere.length === 1 ? "its test environment answers" : "their test environments answer"}. What you do here may reach ${elsewhere.length === 1 ? "it" : "them"}.`,
       ]
     : []),
 ];

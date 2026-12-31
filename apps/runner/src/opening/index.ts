@@ -123,12 +123,14 @@ async function open(
   };
   let messages: OpeningReport["messages"];
   let standIns: string[] = [];
+  let elsewhere: string[] = [];
   const hidden = [run, root, await realpath(data)];
 
   /** Each report says which services were not real. */
   const named = (one: OpeningReport): OpeningReport => ({
     ...one,
     ...(standIns.length ? { standIns } : {}),
+    ...(elsewhere.length ? { elsewhere } : {}),
     ...(mailbox?.emails().length
       ? { emails: mailbox.emails().map(withoutKeys) }
       : {}),
@@ -251,6 +253,9 @@ async function open(
       read: async (id, file) => git.read(id, commitOf(id) ?? "", file),
       replaced: (ids) => {
         standIns = ids;
+      },
+      elsewhere: (ids) => {
+        elsewhere = ids;
       },
       at(step, id) {
         const name = work.repositories.find((one) => one.id === id)?.name;

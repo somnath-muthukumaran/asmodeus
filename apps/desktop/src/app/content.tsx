@@ -12,6 +12,7 @@ import { NewApp } from "../pages/new-app/NewApp.tsx";
 import { ReleasePage } from "../pages/releases/ReleasePage.tsx";
 import { RunLog } from "../pages/running/log/RunLog.tsx";
 import { Running } from "../pages/running/Running.tsx";
+import { Apps } from "../pages/settings/apps/Apps.tsx";
 import { Providers } from "../pages/settings/providers/Providers.tsx";
 import { Strategies } from "../pages/settings/strategies/Strategies.tsx";
 import { FirstMap } from "../pages/setup/FirstMap.tsx";
@@ -31,6 +32,7 @@ export const content: Record<string, ComponentType> = {
   "/ideas/*": IdeaPage,
   "/settings/strategies": Strategies,
   "/settings/providers": Providers,
+  "/settings/apps": Apps,
   "/setup": Setup,
   "/new-app": NewApp,
   "/first-map": FirstMap,

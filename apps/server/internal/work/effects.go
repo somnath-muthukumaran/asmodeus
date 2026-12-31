@@ -31,6 +31,10 @@ func (s *step) apply(card contracts.Decision) error {
 	if card.Kind == contracts.DecisionKindRelease {
 		return s.answerRelease(card)
 	}
+	if card.Kind == contracts.DecisionKindApp {
+		// Who asked reads the answer. The app is made by a person.
+		return nil
+	}
 	it, err := load(s, contracts.ItemKind(card.ItemKind), card.ItemId)
 	if err != nil || closedState(it.state()) {
 		return err

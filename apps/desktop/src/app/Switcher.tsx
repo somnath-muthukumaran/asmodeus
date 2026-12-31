@@ -1,6 +1,6 @@
 // The top of the sidebar: which app is open, and the button that starts
 // something new.
-import type { AppShort, StrategyRow } from "@asmodeus/contracts";
+import { type AppShort, may, type StrategyRow } from "@asmodeus/contracts";
 import {
   Logo,
   lettersOf,
@@ -68,9 +68,15 @@ export function Switcher({
   };
 
   const links = [
-    seen(me, "/new-app") && {
-      label: "New app",
-      note: me.alone ? "Name, code, strategy" : "Name, code, strategy, people",
+    {
+      ...(may(me, "apps", "on")
+        ? {
+            label: "New app",
+            note: me.alone
+              ? "Name, code, strategy"
+              : "Name, code, strategy, people",
+          }
+        : { label: "Ask for a new app" }),
       icon: "plus" as const,
       onSelect: () => go("/new-app"),
     },

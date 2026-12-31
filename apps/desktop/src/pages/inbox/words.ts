@@ -185,6 +185,20 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} gave you a comment on this screen: ${news.why ?? ""}`,
     };
   }
+  if (news.kind === "app_agreed") {
+    return {
+      kind: "New app",
+      icon: "approve",
+      text: `${news.by ?? "Somebody"} agreed to the app you asked for. It is added next.`,
+    };
+  }
+  if (news.kind === "app_declined") {
+    return {
+      kind: "No new app",
+      icon: "close",
+      text: `${news.by ?? "Somebody"} declined the app you asked for${news.why ? `: ${news.why}` : "."}`,
+    };
+  }
   if (news.kind === "sign_in") {
     return {
       kind: "Sign in",

@@ -46,11 +46,17 @@ export async function openNeeded(options: {
   at?: Asked["at"];
   /** Those that were answered from their description, each time one is added. */
   replaced?: (ids: string[]) => void;
+  /**
+   * Set when a person opens the result: then a test environment that somebody
+   * said yes to answers before the description does. Agents never reach it.
+   */
+  elsewhere?: (ids: string[]) => void;
 }): Promise<Running> {
   const { apps, changed, agreements, signal, at, read } = options;
   const recipe = neededParts(options.recipe, changed, agreements);
   const ids = recipe.parts.map((one) => one.repositoryId);
   const standIns: NonNullable<Asked["standIns"]> = {};
+  const elsewhere: NonNullable<Asked["elsewhere"]> = {};
   for (;;) {
     signal?.throwIfAborted();
     try {
@@ -58,6 +64,7 @@ export async function openNeeded(options: {
         recipe,
         folders: await options.folders(ids),
         standIns,
+        elsewhere,
         ...options.given,
         ...(signal ? { signal } : {}),
         ...(at ? { at } : {}),
@@ -71,6 +78,17 @@ export async function openNeeded(options: {
       const reached = reachedFrom(recipe, [part], agreements);
       if (changed.some((id) => reached.has(id))) throw error;
       if (Object.hasOwn(standIns, part)) throw error;
+      const { testEnvironment } =
+        recipe.parts.find((one) => one.repositoryId === part) ?? {};
+      const called = recipe.parts.some((one) =>
+        one.needs?.some((need) => need.repositoryId === part),
+      );
+      if (options.elsewhere && testEnvironment && called) {
+        if (Object.hasOwn(elsewhere, part)) throw error;
+        elsewhere[part] = testEnvironment.address;
+        options.elsewhere(Object.keys(elsewhere));
+        continue;
+      }
       const agreement = agreements.find(
         (one) => one.toRepositoryId === part && one.kind === "openapi",
       );

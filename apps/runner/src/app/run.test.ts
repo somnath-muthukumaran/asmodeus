@@ -250,6 +250,67 @@ createServer(async (request, response) => {
     await running.stop();
   }, 30_000);
 
+  // What the app may reach, seen from inside: the way out lets through to the
+  // host of the test environment and to no other.
+  test("let only who needs it reach a test environment", async () => {
+    const asks = `
+const { createServer } = require("node:http");
+const net = require("node:net");
+const out = process.env.HTTPS_PROXY;
+const allowed = (host) => new Promise((done) => {
+  if (!out) return done("no way out");
+  const way = new URL(out);
+  const socket = net.connect({ host: way.hostname, port: Number(way.port) });
+  socket.setTimeout(8000, () => { socket.destroy(); done("silent"); });
+  socket.on("error", () => done("error"));
+  socket.on("connect", () => {
+    const who = way.username
+      ? "Proxy-Authorization: Basic " + Buffer.from(decodeURIComponent(way.username) + ":" + decodeURIComponent(way.password)).toString("base64") + "\\r\\n"
+      : "";
+    socket.write("CONNECT " + host + ":443 HTTP/1.1\\r\\nHost: " + host + ":443\\r\\n" + who + "\\r\\n");
+  });
+  socket.once("data", (data) => { socket.destroy(); done(String(data).split(" ")[1]); });
+});
+createServer(async (request, response) => {
+  response.end(JSON.stringify({
+    address: process.env.OTHER ?? "none",
+    named: await allowed("billing.test.invalid"),
+    other: await allowed("other.test.invalid"),
+  }));
+}).listen(process.env.PORT);
+`;
+    await repos.commit("shop", { "server.js": asks });
+    await repos.commit("apart", { "server.js": asks });
+    await repos.commit("billing", { "server.js": "process.exit(1)" });
+    const recipe = {
+      parts: [
+        server("billing"),
+        server("apart"),
+        server("shop", {
+          needs: [{ repositoryId: "billing", setting: "OTHER" }],
+        }),
+      ],
+    };
+    const folders = await repos.checkOut("billing", "apart", "shop");
+    const running = await apps().open({
+      recipe,
+      folders,
+      settings: {},
+      elsewhere: { billing: "https://billing.test.invalid" },
+    });
+    opened.push(running);
+    const [, apart, shop] = running.parts();
+    const seen = async (address: string | undefined) =>
+      JSON.parse(await fetched(address as string));
+    const near = await seen(shop?.address);
+    expect(near.address).toBe("https://billing.test.invalid");
+    // The name leads nowhere, so the way out tries it and does not get there.
+    expect(near.named).not.toBe(near.other);
+    expect(near.other).toBe("403");
+    expect((await seen(apart?.address)).named).toBe("no way out");
+    await running.stop();
+  }, 60_000);
+
   test("do not keep two parts from sharing a SQLite file", async () => {
     const note = `
 const { DatabaseSync } = require("node:sqlite");

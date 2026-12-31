@@ -1,10 +1,14 @@
-import type {
-  Connection,
-  FoundCall,
-  FoundRepository,
-  FoundRun,
-  StrategyRow,
+import {
+  type Connection,
+  decisionDefaults,
+  type FoundCall,
+  type FoundRepository,
+  type FoundRun,
+  type PersonShort,
+  type Role,
+  type StrategyRow,
 } from "@asmodeus/contracts";
+import { roleNames } from "../../app/words.ts";
 import { about } from "../settings/strategies/words.ts";
 
 /** What was typed and chosen. It is kept until the app is made. */
@@ -28,6 +32,8 @@ export type Form = {
   addRules: string[];
   addTests: boolean;
   strategy: string;
+  /** Who works in it. Undefined is the person who makes it. */
+  people?: string[];
 };
 
 export const empty: Form = {
@@ -56,23 +62,69 @@ export const nothingChosen = {
   addTests: false,
 };
 
-export const steps = ["Name", "Code", "Strategy", "Review"];
+/** What a person can correct about how a repository runs. */
+export const runFields = [
+  ["install", "How to install"],
+  ["start", "How to start"],
+  ["address", "Address"],
+  ["readyWhen", "Ready when"],
+  ["test", "How to test"],
+] as const;
 
-export const titles: [string, string][] = [
-  ["Name your app", "Its key starts every ticket number."],
-  [
+/** Without the empty ones. */
+export function corrected(run: FoundRun): FoundRun {
+  const kept = { ...run };
+  for (const [field] of runFields) {
+    if (!kept[field]?.trim()) delete kept[field];
+  }
+  // A person knows how it starts, where nothing was found.
+  if (kept.kind === "tests_only" && kept.start) kept.kind = "opens";
+  return kept;
+}
+
+/** Who works alone has nobody to choose, so that step is left out. */
+export const stepsFor = (alone: boolean) =>
+  alone
+    ? ["Name", "Code", "Strategy", "Review"]
+    : ["Name", "Code", "Strategy", "People", "Review"];
+
+export const titles: Record<string, [string, string]> = {
+  Name: ["Name your app", "Its key starts every ticket number."],
+  Code: [
     "Where does its code live?",
     "One repository or many, in any language. Their docs become the app's Knowledge.",
   ],
-  [
+  Strategy: [
     "Are you trying something out, or do customers depend on it?",
     "This decides how carefully agents work, what it costs and when they ask you.",
   ],
-  [
+  People: [
+    "Who works in it?",
+    "They see it in their app switcher, and cards about it reach them.",
+  ],
+  Review: [
     "Check and create",
     "Agents read the code, and Knowledge starts from its README and docs.",
   ],
+};
+
+/** Who can sign a plan and its price while no app says otherwise. */
+const signers: Role[] = [
+  "owner",
+  ...((decisionDefaults.decisions.find((one) => one.key === "plan_price")
+    ?.roles ?? []) as Role[]),
 ];
+
+/** Why nobody could approve a plan, or nothing. */
+export function peopleHint(people: PersonShort[] | undefined, ids: string[]) {
+  const can = people?.some(
+    (one) =>
+      ids.includes(one.id) && one.roles.some((role) => signers.includes(role)),
+  );
+  if (!people || can) return undefined;
+  const names = [...new Set(signers)].map((role) => roleNames[role]);
+  return `Add ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]}, so that somebody can approve plans.`;
+}
 
 export const keyPattern = /^(?!IDEA$)[A-Z]{2,4}$/;
 
@@ -175,5 +227,8 @@ export const strategies = (rows: StrategyRow[], defaultKey?: string) =>
       row.key === defaultKey
         ? `${row.strategy.name} · the default`
         : row.strategy.name,
-    lines: [about(row)],
+    lines: [
+      about(row),
+      `A ticket that would cost more than $${row.strategy.ticketBudgetUSD} asks first.`,
+    ],
   }));

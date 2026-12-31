@@ -423,3 +423,22 @@ export async function lookAt(
   }
   return all;
 }
+
+/** Reads the repositories of an app again. They keep their keys and names. */
+export async function lookAtEach(
+  repositories: Pick<FoundRepository, "key" | "name" | "place">[],
+  options: Parameters<typeof lookAt>[1],
+): Promise<FoundRepository[]> {
+  const all: FoundRepository[] = [];
+  for (const { key, name, place } of repositories) {
+    const found = await lookAt(place, options).catch((error) => {
+      if (error instanceof Problem)
+        throw new Problem(`“${name}”: ${error.message}`);
+      throw error;
+    });
+    // One that has others below it is read for itself.
+    const one = found.find((other) => other.key === ".") ?? found[0];
+    if (one) all.push({ ...one, key, name });
+  }
+  return all;
+}

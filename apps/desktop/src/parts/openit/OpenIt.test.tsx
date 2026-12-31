@@ -108,6 +108,7 @@ describe("Open it", () => {
       address: "http://localhost:3101/start",
       missing: ["PAYMENT_KEY"],
       standIns: ["Billing"],
+      elsewhere: ["Stock"],
     });
     await open();
     await press("Open it");
@@ -119,9 +120,13 @@ describe("Open it", () => {
     const described =
       "Not real here: Billing could not run on this computer, so its description answers.";
     expect(text()).toContain(described);
+    const away =
+      "Stock could not run on this computer, so its test environment answers. What you do here may reach it.";
+    expect(text()).toContain(away);
     expect(unreal).toHaveBeenCalledWith([
       "Not real here: PAYMENT_KEY has no value on this computer.",
       described,
+      away,
     ]);
     expect(openAddress).not.toHaveBeenCalled();
     await press("Open in the browser");

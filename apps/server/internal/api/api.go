@@ -423,6 +423,15 @@ func need(feature contracts.Feature, wanted contracts.Level) gate {
 	return func(who access.Asker, _ *http.Request) error { return who.Need(feature, wanted, false) }
 }
 
+// bringsCode is for those who make apps, or who may change what an app has.
+func bringsCode(who access.Asker, _ *http.Request) error {
+	err := who.Need(contracts.FeatureApps, contracts.LevelOn, false)
+	if access.Refused(err) && who.Need(contracts.FeatureSettings, contracts.LevelEdit, false) == nil {
+		return nil
+	}
+	return err
+}
+
 func see(kind contracts.ObjectKind) gate {
 	return func(who access.Asker, r *http.Request) error { return who.See(kind, r.PathValue("id")) }
 }
@@ -506,7 +515,7 @@ func (a *API) routes() {
 		}))
 	// Looking at code is between a person and their own runner. The service answers
 	// only about what that person asked for.
-	handle("POST /connections", need(contracts.FeatureApps, contracts.LevelOn), in(http.StatusOK, anyBody[contracts.ConnectCode],
+	handle("POST /connections", bringsCode, in(http.StatusOK, anyBody[contracts.ConnectCode],
 		func(r *http.Request, body contracts.ConnectCode) (contracts.Connection, error) {
 			return s.Connect(person(r), body)
 		}))
@@ -951,6 +960,34 @@ func (a *API) routes() {
 	handle("PUT /default-strategy", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.StrategyChoice],
 		func(r *http.Request, body contracts.StrategyChoice) (contracts.StrategyList, error) {
 			return s.SetDefaultStrategy(r.Context(), person(r), body.Strategy)
+		}))
+	handle("GET /apps/details", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, _ *http.Request) {
+		found, err := s.AppDetails()
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /apps/{id}", need(contracts.FeatureSettings, edit), change(anyBody[contracts.AppChange], s.ChangeApp))
+	handle("PUT /apps/{id}/archived", need(contracts.FeatureSettings, edit), change(anyBody[contracts.ArchiveApp], s.ArchiveApp))
+	handle("POST /apps/{id}/repositories", need(contracts.FeatureSettings, edit), change(anyBody[contracts.MoreRepositories], s.AddRepositories))
+	handle("PUT /apps/{id}/repositories/{repositoryId}", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.RepositoryChange],
+		func(r *http.Request, body contracts.RepositoryChange) (contracts.AppDetails, error) {
+			return s.ChangeRepository(r.Context(), person(r), r.PathValue("id"), r.PathValue("repositoryId"), body)
+		}))
+	handle("DELETE /apps/{id}/repositories/{repositoryId}", need(contracts.FeatureSettings, edit), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.TakeOutRepository(r.Context(), person(r), r.PathValue("id"), r.PathValue("repositoryId"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /apps/{id}/calls", need(contracts.FeatureSettings, edit), change(anyBody[contracts.CallsChange], s.ChangeCalls))
+	handle("PUT /apps/{id}/repositories/{repositoryId}/test-environment", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.TestAddress],
+		func(r *http.Request, body contracts.TestAddress) (contracts.AppDetails, error) {
+			return s.NameTestEnvironment(r.Context(), person(r), r.PathValue("id"), r.PathValue("repositoryId"), &body.Address)
+		}))
+	handle("DELETE /apps/{id}/repositories/{repositoryId}/test-environment", need(contracts.FeatureSettings, edit), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.NameTestEnvironment(r.Context(), person(r), r.PathValue("id"), r.PathValue("repositoryId"), nil)
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /app-requests", everybody, in(http.StatusOK, anyBody[contracts.AppRequest],
+		func(r *http.Request, body contracts.AppRequest) (contracts.Decision, error) {
+			return s.RequestApp(r.Context(), asker(r), body)
 		}))
 	handle("PUT /apps/{id}/strategy", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.StrategyChoice],
 		func(r *http.Request, body contracts.StrategyChoice) (contracts.StrategyList, error) {

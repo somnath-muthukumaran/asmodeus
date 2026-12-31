@@ -48,6 +48,9 @@ type connection struct {
 	since time.Time
 	// product is what the person said yes to, while its folder is made.
 	product *agreedProduct
+	// places are the repositories of an app that is looked at again. Their keys
+	// are their ids.
+	places []contracts.FoundRepository
 }
 
 // at is the connection as it is, also when the runner is too late.
@@ -115,6 +118,13 @@ func (s *Service) ask(c *connection, do contracts.ConnectionWorkDo, state contra
 // the place of what that person looked at before.
 func (s *Service) Connect(person contracts.Person, body contracts.ConnectCode) (contracts.Connection, error) {
 	from := strings.TrimSpace(body.From)
+	places := []contracts.FoundRepository{}
+	if body.AppId != nil {
+		var err error
+		if from, places, err = s.placesOf(*body.AppId); err != nil {
+			return contracts.Connection{}, err
+		}
+	}
 	if len([]rune(from)) > 2000 || strings.ContainsAny(from, "\r\n\x00") {
 		return contracts.Connection{}, invalid("Name one folder or one address.")
 	}
@@ -127,8 +137,8 @@ func (s *Service) Connect(person contracts.Person, body contracts.ConnectCode) (
 	defer s.mu.Unlock()
 	s.forget(person.Id)
 	c := &connection{Connection: contracts.Connection{Id: newToken(), From: cover(from),
-		Repositories: []contracts.FoundRepository{}}, from: from}
-	s.ask(c, contracts.ConnectionWorkDoLook, contracts.ConnectionStateLooking, []contracts.FoundRepository{})
+		Repositories: []contracts.FoundRepository{}}, from: from, places: places}
+	s.ask(c, contracts.ConnectionWorkDoLook, contracts.ConnectionStateLooking, places)
 	s.connections[person.Id] = c
 	return c.Connection, nil
 }
@@ -189,6 +199,7 @@ func (s *Service) GoOnConnecting(person contracts.Person, id string, body contra
 	switch body.Do {
 	case contracts.ConnectionStepDoLook:
 		do, next = contracts.ConnectionWorkDoLook, contracts.ConnectionStateLooking
+		about = append(about, c.places...)
 	case contracts.ConnectionStepDoBeginGit, contracts.ConnectionStepDoSaveChanges:
 		i := slices.IndexFunc(c.Repositories, func(r contracts.FoundRepository) bool { return r.Key == text(body.Key) })
 		if i < 0 {
@@ -659,43 +670,34 @@ func (s *step) newApp(body contracts.NewApp) (contracts.App, error) {
 	}
 	ask := true
 	app.PeopleIds, app.AskBeforeWork = []string{s.person.Id}, &ask
+	if body.PeopleIds != nil {
+		if app.PeopleIds, err = s.checkTeam(*body.PeopleIds); err != nil {
+			return app, err
+		}
+	}
 	return app, s.save(&app)
 }
 
 // checkNewApp refuses a name or a key that another app has.
 func (s *step) checkNewApp(body contracts.NewApp) (contracts.App, error) {
-	var app contracts.App
-	name := strings.Join(strings.Fields(body.Name), " ")
-	if name == "" || len([]rune(name)) > 80 {
-		return app, invalid("The app needs a name of 80 signs at most.")
-	}
-	key := string(body.Key)
-	if contracts.CheckAppKey(key) != nil {
-		return app, invalid("The key has 2 to 4 capital letters, and is not IDEA.")
+	name, err := s.checkName("", body.Name, string(body.Key))
+	if err != nil {
+		return contracts.App{}, err
 	}
 	if err := s.checkStrategy(s, body.Strategy); err != nil {
-		return app, err
-	}
-	all, err := store.List[contracts.App](s, store.Of{})
-	if err != nil {
-		return app, err
-	}
-	for _, other := range all {
-		if strings.EqualFold(other.Name, name) {
-			return app, invalid("Another app has this name.")
-		}
-		if string(other.Key) == key {
-			return app, invalid("Another app has this key.")
-		}
+		return contracts.App{}, err
 	}
 	return contracts.App{Name: name, Key: body.Key, Strategy: body.Strategy}, nil
 }
 
-// addRepositories saves the repositories of a new app, how they run, and the
-// first ticket for tests when the person wants one.
+// addRepositories saves more repositories of an app, how they run, and the first
+// ticket for tests when the person wants one.
 func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepository, started *contracts.StartReport,
 	addTests bool) ([]string, error) {
 	recipe := contracts.RunRecipe{Parts: []contracts.RunPart{}}
+	if app.RunRecipe != nil {
+		recipe.Parts = append(recipe.Parts, app.RunRecipe.Parts...)
+	}
 	var ids []string
 	untested := -1
 	for i, one := range picked {

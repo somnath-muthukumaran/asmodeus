@@ -50,8 +50,12 @@ func (s *Service) Counts(person contracts.Person) (contracts.Counts, error) {
 	if err != nil {
 		return counts, err
 	}
+	apps, err := unused(s.Store)
+	if err != nil {
+		return counts, err
+	}
 	for _, card := range cards {
-		if !isOpen(card) {
+		if !isOpen(card) || apps[text(card.AppId)] {
 			continue
 		}
 		authors, err := authorsOf(s.Store, card)

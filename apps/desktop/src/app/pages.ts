@@ -82,7 +82,8 @@ export const pages: PageInfo[] = [
   },
   { path: "/help", title: "Help" },
   { path: "/setup", title: "Setup", full: true },
-  { path: "/new-app", title: "New app", full: true, needs: ["apps"] },
+  // Whoever may not create an app asks for one there.
+  { path: "/new-app", title: "New app", full: true },
   { path: "/new-product", title: "Something new", full: true, needs: ["apps"] },
   { path: "/first-map", title: "First map", full: true, needs: ["apps"] },
   {

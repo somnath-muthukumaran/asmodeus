@@ -65,6 +65,8 @@ let held: Connection | undefined;
 let next: Partial<Connection>[];
 let no: ApiError | undefined;
 let apps: unknown[];
+let people: unknown[];
+let cards: unknown[];
 
 const gone = () => new ApiError("not_found", "This is not here any more.");
 
@@ -74,6 +76,8 @@ const api = {
     { method = "GET", body }: { method?: string; body?: unknown } = {},
   ) => {
     if (path === "/apps" && method === "GET") return apps;
+    if (path === "/people") return people;
+    if (path === "/inbox") return { cards: [...cards], news: [] };
     if (method === "GET") {
       if (!held) throw gone();
       return held;
@@ -83,6 +87,13 @@ const api = {
     if (method === "DELETE") {
       held = undefined;
       return undefined;
+    }
+    if (path === "/app-requests") {
+      const { text } = body as { text: string };
+      cards.push({
+        decision: { kind: "app", itemId: "p1", state: "waiting", reason: text },
+      });
+      return cards.at(-1);
     }
     if (path === "/apps") return { id: "a2", name: "Billing", key: "BIL" };
     if (path !== "/connections" && !held) throw gone();
@@ -98,6 +109,12 @@ beforeEach(() => {
   next = [];
   no = undefined;
   apps = [{ id: "a1", name: "Payments", key: "PAY", archived: false }];
+  people = [
+    { id: "p1", name: "Robin Vale", roles: ["owner"], status: "active" },
+    { id: "p2", name: "Dan Ruiz", roles: ["qa"], status: "active" },
+    { id: "p3", name: "Lee Gone", roles: ["lead"], status: "deactivated" },
+  ];
+  cards = [];
   shell.inApp = true;
   shell.chooseFolder.mockReset();
   shell.openAddress.mockReset();
@@ -176,7 +193,7 @@ describe("the name", () => {
     expect(title()).toBe("Name your app");
     expect(button("Continue").disabled).toBe(true);
     await userEvent.type(field("Name"), "Billing");
-    expect(text()).toContain("Step 1 of 4");
+    expect(text()).toContain("Step 1 of 5");
     expect(field("Key").value).toBe("BIL");
     expect(text()).toContain("Tickets will be BIL-1, BIL-2 and so on.");
     await userEvent.clear(field("Key"));
@@ -219,10 +236,29 @@ describe("the name", () => {
     expect(field("Name").value).toBe("");
   });
 
-  it("shows who can, without the right", async () => {
+  it("lets who may not create one ask for it, once", async () => {
     await open(developer);
-    expect(text()).toContain("can create apps.");
+    expect(title()).toBe("Ask for a new app");
+    expect(text()).toContain("can create apps. Tell them what you need.");
+    expect(button("Send the request").disabled).toBe(true);
+    await userEvent.type(
+      field("Which app do you need, and what for?"),
+      " Tax reports ",
+    );
+    no = new ApiError("internal", "It broke.");
+    await press("Send the request");
+    expect(text()).toContain("It broke.");
+    no = undefined;
+    await press("Send the request");
+    expect(sent.at(-1)).toEqual({
+      method: "POST",
+      path: "/app-requests",
+      body: { text: "Tax reports" },
+    });
+    expect(title()).toBe("Your request is on its way");
+    expect(text()).toContain("Tax reports");
     expect(screen.queryByRole("textbox")).toBeNull();
+    expect(localStorage.getItem("asmodeus.draft.p1.app-request")).toBeNull();
   });
 
   it("says when there is no connection", async () => {
@@ -585,13 +621,35 @@ describe("strategy and review", () => {
     ).toBe(true);
     expect(button("Continue").disabled).toBe(true);
     await tick("Customers depend on it", "radio");
+    expect(text()).toContain("would cost more than $");
     await press("Continue");
+    expect(title()).toBe("Who works in it?");
+  });
+
+  it("needs somebody who can approve plans", async () => {
+    await at(3);
+    const me = screen.getByRole("checkbox", { name: "Robin Vale (you)" });
+    expect(me.getAttribute("aria-checked")).toBe("true");
+    expect(text()).not.toContain("Lee Gone");
+    await tick("Dan Ruiz");
+    expect(button("Continue").disabled).toBe(false);
+    cleanup();
+    people = people.map((one) => ({ ...(one as object), roles: ["qa"] }));
+    await open();
+    expect(text()).toMatch(/Add .*Owner.*, so that somebody can approve plans/);
+    expect(button("Continue").disabled).toBe(true);
+  });
+
+  it("asks nobody about people who works alone", async () => {
+    await at(3, undefined, person(["owner"], { alone: true }));
     expect(title()).toBe("Check and create");
+    expect(text()).toContain("Step 4 of 4");
+    expect(screen.queryByRole("button", { name: "Change people" })).toBeNull();
   });
 
   it("creates the app and opens it", async () => {
     await at(
-      3,
+      4,
       found([
         repo("api", { hasRules: false, rules: "# Rules" }),
         repo("web", { hasTests: false }),
@@ -599,6 +657,8 @@ describe("strategy and review", () => {
     );
     await press("Change strategy");
     expect(title()).toContain("trying something out");
+    await press("Continue");
+    await tick("Dan Ruiz");
     await press("Continue");
     await press("Create");
     expect(sent.at(-1)).toEqual({
@@ -609,6 +669,7 @@ describe("strategy and review", () => {
         key: "BIL",
         strategy: "production",
         connectionId: "c1",
+        peopleIds: ["p1", "p2"],
         repositories: [
           { key: "api", run: repo("api").run },
           { key: "web", run: repo("web").run },
@@ -619,6 +680,8 @@ describe("strategy and review", () => {
       },
     });
     expect(title()).toBe("Billing is ready");
+    expect(text()).toContain("2 people");
+    button("Open its settings");
     // Reading the code is offered, and does not begin by itself.
     screen.getByRole("button", { name: "Let agents read the code" });
     await press("Open it");
@@ -632,7 +695,7 @@ describe("strategy and review", () => {
 
   it("goes on with setup when it was begun there", async () => {
     localStorage.setItem("asmodeus.prefs.p1", JSON.stringify({ setup: 3 }));
-    await at(3, found([repo("api")]));
+    await at(4, found([repo("api")]));
     await press("Create");
     await press("Go on with setup");
     expect(frame.address).toBe("/setup");
@@ -675,7 +738,7 @@ describe("strategy and review", () => {
     cleanup();
     localStorage.setItem(
       "asmodeus.draft.p1.new-app",
-      JSON.stringify({ ...draft(), step: 3, strategy: "production" }),
+      JSON.stringify({ ...draft(), step: 4, strategy: "production" }),
     );
     await open();
     await press("Create");
@@ -685,7 +748,7 @@ describe("strategy and review", () => {
   });
 
   it("goes back to the code when the connection is gone", async () => {
-    await at(3);
+    await at(4);
     no = gone();
     await press("Create");
     expect(title()).toBe("Where does its code live?");
@@ -693,7 +756,7 @@ describe("strategy and review", () => {
   });
 
   it("shows why it was not made", async () => {
-    await at(3);
+    await at(4);
     no = new ApiError("invalid", "api belongs to another app already.");
     await press("Create");
     expect(text()).toContain("api belongs to another app already.");

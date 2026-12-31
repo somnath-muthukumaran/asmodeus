@@ -18,16 +18,18 @@ import { useState } from "react";
 import { openAddress } from "../../shell/index.ts";
 import styles from "./NewApp.module.css";
 import type { useConnection } from "./useConnection.ts";
-import { chosen, type Form, listed } from "./words.ts";
+import { chosen, corrected, type Form, listed, runFields } from "./words.ts";
 
 type Props = {
   form: Form;
   change: (part: Partial<Form>) => void;
   code: ReturnType<typeof useConnection>;
   offline: boolean;
+  /** For an app that is there: no first ticket and no rules are offered. */
+  more?: boolean | undefined;
 };
 
-export function HowItStarts({ form, change, code, offline }: Props) {
+export function HowItStarts({ form, change, code, offline, more }: Props) {
   const found = code.connection;
   const [editing, setEditing] = useState(false);
   if (!found) return null;
@@ -153,7 +155,7 @@ export function HowItStarts({ form, change, code, offline }: Props) {
           </p>
         )}
       </section>
-      {untested.length > 0 && (
+      {!more && untested.length > 0 && (
         <Checkbox
           label="Add a small basic set of tests as the first ticket"
           hint={`${listed(untested.map((one) => one.name))} ${untested.length === 1 ? "has" : "have"} no tests.`}
@@ -161,7 +163,7 @@ export function HowItStarts({ form, change, code, offline }: Props) {
           onCheckedChange={(addTests) => change({ addTests })}
         />
       )}
-      {belong.map((one) =>
+      {(more ? [] : belong).map((one) =>
         one.hasRules ? (
           <p key={one.key} className={styles.hint}>
             {one.name} has its own rules for agents. They stay as they are.
@@ -246,14 +248,6 @@ function Part({ part, name }: { part: StartedPart; name: string }) {
   );
 }
 
-const fields = [
-  ["install", "How to install"],
-  ["start", "How to start"],
-  ["address", "Address"],
-  ["readyWhen", "Ready when"],
-  ["test", "How to test"],
-] as const;
-
 function Correct({
   belong,
   run,
@@ -271,15 +265,7 @@ function Correct({
   const save = () =>
     onSave(
       Object.fromEntries(
-        Object.entries(runs).map(([key, one]) => {
-          const kept = { ...one };
-          for (const [field] of fields) {
-            if (!kept[field]?.trim()) delete kept[field];
-          }
-          // A person knows how it starts, where nothing was found.
-          if (kept.kind === "tests_only" && kept.start) kept.kind = "opens";
-          return [key, kept];
-        }),
+        Object.entries(runs).map(([key, one]) => [key, corrected(one)]),
       ),
     );
   return (
@@ -293,7 +279,7 @@ function Correct({
       {belong.map((one) => (
         <fieldset key={one.key} className={styles.fields}>
           <legend>{one.name}</legend>
-          {fields.map(([field, label]) => (
+          {runFields.map(([field, label]) => (
             <TextField
               key={field}
               label={label}

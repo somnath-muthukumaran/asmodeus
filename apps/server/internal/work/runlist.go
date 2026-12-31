@@ -338,6 +338,9 @@ func (s *step) whyPaused(job contracts.Job, it item) string {
 	if org, _, err := organisation(s); err == nil && org.AgentsPaused != nil {
 		return "All agents are paused."
 	}
+	if archived, err := s.archived(it); err == nil && archived {
+		return "Its app is archived."
+	}
 	all := []item{it}
 	if job.TaskId != nil {
 		if task, err := load(s, contracts.ItemKindTask, *job.TaskId); err == nil {
