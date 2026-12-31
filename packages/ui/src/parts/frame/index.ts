@@ -6,6 +6,7 @@ export {
   BesideRow,
   type BesideRowProps,
 } from "./Beside.tsx";
+export { Figures, type FiguresProps } from "./Figures.tsx";
 export { Flyout, type FlyoutProps } from "./Flyout.tsx";
 export {
   FullWindow,
@@ -28,6 +29,7 @@ export {
   type PageStateProps,
 } from "./PageState.tsx";
 export { Path, type PathProps, type PathStep } from "./Path.tsx";
+export { SaveBar, type SaveBarProps } from "./SaveBar.tsx";
 export {
   SettingsGroup,
   type SettingsGroupProps,

@@ -1,0 +1,259 @@
+[
+  {
+    "name": "built in: production",
+    "base": "production",
+    "change": {}
+  },
+  {
+    "name": "built in: mvp",
+    "base": "mvp",
+    "change": {}
+  },
+  {
+    "name": "built in: prototype",
+    "base": "prototype",
+    "change": {}
+  },
+  {
+    "name": "built in: spike",
+    "base": "spike",
+    "change": {}
+  },
+  {
+    "name": "no screens",
+    "base": "mvp",
+    "change": {
+      "stages.ux": "off",
+      "gates.look": "none"
+    }
+  },
+  {
+    "name": "documents that go on by themselves",
+    "base": "production",
+    "change": {
+      "gates.what": "auto",
+      "gates.look": "auto",
+      "gates.plan_price": "auto",
+      "documentReader": "when_auto"
+    }
+  },
+  {
+    "name": "three reviewers for every ticket",
+    "base": "production",
+    "change": {
+      "reviewers.normal": 3
+    }
+  },
+  {
+    "name": "a prototype with a reviewer",
+    "base": "prototype",
+    "change": {
+      "reviewers.normal": 1,
+      "reviewers.risky": 1,
+      "reviewers.small": 1
+    }
+  },
+  {
+    "name": "no Tester in the running app",
+    "base": "mvp",
+    "change": {
+      "walk": "never"
+    }
+  },
+  {
+    "name": "no name",
+    "base": "mvp",
+    "change": {
+      "name": " "
+    },
+    "part": "name",
+    "text": "The strategy needs a name of 60 signs at most."
+  },
+  {
+    "name": "nobody reviews what goes into main",
+    "base": "mvp",
+    "change": {
+      "reviewers.normal": 0
+    },
+    "part": "review",
+    "text": "Work that goes into main needs at least one Reviewer."
+  },
+  {
+    "name": "no tests for what goes into main",
+    "base": "mvp",
+    "change": {
+      "tests": "none"
+    },
+    "part": "tests",
+    "text": "Work that goes into main needs tests, at least for the main path."
+  },
+  {
+    "name": "no requirements",
+    "base": "mvp",
+    "change": {
+      "stages.prd": "off",
+      "gates.what": "none"
+    },
+    "part": "stages",
+    "text": "Work that goes into main needs the requirements and the split into tickets."
+  },
+  {
+    "name": "no split",
+    "base": "mvp",
+    "change": {
+      "stages.slicing": "off",
+      "gates.plan_price": "none"
+    },
+    "part": "stages",
+    "text": "Work that goes into main needs the requirements and the split into tickets."
+  },
+  {
+    "name": "nobody reads what goes on",
+    "base": "mvp",
+    "change": {
+      "gates.look": "auto",
+      "documentReader": "never"
+    },
+    "part": "reader",
+    "text": "What goes on by itself needs a second reader."
+  },
+  {
+    "name": "no money",
+    "base": "mvp",
+    "change": {
+      "ticketBudgetUSD": 0
+    },
+    "part": "limits",
+    "text": "The limit for a ticket is between $1 and $1,000."
+  },
+  {
+    "name": "nobody works",
+    "base": "mvp",
+    "change": {
+      "copiesAtOnce": 0
+    },
+    "part": "limits",
+    "text": "Between 1 and 20 agents work at once."
+  },
+  {
+    "name": "a risky ticket with one reviewer",
+    "base": "mvp",
+    "change": {
+      "reviewers.risky": 1
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "small tickets that nobody reads",
+    "base": "mvp",
+    "change": {
+      "reviewers.small": 0
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "a yes for a document that is not written",
+    "base": "mvp",
+    "change": {
+      "stages.ux": "off"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "a document without a rule for its yes",
+    "base": "mvp",
+    "change": {
+      "gates.look": "none"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "only the last result is tried",
+    "base": "mvp",
+    "change": {
+      "tries": "result"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "no build",
+    "base": "mvp",
+    "change": {
+      "stages.build": "off"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "no merge",
+    "base": "mvp",
+    "change": {
+      "stages.release": "off"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "one note and also documents",
+    "base": "mvp",
+    "change": {
+      "note": true
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "a prototype with documents",
+    "base": "prototype",
+    "change": {
+      "stages.prd": "full",
+      "gates.what": "person"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "a prototype that has no note",
+    "base": "prototype",
+    "change": {
+      "note": false
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "a prototype that lands in main",
+    "base": "prototype",
+    "change": {
+      "lands": "main"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  },
+  {
+    "name": "a word that is not known",
+    "base": "mvp",
+    "change": {
+      "tests": "some"
+    },
+    "part": "stages",
+    "text": "These settings do not fit together.",
+    "shape": true
+  }
+]

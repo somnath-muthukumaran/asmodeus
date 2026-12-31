@@ -136,7 +136,11 @@ func (s *step) mostAtWork(list *contracts.RunList, org contracts.Organisation, a
 		if app.Archived {
 			continue
 		}
-		most := s.defaults.Strategies.Strategies[app.Strategy].CopiesAtOnce
+		strategy, _, err := s.strategyAt(s, app.Strategy)
+		if err != nil {
+			return err
+		}
+		most := strategy.CopiesAtOnce
 		copies := func(l contracts.Limits) *int { return l.CopiesAtOnce }
 		most = lower(lower(most, org.Limits, copies), app.Limits, copies)
 		list.Apps = append(list.Apps, struct {

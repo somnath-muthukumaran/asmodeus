@@ -60,22 +60,6 @@ func (c Catalog) Strategies() map[string]contracts.Strategy {
 	return all
 }
 
-// Strategy finds a strategy by its key. An own one cannot take the key of a
-// built-in one.
-func (c Catalog) Strategy(key string, own map[string]contracts.Strategy) (contracts.Strategy, bool) {
-	if s, ok := c.Strategies()[key]; ok {
-		return s, true
-	}
-	s, ok := own[key]
-	return s, ok
-}
-
-// Copy is how an own strategy starts.
-func Copy(strategy contracts.Strategy, name string) contracts.Strategy {
-	strategy.Name, strategy.Custom = name, true
-	return strategy
-}
-
 // ForNewApp is the key of the strategy for an answer to the first question.
 func (c Catalog) ForNewApp(answer string) (string, bool) {
 	for _, a := range c.defaults.Strategies.FirstQuestion.Answers {

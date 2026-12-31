@@ -1,6 +1,6 @@
 // The top of the sidebar: which app is open, and the button that starts
 // something new.
-import { type AppShort, strategyDefaults } from "@asmodeus/contracts";
+import type { AppShort, StrategyRow } from "@asmodeus/contracts";
 import {
   Logo,
   lettersOf,
@@ -11,11 +11,10 @@ import {
 import { useEffect } from "react";
 import { useApps } from "../parts/apps.ts";
 import { useParts } from "../parts/context.ts";
+import { useStrategies } from "../parts/strategies.ts";
 import { pageAt, sees } from "./pages.ts";
 import type { Server } from "./server.ts";
 
-const strategies: Partial<Record<string, { name: string }>> =
-  strategyDefaults.strategies;
 /** What a strategy means, in a few words. */
 const meaning: Partial<Record<string, string>> = {
   production: "every step is checked",
@@ -24,9 +23,10 @@ const meaning: Partial<Record<string, string>> = {
   spike: "a quick test, thrown away",
 };
 
-const strategyOf = ({ strategy }: AppShort) => {
-  const name = strategies[strategy]?.name;
-  const words = meaning[strategy];
+const strategyOf = (row: StrategyRow | undefined) => {
+  const name = row?.strategy.name;
+  // Said only of one that is as it comes.
+  const words = row && !row.edited && meaning[row.key];
   return name && words ? `${name} · ${words}` : name;
 };
 
@@ -44,6 +44,7 @@ export function Switcher({
 }) {
   const { me, address, go, done } = useParts();
   const { apps, app, open } = useApps();
+  const { at } = useStrategies();
   const organisation = me.organisation;
   if (!organisation || apps.length === 0) {
     return <Logo label="Asmodeus" variant={collapsed ? "small" : "full"} />;
@@ -84,7 +85,7 @@ export function Switcher({
     {
       heading: me.alone ? "Your apps" : `Your apps in ${organisation.name}`,
       items: apps.map((one) => {
-        const note = strategyOf(one);
+        const note = strategyOf(at(one.strategy));
         const waits = counts?.decisionsByApp[one.id] ?? 0;
         return {
           label: one.name,
@@ -127,7 +128,7 @@ export function Switcher({
     },
   ];
 
-  const strategy = app && strategies[app.strategy]?.name;
+  const strategy = app && at(app.strategy)?.strategy.name;
   return (
     <SidebarSwitch
       action="Switch app"

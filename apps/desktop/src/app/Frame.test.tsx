@@ -72,7 +72,15 @@ const everyPage = [
   "/arsenal",
 ];
 /** What a frame asks for after a break. */
-const everything = ["/apps", "/apps", "/counts", "/inbox", "/me", "/usage"];
+const everything = [
+  "/apps",
+  "/apps",
+  "/counts",
+  "/inbox",
+  "/me",
+  "/strategies",
+  "/usage",
+];
 const settings = () => screen.queryByRole("button", { name: "Settings" });
 
 afterEach(() => {

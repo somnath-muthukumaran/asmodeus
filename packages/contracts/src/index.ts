@@ -6,6 +6,7 @@ type Schemas = components["schemas"];
 export * from "../access/access.ts";
 export * from "./defaults.ts";
 export * from "./states.ts";
+export * from "./strategies.ts";
 export type { components, operations, paths } from "./types.gen.ts";
 
 /** What the record says about a signature with `ownWork`. */
@@ -362,8 +363,13 @@ export type StateObject = Schemas["StateObject"];
 export type StopReason = Schemas["StopReason"];
 export type Stored = Schemas["Stored"];
 export type Strategy = Schemas["Strategy"];
+export type StrategyChoice = Schemas["StrategyChoice"];
+export type StrategyCopy = Schemas["StrategyCopy"];
 export type StrategyDefaults = Schemas["StrategyDefaults"];
 export type StrategyGates = Schemas["StrategyGates"];
+export type StrategyList = Schemas["StrategyList"];
+export type StrategyPart = Schemas["StrategyPart"];
+export type StrategyRow = Schemas["StrategyRow"];
 export type StrategyStage = Schemas["StrategyStage"];
 export type StrategyStageKey = Schemas["StrategyStageKey"];
 export type StrategyStages = Schemas["StrategyStages"];

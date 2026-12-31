@@ -4,16 +4,17 @@ import {
   type Idea,
   may,
   type PrototypePart,
-  strategyDefaults,
   type Ticket,
 } from "@asmodeus/contracts";
 import { Button, Choice } from "@asmodeus/ui";
 import { useState } from "react";
 import { useSession } from "../../lib/session.ts";
 import { later, useRun } from "../../pages/home/useRun.ts";
+import { about } from "../../pages/settings/strategies/words.ts";
 import { useParts } from "../context.ts";
 import { FormDialog } from "../FormDialog.tsx";
 import { useFirstWork } from "../first-work/FirstWork.tsx";
+import { useStrategies } from "../strategies.ts";
 import styles from "./Promote.module.css";
 
 export const partWords: Record<PrototypePart, string> = {
@@ -32,10 +33,6 @@ export const staysOut = (tickets: Ticket[]) => {
   );
 };
 
-const choices = Object.entries(strategyDefaults.strategies)
-  .filter(([, one]) => one.lands === "main")
-  .map(([value, { name, about }]) => ({ value, label: name, lines: [about] }));
-
 export function Promote({
   item,
   onClose,
@@ -48,6 +45,13 @@ export function Promote({
   const { busy, refused, run } = useRun();
   const first = useFirstWork();
   const [strategy, setStrategy] = useState("mvp");
+  const choices = useStrategies()
+    .rows.filter((row) => row.strategy.lands === "main")
+    .map((row) => ({
+      value: row.key,
+      label: row.strategy.name,
+      lines: [about(row)],
+    }));
   const starts = may(me, "start", "on");
 
   const send = async () => {

@@ -3271,6 +3271,36 @@ func (e StopReason) Valid() bool {
 	}
 }
 
+// Defines values for StrategyPart.
+const (
+	StrategyPartLimits StrategyPart = "limits"
+	StrategyPartName   StrategyPart = "name"
+	StrategyPartReader StrategyPart = "reader"
+	StrategyPartReview StrategyPart = "review"
+	StrategyPartStages StrategyPart = "stages"
+	StrategyPartTests  StrategyPart = "tests"
+)
+
+// Valid indicates whether the value is a known member of the StrategyPart enum.
+func (e StrategyPart) Valid() bool {
+	switch e {
+	case StrategyPartLimits:
+		return true
+	case StrategyPartName:
+		return true
+	case StrategyPartReader:
+		return true
+	case StrategyPartReview:
+		return true
+	case StrategyPartStages:
+		return true
+	case StrategyPartTests:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StrategyStageKey.
 const (
 	StrategyStageKeyBuild     StrategyStageKey = "build"
@@ -7057,6 +7087,17 @@ type KeepCodeMap struct {
 	MessageId string `json:"messageId"`
 }
 
+// KeptStrategy defines model for KeptStrategy.
+type KeptStrategy struct {
+	// Base The key of the built-in one that it was made from
+	Base string `json:"base"`
+	Key  string `json:"key"`
+
+	// MadeBy The id of the person
+	MadeBy   *string  `json:"madeBy,omitempty"`
+	Strategy Strategy `json:"strategy"`
+}
+
 // KnowledgeExtract defines model for KnowledgeExtract.
 type KnowledgeExtract struct {
 	Source string `json:"source"`
@@ -7799,6 +7840,9 @@ type Organisation struct {
 	CreatedAt    time.Time  `json:"createdAt"`
 	Currency     string     `json:"currency"`
 
+	// DefaultStrategy The key of the one that new apps start in
+	DefaultStrategy *string `json:"defaultStrategy,omitempty"`
+
 	// DocsPlace Where documents are kept
 	DocsPlace string `json:"docsPlace"`
 	Id        string `json:"id"`
@@ -7818,8 +7862,11 @@ type Organisation struct {
 	Revision  int                 `json:"revision"`
 	ShortName string              `json:"shortName"`
 	Storage   OrganisationStorage `json:"storage"`
-	TimeZone  string              `json:"timeZone"`
-	UpdatedAt time.Time           `json:"updatedAt"`
+
+	// Strategies Own strategies, and built-in ones that were changed
+	Strategies *[]KeptStrategy `json:"strategies,omitempty"`
+	TimeZone   string          `json:"timeZone"`
+	UpdatedAt  time.Time       `json:"updatedAt"`
 
 	// Week The working week
 	Week string `json:"week"`
@@ -9334,6 +9381,19 @@ type Strategy struct {
 	Walk            WalkScope      `json:"walk"`
 }
 
+// StrategyChoice defines model for StrategyChoice.
+type StrategyChoice struct {
+	// Strategy The key
+	Strategy string `json:"strategy"`
+}
+
+// StrategyCopy defines model for StrategyCopy.
+type StrategyCopy struct {
+	// CopyOf The key of the one to start from
+	CopyOf string `json:"copyOf"`
+	Name   string `json:"name"`
+}
+
 // StrategyDefaults defines model for StrategyDefaults.
 type StrategyDefaults struct {
 	FirstQuestion FirstQuestion `json:"firstQuestion"`
@@ -9358,6 +9418,37 @@ type StrategyGates struct {
 	Look      GateMode `json:"look"`
 	PlanPrice GateMode `json:"plan_price"`
 	What      GateMode `json:"what"`
+}
+
+// StrategyList defines model for StrategyList.
+type StrategyList struct {
+	// DefaultChosen A person chose the default. Otherwise it is the usual one
+	DefaultChosen bool `json:"defaultChosen"`
+
+	// DefaultKey New apps start in this one
+	DefaultKey string        `json:"defaultKey"`
+	Strategies []StrategyRow `json:"strategies"`
+}
+
+// StrategyPart defines model for StrategyPart.
+type StrategyPart string
+
+// StrategyRow defines model for StrategyRow.
+type StrategyRow struct {
+	// Apps The apps that follow it. Left out for those who may not see the settings
+	Apps *[]struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"apps,omitempty"`
+	Base string `json:"base"`
+
+	// Edited A built-in one that is not in its first form
+	Edited bool   `json:"edited"`
+	Key    string `json:"key"`
+
+	// MadeBy The id of the person
+	MadeBy   *string  `json:"madeBy,omitempty"`
+	Strategy Strategy `json:"strategy"`
 }
 
 // StrategyStage defines model for StrategyStage.
@@ -10392,6 +10483,9 @@ type KeepCodeMapJSONRequestBody = KeepCodeMap
 // ReadCodeJSONRequestBody defines body for ReadCode for application/json ContentType.
 type ReadCodeJSONRequestBody = ReadCode
 
+// MoveAppJSONRequestBody defines body for MoveApp for application/json ContentType.
+type MoveAppJSONRequestBody = StrategyChoice
+
 // AttachLinkJSONRequestBody defines body for AttachLink for application/json ContentType.
 type AttachLinkJSONRequestBody = NewLink
 
@@ -10569,6 +10663,9 @@ type GoOnConnectingJSONRequestBody = ConnectionStep
 // ReportConnectionJSONRequestBody defines body for ReportConnection for application/json ContentType.
 type ReportConnectionJSONRequestBody = ConnectionReport
 
+// SetDefaultStrategyJSONRequestBody defines body for SetDefaultStrategy for application/json ContentType.
+type SetDefaultStrategyJSONRequestBody = StrategyChoice
+
 // ReportFiledDocumentsJSONRequestBody defines body for ReportFiledDocuments for application/json ContentType.
 type ReportFiledDocumentsJSONRequestBody = FiledReport
 
@@ -10649,6 +10746,12 @@ type ReportDesignsJSONRequestBody = DesignFolder
 
 // SendDesignTextJSONRequestBody defines body for SendDesignText for application/json ContentType.
 type SendDesignTextJSONRequestBody = DesignText
+
+// CopyStrategyJSONRequestBody defines body for CopyStrategy for application/json ContentType.
+type CopyStrategyJSONRequestBody = StrategyCopy
+
+// ChangeStrategyJSONRequestBody defines body for ChangeStrategy for application/json ContentType.
+type ChangeStrategyJSONRequestBody = Strategy
 
 // ChangeTaskJSONRequestBody defines body for ChangeTask for application/json ContentType.
 type ChangeTaskJSONRequestBody = TaskChange

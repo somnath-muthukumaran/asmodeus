@@ -33,8 +33,20 @@ var apps = []appData{
 	{"PAY", "Payments Platform", "production", []string{"payments-api", "web-shop", "orders"}},
 	{"MER", "Merchant Portal", "mvp", []string{"merchant-portal"}},
 	{"PTN", "Partner Dashboard", "prototype", []string{"partner-dashboard"}},
-	{"OPS", "Ops Console", "mvp", []string{"ops-console"}},
+	{"OPS", "Ops Console", internalTool, []string{"ops-console"}},
 	{"LAB", "Sandbox", "spike", []string{"sandbox"}},
+}
+
+// internalTool is the key of the own strategy of the sample.
+const internalTool = "own-1"
+
+// ownStrategy is made from MVP: nobody signs the screens of a tool of the team.
+func (f *filler) ownStrategy() contracts.KeptStrategy {
+	by, own := f.person("niklaus").Id, f.defaults.Strategies.Strategies["mvp"]
+	own.Name, own.Custom, own.For = "Internal tool", true, "Tools for our own team"
+	own.Stages.Discovery, own.Stages.Ux, own.Gates.Look = "off", "off", "none"
+	own.TicketBudgetUSD = 10
+	return contracts.KeptStrategy{Key: internalTool, Base: "mvp", MadeBy: &by, Strategy: own}
 }
 
 type ideaData struct {
@@ -281,7 +293,7 @@ func (s *sampled) organisation() {
 	s.create(&contracts.Organisation{
 		Name: "Northwind", ShortName: "NW", Currency: "USD", TimeZone: "UTC", Week: "Monday to Friday",
 		LogTime: "90 days", DocsPlace: "In the repository of each app", Storage: storage,
-		OwnerIds: []string{s.person("niklaus").Id},
+		OwnerIds: []string{s.person("niklaus").Id}, Strategies: &[]contracts.KeptStrategy{s.ownStrategy()},
 	}, start)
 	appIDs := []string{}
 	for _, data := range apps {

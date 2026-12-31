@@ -19,6 +19,7 @@ import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { ActButton } from "../../parts/ActButton.tsx";
 import { useParts } from "../../parts/context.ts";
+import { useStrategies } from "../../parts/strategies.ts";
 import { useRun } from "../home/useRun.ts";
 import { useAfterApp } from "../setup/steps.ts";
 import { Code, codeHint } from "./Code.tsx";
@@ -35,7 +36,6 @@ import {
   keyPattern,
   steps,
   strategies,
-  strategyName,
   titles,
 } from "./words.ts";
 
@@ -45,7 +45,12 @@ export function NewApp() {
   const { after, label } = useAfterApp();
   const apps = useLoaded<AppShort[]>("/apps", ["app"]);
   const draft = useDraft(me.person.id, "new-app", empty);
+  const { data: list, rows, at } = useStrategies();
   const form = { ...empty, ...draft.value };
+  // One that the organisation chose for new apps is the answer until the person
+  // gives another one.
+  const usual = list?.defaultChosen ? list.defaultKey : undefined;
+  if (usual && !form.strategy) form.strategy = usual;
   // The newest, also for an answer that comes later.
   const latest = useRef(form);
   latest.current = form;
@@ -135,7 +140,7 @@ export function NewApp() {
             {made.app.name} is ready
           </h1>
           <p className={styles.text}>
-            Key {made.app.key} · {strategyName(made.strategy)}
+            Key {made.app.key} · {at(made.strategy)?.strategy.name}
           </p>
           <div className={styles.line}>
             <Button
@@ -262,13 +267,13 @@ export function NewApp() {
               <div className={styles.parts}>
                 <Choice
                   label="What fits"
-                  options={firstQuestion}
+                  options={firstQuestion(rows)}
                   value={form.strategy}
                   onValueChange={(strategy) => change({ strategy })}
                 />
                 <Choice
                   label="Or choose one yourself"
-                  options={strategies}
+                  options={strategies(rows, usual)}
                   value={form.strategy}
                   onValueChange={(strategy) => change({ strategy })}
                 />
@@ -329,6 +334,7 @@ function Review({
   onMade: (app: AppShort) => void;
 }) {
   const { api } = useSession();
+  const { at } = useStrategies();
   const { busy, refused, run } = useRun();
   const found = code.connection;
   const belong = chosen(found?.repositories ?? [], form.off);
@@ -340,7 +346,11 @@ function Review({
       text: `${names} · ${found?.from ?? ""}`,
       step: 1,
     },
-    { label: "Strategy", text: strategyName(form.strategy), step: 2 },
+    {
+      label: "Strategy",
+      text: at(form.strategy)?.strategy.name ?? "",
+      step: 2,
+    },
   ];
   const create = () =>
     run(async () => {

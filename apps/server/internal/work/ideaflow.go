@@ -100,7 +100,10 @@ func (s *step) strategyOf(appID string) (string, contracts.Strategy, error) {
 }
 
 func (s *step) strategyNamed(key string) (string, contracts.Strategy, error) {
-	strategy, ok := s.defaults.Strategies.Strategies[key]
+	strategy, ok, err := s.strategyAt(s, key)
+	if err != nil {
+		return "", strategy, err
+	}
 	if !ok {
 		return "", strategy, refuse(contracts.ErrorCodeWrongStep, "The strategy of this app does not exist.")
 	}

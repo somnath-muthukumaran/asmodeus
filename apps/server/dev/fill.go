@@ -211,12 +211,16 @@ var runPath = []contracts.StageRunState{
 }
 
 // stage adds a run of a stage in the state it has now. A strategy is one of
-// the built-in ones.
+// the built-in ones, or the own one of the sample.
 func (f *filler) stage(kind contracts.ItemKind, itemID string, stage contracts.StageKey, strategy string,
 	to contracts.StageRunState, attempt int, at time.Time) *contracts.StageRun {
+	lines, ok := f.defaults.Strategies.Strategies[strategy]
+	if !ok {
+		lines = f.ownStrategy().Strategy
+	}
 	run := &contracts.StageRun{
 		ItemKind: kind, ItemId: itemID, Stage: stage, Attempt: attempt, State: contracts.StageRunStateWaiting,
-		StrategyKey: strategy, Strategy: f.defaults.Strategies.Strategies[strategy],
+		StrategyKey: strategy, Strategy: lines,
 		Reads: []contracts.DocumentRef{}, Wrote: []contracts.DocumentRef{},
 	}
 	f.create(run, at)

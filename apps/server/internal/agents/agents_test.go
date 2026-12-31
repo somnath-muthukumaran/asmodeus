@@ -45,7 +45,7 @@ func ticket(size contracts.ModelSize, risks ...contracts.RiskKind) *contracts.Ti
 
 func input(t *testing.T, stage contracts.StageKey) Input {
 	t.Helper()
-	strategy, ok := catalog(t).Strategy("production", nil)
+	strategy, ok := catalog(t).Strategies()["production"]
 	if !ok {
 		t.Fatal("no production strategy")
 	}
@@ -74,26 +74,6 @@ func TestBuiltIns(t *testing.T) {
 	}
 	if len(strategies) != 4 {
 		t.Errorf("%d strategies", len(strategies))
-	}
-	if _, ok := c.Strategy("internal", nil); ok {
-		t.Error("the sample strategy is offered")
-	}
-}
-
-func TestOwnStrategyIsACopy(t *testing.T) {
-	c := catalog(t)
-	mvp := c.Strategies()["mvp"]
-	own := Copy(mvp, "Ours")
-	own.Reviewers.Normal, own.CopiesAtOnce = 9, 9
-	if !own.Custom || own.Name != "Ours" || c.Strategies()["mvp"] != mvp || mvp.Custom {
-		t.Error("the copy changed the original")
-	}
-	list := map[string]contracts.Strategy{"ours": own, "mvp": own}
-	if got, _ := c.Strategy("ours", list); got != own {
-		t.Error("own strategy not found")
-	}
-	if got, _ := c.Strategy("mvp", list); got != mvp {
-		t.Error("a built-in strategy was replaced")
 	}
 }
 
@@ -329,7 +309,7 @@ func TestReviewAfterStrong(t *testing.T) {
 
 // everySwitch is an own strategy with every switch turned away from the careful side.
 func everySwitch(c Catalog) contracts.Strategy {
-	s := Copy(c.Strategies()["production"], "Nothing")
+	s := c.Strategies()["production"]
 	s.Note, s.Tests, s.Tries, s.Walk = true, contracts.TestScopeNone, contracts.TriesValueResult, contracts.WalkScopeNever
 	s.DocumentReader, s.CopiesAtOnce, s.TicketBudgetUSD = contracts.DocumentReaderNever, 0, 0
 	s.Reviewers = contracts.ReviewerCounts{}

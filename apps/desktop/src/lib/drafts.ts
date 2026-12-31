@@ -14,6 +14,11 @@ function read<T>(key: string, empty: T): T {
   }
 }
 
+/** Whether something that was not sent waits in a place. */
+export function hasDraft(person: string, place: string) {
+  return read<unknown>(keyOf(person, place), undefined) !== undefined;
+}
+
 /** Starts a text for a place that is opened next. What stands there stays. */
 export function addToDraft(person: string, place: string, text: string) {
   const key = keyOf(person, place);

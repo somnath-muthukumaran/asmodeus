@@ -8,8 +8,10 @@ import {
   BesideRow,
   Button,
   ConfirmDialog,
+  Figures,
   NotSaved,
   PickMenu,
+  SaveBar,
   ViewMenu,
 } from "../../index.ts";
 
@@ -180,5 +182,32 @@ describe("Beside and NotSaved", () => {
     expect(screen.getByRole("alert").textContent).toBe("Not saved.Try again");
     await user.click(button("Try again"));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SaveBar and Figures", () => {
+  it("says what is not saved, and reads out why it cannot be", () => {
+    const { rerender } = render(
+      <SaveBar title="Unsaved changes to the pond" text="From tomorrow.">
+        <Button>Save</Button>
+      </SaveBar>,
+    );
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(within(bar).getByText("From tomorrow.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    rerender(
+      <SaveBar title="Unsaved changes" text="No water." tone="bad">
+        <Button>Save</Button>
+      </SaveBar>,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("No water.");
+  });
+
+  it("reads a figure together with what it counts", () => {
+    render(<Figures label="Garden" figures={[{ value: "9", text: "beds" }]} />);
+    expect(
+      within(screen.getByRole("list", { name: "Garden" })).getByRole("listitem")
+        .textContent,
+    ).toBe("9 beds");
   });
 });

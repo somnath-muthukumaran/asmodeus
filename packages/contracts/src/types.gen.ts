@@ -1944,6 +1944,111 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/strategies": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How careful the work on an app can be */
+    get: operations["listStrategies"];
+    put?: never;
+    /**
+     * Makes an own strategy from another one
+     * @description No app follows it until one is moved to it
+     */
+    post: operations["copyStrategy"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/strategies/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Changes a strategy
+     * @description Work that runs keeps what it started with
+     */
+    put: operations["changeStrategy"];
+    post?: never;
+    /**
+     * Deletes an own strategy
+     * @description Refused while an app or an idea follows it
+     */
+    delete: operations["deleteStrategy"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/strategies/{key}/reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Brings a built-in strategy back to its first form */
+    post: operations["resetStrategy"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/default-strategy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Sets which strategy new apps start in */
+    put: operations["setDefaultStrategy"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/strategy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Moves an app to another strategy
+     * @description Work that runs keeps the one it started with
+     */
+    put: operations["moveApp"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/provider-rules": {
     parameters: {
       query?: never;
@@ -3770,6 +3875,10 @@ export interface components {
       limits?: components["schemas"]["Limits"];
       agentsPaused?: components["schemas"]["AllPaused"];
       providers?: components["schemas"]["ProviderRules"];
+      /** @description Own strategies, and built-in ones that were changed */
+      strategies?: components["schemas"]["KeptStrategy"][];
+      /** @description The key of the one that new apps start in */
+      defaultStrategy?: string;
       /** @description Only what differs from the defaults */
       access?: components["schemas"]["AccessTable"];
     };
@@ -8055,6 +8164,46 @@ export interface components {
       walk: components["schemas"]["WalkScope"];
       copiesAtOnce: number;
     };
+    KeptStrategy: {
+      key: string;
+      /** @description The key of the built-in one that it was made from */
+      base: string;
+      /** @description The id of the person */
+      madeBy?: string;
+      strategy: components["schemas"]["Strategy"];
+    };
+    StrategyRow: {
+      key: string;
+      base: string;
+      /** @description The id of the person */
+      madeBy?: string;
+      /** @description A built-in one that is not in its first form */
+      edited: boolean;
+      strategy: components["schemas"]["Strategy"];
+      /** @description The apps that follow it. Left out for those who may not see the settings */
+      apps?: {
+        id: string;
+        name: string;
+      }[];
+    };
+    StrategyList: {
+      /** @description New apps start in this one */
+      defaultKey: string;
+      /** @description A person chose the default. Otherwise it is the usual one */
+      defaultChosen: boolean;
+      strategies: components["schemas"]["StrategyRow"][];
+    };
+    StrategyCopy: {
+      /** @description The key of the one to start from */
+      copyOf: string;
+      name: string;
+    };
+    /** @enum {string} */
+    StrategyPart: "name" | "stages" | "review" | "tests" | "reader" | "limits";
+    StrategyChoice: {
+      /** @description The key */
+      strategy: string;
+    };
     GateDefault: {
       key: components["schemas"]["GateKey"];
       name: string;
@@ -11434,6 +11583,199 @@ export interface operations {
           "application/json": components["schemas"]["HandOffChoices"];
         };
       };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  listStrategies: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  copyStrategy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StrategyCopy"];
+      };
+    };
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeStrategy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Strategy"];
+      };
+    };
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  deleteStrategy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  resetStrategy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  setDefaultStrategy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StrategyChoice"];
+      };
+    };
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  moveApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StrategyChoice"];
+      };
+    };
+    responses: {
+      /** @description All strategies as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StrategyList"];
+        };
+      };
+      400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];

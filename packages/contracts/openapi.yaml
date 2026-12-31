@@ -2330,6 +2330,132 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/strategies":
+    get:
+      operationId: listStrategies
+      summary: How careful the work on an app can be
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+    post:
+      operationId: copyStrategy
+      summary: Makes an own strategy from another one
+      description: No app follows it until one is moved to it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/StrategyCopy" }
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/strategies/{key}":
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: changeStrategy
+      summary: Changes a strategy
+      description: Work that runs keeps what it started with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/Strategy" }
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+    delete:
+      operationId: deleteStrategy
+      summary: Deletes an own strategy
+      description: Refused while an app or an idea follows it
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/strategies/{key}/reset":
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: resetStrategy
+      summary: Brings a built-in strategy back to its first form
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/default-strategy":
+    put:
+      operationId: setDefaultStrategy
+      summary: Sets which strategy new apps start in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/StrategyChoice" }
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/strategy":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    put:
+      operationId: moveApp
+      summary: Moves an app to another strategy
+      description: Work that runs keeps the one it started with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/StrategyChoice" }
+      responses:
+        "200":
+          description: All strategies as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/StrategyList" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/provider-rules":
     get:
       operationId: getProviderRules
@@ -4435,6 +4561,13 @@ components:
             limits: { "$ref": "#/components/schemas/Limits" }
             agentsPaused: { "$ref": "#/components/schemas/AllPaused" }
             providers: { "$ref": "#/components/schemas/ProviderRules" }
+            strategies:
+              type: array
+              items: { "$ref": "#/components/schemas/KeptStrategy" }
+              description: Own strategies, and built-in ones that were changed
+            defaultStrategy:
+              type: string
+              description: The key of the one that new apps start in
             access:
               allOf: [{ "$ref": "#/components/schemas/AccessTable" }]
               description: Only what differs from the defaults
@@ -11201,6 +11334,65 @@ components:
         - tests
         - walk
         - copiesAtOnce
+      additionalProperties: false
+    KeptStrategy:
+      type: object
+      properties:
+        key: { type: string }
+        base:
+          type: string
+          description: The key of the built-in one that it was made from
+        madeBy: { type: string, description: The id of the person }
+        strategy: { "$ref": "#/components/schemas/Strategy" }
+      required: [key, base, strategy]
+      additionalProperties: false
+    StrategyRow:
+      type: object
+      properties:
+        key: { type: string }
+        base: { type: string }
+        madeBy: { type: string, description: The id of the person }
+        edited:
+          type: boolean
+          description: A built-in one that is not in its first form
+        strategy: { "$ref": "#/components/schemas/Strategy" }
+        apps:
+          type: array
+          items:
+            type: object
+            properties: { id: { type: string }, name: { type: string } }
+            required: [id, name]
+          description: >-
+            The apps that follow it. Left out for those who may not see the
+            settings
+      required: [key, base, edited, strategy]
+      additionalProperties: false
+    StrategyList:
+      type: object
+      properties:
+        defaultKey: { type: string, description: New apps start in this one }
+        defaultChosen:
+          type: boolean
+          description: A person chose the default. Otherwise it is the usual one
+        strategies:
+          { type: array, items: { "$ref": "#/components/schemas/StrategyRow" } }
+      required: [defaultKey, defaultChosen, strategies]
+      additionalProperties: false
+    StrategyCopy:
+      type: object
+      properties:
+        copyOf: { type: string, description: The key of the one to start from }
+        name: { type: string }
+      required: [copyOf, name]
+      additionalProperties: false
+    StrategyPart:
+      type: string
+      enum: [name, stages, review, tests, reader, limits]
+    StrategyChoice:
+      type: object
+      properties:
+        strategy: { type: string, description: The key }
+      required: [strategy]
       additionalProperties: false
     GateDefault:
       type: object

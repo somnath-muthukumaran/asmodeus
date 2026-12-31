@@ -915,6 +915,37 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.ProviderRules) (contracts.ProviderRules, error) {
 			return s.SetProviderRules(r.Context(), person(r), body)
 		}))
+	// Everybody works by a strategy and sees its name. Which apps follow it is
+	// for those who see the settings.
+	handle("GET /strategies", everybody, func(w http.ResponseWriter, r *http.Request) {
+		settings := asker(r).Need(contracts.FeatureSettings, view, false) == nil
+		found, err := s.Strategies(settings)
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /strategies", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.StrategyCopy],
+		func(r *http.Request, body contracts.StrategyCopy) (contracts.StrategyList, error) {
+			return s.CopyStrategy(r.Context(), person(r), body)
+		}))
+	handle("PUT /strategies/{key}", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.Strategy],
+		func(r *http.Request, body contracts.Strategy) (contracts.StrategyList, error) {
+			return s.ChangeStrategy(r.Context(), person(r), r.PathValue("key"), body)
+		}))
+	handle("DELETE /strategies/{key}", need(contracts.FeatureSettings, edit), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.DeleteStrategy(r.Context(), person(r), r.PathValue("key"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /strategies/{key}/reset", need(contracts.FeatureSettings, edit), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.ResetStrategy(r.Context(), person(r), r.PathValue("key"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /default-strategy", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.StrategyChoice],
+		func(r *http.Request, body contracts.StrategyChoice) (contracts.StrategyList, error) {
+			return s.SetDefaultStrategy(r.Context(), person(r), body.Strategy)
+		}))
+	handle("PUT /apps/{id}/strategy", need(contracts.FeatureSettings, edit), in(http.StatusOK, anyBody[contracts.StrategyChoice],
+		func(r *http.Request, body contracts.StrategyChoice) (contracts.StrategyList, error) {
+			return s.MoveApp(r.Context(), person(r), r.PathValue("id"), body.Strategy)
+		}))
 	handle("POST /jobs/{id}/pictures", byToken, a.keepPicture)
 	handle("GET /tickets/{id}/checks", see(ticket), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Checks(asker(r), r.PathValue("id"))

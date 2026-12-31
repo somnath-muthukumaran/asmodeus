@@ -36,6 +36,7 @@ import {
   readerOf,
 } from "../../parts/first-work/FirstWork.tsx";
 import { Talk } from "../../parts/message-box/Talk.tsx";
+import { useStrategies } from "../../parts/strategies.ts";
 import { useTechnical } from "../../parts/technical.tsx";
 import { canChooseFolder, chooseFolder } from "../../shell/index.ts";
 import { useRun } from "../home/useRun.ts";
@@ -506,6 +507,7 @@ function Agree({
   onMade: (appId: string) => void;
   onOld: () => void;
 }) {
+  const { rows } = useStrategies();
   const { me } = useParts();
   const { api, connection } = useSession();
   const { busy, refused, run } = useRun();
@@ -672,7 +674,7 @@ function Agree({
       </div>
       <Choice
         label="How careful agents are"
-        options={firstQuestion}
+        options={firstQuestion(rows)}
         value={form.strategy}
         onValueChange={(strategy) => change({ strategy })}
       />

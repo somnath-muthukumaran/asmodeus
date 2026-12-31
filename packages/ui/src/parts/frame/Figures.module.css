@@ -1,0 +1,39 @@
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.figure {
+  display: flex;
+  flex: 1 1 7.5rem;
+  box-sizing: border-box;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 14rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.375rem;
+}
+
+.value.good {
+  color: var(--grT);
+}
+
+.text {
+  color: var(--ink3);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}

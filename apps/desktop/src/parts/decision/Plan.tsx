@@ -2,7 +2,6 @@
 import {
   type CostEstimate,
   levelOf,
-  strategyDefaults,
   type Ticket,
   type TriesChoice,
 } from "@asmodeus/contracts";
@@ -18,6 +17,7 @@ import { useLoaded } from "../../lib/session.ts";
 import { coverageOf, pointsOf } from "../../pages/ideas/split/rows.ts";
 import { useParts } from "../context.ts";
 import { partWords } from "../promote/Promote.tsx";
+import { useStrategies } from "../strategies.ts";
 import { useTechnical } from "../technical.tsx";
 import { Card } from "./Card.tsx";
 import styles from "./Decision.module.css";
@@ -121,6 +121,7 @@ export function Plan({ ctx }: { ctx: Ctx }) {
     "",
   );
 
+  const { at } = useStrategies();
   // What one has signed, all sign.
   const fixed = decision.signatures.length > 0;
   const range = estimate.data?.range;
@@ -129,7 +130,7 @@ export function Plan({ ctx }: { ctx: Ctx }) {
   const limit = fixed
     ? set
     : (limitDraft.value ?? set ?? (known ? proposed(range.high) : undefined));
-  const usual = strategyDefaults.strategies[app?.strategy ?? ""]?.tries;
+  const usual = at(app?.strategy)?.strategy.tries;
   const chosen =
     (fixed ? "" : triesDraft.value) ||
     decision.tries ||

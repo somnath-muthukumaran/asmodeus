@@ -193,8 +193,8 @@ func checkSuggestion(one contracts.ProductSuggestion) (contracts.ProductSuggesti
 // the ticket that builds its base will probably cost. There is no app yet.
 func (s *Service) NewProductWork(person contracts.Person, strategy string, chosen contracts.ModelChoices) (contracts.FirstWork, error) {
 	st := &step{Tx: onlyReads{s.Store}, Service: s, person: person}
-	if _, ok := s.defaults.Strategies.Strategies[strategy]; !ok {
-		return contracts.FirstWork{}, invalid(noStrategyText)
+	if err := s.checkStrategy(st, strategy); err != nil {
+		return contracts.FirstWork{}, err
 	}
 	l, err := st.ledger()
 	if err != nil {

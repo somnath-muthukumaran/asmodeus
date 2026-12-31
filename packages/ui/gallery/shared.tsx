@@ -6,8 +6,10 @@ import {
   BesideRow,
   Button,
   ConfirmDialog,
+  Figures,
   NotSaved,
   PickMenu,
+  SaveBar,
   ViewMenu,
 } from "../src/index.ts";
 import styles from "./gallery.module.css";
@@ -136,6 +138,35 @@ export function Shared() {
       <Section title="A change that did not arrive">
         <NotSaved onRetry={() => {}} />
         <NotSaved onRetry={() => {}} busy />
+      </Section>
+      <Section title="Changes that are not saved yet">
+        <SaveBar
+          title="Unsaved changes to the greenhouse"
+          text="They count from the next morning."
+        >
+          <Button>Discard</Button>
+          <Button variant="main">Save</Button>
+        </SaveBar>
+        <SaveBar
+          title="Unsaved changes to the pond"
+          text="A pond without water has no fish."
+          tone="bad"
+        >
+          <Button>Discard</Button>
+          <Button variant="main" disabled>
+            Save
+          </Button>
+        </SaveBar>
+      </Section>
+      <Section title="Figures">
+        <Figures
+          label="The garden this week"
+          figures={[
+            { value: "9", text: "beds with seeds" },
+            { value: "about 28 l", text: "of water a day", tone: "good" },
+            { value: "2.6 h", text: "of work, with the paths and the hedge" },
+          ]}
+        />
       </Section>
       <Section title="Beside a page">
         <Row>

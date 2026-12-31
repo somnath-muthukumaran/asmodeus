@@ -1,10 +1,11 @@
-import {
-  type Connection,
-  type FoundCall,
-  type FoundRepository,
-  type FoundRun,
-  strategyDefaults,
+import type {
+  Connection,
+  FoundCall,
+  FoundRepository,
+  FoundRun,
+  StrategyRow,
 } from "@asmodeus/contracts";
+import { about } from "../settings/strategies/words.ts";
 
 /** What was typed and chosen. It is kept until the app is made. */
 export type Form = {
@@ -145,31 +146,34 @@ export function startsWith({ run }: FoundRepository, corrected?: FoundRun) {
 const reviewers = ["no", "one", "two", "three"];
 const count = (n: number) => reviewers[n] ?? String(n);
 
-function cardLine(key: "prototype" | "production") {
-  const { name, reviewers } = strategyDefaults.strategies[key] as NonNullable<
-    (typeof strategyDefaults.strategies)[string]
-  >;
+function cardLine(key: "prototype" | "production", rows: StrategyRow[]) {
+  const row = rows.find((one) => one.key === key) as StrategyRow;
+  const { name, reviewers } = row.strategy;
+  if (row.edited) return `${name}: ${about(row)}`;
   return key === "prototype"
     ? `${name}: fast and cheap. Nobody reviews the code, and it stays out of main.`
     : `${name}: ${count(reviewers.normal)} Reviewer for a normal ticket, ${count(reviewers.risky)} for a risky one, a test for every check, and you try every ticket.`;
 }
 
-export const firstQuestion = [
+export const firstQuestion = (rows: StrategyRow[]) => [
   {
     value: "prototype",
     label: "We are trying something out",
-    lines: [cardLine("prototype")],
+    lines: [cardLine("prototype", rows)],
   },
   {
     value: "production",
     label: "Customers depend on it",
-    lines: [cardLine("production")],
+    lines: [cardLine("production", rows)],
   },
 ];
 
-export const strategies = Object.entries(strategyDefaults.strategies).map(
-  ([value, { name, about }]) => ({ value, label: name, lines: [about] }),
-);
-
-export const strategyName = (key: string) =>
-  strategyDefaults.strategies[key]?.name ?? key;
+export const strategies = (rows: StrategyRow[], defaultKey?: string) =>
+  rows.map((row) => ({
+    value: row.key,
+    label:
+      row.key === defaultKey
+        ? `${row.strategy.name} · the default`
+        : row.strategy.name,
+    lines: [about(row)],
+  }));

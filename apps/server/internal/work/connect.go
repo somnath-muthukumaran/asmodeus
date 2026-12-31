@@ -673,8 +673,8 @@ func (s *step) checkNewApp(body contracts.NewApp) (contracts.App, error) {
 	if contracts.CheckAppKey(key) != nil {
 		return app, invalid("The key has 2 to 4 capital letters, and is not IDEA.")
 	}
-	if _, ok := s.defaults.Strategies.Strategies[body.Strategy]; !ok {
-		return app, invalid(noStrategyText)
+	if err := s.checkStrategy(s, body.Strategy); err != nil {
+		return app, err
 	}
 	all, err := store.List[contracts.App](s, store.Of{})
 	if err != nil {
