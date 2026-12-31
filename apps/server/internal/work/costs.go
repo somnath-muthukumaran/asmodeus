@@ -274,8 +274,12 @@ type remaining struct {
 
 // toCome lists the jobs of the stages of a ticket that have not begun, or that
 // begin again.
-func (s *step) toCome(w ticketWork, stages []contracts.StageKey) []remaining {
+func (s *step) toCome(w ticketWork, stages []contracts.StageKey) ([]remaining, error) {
 	var all []remaining
+	sizes, err := s.sizesOf(w.ticket.AppId)
+	if err != nil {
+		return nil, err
+	}
 	for _, stage := range stages {
 		run, ran := latestRun(w.runs, stage)
 		if ran && !run.SentBack || !w.stageOn(stage) {
@@ -288,12 +292,12 @@ func (s *step) toCome(w ticketWork, stages []contracts.StageKey) []remaining {
 		case contracts.StageKeyTests, contracts.StageKeyBuild, contracts.StageKeyRelease:
 			jobs = max(1, len(w.ticket.Repositories))
 		}
-		_, size := s.agents.Work(agents.Job{Stage: stage, Ticket: w.ticket})
+		_, size := s.agents.Work(agents.Job{Stage: stage, Ticket: w.ticket, Sizes: sizes})
 		for range jobs {
 			all = append(all, remaining{stage, size})
 		}
 	}
-	return all
+	return all, nil
 }
 
 // setAside reserves what the checks of a started ticket still cost.
@@ -326,7 +330,11 @@ func (l *ledger) setAside(ticketID string) error {
 			l.reserved = append(l.reserved, reservation{o, job.Id, usd})
 		}
 	}
-	for _, next := range l.s.toCome(w, checkStages) {
+	toCome, err := l.s.toCome(w, checkStages)
+	if err != nil {
+		return err
+	}
+	for _, next := range toCome {
 		expected, err := l.expected(o.app, next.stage, next.size)
 		if err != nil {
 			return err

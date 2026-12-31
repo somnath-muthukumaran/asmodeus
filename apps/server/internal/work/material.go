@@ -354,6 +354,15 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 	for _, name := range orNone(limits.ToolsOff) {
 		in.App.Tools[name] = false
 	}
+	team, err := s.teamOf(app.Id)
+	if err != nil {
+		return err
+	}
+	in.Job.Sizes = sizesIn(team)
+	kind, _ := s.agents.Work(in.Job)
+	if i := slices.IndexFunc(team, func(a contracts.Agent) bool { return a.Key == string(kind) }); i >= 0 {
+		in.Agent = &agents.OwnAgent{Agent: team[i]}
+	}
 	in.App.Models, in.Person = stillOn(rules, app.Models), stillOn(rules, s.person.Models)
 	in.Tools = toolsOf(allowed(rules, here.Tools))
 	was := *job
@@ -380,7 +389,7 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 		m.Waits = &setup.Waits
 	}
 	m.Instructions = setup.Instructions().TextForRunner()
-	m.ToolRules = s.toolRules(app)
+	m.ToolRules = withoutTools(limits, setup.Tools)
 	return nil
 }
 

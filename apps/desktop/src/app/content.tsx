@@ -1,9 +1,10 @@
 // The pages that are built, by their path in the table of pages. The page of one
 // item has its own entry, such as "/tickets/*".
 import type { ComponentType } from "react";
+import { AiTeam } from "../pages/arsenal/agents/AiTeam.tsx";
 import { Designs } from "../pages/designs/Designs.tsx";
 import { Workspace } from "../pages/designs/workspace/Workspace.tsx";
-import { Arsenal, Knowledge } from "../pages/home/first-day/Empty.tsx";
+import { Knowledge } from "../pages/home/first-day/Empty.tsx";
 import { Home } from "../pages/home/Home.tsx";
 import { Ideas } from "../pages/ideas/Ideas.tsx";
 import { IdeaPage } from "../pages/ideas/idea/IdeaPage.tsx";
@@ -28,7 +29,7 @@ export const content: Record<string, ComponentType> = {
   "/": Home,
   "/inbox": Inbox,
   "/knowledge": Knowledge,
-  "/arsenal": Arsenal,
+  "/arsenal": AiTeam,
   "/designs": Designs,
   "/designs/workspace": Workspace,
   "/ideas": Ideas,

@@ -158,7 +158,9 @@ it("moves commands, and says what taking one off can do", async () => {
 it("turns a tool off, and shows who uses it", async () => {
   const { server, open } = made();
   open();
-  await screen.findByText(/Used by Builder and Tester\.$/);
+  await screen.findByText(
+    /Used by Builder and Tester, unless Arsenal says otherwise\.$/,
+  );
   await userEvent.click(
     screen.getByRole("switch", { name: "Package manager" }),
   );

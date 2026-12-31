@@ -25,6 +25,8 @@ type Job struct {
 	// TriesChoice and Last are those of the idea of the ticket.
 	TriesChoice contracts.TriesChoice
 	Last        bool
+	// Sizes are those that the app set for its agents.
+	Sizes map[contracts.AgentKey]contracts.AgentSize
 }
 
 // Wrote is the size and model that wrote a piece of work.
@@ -46,9 +48,6 @@ type App struct {
 type OwnAgent struct {
 	contracts.Agent
 	Models contracts.ModelChoices
-	Effort contracts.Effort
-	Skills []string // nil keeps those of the original
-	Tools  map[string]bool
 }
 
 // Message is the message of a person, with what was chosen for it.
@@ -170,12 +169,12 @@ func (c Catalog) For(in Input) (Setup, error) {
 	}
 
 	agentSize, sizeSource := base.Size, SourceBuiltIn
-	if own.Size != "" && own.Size != base.Size {
-		agentSize, sizeSource = own.Size, SourceAgent
+	if set := own.Setup.Size; set != nil && *set != base.Size {
+		agentSize, sizeSource = *set, SourceAgent
 	}
 	s := Setup{Agent: agent, Size: c.size(agentSize, sizeSource, in.Job), Effort: from(base.Effort, SourceBuiltIn)}
-	if own.Effort != "" {
-		s.Effort = from(own.Effort, SourceAgent)
+	if own.Setup.Effort != nil {
+		s.Effort = from(*own.Setup.Effort, SourceAgent)
 	}
 	if in.Message.Effort != "" {
 		s.Effort = from(in.Message.Effort, SourceMessage)
@@ -254,8 +253,8 @@ func (c Catalog) skills(in Input, base contracts.AgentDefault, own OwnAgent) []S
 		})
 	}
 	keys, source := base.Skills, SourceBuiltIn
-	if own.Skills != nil {
-		keys, source = own.Skills, SourceAgent
+	if own.Setup.Skills != nil {
+		keys, source = *own.Setup.Skills, SourceAgent
 	}
 	for _, key := range keys {
 		if name, known := names[key]; known && !off(key) {
@@ -275,7 +274,8 @@ func (c Catalog) skills(in Input, base contracts.AgentDefault, own OwnAgent) []S
 	return result
 }
 
-// tools are the tools that are on for the agent.
+// tools are the tools that are on for the agent. What the app turned off stays
+// off.
 func (c Catalog) tools(in Input, kind contracts.AgentKey, own OwnAgent) []From[string] {
 	var result []From[string]
 	for _, t := range c.defaults.Agents.Tools {
@@ -286,12 +286,17 @@ func (c Catalog) tools(in Input, kind contracts.AgentKey, own OwnAgent) []From[s
 		if t.Default == contracts.ToolDefaultDefaultAlwaysOn {
 			on.Value = true
 		} else {
-			for _, layer := range []From[map[string]bool]{
-				from(in.App.Tools, SourceApp), from(own.Tools, SourceAgent), from(in.Message.Tools, SourceMessage),
-			} {
-				if value, ok := layer.Value[t.Name]; ok {
-					on = from(value, layer.From)
-				}
+			if value, ok := in.App.Tools[t.Name]; ok {
+				on = from(value, SourceApp)
+			}
+			if own.Setup.Tools != nil {
+				on = from(slices.Contains(*own.Setup.Tools, t.Name), SourceAgent)
+			}
+			if value, ok := in.Message.Tools[t.Name]; ok {
+				on = from(value, SourceMessage)
+			}
+			if value, ok := in.App.Tools[t.Name]; ok && !value {
+				on = from(false, SourceApp)
 			}
 		}
 		if on.Value {

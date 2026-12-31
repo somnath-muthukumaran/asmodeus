@@ -76,10 +76,11 @@ type aboutActivity struct {
 	now    map[string][]setting
 	names  map[string]string
 	people map[string]contracts.Person
+	agents map[string]contracts.Agent
 }
 
 func (s *Service) activityAbout() (*aboutActivity, error) {
-	a := &aboutActivity{Service: s, now: map[string][]setting{}, names: map[string]string{}, people: map[string]contracts.Person{}}
+	a := &aboutActivity{Service: s, now: map[string][]setting{}, names: map[string]string{}, people: map[string]contracts.Person{}, agents: map[string]contracts.Agent{}}
 	org, _, err := organisation(s.Store)
 	if err != nil {
 		return nil, err
@@ -105,6 +106,13 @@ func (s *Service) activityAbout() (*aboutActivity, error) {
 	}
 	for _, r := range repositories {
 		a.names[r.Id] = r.Name
+	}
+	team, err := store.List[contracts.Agent](s.Store, store.Of{})
+	if err != nil {
+		return nil, err
+	}
+	for i, agent := range team {
+		a.agents[agent.Id], a.now[agent.Id] = agent, s.settingsOf(&team[i])
 	}
 	people, err := store.List[contracts.Person](s.Store, store.Of{})
 	for _, p := range people {
@@ -132,12 +140,24 @@ func (a *aboutActivity) entries(who access.Asker, event contracts.Event) ([]cont
 	if event.Object == contracts.ObjectKindApp {
 		base.AppId = &event.Id
 	}
+	if event.Object == contracts.ObjectKindAgent {
+		agent, ok := a.agents[event.Id]
+		if !ok {
+			return nil, nil
+		}
+		base.AppId, base.Agent = &agent.AppId, &agent.Name
+	}
 	var all []contracts.ActivityEntry
 	for i, change := range *event.Settings {
 		one := base
 		one.Change, one.Kind = &i, contracts.ActivityKindSettings
 		if needs := rightsFor(change); slices.Contains(needs, contracts.FeaturePeople) {
 			one.Kind = contracts.ActivityKindPeople
+		} else if aboutAgents(change) {
+			one.Kind = contracts.ActivityKindAgents
+			if !who.May(needs[0], contracts.LevelView, false) {
+				continue
+			}
 		}
 		names := map[string]string{}
 		for _, value := range []any{change.Before, change.After} {
@@ -212,11 +232,28 @@ func aboutMoney(change contracts.SettingChange) bool {
 		slices.ContainsFunc(providerParts, func(p providerPart) bool { return p.name == text(change.Part) && p.money })
 }
 
+// aboutAgents says that a setting is about how agents work.
+func aboutAgents(change contracts.SettingChange) bool {
+	return change.Setting == contracts.SettingKeyModels || change.Setting == contracts.SettingKeyAgent
+}
+
 // rightsFor is who may set this setting, like at the address that is made for it.
 func rightsFor(change contracts.SettingChange) []contracts.Feature {
 	switch {
 	case change.Setting == contracts.SettingKeyAccess || change.Setting == contracts.SettingKeyDecisionRule:
 		return []contracts.Feature{contracts.FeaturePeople}
+	case change.Setting == contracts.SettingKeyModels:
+		return []contracts.Feature{contracts.FeatureModels}
+	case change.Setting == contracts.SettingKeyAgent:
+		switch text(change.Part) {
+		case "skills":
+			return []contracts.Feature{contracts.FeatureSkills}
+		case "tools":
+			return []contracts.Feature{contracts.FeatureTools}
+		case "instructions":
+			return []contracts.Feature{contracts.FeatureInstr}
+		}
+		return []contracts.Feature{contracts.FeatureModels}
 	case aboutMoney(change):
 		return []contracts.Feature{contracts.FeatureSettings, contracts.FeatureCosts}
 	}
@@ -229,7 +266,7 @@ func canGoBack(change contracts.SettingChange) bool {
 	switch change.Setting {
 	case contracts.SettingKeyStrategy:
 		return change.Before != nil && change.After != nil
-	case contracts.SettingKeyMonthLimit, contracts.SettingKeyDocsRepository, contracts.SettingKeyProviders:
+	case contracts.SettingKeyMonthLimit, contracts.SettingKeyDocsRepository, contracts.SettingKeyProviders, contracts.SettingKeyModels:
 		return true
 	}
 	return change.Before != nil
@@ -296,11 +333,11 @@ func (s *Service) RestoreSetting(ctx context.Context, who access.Asker, number i
 	if about.already(event.Id, change) {
 		return refuse(contracts.ErrorCodeWrongStep, "It is already set like this.")
 	}
-	return s.restore(ctx, who.Person, event, change)
+	return s.restore(ctx, who, event, change)
 }
 
-func (s *Service) restore(ctx context.Context, person contracts.Person, event contracts.Event, change contracts.SettingChange) error {
-	part := text(change.Part)
+func (s *Service) restore(ctx context.Context, who access.Asker, event contracts.Event, change contracts.SettingChange) error {
+	person, part := who.Person, text(change.Part)
 	switch change.Setting {
 	case contracts.SettingKeyMonthLimit:
 		usd, err := before[*float64](change)
@@ -329,6 +366,10 @@ func (s *Service) restore(ctx context.Context, person contracts.Person, event co
 		return s.restoreProviders(ctx, person, change)
 	case contracts.SettingKeyToolRules:
 		return s.restoreToolRules(ctx, person, event.Id, change)
+	case contracts.SettingKeyModels:
+		return s.restoreModels(ctx, who, event.Id, change)
+	case contracts.SettingKeyAgent:
+		return s.restoreAgent(ctx, who, event.Id, change)
 	case contracts.SettingKeyDecisionRule:
 		rule, err := before[contracts.RoleRule](change)
 		if err != nil {

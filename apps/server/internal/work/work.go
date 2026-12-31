@@ -92,6 +92,8 @@ type step struct {
 	person  contracts.Person
 	actor   contracts.Actor
 	command contracts.EventCommand
+	// sizes are those of agents that are only looked at, by app.
+	sizes map[string]map[contracts.AgentKey]contracts.AgentSize
 }
 
 // onlyReads is a step for an answer that changes nothing.

@@ -139,7 +139,7 @@ export const tools: Tool[] = [
           : one.about,
       usedBy: one.everyAgent
         ? "every agent"
-        : one.agents.map(agentName).join(" and "),
+        : `${one.agents.map(agentName).join(" and ")}, unless Arsenal says otherwise`,
       fixed: one.default === "always on",
     })),
 ];

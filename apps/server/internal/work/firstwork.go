@@ -114,9 +114,15 @@ func (s *step) firstWorkIn(l *ledger, app contracts.App, chosen contracts.ModelC
 
 // priceOf is what a ticket in one repository of the app will probably cost.
 func (s *step) priceOf(l *ledger, app contracts.App, ticket contracts.Ticket) (*contracts.PriceRange, error) {
+	price, _, err := s.priceAndUnknown(l, app, ticket)
+	return price, err
+}
+
+// priceAndUnknown also says that a model has no known price.
+func (s *step) priceAndUnknown(l *ledger, app contracts.App, ticket contracts.Ticket) (*contracts.PriceRange, bool, error) {
 	key, strategy, err := s.strategyNamed(app.Strategy)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if isBase(app, ticket.Id) {
 		strategy = forBase(strategy)
@@ -124,15 +130,20 @@ func (s *step) priceOf(l *ledger, app contracts.App, ticket contracts.Ticket) (*
 	ticket.AppId, ticket.Repositories = app.Id, []contracts.TicketRepository{{}}
 	w := ticketWork{item: item{kind: contracts.ItemKindTicket, ticket: &ticket}, key: key, strategy: strategy,
 		rules: contracts.RulesFor(strategy, ticket, "", true)}
+	toCome, err := s.toCome(w, ticketStages)
+	if err != nil {
+		return nil, false, err
+	}
 	var low, high []float64
-	for _, next := range s.toCome(w, ticketStages) {
+	unknown := false
+	for _, next := range toCome {
 		e, err := l.expected(app.Id, next.stage, next.size)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		low, high = append(low, e.Low), append(high, e.High)
+		low, high, unknown = append(low, e.Low), append(high, e.High), unknown || e.noPrice != ""
 	}
-	return &contracts.PriceRange{Low: costs.Add(low...), High: costs.Add(high...)}, nil
+	return &contracts.PriceRange{Low: costs.Add(low...), High: costs.Add(high...)}, unknown, nil
 }
 
 // AgreeFirstWork lets the agents begin in an app, with what the person saw.

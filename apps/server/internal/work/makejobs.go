@@ -26,7 +26,12 @@ func (s *step) addJob(it item, run contracts.StageRun, job contracts.Job) (contr
 	if err != nil {
 		return job, err
 	}
+	sizes, err := s.sizesOf(appID)
+	if err != nil {
+		return job, err
+	}
 	_, job.Size = s.agents.Work(agents.Job{
+		Sizes: sizes,
 		Stage: run.Stage, Reader: job.Copy != nil && *job.Copy == copyReader, Ticket: it.ticket,
 		Tries: triesOf(runs, run.Stage, task, len(before)), Group: isGroup(task, contracts.TaskGroupGroup),
 	})

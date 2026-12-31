@@ -25,7 +25,7 @@ func value[T any](p *T) any {
 	return *p
 }
 
-// settingsOf lists what holds for an organisation or an app, also where it is
+// settingsOf lists what holds for an organisation, an app or an agent, also where it is
 // the usual value that nobody has set.
 func (s *Service) settingsOf(object any) []setting {
 	switch o := object.(type) {
@@ -38,6 +38,9 @@ func (s *Service) settingsOf(object any) []setting {
 			{contracts.SettingKeyArchived, "", o.Archived},
 			{contracts.SettingKeyMonthLimit, "", monthLimit(o.Limits)},
 		}
+		for _, one := range modelParts(o.Models) {
+			all = append(all, setting{contracts.SettingKeyModels, one.name, one.value})
+		}
 		for _, one := range toolParts(s.toolRules(*o)) {
 			all = append(all, setting{contracts.SettingKeyToolRules, one.name, one.value})
 		}
@@ -49,6 +52,12 @@ func (s *Service) settingsOf(object any) []setting {
 				}
 			}
 			all = append(all, setting{contracts.SettingKeyDecisionRule, string(d.Key), rule})
+		}
+		return all
+	case *contracts.Agent:
+		all := []setting{}
+		for _, one := range s.agentParts(*o) {
+			all = append(all, setting{contracts.SettingKeyAgent, one.name, one.value})
 		}
 		return all
 	case *contracts.Organisation:
@@ -101,6 +110,18 @@ func (s *step) settingsChanged(object any) ([]contracts.SettingChange, error) {
 		old, err := store.Get[contracts.App](s, o.Id)
 		if err != nil {
 			return nil, err
+		}
+		before = &old
+	case *contracts.Agent:
+		// The first change of one that is built in is a change too.
+		old := contracts.Agent{Key: o.Key}
+		if o.Revision > 0 {
+			var err error
+			if old, err = store.Get[contracts.Agent](s, o.Id); err != nil {
+				return nil, err
+			}
+		} else if o.CopyOf != nil {
+			return nil, nil
 		}
 		before = &old
 	case *contracts.Organisation:

@@ -39,7 +39,15 @@ func (c Catalog) writerSize(job Job) contracts.ModelSize {
 	if job.Stage == contracts.StageKeyReview {
 		writer = contracts.AgentKeyBuilder
 	}
-	return c.plannedSize(c.agent(writer).Size, SourceBuiltIn, job).Value
+	return c.plannedSize(c.sizeOf(writer, job), SourceBuiltIn, job).Value
+}
+
+// sizeOf is the size that the app set for an agent, or the built-in one.
+func (c Catalog) sizeOf(agent contracts.AgentKey, job Job) contracts.AgentSize {
+	if set, ok := job.Sizes[agent]; ok {
+		return set
+	}
+	return c.agent(agent).Size
 }
 
 // plannedSize is the size of a job before a failed try.
@@ -75,11 +83,11 @@ func (c Catalog) size(agent contracts.AgentSize, source Source, job Job) From[co
 	return size
 }
 
-// Work is the agent and the size of a job, without the settings of anybody.
+// Work is the agent and the size of a job.
 func (c Catalog) Work(job Job) (contracts.AgentKey, contracts.ModelSize) {
 	agent := stageAgent[job.Stage]
 	if job.Reader {
 		agent = contracts.AgentKeyReviewer
 	}
-	return agent, c.size(c.agent(agent).Size, SourceBuiltIn, job).Value
+	return agent, c.size(c.sizeOf(agent, job), SourceBuiltIn, job).Value
 }

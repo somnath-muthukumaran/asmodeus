@@ -316,6 +316,26 @@ it("has words for every setting", () => {
       "changed the commands that never run",
       "Nothing",
     ],
+    [
+      set("models", undefined, { provider: "codex", model: "gpt-6" }, "strong"),
+      "changed the model for strong work",
+      "The app chooses",
+    ],
+    [
+      { ...set("agent", "medium", "low", "effort"), agent: "Builder" },
+      "changed the effort of the Builder",
+      "Medium",
+    ],
+    [
+      { ...set("agent", [], ["write-migration"], "skills"), agent: "Tester" },
+      "changed the skills of the Tester",
+      "None",
+    ],
+    [
+      { ...set("agent", false, true, "off"), agent: "My builder" },
+      "turned the My builder off",
+      undefined,
+    ],
     [set("strategy", undefined, mvp, "x"), "added the strategy MVP", undefined],
     [
       set("strategy", mvp, { ...mvp, ticketBudgetUSD: 99 }, "mvp"),

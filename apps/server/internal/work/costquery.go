@@ -216,7 +216,11 @@ func (s *step) estimate(kind contracts.ItemKind, id string, again bool) (contrac
 				return slices.Contains(downstream[contracts.StageKeyBuild], r.Stage) || r.Stage == contracts.StageKeyTests
 			})
 		}
-		for _, next := range s.toCome(w, ticketStages) {
+		toCome, err := s.toCome(w, ticketStages)
+		if err != nil {
+			return estimate, err
+		}
+		for _, next := range toCome {
 			if err := add(next.stage, next.size); err != nil {
 				return estimate, err
 			}
@@ -259,6 +263,10 @@ var ticketStages = append(slices.Clone(ticketOrder), contracts.StageKeyRelease)
 // split the tickets that will probably come out of it.
 func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
 	add func(contracts.StageKey, contracts.ModelSize) error) error {
+	sizes, err := s.sizesOf(idea.AppId)
+	if err != nil {
+		return err
+	}
 	it := item{kind: contracts.ItemKindIdea, idea: &idea}
 	runs, err := runsOf(s, it.kind, idea.Id)
 	if err != nil {
@@ -273,7 +281,7 @@ func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
 			!ideaStageOn(idea, strategy, stage) || idea.Until != nil && slices.Contains(beyond[*idea.Until], stage) {
 			continue
 		}
-		_, size := s.agents.Work(agents.Job{Stage: stage})
+		_, size := s.agents.Work(agents.Job{Stage: stage, Sizes: sizes})
 		if err := add(stage, size); err != nil {
 			return err
 		}
@@ -294,7 +302,7 @@ func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
 				stage == contracts.StageKeyRelease && strategy.Lands != contracts.LandsMain {
 				continue
 			}
-			_, size := s.agents.Work(agents.Job{Stage: stage})
+			_, size := s.agents.Work(agents.Job{Stage: stage, Sizes: sizes})
 			for range jobs {
 				if err := add(stage, size); err != nil {
 					return err

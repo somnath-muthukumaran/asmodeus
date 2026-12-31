@@ -3633,6 +3633,79 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Conflict" }
+  "/apps/{id}/ai-team":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: aiTeam
+      summary: The agents of an app, and the model for each size of work
+      description: >-
+        Models, skills, instructions and tools are left out for who may not see
+        them.
+      responses:
+        "200":
+          description: What new tasks use
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/AiTeam" } },
+            }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+    put:
+      operationId: setAiTeam
+      summary: Sets how the agents of an app work
+      description: >-
+        New tasks use it, running ones keep what they have. Each part that
+        changes needs its own right.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/AiTeamChange" } },
+          }
+      responses:
+        "200":
+          description: The agents as they are now
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/AiTeam" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/ai-team/price":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: priceAiTeam
+      summary: What a ticket would cost with changes that are not saved
+      description: Nothing is changed.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { "$ref": "#/components/schemas/AiTeamChange" } },
+          }
+      responses:
+        "200":
+          description: The price now and then
+          content:
+            {
+              application/json:
+                { schema: { "$ref": "#/components/schemas/TeamPrice" } },
+            }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/apps/{id}/tool-rules":
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -7503,32 +7576,147 @@ components:
             - versions
             - agentIds
             - state
+    AgentSetup:
+      type: object
+      description: >-
+        What differs from the agent that is built in. What is left out is as
+        built in
+      properties:
+        size: { "$ref": "#/components/schemas/AgentSize" }
+        effort: { "$ref": "#/components/schemas/Effort" }
+        skills:
+          type: array
+          items: { type: string }
+          description: The keys of all its skills
+        tools:
+          type: array
+          items: { type: string }
+          description: >-
+            The names of all its tools, without those that every agent always has
+    AgentVersion:
+      type: object
+      description: How an agent was set up at a time
+      properties:
+        number: { type: integer }
+        at: { type: string, format: date-time }
+        byId: { type: string }
+        setup: { "$ref": "#/components/schemas/AgentSetup" }
+        instructions: { type: string }
+        restored:
+          type: integer
+          description: The version that was set again. 0 is the built-in one
+      required: [number, at, byId, setup]
     Agent:
+      description: >-
+        An agent that an app changed or made. The six that are built in have none
+        until something about them is changed
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
           properties:
+            appId: { type: string }
             key: { type: string }
             name: { type: string }
             copyOf:
               allOf: [{ "$ref": "#/components/schemas/AgentKey" }]
               description: Set for an own agent
-            size: { "$ref": "#/components/schemas/AgentSize" }
-            setup:
-              type: object
-              additionalProperties: true
-              description: "Model, fallback, effort and tools"
-            instructions: { type: string }
+            setup: { "$ref": "#/components/schemas/AgentSetup" }
+            instructions:
+              type: string
+              description: Empty means the built-in ones
             versions:
               type: array
-              items:
-                {
-                  type: object,
-                  additionalProperties: true,
-                  description: An earlier version,
-                }
+              items: { "$ref": "#/components/schemas/AgentVersion" }
+              description: The oldest first, the last one is in use
             state: { "$ref": "#/components/schemas/AgentState" }
-          required: [key, name, size, setup, instructions, versions, state]
+          required: [appId, key, name, setup, instructions, versions, state]
+    TeamAgent:
+      type: object
+      description: One agent of an app. What the person may not see is left out
+      properties:
+        key: { type: string }
+        name: { type: string }
+        copyOf: { "$ref": "#/components/schemas/AgentKey" }
+        state: { "$ref": "#/components/schemas/AgentState" }
+        revision: { type: integer, description: 0 while nothing was changed }
+        setup: { "$ref": "#/components/schemas/AgentSetup" }
+        instructions: { type: string }
+        versions:
+          type: array
+          items: { "$ref": "#/components/schemas/AgentVersion" }
+          description: Only for who may see models, skills and tools
+      required: [key, name, state, revision, setup]
+    TeamPrice:
+      type: object
+      description: What a normal ticket will probably cost
+      properties:
+        now: { "$ref": "#/components/schemas/PriceRange" }
+        after:
+          allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+          description: With the changes that are not saved
+        notKnown:
+          type: boolean
+          description: A model has no known price. The range is careful
+      required: [now, after]
+    AiTeam:
+      type: object
+      properties:
+        agents:
+          type: array
+          items: { "$ref": "#/components/schemas/TeamAgent" }
+        toolsOff:
+          type: array
+          items: { type: string }
+          description: The tools that no agent of the app may have
+        models:
+          allOf: [{ "$ref": "#/components/schemas/ModelChoices" }]
+          description: What the app chose for each size
+        work:
+          type: array
+          items: { "$ref": "#/components/schemas/WorkOfSize" }
+          description: What does each size on the computer of the person now
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolModels" }
+          description: What can be chosen on the computer of the person
+        asksWhenUsedUp:
+          type: boolean
+          description: Work whose plan is used up asks a person before it moves
+        price: { "$ref": "#/components/schemas/TeamPrice" }
+      required: [agents, toolsOff]
+    TeamAgentChange:
+      type: object
+      properties:
+        key: { type: string }
+        revision: { type: integer, description: The one that was looked at }
+        setup: { "$ref": "#/components/schemas/AgentSetup" }
+        turnedOff:
+          type: boolean
+          description: Only for an own agent. It gets no new work
+        restored:
+          type: integer
+          minimum: 0
+          description: The version that this sets again. 0 is the built-in one
+      required: [key, revision, setup]
+      additionalProperties: false
+    TeamModelsChange:
+      type: object
+      properties:
+        before: { "$ref": "#/components/schemas/ModelChoices" }
+        after: { "$ref": "#/components/schemas/ModelChoices" }
+      required: [before, after]
+      additionalProperties: false
+    AiTeamChange:
+      type: object
+      description: >-
+        All changes that were collected. They are taken together or not at all
+      properties:
+        models: { "$ref": "#/components/schemas/TeamModelsChange" }
+        agents:
+          type: array
+          items: { "$ref": "#/components/schemas/TeamAgentChange" }
+      required: [agents]
+      additionalProperties: false
     HowKnown:
       type: string
       enum: [reported, worked_out, estimated, not_known]
@@ -11027,6 +11215,8 @@ components:
         - access
         - decision_rule
         - tool_rules
+        - models
+        - agent
     SettingChange:
       type: object
       properties:
@@ -11037,7 +11227,8 @@ components:
             strategy: its key. providers: the field of the rules. access: the
             feature and the role, as "costs/qa". decision_rule: the kind.
             tool_rules: internet, protectedFiles, toolsOff, or the list of
-            commands, run, ask or never
+            commands, run, ask or never. models: the size. agent: size,
+            effort, skills, tools, off or instructions
         before:
           description: Left out when it did not exist
         after:
@@ -11080,6 +11271,7 @@ components:
         current:
           type: boolean
           description: The setting already is what it was before
+        agent: { type: string, description: The name of the agent it is about }
         decision: { "$ref": "#/components/schemas/ActivityDecision" }
         invited: { "$ref": "#/components/schemas/PersonShort" }
         note: { type: string }

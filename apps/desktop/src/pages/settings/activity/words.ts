@@ -19,6 +19,12 @@ import {
 } from "@asmodeus/contracts";
 import { roleNames, whoCan } from "../../../app/words.ts";
 import { dollars } from "../../../parts/decision/money.ts";
+import {
+  effortName,
+  sizeName,
+  skillName,
+  wordOf,
+} from "../../arsenal/agents/words.ts";
 import { modelName, providerName } from "../../running/rows.ts";
 import { difference } from "../strategies/words.ts";
 import { internetName } from "../tools/words.ts";
@@ -74,6 +80,14 @@ const ruled: Record<string, string> = {
   toolsOff: "which tools are off",
 };
 
+const agentParts: Record<string, string> = {
+  size: "the size of model",
+  effort: "the effort",
+  skills: "the skills",
+  tools: "the tools",
+  instructions: "the instructions",
+};
+
 function decided({ kind, did, item, question }: Decision): string {
   const about = item ? `${item.number} ${item.title}` : `“${question}”`;
   const name = `“${decisionName(kind)}”`;
@@ -124,6 +138,15 @@ export function didWhat(entry: ActivityEntry): string {
       return `changed who decides: ${decisionName(part)}`;
     case "tool_rules":
       return `changed ${ruled[part] ?? "the rules for agents"}`;
+    case "models":
+      return `changed the model for ${sizeName(part).toLowerCase()} work`;
+    case "agent": {
+      const agent = entry.agent ?? "agent";
+      if (part === "off") {
+        return `turned the ${agent} ${after ? "off" : "on"}`;
+      }
+      return `changed ${agentParts[part] ?? "the setup"} of the ${agent}`;
+    }
     case "month_limit":
       if (typeof before !== "number" || typeof after !== "number") {
         return typeof before === "number"
@@ -165,6 +188,15 @@ function valueText(
       return part === "internet"
         ? internetName(value as ToolRules["internet"])
         : list(value as string[], "Nothing");
+    case "models":
+      return value ? wordOf(value as ModelChoice, false) : "The app chooses";
+    case "agent":
+      if (part === "size") return sizeName(String(value));
+      if (part === "effort") return effortName(String(value));
+      if (part === "skills")
+        return list((value as string[]).map(skillName), "None");
+      if (part === "tools") return list(value as string[], "None");
+      return part === "off" ? undefined : String(value);
     case "docs_repository":
       return value ? (names?.[String(value)] ?? "A repository") : "Not set";
     default:

@@ -45,13 +45,3 @@ export function Knowledge() {
     />
   );
 }
-
-export function Arsenal() {
-  return (
-    <Page
-      name="Arsenal"
-      title="Every agent uses the base set-up"
-      text="The agents of this organisation and the models they use stand here. Keep it as it is for the first ideas."
-    />
-  );
-}

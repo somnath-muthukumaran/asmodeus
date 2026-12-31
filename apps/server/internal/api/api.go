@@ -433,6 +433,16 @@ func bringsCode(who access.Asker, _ *http.Request) error {
 	return err
 }
 
+// anyPartOfAgents is for those who may see something about how agents work.
+func anyPartOfAgents(who access.Asker, _ *http.Request) (err error) {
+	for _, feature := range []contracts.Feature{contracts.FeatureModels, contracts.FeatureSkills, contracts.FeatureInstr, contracts.FeatureTools} {
+		if err = who.Need(feature, contracts.LevelView, false); err == nil {
+			return nil
+		}
+	}
+	return err
+}
+
 func see(kind contracts.ObjectKind) gate {
 	return func(who access.Asker, r *http.Request) error { return who.See(kind, r.PathValue("id")) }
 }
@@ -1016,6 +1026,19 @@ func (a *API) routes() {
 		answer(w, http.StatusOK, found, err)
 	})
 	handle("PUT /apps/{id}", need(contracts.FeatureSettings, edit), change(anyBody[contracts.AppChange], s.ChangeApp))
+	handle("GET /apps/{id}/ai-team", anyPartOfAgents, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.AiTeam(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
+	// Each part of the change is asked about where it is worked out.
+	handle("PUT /apps/{id}/ai-team", anyPartOfAgents, in(http.StatusOK, anyBody[contracts.AiTeamChange],
+		func(r *http.Request, body contracts.AiTeamChange) (contracts.AiTeam, error) {
+			return s.SetAiTeam(r.Context(), asker(r), r.PathValue("id"), body)
+		}))
+	handle("POST /apps/{id}/ai-team/price", need(contracts.FeatureCosts, view), in(http.StatusOK, anyBody[contracts.AiTeamChange],
+		func(r *http.Request, body contracts.AiTeamChange) (contracts.TeamPrice, error) {
+			return s.PriceAiTeam(asker(r), r.PathValue("id"), body)
+		}))
 	handle("GET /apps/{id}/tool-rules", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.ToolRules(r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)

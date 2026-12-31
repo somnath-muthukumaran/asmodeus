@@ -8,7 +8,7 @@ import { SessionContext } from "../../../lib/session.ts";
 import { frame, run, show, wait } from "../../../parts/harness.tsx";
 import { Home } from "../Home.tsx";
 import { made } from "../testing.ts";
-import { Arsenal, Knowledge } from "./Empty.tsx";
+import { Knowledge } from "./Empty.tsx";
 
 const owner = person(["owner"]);
 const nothing = {
@@ -111,8 +111,8 @@ describe("the first steps", () => {
 });
 
 it("leads from an empty page to Home", async () => {
-  show(<Arsenal />, owner);
-  screen.getByText("Every agent uses the base set-up");
+  show(<Knowledge />, owner);
+  screen.getByText("No pages yet");
   await userEvent.click(screen.getByRole("button", { name: "Go to Home" }));
   await wait();
   expect(frame.address).toBe("/?new");

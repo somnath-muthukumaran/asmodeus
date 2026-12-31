@@ -50,6 +50,9 @@ func (c Catalog) Agents() []contracts.AgentDefault {
 	return all
 }
 
+// Text is the built-in text of one of the six agents.
+func (c Catalog) Text(key contracts.AgentKey) string { return agentTexts[key] }
+
 // Sizes are the three model sizes.
 func (c Catalog) Sizes() []contracts.SizeDefault { return slices.Clone(c.defaults.Agents.Sizes) }
 

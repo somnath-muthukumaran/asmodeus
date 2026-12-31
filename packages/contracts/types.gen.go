@@ -3073,6 +3073,7 @@ func (e SentBackWhy) Valid() bool {
 // Defines values for SettingKey.
 const (
 	SettingKeyAccess           SettingKey = "access"
+	SettingKeyAgent            SettingKey = "agent"
 	SettingKeyAppKey           SettingKey = "app_key"
 	SettingKeyAppName          SettingKey = "app_name"
 	SettingKeyAppStrategy      SettingKey = "app_strategy"
@@ -3080,6 +3081,7 @@ const (
 	SettingKeyDecisionRule     SettingKey = "decision_rule"
 	SettingKeyDefaultStrategy  SettingKey = "default_strategy"
 	SettingKeyDocsRepository   SettingKey = "docs_repository"
+	SettingKeyModels           SettingKey = "models"
 	SettingKeyMonthLimit       SettingKey = "month_limit"
 	SettingKeyOrganisationName SettingKey = "organisation_name"
 	SettingKeyProviders        SettingKey = "providers"
@@ -3091,6 +3093,8 @@ const (
 func (e SettingKey) Valid() bool {
 	switch e {
 	case SettingKeyAccess:
+		return true
+	case SettingKeyAgent:
 		return true
 	case SettingKeyAppKey:
 		return true
@@ -3105,6 +3109,8 @@ func (e SettingKey) Valid() bool {
 	case SettingKeyDefaultStrategy:
 		return true
 	case SettingKeyDocsRepository:
+		return true
+	case SettingKeyModels:
 		return true
 	case SettingKeyMonthLimit:
 		return true
@@ -4106,6 +4112,9 @@ type ActivityDecisionDid string
 
 // ActivityEntry defines model for ActivityEntry.
 type ActivityEntry struct {
+	// Agent The name of the agent it is about
+	Agent *string `json:"agent,omitempty"`
+
 	// AppId Left out for the organisation
 	AppId *string   `json:"appId,omitempty"`
 	At    time.Time `json:"at"`
@@ -4169,25 +4178,30 @@ type AffectedTicket struct {
 // finished: the checks of the task run, and it goes to review.
 type AfterHandBack string
 
-// Agent defines model for Agent.
+// Agent An agent that an app changed or made. The six that are built in have none until something about them is changed
 type Agent struct {
+	AppId string `json:"appId"`
+
 	// CopyOf Set for an own agent
-	CopyOf       *AgentKey `json:"copyOf,omitempty"`
-	CreatedAt    time.Time `json:"createdAt"`
-	Id           string    `json:"id"`
-	Instructions string    `json:"instructions"`
-	Key          string    `json:"key"`
-	Name         string    `json:"name"`
+	CopyOf    *AgentKey `json:"copyOf,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// Instructions Empty means the built-in ones
+	Instructions string `json:"instructions"`
+	Key          string `json:"key"`
+	Name         string `json:"name"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
 
-	// Setup Model, fallback, effort and tools
-	Setup     map[string]any   `json:"setup"`
-	Size      AgentSize        `json:"size"`
-	State     AgentState       `json:"state"`
-	UpdatedAt time.Time        `json:"updatedAt"`
-	Versions  []map[string]any `json:"versions"`
+	// Setup What differs from the agent that is built in. What is left out is as built in
+	Setup     AgentSetup `json:"setup"`
+	State     AgentState `json:"state"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+
+	// Versions The oldest first, the last one is in use
+	Versions []AgentVersion `json:"versions"`
 }
 
 // AgentDefault defines model for AgentDefault.
@@ -4245,6 +4259,18 @@ type AgentQuestion struct {
 	Text    string   `json:"text"`
 }
 
+// AgentSetup What differs from the agent that is built in. What is left out is as built in
+type AgentSetup struct {
+	Effort *Effort    `json:"effort,omitempty"`
+	Size   *AgentSize `json:"size,omitempty"`
+
+	// Skills The keys of all its skills
+	Skills *[]string `json:"skills,omitempty"`
+
+	// Tools The names of all its tools, without those that every agent always has
+	Tools *[]string `json:"tools,omitempty"`
+}
+
 // AgentSize defines model for AgentSize.
 type AgentSize string
 
@@ -4253,6 +4279,20 @@ type AgentStage string
 
 // AgentState defines model for AgentState.
 type AgentState string
+
+// AgentVersion How an agent was set up at a time
+type AgentVersion struct {
+	At           time.Time `json:"at"`
+	ById         string    `json:"byId"`
+	Instructions *string   `json:"instructions,omitempty"`
+	Number       int       `json:"number"`
+
+	// Restored The version that was set again. 0 is the built-in one
+	Restored *int `json:"restored,omitempty"`
+
+	// Setup What differs from the agent that is built in. What is left out is as built in
+	Setup AgentSetup `json:"setup"`
+}
 
 // AgreeFirstWork defines model for AgreeFirstWork.
 type AgreeFirstWork struct {
@@ -4286,6 +4326,35 @@ type Agreement struct {
 
 // AgreementKind defines model for AgreementKind.
 type AgreementKind string
+
+// AiTeam defines model for AiTeam.
+type AiTeam struct {
+	Agents []TeamAgent `json:"agents"`
+
+	// AsksWhenUsedUp Work whose plan is used up asks a person before it moves
+	AsksWhenUsedUp *bool `json:"asksWhenUsedUp,omitempty"`
+
+	// Models What the app chose for each size
+	Models *ModelChoices `json:"models,omitempty"`
+
+	// Price What a normal ticket will probably cost
+	Price *TeamPrice `json:"price,omitempty"`
+
+	// Tools What can be chosen on the computer of the person
+	Tools *[]ToolModels `json:"tools,omitempty"`
+
+	// ToolsOff The tools that no agent of the app may have
+	ToolsOff []string `json:"toolsOff"`
+
+	// Work What does each size on the computer of the person now
+	Work *[]WorkOfSize `json:"work,omitempty"`
+}
+
+// AiTeamChange All changes that were collected. They are taken together or not at all
+type AiTeamChange struct {
+	Agents []TeamAgentChange `json:"agents"`
+	Models *TeamModelsChange `json:"models,omitempty"`
+}
 
 // AllPaused Somebody paused all agents
 type AllPaused struct {
@@ -9552,7 +9621,7 @@ type SettingChange struct {
 	// Before Left out when it did not exist
 	Before any `json:"before,omitempty"`
 
-	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never
+	// Part strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions
 	Part    *string    `json:"part,omitempty"`
 	Setting SettingKey `json:"setting"`
 }
@@ -10115,6 +10184,57 @@ type TaskNumber = string
 
 // TaskState defines model for TaskState.
 type TaskState string
+
+// TeamAgent One agent of an app. What the person may not see is left out
+type TeamAgent struct {
+	CopyOf       *AgentKey `json:"copyOf,omitempty"`
+	Instructions *string   `json:"instructions,omitempty"`
+	Key          string    `json:"key"`
+	Name         string    `json:"name"`
+
+	// Revision 0 while nothing was changed
+	Revision int `json:"revision"`
+
+	// Setup What differs from the agent that is built in. What is left out is as built in
+	Setup AgentSetup `json:"setup"`
+	State AgentState `json:"state"`
+
+	// Versions Only for who may see models, skills and tools
+	Versions *[]AgentVersion `json:"versions,omitempty"`
+}
+
+// TeamAgentChange defines model for TeamAgentChange.
+type TeamAgentChange struct {
+	Key string `json:"key"`
+
+	// Restored The version that this sets again. 0 is the built-in one
+	Restored *int `json:"restored,omitempty"`
+
+	// Revision The one that was looked at
+	Revision int `json:"revision"`
+
+	// Setup What differs from the agent that is built in. What is left out is as built in
+	Setup AgentSetup `json:"setup"`
+
+	// TurnedOff Only for an own agent. It gets no new work
+	TurnedOff *bool `json:"turnedOff,omitempty"`
+}
+
+// TeamModelsChange defines model for TeamModelsChange.
+type TeamModelsChange struct {
+	After  ModelChoices `json:"after"`
+	Before ModelChoices `json:"before"`
+}
+
+// TeamPrice What a normal ticket will probably cost
+type TeamPrice struct {
+	// After With the changes that are not saved
+	After PriceRange `json:"after"`
+
+	// NotKnown A model has no known price. The range is careful
+	NotKnown *bool      `json:"notKnown,omitempty"`
+	Now      PriceRange `json:"now"`
+}
 
 // TestAddress defines model for TestAddress.
 type TestAddress struct {
@@ -11022,6 +11142,12 @@ type CreateAppJSONRequestBody = NewApp
 
 // ChangeAppJSONRequestBody defines body for ChangeApp for application/json ContentType.
 type ChangeAppJSONRequestBody = AppChange
+
+// SetAiTeamJSONRequestBody defines body for SetAiTeam for application/json ContentType.
+type SetAiTeamJSONRequestBody = AiTeamChange
+
+// PriceAiTeamJSONRequestBody defines body for PriceAiTeam for application/json ContentType.
+type PriceAiTeamJSONRequestBody = AiTeamChange
 
 // ArchiveAppJSONRequestBody defines body for ArchiveApp for application/json ContentType.
 type ArchiveAppJSONRequestBody = ArchiveApp

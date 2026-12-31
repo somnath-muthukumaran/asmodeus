@@ -3080,6 +3080,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/{id}/ai-team": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The agents of an app, and the model for each size of work
+     * @description Models, skills, instructions and tools are left out for who may not see them.
+     */
+    get: operations["aiTeam"];
+    /**
+     * Sets how the agents of an app work
+     * @description New tasks use it, running ones keep what they have. Each part that changes needs its own right.
+     */
+    put: operations["setAiTeam"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/ai-team/price": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * What a ticket would cost with changes that are not saved
+     * @description Nothing is changed.
+     */
+    post: operations["priceAiTeam"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/tool-rules": {
     parameters: {
       query?: never;
@@ -5675,21 +5723,93 @@ export interface components {
       agentIds: string[];
       state: components["schemas"]["SkillState"];
     };
+    /** @description What differs from the agent that is built in. What is left out is as built in */
+    AgentSetup: {
+      size?: components["schemas"]["AgentSize"];
+      effort?: components["schemas"]["Effort"];
+      /** @description The keys of all its skills */
+      skills?: string[];
+      /** @description The names of all its tools, without those that every agent always has */
+      tools?: string[];
+    };
+    /** @description How an agent was set up at a time */
+    AgentVersion: {
+      number: number;
+      /** Format: date-time */
+      at: string;
+      byId: string;
+      setup: components["schemas"]["AgentSetup"];
+      instructions?: string;
+      /** @description The version that was set again. 0 is the built-in one */
+      restored?: number;
+    };
+    /** @description An agent that an app changed or made. The six that are built in have none until something about them is changed */
     Agent: components["schemas"]["Stored"] & {
+      appId: string;
       key: string;
       name: string;
       /** @description Set for an own agent */
       copyOf?: components["schemas"]["AgentKey"];
-      size: components["schemas"]["AgentSize"];
-      /** @description Model, fallback, effort and tools */
-      setup: {
-        [key: string]: unknown;
-      };
+      setup: components["schemas"]["AgentSetup"];
+      /** @description Empty means the built-in ones */
       instructions: string;
-      versions: {
-        [key: string]: unknown;
-      }[];
+      /** @description The oldest first, the last one is in use */
+      versions: components["schemas"]["AgentVersion"][];
       state: components["schemas"]["AgentState"];
+    };
+    /** @description One agent of an app. What the person may not see is left out */
+    TeamAgent: {
+      key: string;
+      name: string;
+      copyOf?: components["schemas"]["AgentKey"];
+      state: components["schemas"]["AgentState"];
+      /** @description 0 while nothing was changed */
+      revision: number;
+      setup: components["schemas"]["AgentSetup"];
+      instructions?: string;
+      /** @description Only for who may see models, skills and tools */
+      versions?: components["schemas"]["AgentVersion"][];
+    };
+    /** @description What a normal ticket will probably cost */
+    TeamPrice: {
+      now: components["schemas"]["PriceRange"];
+      /** @description With the changes that are not saved */
+      after: components["schemas"]["PriceRange"];
+      /** @description A model has no known price. The range is careful */
+      notKnown?: boolean;
+    };
+    AiTeam: {
+      agents: components["schemas"]["TeamAgent"][];
+      /** @description The tools that no agent of the app may have */
+      toolsOff: string[];
+      /** @description What the app chose for each size */
+      models?: components["schemas"]["ModelChoices"];
+      /** @description What does each size on the computer of the person now */
+      work?: components["schemas"]["WorkOfSize"][];
+      /** @description What can be chosen on the computer of the person */
+      tools?: components["schemas"]["ToolModels"][];
+      /** @description Work whose plan is used up asks a person before it moves */
+      asksWhenUsedUp?: boolean;
+      price?: components["schemas"]["TeamPrice"];
+    };
+    TeamAgentChange: {
+      key: string;
+      /** @description The one that was looked at */
+      revision: number;
+      setup: components["schemas"]["AgentSetup"];
+      /** @description Only for an own agent. It gets no new work */
+      turnedOff?: boolean;
+      /** @description The version that this sets again. 0 is the built-in one */
+      restored?: number;
+    };
+    TeamModelsChange: {
+      before: components["schemas"]["ModelChoices"];
+      after: components["schemas"]["ModelChoices"];
+    };
+    /** @description All changes that were collected. They are taken together or not at all */
+    AiTeamChange: {
+      models?: components["schemas"]["TeamModelsChange"];
+      agents: components["schemas"]["TeamAgentChange"][];
     };
     /**
      * @description reported: the tool named the amount.
@@ -7992,10 +8112,12 @@ export interface components {
       | "providers"
       | "access"
       | "decision_rule"
-      | "tool_rules";
+      | "tool_rules"
+      | "models"
+      | "agent";
     SettingChange: {
       setting: components["schemas"]["SettingKey"];
-      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never */
+      /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions */
       part?: string;
       /** @description Left out when it did not exist */
       before?: unknown;
@@ -8037,6 +8159,8 @@ export interface components {
       needs?: components["schemas"]["Feature"][];
       /** @description The setting already is what it was before */
       current?: boolean;
+      /** @description The name of the agent it is about */
+      agent?: string;
       decision?: components["schemas"]["ActivityDecision"];
       invited?: components["schemas"]["PersonShort"];
       note?: string;
@@ -13794,6 +13918,93 @@ export interface operations {
       403: components["responses"]["NotAllowed"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
+    };
+  };
+  aiTeam: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What new tasks use */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiTeam"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  setAiTeam: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiTeamChange"];
+      };
+    };
+    responses: {
+      /** @description The agents as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiTeam"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  priceAiTeam: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiTeamChange"];
+      };
+    };
+    responses: {
+      /** @description The price now and then */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TeamPrice"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
     };
   };
   toolRules: {
