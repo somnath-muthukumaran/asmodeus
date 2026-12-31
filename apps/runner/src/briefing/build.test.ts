@@ -759,6 +759,21 @@ describe("the same change in many places", () => {
     expect(told("build", {})).not.toContain("One change in many places");
   });
 
+  it("offers own agents to a plan, and only when there are some", () => {
+    const agents = [
+      {
+        key: "own-data",
+        name: "Data",
+        copyOf: "builder" as const,
+        when: "Migrations",
+      },
+    ];
+    const text = told("plan", { agents });
+    expect(text).toContain("own-data: “Data”, a copy of the builder.");
+    expect(text).toContain('"agents": [');
+    expect(told("plan", {})).not.toContain('"agents": [');
+  });
+
   it("tells a group its files, the example, and nothing of the others", () => {
     const text = told(
       "build",

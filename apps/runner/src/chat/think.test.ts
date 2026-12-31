@@ -587,3 +587,52 @@ test.each([
     "I could not read what the agent found in the code. Try it again.",
   );
 });
+
+test("changes and tries instructions without tools, and gives the text as it is", async () => {
+  const { tools, seen } = madeUp(["## Role\n\nYou build."]);
+  const result = await think(tools)(
+    work({
+      step: "answering",
+      aboutInstructions: "You build one task.",
+      text: "Shorter",
+    }),
+    never(),
+  );
+  expect(result.text).toBe("## Role\n\nYou build.");
+  expect(seen.start).toMatchObject({ noTools: true });
+  expect(await allowed(seen.start, "Read")).toBe(false);
+  expect(seen.start?.text).toMatch(
+    /They are not for you\. <instructions \w+>\nYou build one task\./,
+  );
+});
+
+test("hears about own agents only when there are some", async () => {
+  const chosen = JSON.stringify({
+    wishes: [
+      {
+        kind: "idea",
+        understood: "One",
+        risks: [],
+        sure: true,
+        agents: ["own-data"],
+      },
+    ],
+  });
+  const { tools, seen } = madeUp([chosen]);
+  const agents = [
+    {
+      key: "own-data",
+      name: "Data",
+      copyOf: "shaper" as const,
+      when: "Reports",
+    },
+  ];
+  const result = await think(tools)(work({ agents }), never());
+  expect(result.wishes?.[0]?.agents).toEqual(["own-data"]);
+  expect(seen.start?.text).toContain(
+    "own-data: “Data”, a copy of the shaper. It is meant for: Reports",
+  );
+  const alone = madeUp([sorted]);
+  await think(alone.tools)(work(), never());
+  expect(alone.seen.start?.text).not.toContain("Agents of this team");
+});

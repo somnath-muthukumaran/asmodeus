@@ -263,7 +263,7 @@ var ticketStages = append(slices.Clone(ticketOrder), contracts.StageKeyRelease)
 // split the tickets that will probably come out of it.
 func (s *step) ideaToCome(l *ledger, idea contracts.Idea, tickets int,
 	add func(contracts.StageKey, contracts.ModelSize) error) error {
-	sizes, err := s.sizesOf(idea.AppId)
+	sizes, err := s.sizesOf(idea.AppId, idea.Agents)
 	if err != nil {
 		return err
 	}

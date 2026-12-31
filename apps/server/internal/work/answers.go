@@ -134,6 +134,13 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if m.Document != nil {
 		instructions = s.agents.Suggesting()
 	}
+	about := m.AboutInstructions
+	if about != nil {
+		to, size, instructions = contracts.MessageStepAnswering, contracts.ModelSizeStandard, s.agents.Changing()
+		if about.Tries {
+			instructions = s.agents.Trying()
+		}
+	}
 	if isTrue(in.Designs) {
 		to, instructions = contracts.MessageStepDrawing, s.agents.Drawing()
 	}
@@ -204,6 +211,16 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if m.Files != nil {
 		work.Files = *m.Files
 	}
+	if about != nil {
+		work.AboutInstructions = &about.Instructions
+	}
+	if to == contracts.MessageStepReading && in.AppId != nil {
+		team, err := s.teamOf(*in.AppId)
+		if err != nil {
+			return nil, err
+		}
+		work.Agents = toChoose(team)
+	}
 	if isTrue(in.Designs) {
 		if no, err := s.withScreens(&work, *m, in); err != nil {
 			return nil, err
@@ -256,7 +273,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		work.Earlier, work.Map = []contracts.EarlierMessage{}, lastMap(all)
 	}
 	work.Earlier = work.Earlier[max(0, len(work.Earlier)-earlierMessages):]
-	if to != contracts.MessageStepReading && in.AppId != nil && m.Document == nil && in.ReleaseId == nil {
+	if to != contracts.MessageStepReading && in.AppId != nil && m.Document == nil && about == nil && in.ReleaseId == nil {
 		if work.Repositories, err = s.repositoriesOf(*in.AppId); err != nil {
 			return nil, err
 		}
@@ -363,6 +380,12 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 			}
 			if words == "" {
 				return st.setStep(&one, contracts.MessageStepFailed, noSenseText)
+			}
+			if one.AboutInstructions != nil {
+				if err := st.reply(&in, one, contracts.Message{Text: words}); err != nil {
+					return err
+				}
+				return st.setStep(&one, contracts.MessageStepDone, "")
 			}
 			yes := true
 			question := contracts.Wish{Kind: contracts.WishKindQuestion, Understood: short(one.Text, lastSigns), Risks: []contracts.RiskKind{},

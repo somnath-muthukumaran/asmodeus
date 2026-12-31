@@ -547,6 +547,13 @@ describe("the same change in many places", () => {
   const place = { repositoryId: "r1", part: "WEB", search, shared: ["w.json"] };
   const content = "# Rule";
 
+  it("takes the agents that a plan names, when it was offered some", () => {
+    const plan = { ...asked("plan"), confirms: { agents: true } };
+    const given = { content, batch: [place], agents: ["own-a"] };
+    expect(resultOf(plan, given)).toMatchObject({ agents: ["own-a"] });
+    expect(resultOf(asked("plan"), given)).not.toHaveProperty("agents");
+  });
+
   it("is planned with a search, in the place of tasks", () => {
     const plan = asked("plan");
     expect(shape(plan)).toContain('"batch"');

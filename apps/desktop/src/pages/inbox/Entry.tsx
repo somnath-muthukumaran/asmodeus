@@ -1,5 +1,6 @@
 import { Button, Icon, SettingsGroup } from "@asmodeus/ui";
 import { useId } from "react";
+import { useApps } from "../../parts/apps.ts";
 import { useParts } from "../../parts/context.ts";
 import { ToolRow } from "../../parts/tools/ToolRow.tsx";
 import { useToolChecks } from "../../parts/tools/useToolChecks.ts";
@@ -21,9 +22,44 @@ export function Entry({ row, now }: { row: NewsRow; now: number }) {
       <h3 id={id} className={styles.question}>
         {text}
       </h3>
+      {row.news.kind === "agent_asked" && (
+        <AgentAsked agent={row.item.id} appId={row.news.appId} />
+      )}
       {row.news.kind === "costs_asked" && <CostsAsked />}
       {row.news.kind === "sign_in" && <SignIn tool={row.item.id} />}
     </section>
+  );
+}
+
+/** It is read where it is added. */
+function AgentAsked({
+  agent,
+  appId,
+}: {
+  agent: string;
+  appId: string | undefined;
+}) {
+  const { go } = useParts();
+  const { open } = useApps();
+  return (
+    <>
+      <p>
+        Read its instructions and its setup first. No work goes to it before it
+        is added.
+      </p>
+      <div>
+        <Button
+          onClick={() => {
+            if (appId) open(appId);
+            go(
+              `/arsenal?${new URLSearchParams({ agent, tab: "instructions" })}`,
+            );
+          }}
+        >
+          Look at it
+        </Button>
+      </div>
+    </>
   );
 }
 

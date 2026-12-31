@@ -1857,6 +1857,7 @@ func (e IdeaUntil) Valid() bool {
 
 // Defines values for InboxNewsKind.
 const (
+	InboxNewsKindAgentAsked  InboxNewsKind = "agent_asked"
 	InboxNewsKindAppAgreed   InboxNewsKind = "app_agreed"
 	InboxNewsKindAppDeclined InboxNewsKind = "app_declined"
 	InboxNewsKindAsked       InboxNewsKind = "asked"
@@ -1873,6 +1874,8 @@ const (
 // Valid indicates whether the value is a known member of the InboxNewsKind enum.
 func (e InboxNewsKind) Valid() bool {
 	switch e {
+	case InboxNewsKindAgentAsked:
+		return true
 	case InboxNewsKindAppAgreed:
 		return true
 	case InboxNewsKindAppDeclined:
@@ -4054,6 +4057,18 @@ func (e WishState) Valid() bool {
 	}
 }
 
+// AboutInstructions A wish to change instructions, or a request to try them with. The text is what the person has now, also when it is not saved
+type AboutInstructions struct {
+	Instructions string `json:"instructions"`
+
+	// Key The agent
+	Key  string `json:"key"`
+	Text string `json:"text"`
+
+	// Tries Only say what the agent would do with the text. Nothing runs
+	Tries bool `json:"tries"`
+}
+
 // AccessChange defines model for AccessChange.
 type AccessChange struct {
 	Level Level `json:"level"`
@@ -4182,6 +4197,12 @@ type AfterHandBack string
 type Agent struct {
 	AppId string `json:"appId"`
 
+	// AskedAt When its maker asked for it to be added
+	AskedAt *time.Time `json:"askedAt,omitempty"`
+
+	// ById Only for an own agent. Who made it
+	ById *string `json:"byId,omitempty"`
+
 	// CopyOf Set for an own agent
 	CopyOf    *AgentKey `json:"copyOf,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -4191,6 +4212,9 @@ type Agent struct {
 	Instructions string `json:"instructions"`
 	Key          string `json:"key"`
 	Name         string `json:"name"`
+
+	// Removed The draft was thrown away
+	Removed *bool `json:"removed,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
@@ -4202,6 +4226,9 @@ type Agent struct {
 
 	// Versions The oldest first, the last one is in use
 	Versions []AgentVersion `json:"versions"`
+
+	// When Only for an own agent. The work it is meant for
+	When *string `json:"when,omitempty"`
 }
 
 // AgentDefault defines model for AgentDefault.
@@ -4280,12 +4307,25 @@ type AgentStage string
 // AgentState defines model for AgentState.
 type AgentState string
 
+// AgentToChoose An own agent of the app that work can go to
+type AgentToChoose struct {
+	CopyOf AgentKey `json:"copyOf"`
+	Key    string   `json:"key"`
+	Name   string   `json:"name"`
+	When   string   `json:"when"`
+}
+
 // AgentVersion How an agent was set up at a time
 type AgentVersion struct {
-	At           time.Time `json:"at"`
-	ById         string    `json:"byId"`
-	Instructions *string   `json:"instructions,omitempty"`
-	Number       int       `json:"number"`
+	At   time.Time `json:"at"`
+	ById string    `json:"byId"`
+
+	// Instructions Left out for the built-in ones
+	Instructions *string `json:"instructions,omitempty"`
+
+	// Note What changed and why
+	Note   *string `json:"note,omitempty"`
+	Number int     `json:"number"`
 
 	// Restored The version that was set again. 0 is the built-in one
 	Restored *int `json:"restored,omitempty"`
@@ -5155,8 +5195,10 @@ type ChangesOfJob struct {
 
 // Chat defines model for Chat.
 type Chat struct {
-	AppId     *string   `json:"appId,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	// AboutAgent It is about the instructions of an agent. It is in no list of chats
+	AboutAgent *bool     `json:"aboutAgent,omitempty"`
+	AppId      *string   `json:"appId,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
 
 	// Designs It is with the Designer about the screens of the idea. Whoever sees designs and the idea reads it. Left out otherwise
 	Designs *bool `json:"designs,omitempty"`
@@ -6188,6 +6230,12 @@ type DocumentState string
 // DocumentType defines model for DocumentType.
 type DocumentType string
 
+// DraftAgent defines model for DraftAgent.
+type DraftAgent struct {
+	// Revision The one that was looked at
+	Revision int `json:"revision"`
+}
+
 // Drawing defines model for Drawing.
 type Drawing struct {
 	AppId     string        `json:"appId"`
@@ -6666,6 +6714,9 @@ type HandBackCommand struct {
 
 // HandInCommand defines model for HandInCommand.
 type HandInCommand struct {
+	// Agents Keys of the own agents that fit this ticket. Only for a ticket plan
+	Agents *[]string `json:"agents,omitempty"`
+
 	// Batch Only for a ticket plan, in the place of its tasks. One for each repository
 	Batch  *[]PlaceSearch `json:"batch,omitempty"`
 	Checks []CheckResult  `json:"checks"`
@@ -6894,7 +6945,9 @@ type HowKnown string
 
 // Idea defines model for Idea.
 type Idea struct {
-	AppId string `json:"appId"`
+	// Agents Keys of the own agents that were chosen for it. Each does the work of the one it is a copy of
+	Agents *[]string `json:"agents,omitempty"`
+	AppId  string    `json:"appId"`
 
 	// Cost Left out for people who may not see costs
 	Cost      *float64  `json:"cost,omitempty"`
@@ -7074,6 +7127,9 @@ type InboxNews struct {
 	// Agents Of working, how many copies are at it
 	Agents *int `json:"agents,omitempty"`
 
+	// AppId Of agent_asked
+	AppId *string `json:"appId,omitempty"`
+
 	// Asks Of asked, the name of who asks
 	Asks *string `json:"asks,omitempty"`
 
@@ -7092,7 +7148,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -7102,7 +7158,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -7300,7 +7356,10 @@ type JobKept struct {
 
 // JobMaterial defines model for JobMaterial.
 type JobMaterial struct {
-	Agent      string             `json:"agent"`
+	Agent string `json:"agent"`
+
+	// Agents Own agents to choose from. Left out when there are none
+	Agents     *[]AgentToChoose   `json:"agents,omitempty"`
 	Agreements []Agreement        `json:"agreements"`
 	Answers    []AnsweredQuestion `json:"answers"`
 
@@ -7683,6 +7742,9 @@ type MergeWork struct {
 
 // Message defines model for Message.
 type Message struct {
+	// AboutInstructions It wants to change or to try the instructions of an agent
+	AboutInstructions *AboutInstructions `json:"aboutInstructions,omitempty"`
+
 	// AnswersId The message that this one answers
 	AnswersId *string `json:"answersId,omitempty"`
 
@@ -7816,7 +7878,12 @@ type MessageWay struct {
 
 // MessageWork defines model for MessageWork.
 type MessageWork struct {
-	CoveredByPlan bool `json:"coveredByPlan"`
+	// AboutInstructions Instructions of an agent that the message is about. The answer is a text
+	AboutInstructions *string `json:"aboutInstructions,omitempty"`
+
+	// Agents Own agents to choose from. Left out when there are none
+	Agents        *[]AgentToChoose `json:"agents,omitempty"`
+	CoveredByPlan bool             `json:"coveredByPlan"`
 
 	// Document With its parts. The answer is what should change in it, not a text
 	Document *Document `json:"document,omitempty"`
@@ -7919,6 +7986,15 @@ type MoveChat struct {
 	//
 	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
 	CommandId CommandId `json:"commandId"`
+}
+
+// NewAgent A copy of one of the six. It begins as a draft
+type NewAgent struct {
+	CopyOf AgentKey `json:"copyOf"`
+	Name   string   `json:"name"`
+
+	// When The work it is meant for
+	When string `json:"when"`
 }
 
 // NewApp defines model for NewApp.
@@ -9754,6 +9830,9 @@ type SkillState string
 
 // SortedWish defines model for SortedWish.
 type SortedWish struct {
+	// Agents Keys of the own agents that fit this work
+	Agents *[]string `json:"agents,omitempty"`
+
 	// Kind exact: the same change in many places, made by code.
 	// batch: the same change in many places, and each one needs a look.
 	Kind       WishKind   `json:"kind"`
@@ -10187,6 +10266,11 @@ type TaskState string
 
 // TeamAgent One agent of an app. What the person may not see is left out
 type TeamAgent struct {
+	// AskedAt A draft that its maker wants to have added
+	AskedAt *time.Time `json:"askedAt,omitempty"`
+
+	// ById Who made an own agent
+	ById         *string   `json:"byId,omitempty"`
 	CopyOf       *AgentKey `json:"copyOf,omitempty"`
 	Instructions *string   `json:"instructions,omitempty"`
 	Key          string    `json:"key"`
@@ -10199,13 +10283,24 @@ type TeamAgent struct {
 	Setup AgentSetup `json:"setup"`
 	State AgentState `json:"state"`
 
+	// UsualInstructions The ones that are built in, when the agent has others
+	UsualInstructions *string `json:"usualInstructions,omitempty"`
+
 	// Versions Only for who may see models, skills and tools
 	Versions *[]AgentVersion `json:"versions,omitempty"`
+
+	// When The work that an own agent is meant for
+	When *string `json:"when,omitempty"`
 }
 
 // TeamAgentChange defines model for TeamAgentChange.
 type TeamAgentChange struct {
-	Key string `json:"key"`
+	// Instructions The whole new text. Empty means the built-in one again
+	Instructions *string `json:"instructions,omitempty"`
+	Key          string  `json:"key"`
+
+	// Note What changed in the instructions, and why
+	Note *string `json:"note,omitempty"`
 
 	// Restored The version that this sets again. 0 is the built-in one
 	Restored *int `json:"restored,omitempty"`
@@ -10218,6 +10313,9 @@ type TeamAgentChange struct {
 
 	// TurnedOff Only for an own agent. It gets no new work
 	TurnedOff *bool `json:"turnedOff,omitempty"`
+
+	// When Only for an own agent. The work it is meant for
+	When *string `json:"when,omitempty"`
 }
 
 // TeamModelsChange defines model for TeamModelsChange.
@@ -10297,7 +10395,9 @@ type TestScope string
 
 // Ticket defines model for Ticket.
 type Ticket struct {
-	AppId string `json:"appId"`
+	// Agents Keys of the own agents that were chosen for it. Each does the work of the one it is a copy of
+	Agents *[]string `json:"agents,omitempty"`
+	AppId  string    `json:"appId"`
 
 	// CameFromId The ticket in main that this bug came from
 	CameFromId *string `json:"cameFromId,omitempty"`
@@ -10829,6 +10929,8 @@ type WantCommand struct {
 
 // Wish defines model for Wish.
 type Wish struct {
+	// Agents Keys of the own agents that fit this work
+	Agents     *[]string `json:"agents,omitempty"`
 	ItemId     *string   `json:"itemId,omitempty"`
 	ItemKind   *ItemKind `json:"itemKind,omitempty"`
 	ItemNumber *string   `json:"itemNumber,omitempty"`
@@ -11143,11 +11245,20 @@ type CreateAppJSONRequestBody = NewApp
 // ChangeAppJSONRequestBody defines body for ChangeApp for application/json ContentType.
 type ChangeAppJSONRequestBody = AppChange
 
+// MakeAgentJSONRequestBody defines body for MakeAgent for application/json ContentType.
+type MakeAgentJSONRequestBody = NewAgent
+
+// AddAgentJSONRequestBody defines body for AddAgent for application/json ContentType.
+type AddAgentJSONRequestBody = DraftAgent
+
 // SetAiTeamJSONRequestBody defines body for SetAiTeam for application/json ContentType.
 type SetAiTeamJSONRequestBody = AiTeamChange
 
 // PriceAiTeamJSONRequestBody defines body for PriceAiTeam for application/json ContentType.
 type PriceAiTeamJSONRequestBody = AiTeamChange
+
+// AskAboutInstructionsJSONRequestBody defines body for AskAboutInstructions for application/json ContentType.
+type AskAboutInstructionsJSONRequestBody = AboutInstructions
 
 // ArchiveAppJSONRequestBody defines body for ArchiveApp for application/json ContentType.
 type ArchiveAppJSONRequestBody = ArchiveApp

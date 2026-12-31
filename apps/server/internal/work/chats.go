@@ -30,7 +30,7 @@ func short(text string, signs int) string {
 func (s *Service) Chats(person contracts.Person) ([]contracts.Chat, error) {
 	all, err := store.List[contracts.Chat](s.Store, store.Of{Kind: string(contracts.ObjectKindPerson), ID: person.Id})
 	all = slices.DeleteFunc(all, func(c contracts.Chat) bool {
-		return isTrue(c.Removed) || isTrue(c.Hidden) || c.TicketId != nil || c.IdeaId != nil || isTrue(c.NewProduct) || isTrue(c.ReadsCode) || c.ReleaseId != nil
+		return isTrue(c.Removed) || isTrue(c.Hidden) || c.TicketId != nil || c.IdeaId != nil || isTrue(c.NewProduct) || isTrue(c.ReadsCode) || isTrue(c.AboutAgent) || c.ReleaseId != nil
 	})
 	slices.SortStableFunc(all, func(a, b contracts.Chat) int { return b.LastAt.Compare(a.LastAt) })
 	return all, err

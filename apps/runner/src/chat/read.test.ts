@@ -17,6 +17,14 @@ test("reads the wishes, and leaves out what is not asked for", () => {
   ).toMatchObject([{ urgent: true, question: "Which?" }]);
 });
 
+test("never fails over an agent that was named wrongly", () => {
+  expect(read(said({ ...wish, agents: ["own-a", 3] }))).toMatchObject([
+    { agents: ["own-a"] },
+  ]);
+  for (const agents of ["own-a", null, []])
+    expect(read(said({ ...wish, agents }))?.[0]).not.toHaveProperty("agents");
+});
+
 test.each([
   "no JSON",
   "{}",

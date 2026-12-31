@@ -1,3 +1,4 @@
+import type { Page } from "playwright/test";
 import { expect, test } from "../fixtures.ts";
 
 const app = { name: "App: choose" };
@@ -45,4 +46,62 @@ test("agents are changed together, and a lead sees it at once", async ({
   await expect(
     lead.getByRole("button", { name: "Effort: Medium" }),
   ).toBeVisible();
+});
+
+/** Opens the agents of the one app that these tests use. */
+async function arsenal(page: Page) {
+  await page.goto(`${new URL(page.url()).origin}/arsenal`);
+  await page.getByRole("button", app).first().press("Enter");
+  await page
+    .getByRole("button", { name: "Payments Platform", exact: true })
+    .press("Enter");
+}
+
+test("a draft is asked for by its maker and added by the lead", async ({
+  as,
+}) => {
+  const { page, other } = await as("sana");
+  await arsenal(page);
+  await page.getByRole("button", { name: "New agent" }).press("Enter");
+  await page.getByRole("textbox", { name: "Name" }).fill("Data builder");
+  await page
+    .getByRole("textbox", { name: "When to use it" })
+    .fill("Changes of the database");
+  await page.getByRole("button", { name: "Make a draft" }).press("Enter");
+  await expect(page.getByText("Only you see this draft")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit instructions" }).press("Enter");
+  await page
+    .getByRole("textbox", { name: "Rules: never" })
+    .fill("- Touch a migration without asking.");
+  await page.getByRole("button", { name: "Review and save" }).press("Enter");
+  await expect(
+    page.getByText("Touch a migration without asking."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save the draft" }).press("Enter");
+  await expect(page.getByText(/^The draft is saved/)).toBeVisible();
+
+  const { page: lead } = await other("kavya");
+  await arsenal(lead);
+  await expect(lead.getByRole("button", { name: "Tester" })).toBeVisible();
+  await expect(lead.getByRole("button", { name: "Data builder" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Ask to add it" }).press("Enter");
+  await expect(page.getByText(/^Waits until it is added/)).toBeVisible();
+
+  await lead.getByRole("button", { name: "Data builder" }).press("Enter");
+  await lead.getByRole("tab", { name: "Instructions" }).press("Enter");
+  await expect(
+    lead.getByText("Touch a migration without asking."),
+  ).toBeVisible();
+  await lead.getByRole("button", { name: "Add to Arsenal" }).press("Enter");
+  await lead
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Add it" })
+    .press("Enter");
+  await expect(
+    lead.getByText(/^Data builder is in Arsenal\. Work that fits/),
+  ).toBeVisible();
+  await expect(page.getByText(/^Waits until it is added/)).toHaveCount(0);
 });

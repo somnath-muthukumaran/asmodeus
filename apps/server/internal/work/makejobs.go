@@ -26,7 +26,7 @@ func (s *step) addJob(it item, run contracts.StageRun, job contracts.Job) (contr
 	if err != nil {
 		return job, err
 	}
-	sizes, err := s.sizesOf(appID)
+	sizes, err := s.sizesOf(appID, it.agents())
 	if err != nil {
 		return job, err
 	}

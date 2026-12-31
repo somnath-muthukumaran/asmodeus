@@ -3706,6 +3706,99 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/agents":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: makeAgent
+      summary: Makes a draft of an own agent
+      description: >-
+        Only its maker sees it, and no work goes to it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewAgent" }
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/TeamAgent" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/agents/{key}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: throwAgentAway
+      summary: Throws a draft away
+      description: >-
+        Only its maker can. An agent that was added is turned off instead.
+      responses:
+        "200":
+          description: The agents as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AiTeam" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/agents/{key}/add":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: addAgent
+      summary: Adds a draft, or asks for it
+      description: >-
+        Whoever may change instructions, and all else that differs, adds it. For anybody else it asks those who may.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/DraftAgent" }
+      responses:
+        "200":
+          description: The agents as they are now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/AiTeam" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/ai-team/words":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: askAboutInstructions
+      summary: Asks an agent to change or to try instructions
+      description: >-
+        The answer comes into the chat of the message. Nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AboutInstructions" }
+      responses:
+        "200":
+          description: The message
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Message" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/apps/{id}/tool-rules":
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -5695,6 +5788,11 @@ components:
               description: >-
                 An agent reads the code of the app for its first map. It is in no
                 list of chats
+            aboutAgent:
+              type: boolean
+              description: >-
+                It is about the instructions of an agent. It is in no list of
+                chats
             releaseId:
               type: string
               description: >-
@@ -5752,6 +5850,10 @@ components:
             nothingChanged:
               type: boolean
               description: It answers a question. Say that nothing was changed
+            aboutInstructions:
+              allOf: [{ "$ref": "#/components/schemas/AboutInstructions" }]
+              description: >-
+                It wants to change or to try the instructions of an agent
             document:
               allOf: [{ "$ref": "#/components/schemas/DocumentRef" }]
               description: >-
@@ -5859,6 +5961,11 @@ components:
         placeId:
           type: string
           description: The one that was named, or the first
+        agents:
+          type: array
+          maxItems: 6
+          items: { type: string }
+          description: Keys of the own agents that fit this work
         state: { "$ref": "#/components/schemas/WishState" }
         itemKind: { "$ref": "#/components/schemas/ItemKind" }
         itemId: { type: string }
@@ -5940,6 +6047,15 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Repository" }
           description: Only to read, and only for a question in an app
+        agents:
+          type: array
+          items: { "$ref": "#/components/schemas/AgentToChoose" }
+          description: Own agents to choose from. Left out when there are none
+        aboutInstructions:
+          type: string
+          description: >-
+            Instructions of an agent that the message is about. The answer is a
+            text
         document:
           allOf: [{ "$ref": "#/components/schemas/Document" }]
           description: >-
@@ -5981,6 +6097,11 @@ components:
         sure: { type: boolean }
         question: { type: string, maxLength: 1000 }
         urgent: { type: boolean }
+        agents:
+          type: array
+          maxItems: 6
+          items: { type: string }
+          description: Keys of the own agents that fit this work
       required: [kind, understood, risks, sure]
       additionalProperties: false
     MessageAnswer:
@@ -6246,6 +6367,12 @@ components:
               description: >-
                 Some of the work has no known price, so the amount is too low or
                 left out
+            agents:
+              type: array
+              items: { type: string }
+              description: >-
+                Keys of the own agents that were chosen for it. Each does the work
+                of the one it is a copy of
             state: { "$ref": "#/components/schemas/IdeaState" }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
@@ -7015,6 +7142,12 @@ components:
               description: >-
                 Some of the work has no known price, so the amount is too low or
                 left out
+            agents:
+              type: array
+              items: { type: string }
+              description: >-
+                Keys of the own agents that were chosen for it. Each does the work
+                of the one it is a copy of
             links: { type: array, items: { type: string } }
             flags:
               { type: array, items: { "$ref": "#/components/schemas/Flag" } }
@@ -7601,7 +7734,10 @@ components:
         at: { type: string, format: date-time }
         byId: { type: string }
         setup: { "$ref": "#/components/schemas/AgentSetup" }
-        instructions: { type: string }
+        instructions:
+          type: string
+          description: Left out for the built-in ones
+        note: { type: string, description: What changed and why }
         restored:
           type: integer
           description: The version that was set again. 0 is the built-in one
@@ -7629,6 +7765,19 @@ components:
               items: { "$ref": "#/components/schemas/AgentVersion" }
               description: The oldest first, the last one is in use
             state: { "$ref": "#/components/schemas/AgentState" }
+            when:
+              type: string
+              description: Only for an own agent. The work it is meant for
+            byId:
+              type: string
+              description: Only for an own agent. Who made it
+            askedAt:
+              type: string
+              format: date-time
+              description: When its maker asked for it to be added
+            removed:
+              type: boolean
+              description: The draft was thrown away
           required: [appId, key, name, setup, instructions, versions, state]
     TeamAgent:
       type: object
@@ -7641,6 +7790,16 @@ components:
         revision: { type: integer, description: 0 while nothing was changed }
         setup: { "$ref": "#/components/schemas/AgentSetup" }
         instructions: { type: string }
+        usualInstructions:
+          type: string
+          description: The ones that are built in, when the agent has others
+        when:
+          { type: string, description: The work that an own agent is meant for }
+        byId: { type: string, description: Who made an own agent }
+        askedAt:
+          type: string
+          format: date-time
+          description: A draft that its maker wants to have added
         versions:
           type: array
           items: { "$ref": "#/components/schemas/AgentVersion" }
@@ -7690,6 +7849,18 @@ components:
         key: { type: string }
         revision: { type: integer, description: The one that was looked at }
         setup: { "$ref": "#/components/schemas/AgentSetup" }
+        instructions:
+          type: string
+          maxLength: 20000
+          description: The whole new text. Empty means the built-in one again
+        note:
+          type: string
+          maxLength: 300
+          description: What changed in the instructions, and why
+        when:
+          type: string
+          maxLength: 500
+          description: Only for an own agent. The work it is meant for
         turnedOff:
           type: boolean
           description: Only for an own agent. It gets no new work
@@ -7699,6 +7870,49 @@ components:
           description: The version that this sets again. 0 is the built-in one
       required: [key, revision, setup]
       additionalProperties: false
+    NewAgent:
+      type: object
+      description: A copy of one of the six. It begins as a draft
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        copyOf: { "$ref": "#/components/schemas/AgentKey" }
+        when:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: The work it is meant for
+      required: [name, copyOf, when]
+      additionalProperties: false
+    DraftAgent:
+      type: object
+      properties:
+        revision: { type: integer, description: The one that was looked at }
+      required: [revision]
+      additionalProperties: false
+    AboutInstructions:
+      type: object
+      description: >-
+        A wish to change instructions, or a request to try them with. The text is
+        what the person has now, also when it is not saved
+      properties:
+        key: { type: string, description: The agent }
+        instructions: { type: string, minLength: 1, maxLength: 20000 }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        tries:
+          type: boolean
+          description: >-
+            Only say what the agent would do with the text. Nothing runs
+      required: [key, instructions, text, tries]
+      additionalProperties: false
+    AgentToChoose:
+      type: object
+      description: An own agent of the app that work can go to
+      properties:
+        key: { type: string }
+        name: { type: string }
+        copyOf: { "$ref": "#/components/schemas/AgentKey" }
+        when: { type: string }
+      required: [key, name, copyOf, when]
     TeamModelsChange:
       type: object
       properties:
@@ -8175,6 +8389,10 @@ components:
         checks:
           type: array
           items: { "$ref": "#/components/schemas/Check" }
+        agents:
+          type: array
+          items: { "$ref": "#/components/schemas/AgentToChoose" }
+          description: Own agents to choose from. Left out when there are none
         documents:
           type: array
           items: { "$ref": "#/components/schemas/Document" }
@@ -10562,6 +10780,11 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/HandedTask" }
           description: Only for a ticket plan
+        agents:
+          type: array
+          maxItems: 6
+          items: { type: string }
+          description: Keys of the own agents that fit this ticket. Only for a ticket plan
         batch:
           type: array
           minItems: 1
@@ -11985,6 +12208,7 @@ components:
             - sign_in
             - app_agreed
             - app_declined
+            - agent_asked
             - costs_asked
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
@@ -11996,9 +12220,11 @@ components:
             resolved. sign_in: somebody asks the reader to sign in to a coding
             tool, whose key is the id of the item, until they are connected.
             app_agreed, app_declined: what became of the app that the reader
-            asked for, since the last 26 hours. costs_asked: somebody asks the
+            asked for, since the last 26 hours. agent_asked: somebody
+            made an agent and wants it to be added. costs_asked: somebody asks the
             reader, who sets the permissions, to show them the costs, for a week
         item: { "$ref": "#/components/schemas/InboxItem" }
+        appId: { type: string, description: Of agent_asked }
         at:
           type: string
           format: date-time

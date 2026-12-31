@@ -49,6 +49,13 @@ export const baseOf = (agent: Pick<TeamAgent, "key" | "copyOf">) =>
     (one) => one.key === (agent.copyOf ?? agent.key),
   ) as AgentDefault;
 
+export const day = (at: string) =>
+  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** Work goes to it, or did until it was turned off. */
+export const isAdded = (agent: Pick<TeamAgent, "state">) =>
+  agent.state !== "draft";
+
 export const stagesOf = (base: AgentDefault) => stages[base.key] ?? "";
 
 export const sizes = agentDefaults.sizes;
@@ -185,17 +192,24 @@ export function history(base: AgentDefault, versions: AgentVersion[]) {
   const rows = versions.map((version, at) => {
     const before = versions[at - 1]?.setup ?? {};
     const told =
-      version.instructions !== (versions[at - 1]?.instructions ?? undefined)
-        ? "Instructions changed"
-        : "Turned on or off";
+      version.instructions !== versions[at - 1]?.instructions
+        ? (version.note ?? "Instructions changed")
+        : at === 0
+          ? "Added"
+          : "Turned on or off";
     return {
       number: version.number,
       setup: version.setup,
+      instructions: version.instructions,
       byId: version.byId as string | undefined,
       at: version.at as string | undefined,
       text:
         version.restored === undefined
-          ? difference(base, before, version.setup) || told
+          ? [difference(base, before, version.setup), told]
+              .filter(
+                (one, i, both) => one && (i === 0 || version.note || !both[0]),
+              )
+              .join(". ")
           : version.restored === 0
             ? "Went back to the built-in setup"
             : `Went back to version ${version.restored}`,
@@ -205,6 +219,7 @@ export function history(base: AgentDefault, versions: AgentVersion[]) {
     {
       number: 0,
       setup: {} as AgentSetup,
+      instructions: undefined as string | undefined,
       byId: undefined,
       at: undefined,
       text: "As it is built in",
@@ -246,6 +261,21 @@ export function withSetup(
           },
         },
   };
+}
+
+/** After an agent was saved in another place, its changes fit the new state. */
+export function onto(draft: Draft, team: AiTeam, key: string): Draft {
+  const old = draft.agents[key];
+  const agent = team.agents.find((one) => one.key === key);
+  return old && agent
+    ? {
+        ...draft,
+        agents: {
+          ...draft.agents,
+          [key]: { ...old, revision: agent.revision },
+        },
+      }
+    : draft;
 }
 
 export function withModel(
@@ -321,6 +351,7 @@ export function modelFor(
 export function whoUses(team: AiTeam, draft: Draft, size: ModelSize): string {
   const names = team.agents
     .filter((agent) => {
+      if (!isAdded(agent)) return false;
       const own = full(
         baseOf(agent),
         draft.agents[agent.key]?.setup ?? agent.setup,

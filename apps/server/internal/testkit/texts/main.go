@@ -29,7 +29,9 @@ func main() {
 	}
 	strategy := catalog.Strategies()["production"]
 	all := map[string]one{
-		"sorting": {"asmodeus", contracts.EffortLow, contracts.ModelSizeSmall, catalog.Sorting().TextForRunner()},
+		"sorting":  {"asmodeus", contracts.EffortLow, contracts.ModelSizeSmall, catalog.Sorting().TextForRunner()},
+		"changing": {"asmodeus", contracts.EffortLow, contracts.ModelSizeStandard, catalog.Changing().TextForRunner()},
+		"trying":   {"asmodeus", contracts.EffortLow, contracts.ModelSizeStandard, catalog.Trying().TextForRunner()},
 	}
 	for _, stage := range []contracts.StageKey{
 		"discovery", "prd", "map", "screens", "slicing", "plan", "tests", "build", "review", "testing",

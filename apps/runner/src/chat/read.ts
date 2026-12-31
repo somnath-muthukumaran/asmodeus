@@ -38,7 +38,7 @@ export function check(answer: string): Read {
   const wishes: SortedWish[] = [];
   for (const one of list) {
     const wish = (one ?? {}) as Record<string, unknown>;
-    const { kind, understood, sure, question, urgent } = wish;
+    const { kind, understood, sure, question, urgent, agents } = wish;
     if (!kinds.includes(kind as SortedWish["kind"]))
       return { wrong: `“kind” has to be one of: ${kinds.join(", ")}.` };
     if (typeof understood !== "string" || !understood.trim())
@@ -54,6 +54,10 @@ export function check(answer: string): Read {
       return { wrong: "“question” has to be a text." };
     if (urgent !== undefined && typeof urgent !== "boolean")
       return { wrong: "“urgent” has to be true or false." };
+    // A name that does not fit costs nothing: the usual agent does the work.
+    const chosen = Array.isArray(agents)
+      ? agents.filter((one) => typeof one === "string").slice(0, 6)
+      : [];
     wishes.push({
       kind: kind as SortedWish["kind"],
       understood: understood.slice(0, longest),
@@ -61,6 +65,7 @@ export function check(answer: string): Read {
       sure,
       ...(question ? { question: question.slice(0, longest) } : {}),
       urgent: urgent ?? false,
+      ...(chosen.length ? { agents: chosen } : {}),
     });
   }
   return { wishes };

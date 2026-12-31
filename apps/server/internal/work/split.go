@@ -187,7 +187,7 @@ func (s *step) takeSplit(it item, run contracts.StageRun, reports []report) ([]s
 
 // addTicket numbers and saves a ticket of an idea.
 func (s *step) addTicket(t *contracts.Ticket, idea contracts.Idea, repositoryIDs []string) error {
-	t.AppId, t.IdeaId, t.OwnerId = idea.AppId, &idea.Id, idea.OwnerId
+	t.AppId, t.IdeaId, t.OwnerId, t.Agents = idea.AppId, &idea.Id, idea.OwnerId, idea.Agents
 	if len(repositoryIDs) > 0 {
 		// A change in the repository of another app is a ticket of that app.
 		repository, err := store.Get[contracts.Repository](s, repositoryIDs[0])

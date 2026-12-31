@@ -184,6 +184,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 	if err := s.askedForApps(who.Person.Id, since, inbox); err != nil {
 		return err
 	}
+	if err := s.askedForAgents(who, inbox); err != nil {
+		return err
+	}
 	if err := s.askedForCosts(who, inbox); err != nil {
 		return err
 	}

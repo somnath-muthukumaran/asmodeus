@@ -15,6 +15,9 @@ func wishOf(sorted contracts.SortedWish) contracts.Wish {
 		Kind: sorted.Kind, Understood: cover(strings.TrimSpace(sorted.Understood)), Risks: slices.Compact(slices.Sorted(slices.Values(sorted.Risks))),
 		Urgent: sorted.Urgent, State: contracts.WishStateOpen,
 	}
+	if sorted.Agents != nil && len(*sorted.Agents) > 0 {
+		wish.Agents = sorted.Agents
+	}
 	if wish.Risks == nil {
 		wish.Risks = []contracts.RiskKind{}
 	}
@@ -152,6 +155,10 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 	if from.Text != "" && from.Text != said {
 		said += "\n\nWhat was written: " + from.Text
 	}
+	chosen, err := s.chosenAgents(appID, wish.Agents)
+	if err != nil {
+		return item{}, err
+	}
 	title := strings.TrimRight(short(plainTitle(wish.Understood), titleSigns*2), ".")
 	note := contracts.NoteText{Text: said, Where: wishWhere, HowToCheck: "“" + title + "” works as described.", Points: &[]string{wish.Understood}}
 	urgent := wish.Urgent
@@ -176,7 +183,7 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 		if err != nil {
 			return item{}, err
 		}
-		ticket := contracts.Ticket{AppId: appID, OwnerId: s.person.Id, Title: title, Kind: body.Kind, Path: &path, Risks: wish.Risks, Urgent: urgent}
+		ticket := contracts.Ticket{AppId: appID, OwnerId: s.person.Id, Title: title, Kind: body.Kind, Path: &path, Risks: wish.Risks, Urgent: urgent, Agents: chosen}
 		if until != nil {
 			return item{}, invalid("A ticket goes all the way.")
 		}
@@ -200,7 +207,7 @@ func (s *step) makeWish(appID string, from contracts.Message, wish contracts.Wis
 	}
 	idea := contracts.Idea{
 		Number: number, AppId: appID, OwnerId: s.person.Id, Title: title, Problem: &said, Path: &path, Urgent: urgent, Until: until,
-		WantedByIds: []string{}, Flags: []contracts.Flag{}, State: contracts.IdeaStateDraft,
+		WantedByIds: []string{}, Flags: []contracts.Flag{}, State: contracts.IdeaStateDraft, Agents: chosen,
 	}
 	if err := s.save(&idea); err != nil {
 		return item{}, err

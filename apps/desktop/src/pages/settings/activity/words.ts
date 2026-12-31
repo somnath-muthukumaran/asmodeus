@@ -86,6 +86,7 @@ const agentParts: Record<string, string> = {
   skills: "the skills",
   tools: "the tools",
   instructions: "the instructions",
+  when: "the kind of work",
 };
 
 function decided({ kind, did, item, question }: Decision): string {
@@ -145,6 +146,7 @@ export function didWhat(entry: ActivityEntry): string {
       if (part === "off") {
         return `turned the ${agent} ${after ? "off" : "on"}`;
       }
+      if (part === "added") return `added the agent ${agent}`;
       return `changed ${agentParts[part] ?? "the setup"} of the ${agent}`;
     }
     case "month_limit":
@@ -196,7 +198,12 @@ function valueText(
       if (part === "skills")
         return list((value as string[]).map(skillName), "None");
       if (part === "tools") return list(value as string[], "None");
-      return part === "off" ? undefined : String(value);
+      if (part === "instructions") {
+        const words = String(value).replace(/\s+/g, " ").trim();
+        if (!words) return "The built-in ones";
+        return words.length > 160 ? `${words.slice(0, 159)}…` : words;
+      }
+      return part === "when" ? String(value) : undefined;
     case "docs_repository":
       return value ? (names?.[String(value)] ?? "A repository") : "Not set";
     default:

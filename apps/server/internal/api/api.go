@@ -1039,6 +1039,24 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.AiTeamChange) (contracts.TeamPrice, error) {
 			return s.PriceAiTeam(asker(r), r.PathValue("id"), body)
 		}))
+	// A draft holds instructions, so whoever makes one can read them.
+	handle("POST /apps/{id}/agents", need(contracts.FeatureInstr, view), in(http.StatusOK, anyBody[contracts.NewAgent],
+		func(r *http.Request, body contracts.NewAgent) (contracts.TeamAgent, error) {
+			return s.MakeAgent(r.Context(), asker(r), r.PathValue("id"), body)
+		}))
+	handle("DELETE /apps/{id}/agents/{key}", need(contracts.FeatureInstr, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.ThrowAgentAway(r.Context(), asker(r), r.PathValue("id"), r.PathValue("key"))
+		answer(w, http.StatusOK, found, err)
+	})
+	// Who may add it is asked where it is added. Others only ask for it.
+	handle("POST /apps/{id}/agents/{key}/add", need(contracts.FeatureInstr, view), in(http.StatusOK, anyBody[contracts.DraftAgent],
+		func(r *http.Request, body contracts.DraftAgent) (contracts.AiTeam, error) {
+			return s.AddAgent(r.Context(), asker(r), r.PathValue("id"), r.PathValue("key"), body)
+		}))
+	handle("POST /apps/{id}/ai-team/words", need(contracts.FeatureInstr, view), in(http.StatusOK, anyBody[contracts.AboutInstructions],
+		func(r *http.Request, body contracts.AboutInstructions) (contracts.Message, error) {
+			return s.AskAboutInstructions(r.Context(), asker(r), r.PathValue("id"), body)
+		}))
 	handle("GET /apps/{id}/tool-rules", need(contracts.FeatureSettings, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.ToolRules(r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)

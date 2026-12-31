@@ -3128,6 +3128,96 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/{id}/agents": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Makes a draft of an own agent
+     * @description Only its maker sees it, and no work goes to it.
+     */
+    post: operations["makeAgent"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/agents/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Throws a draft away
+     * @description Only its maker can. An agent that was added is turned off instead.
+     */
+    delete: operations["throwAgentAway"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/agents/{key}/add": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Adds a draft, or asks for it
+     * @description Whoever may change instructions, and all else that differs, adds it. For anybody else it asks those who may.
+     */
+    post: operations["addAgent"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/ai-team/words": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks an agent to change or to try instructions
+     * @description The answer comes into the chat of the message. Nothing is saved.
+     */
+    post: operations["askAboutInstructions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/tool-rules": {
     parameters: {
       query?: never;
@@ -4615,6 +4705,8 @@ export interface components {
       newProduct?: boolean;
       /** @description An agent reads the code of the app for its first map. It is in no list of chats */
       readsCode?: boolean;
+      /** @description It is about the instructions of an agent. It is in no list of chats */
+      aboutAgent?: boolean;
       /** @description A model words the note of this release. It is in no list of chats */
       releaseId?: string;
       /** @description It is in no app, so nobody else reads it */
@@ -4650,6 +4742,8 @@ export interface components {
       answersId?: string;
       /** @description It answers a question. Say that nothing was changed */
       nothingChanged?: boolean;
+      /** @description It wants to change or to try the instructions of an agent */
+      aboutInstructions?: components["schemas"]["AboutInstructions"];
       /** @description The text in which an agent suggests the changes that were asked for */
       document?: components["schemas"]["DocumentRef"];
       /** @description How many changes were suggested in that text */
@@ -4729,6 +4823,8 @@ export interface components {
       places?: components["schemas"]["WishPlace"][];
       /** @description The one that was named, or the first */
       placeId?: string;
+      /** @description Keys of the own agents that fit this work */
+      agents?: string[];
       state: components["schemas"]["WishState"];
       itemKind?: components["schemas"]["ItemKind"];
       itemId?: string;
@@ -4783,6 +4879,10 @@ export interface components {
       earlier: components["schemas"]["EarlierMessage"][];
       /** @description Only to read, and only for a question in an app */
       repositories: components["schemas"]["Repository"][];
+      /** @description Own agents to choose from. Left out when there are none */
+      agents?: components["schemas"]["AgentToChoose"][];
+      /** @description Instructions of an agent that the message is about. The answer is a text */
+      aboutInstructions?: string;
       /** @description With its parts. The answer is what should change in it, not a text */
       document?: components["schemas"]["Document"];
       /** @description Screens to draw or change. The answer is the files */
@@ -4799,6 +4899,8 @@ export interface components {
       sure: boolean;
       question?: string;
       urgent?: boolean;
+      /** @description Keys of the own agents that fit this work */
+      agents?: string[];
     };
     MessageAnswer: {
       /** @description After reading */
@@ -4958,6 +5060,8 @@ export interface components {
       cost?: number;
       /** @description Some of the work has no known price, so the amount is too low or left out */
       priceNotKnown?: boolean;
+      /** @description Keys of the own agents that were chosen for it. Each does the work of the one it is a copy of */
+      agents?: string[];
       state: components["schemas"]["IdeaState"];
       flags: components["schemas"]["Flag"][];
     };
@@ -5413,6 +5517,8 @@ export interface components {
       spend?: number;
       /** @description Some of the work has no known price, so the amount is too low or left out */
       priceNotKnown?: boolean;
+      /** @description Keys of the own agents that were chosen for it. Each does the work of the one it is a copy of */
+      agents?: string[];
       links: string[];
       flags: components["schemas"]["Flag"][];
     };
@@ -5739,7 +5845,10 @@ export interface components {
       at: string;
       byId: string;
       setup: components["schemas"]["AgentSetup"];
+      /** @description Left out for the built-in ones */
       instructions?: string;
+      /** @description What changed and why */
+      note?: string;
       /** @description The version that was set again. 0 is the built-in one */
       restored?: number;
     };
@@ -5756,6 +5865,17 @@ export interface components {
       /** @description The oldest first, the last one is in use */
       versions: components["schemas"]["AgentVersion"][];
       state: components["schemas"]["AgentState"];
+      /** @description Only for an own agent. The work it is meant for */
+      when?: string;
+      /** @description Only for an own agent. Who made it */
+      byId?: string;
+      /**
+       * Format: date-time
+       * @description When its maker asked for it to be added
+       */
+      askedAt?: string;
+      /** @description The draft was thrown away */
+      removed?: boolean;
     };
     /** @description One agent of an app. What the person may not see is left out */
     TeamAgent: {
@@ -5767,6 +5887,17 @@ export interface components {
       revision: number;
       setup: components["schemas"]["AgentSetup"];
       instructions?: string;
+      /** @description The ones that are built in, when the agent has others */
+      usualInstructions?: string;
+      /** @description The work that an own agent is meant for */
+      when?: string;
+      /** @description Who made an own agent */
+      byId?: string;
+      /**
+       * Format: date-time
+       * @description A draft that its maker wants to have added
+       */
+      askedAt?: string;
       /** @description Only for who may see models, skills and tools */
       versions?: components["schemas"]["AgentVersion"][];
     };
@@ -5797,10 +5928,43 @@ export interface components {
       /** @description The one that was looked at */
       revision: number;
       setup: components["schemas"]["AgentSetup"];
+      /** @description The whole new text. Empty means the built-in one again */
+      instructions?: string;
+      /** @description What changed in the instructions, and why */
+      note?: string;
+      /** @description Only for an own agent. The work it is meant for */
+      when?: string;
       /** @description Only for an own agent. It gets no new work */
       turnedOff?: boolean;
       /** @description The version that this sets again. 0 is the built-in one */
       restored?: number;
+    };
+    /** @description A copy of one of the six. It begins as a draft */
+    NewAgent: {
+      name: string;
+      copyOf: components["schemas"]["AgentKey"];
+      /** @description The work it is meant for */
+      when: string;
+    };
+    DraftAgent: {
+      /** @description The one that was looked at */
+      revision: number;
+    };
+    /** @description A wish to change instructions, or a request to try them with. The text is what the person has now, also when it is not saved */
+    AboutInstructions: {
+      /** @description The agent */
+      key: string;
+      instructions: string;
+      text: string;
+      /** @description Only say what the agent would do with the text. Nothing runs */
+      tries: boolean;
+    };
+    /** @description An own agent of the app that work can go to */
+    AgentToChoose: {
+      key: string;
+      name: string;
+      copyOf: components["schemas"]["AgentKey"];
+      when: string;
     };
     TeamModelsChange: {
       before: components["schemas"]["ModelChoices"];
@@ -6155,6 +6319,8 @@ export interface components {
       ticket?: components["schemas"]["Ticket"];
       task?: components["schemas"]["Task"];
       checks: components["schemas"]["Check"][];
+      /** @description Own agents to choose from. Left out when there are none */
+      agents?: components["schemas"]["AgentToChoose"][];
       /** @description What the job reads, with the text */
       documents: components["schemas"]["Document"][];
       /** @description Stages before this one that the strategy turned off */
@@ -7656,6 +7822,8 @@ export interface components {
       tickets?: components["schemas"]["HandedTicket"][];
       /** @description Only for a ticket plan */
       tasks?: components["schemas"]["HandedTask"][];
+      /** @description Keys of the own agents that fit this ticket. Only for a ticket plan */
+      agents?: string[];
       /** @description Only for a ticket plan, in the place of its tasks. One for each repository */
       batch?: components["schemas"]["PlaceSearch"][];
       /** @description What code found with batch. An agent never writes this */
@@ -8633,7 +8801,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
        * @enum {string}
        */
       kind:
@@ -8647,8 +8815,11 @@ export interface components {
         | "sign_in"
         | "app_agreed"
         | "app_declined"
+        | "agent_asked"
         | "costs_asked";
       item: components["schemas"]["InboxItem"];
+      /** @description Of agent_asked */
+      appId?: string;
       /**
        * Format: date-time
        * @description When it began, or happened
@@ -13998,6 +14169,128 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TeamPrice"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  makeAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewAgent"];
+      };
+    };
+    responses: {
+      /** @description The draft */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TeamAgent"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  throwAgentAway: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The agents as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiTeam"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  addAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DraftAgent"];
+      };
+    };
+    responses: {
+      /** @description The agents as they are now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AiTeam"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  askAboutInstructions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AboutInstructions"];
+      };
+    };
+    responses: {
+      /** @description The message */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Message"];
         };
       };
       400: components["responses"]["Invalid"];

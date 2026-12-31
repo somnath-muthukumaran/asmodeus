@@ -336,6 +336,16 @@ it("has words for every setting", () => {
       "turned the My builder off",
       undefined,
     ],
+    [
+      { ...set("agent", false, true, "added"), agent: "My builder" },
+      "added the agent My builder",
+      undefined,
+    ],
+    [
+      { ...set("agent", "", "Be kind", "instructions"), agent: "Tester" },
+      "changed the instructions of the Tester",
+      "The built-in ones",
+    ],
     [set("strategy", undefined, mvp, "x"), "added the strategy MVP", undefined],
     [
       set("strategy", mvp, { ...mvp, ticketBudgetUSD: 99 }, "mvp"),

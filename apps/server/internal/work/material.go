@@ -358,10 +358,14 @@ func (s *step) setup(m *contracts.JobMaterial, job *contracts.Job, run contracts
 	if err != nil {
 		return err
 	}
-	in.Job.Sizes = sizesIn(team)
+	about := item{ticket: m.Ticket, idea: m.Idea}
+	in.Job.Sizes = s.sizesWith(team, about.agents())
 	kind, _ := s.agents.Work(in.Job)
-	if i := slices.IndexFunc(team, func(a contracts.Agent) bool { return a.Key == string(kind) }); i >= 0 {
-		in.Agent = &agents.OwnAgent{Agent: team[i]}
+	if one := agentFor(team, about.agents(), kind); one != nil {
+		in.Agent = &agents.OwnAgent{Agent: *one}
+	}
+	if run.Stage == contracts.StageKeyPlan && !in.Job.Reader {
+		m.Agents = toChoose(team, plannedAgents...)
 	}
 	in.App.Models, in.Person = stillOn(rules, app.Models), stillOn(rules, s.person.Models)
 	in.Tools = toolsOf(allowed(rules, here.Tools))

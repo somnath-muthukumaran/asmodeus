@@ -20,21 +20,24 @@ import {
   SettingsRow,
   Switch,
   Tabs,
-  Written,
 } from "@asmodeus/ui";
-import { useLoaded } from "../../../lib/session.ts";
+import { whoCan } from "../../../app/words.ts";
+import { useLoaded, useSession } from "../../../lib/session.ts";
 import { useParts } from "../../../parts/context.ts";
 import { nameOf } from "../../../parts/decision/state.ts";
 import { useTechnical } from "../../../parts/technical.tsx";
 import { modelName } from "../../running/rows.ts";
+import { Instructions } from "../instructions/Instructions.tsx";
 import styles from "./AiTeam.module.css";
 import {
   baseOf,
   type Draft,
+  day,
   effortName,
   efforts,
   full,
   history,
+  isAdded,
   isChanged,
   modelFor,
   sameSetup,
@@ -47,10 +50,8 @@ import {
   withSetup,
 } from "./words.ts";
 
-const day = (at: string) =>
-  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-
 export function AgentPage({
+  appId,
   team,
   agent,
   draft,
@@ -60,7 +61,10 @@ export function AgentPage({
   busy,
   run,
   put,
+  reload,
+  onGone,
 }: {
+  appId: string;
   team: AiTeam;
   agent: TeamAgent;
   draft: Draft;
@@ -69,15 +73,22 @@ export function AgentPage({
   onTab: (tab: string) => void;
   busy: boolean;
   run: (work: () => Promise<void>) => void;
-  put: (change: AiTeamChange) => Promise<void>;
+  put: (change: AiTeamChange) => Promise<AiTeam>;
+  reload: () => void;
+  onGone: () => void;
 }) {
   const { me, ask, done } = useParts();
   const base = baseOf(agent);
   const setup = draft.agents[agent.key]?.setup ?? agent.setup;
+  const added = isAdded(agent);
+  const mine = agent.byId === me.person.id;
+  // A draft gets no work, so its maker may try everything that they see.
+  const edit = (feature: "models" | "skills" | "tools") =>
+    added ? may(me, feature, "edit") : mine && may(me, feature, "view");
   const edits = {
-    models: may(me, "models", "edit"),
-    skills: may(me, "skills", "edit"),
-    tools: may(me, "tools", "edit"),
+    models: edit("models"),
+    skills: edit("skills"),
+    tools: edit("tools"),
   };
   const set = (next: AgentSetup) => onChange(withSetup(draft, agent, next));
 
@@ -133,24 +144,37 @@ export function AgentPage({
         <div className={styles.intro}>
           <h2 className={styles.name}>
             {agent.name} {off && <Flag tone="neutral" word="Off" />}
+            {!added && <Flag tone="neutral" word="Draft" />}
           </h2>
           <p className={styles.text}>{base.does}</p>
           <p className={styles.note}>
             {agent.copyOf ? `A copy of ${base.name}. ` : ""}Works on:{" "}
             {stagesOf(base)}
+            {agent.when ? `, when it is about: ${agent.when}` : ""}
           </p>
         </div>
         <div className={styles.buttons}>
           {!sameSetup(base, setup, resettable) && (
             <Button onClick={reset}>Reset this agent</Button>
           )}
-          {agent.copyOf && edits.models && (
+          {agent.copyOf && added && edits.models && (
             <Button disabled={busy || !!draft.agents[agent.key]} onClick={turn}>
               {off ? "Turn on" : "Turn off"}
             </Button>
           )}
         </div>
       </div>
+      {!added && (
+        <DraftBar
+          appId={appId}
+          agent={agent}
+          pending={!!draft.agents[agent.key]}
+          run={run}
+          busy={busy}
+          reload={reload}
+          onGone={onGone}
+        />
+      )}
       <Tabs
         label="Agent"
         value={tab === "instructions" && agent.instructions ? tab : "setup"}
@@ -169,7 +193,7 @@ export function AgentPage({
                   edits={edits}
                   set={set}
                 />
-                {agent.versions && (
+                {agent.versions && added && (
                   <Versions
                     agent={agent}
                     pending={!!draft.agents[agent.key]}
@@ -188,9 +212,13 @@ export function AgentPage({
                   value: "instructions",
                   label: "Instructions",
                   content: (
-                    <div className={styles.part}>
-                      <Written text={agent.instructions} />
-                    </div>
+                    <Instructions
+                      appId={appId}
+                      agent={agent}
+                      busy={busy}
+                      run={run}
+                      put={put}
+                    />
                   ),
                 },
               ]
@@ -198,6 +226,114 @@ export function AgentPage({
         ]}
       />
     </div>
+  );
+}
+
+/** What stands between a draft and its first work. */
+function DraftBar({
+  appId,
+  agent,
+  pending,
+  busy,
+  run,
+  reload,
+  onGone,
+}: {
+  appId: string;
+  agent: TeamAgent;
+  pending: boolean;
+  busy: boolean;
+  run: (work: () => Promise<void>) => void;
+  reload: () => void;
+  onGone: () => void;
+}) {
+  const { me, ask, done } = useParts();
+  const { api, connection } = useSession();
+  const people = useLoaded<PersonShort[]>("/people", ["person"]).data ?? [];
+  const mine = agent.byId === me.person.id;
+  const path = `/apps/${appId}/agents/${agent.key}`;
+  const base = baseOf(agent);
+  const { size, effort, skills, tools } = agent.setup;
+  // The server asks again. This only says beforehand what the button does.
+  const mayAdd =
+    may(me, "instr", "edit") &&
+    (!(size || effort) || may(me, "models", "edit")) &&
+    (!skills || may(me, "skills", "edit")) &&
+    (!tools || may(me, "tools", "edit"));
+  const add = async () => {
+    const team = await api.request<AiTeam>(`${path}/add`, {
+      method: "POST",
+      body: { revision: agent.revision },
+    });
+    const now = team.agents.find((one) => one.key === agent.key);
+    reload();
+    done(
+      now && isAdded(now)
+        ? `${agent.name} is in Arsenal. Work that fits can go to it now.`
+        : "They see it in their Inbox. It stays a draft until somebody adds it.",
+    );
+  };
+  const who = whoCan(me.access, "instr", "edit");
+  return (
+    <SettingsGroup>
+      <SettingsRow
+        label={
+          mine
+            ? me.alone
+              ? "No work goes to this draft yet"
+              : agent.askedAt
+                ? `Waits until it is added: ${who}`
+                : "Only you see this draft"
+            : `${nameOf(agent.byId ?? "", people, me.person.id)} made this agent and asks to have it added`
+        }
+        text={
+          pending
+            ? "Save or discard your changes first."
+            : `When it is added, it does the work of the ${base.name} for what it is meant for.`
+        }
+      >
+        <div className={styles.buttons}>
+          {mine && (
+            <Button
+              disabled={busy || !!connection.wait}
+              onClick={() =>
+                ask({
+                  title: `Throw ${agent.name} away?`,
+                  text: "The draft and its instructions are gone. No other agent changes.",
+                  confirmLabel: "Throw away",
+                  danger: true,
+                  run: async () => {
+                    await api.request(path, { method: "DELETE" });
+                    done("The draft is thrown away.");
+                    onGone();
+                  },
+                })
+              }
+            >
+              Throw away
+            </Button>
+          )}
+          {(mayAdd || (mine && !agent.askedAt)) && (
+            <Button
+              variant="main"
+              disabled={busy || pending || !!connection.wait}
+              onClick={() =>
+                mayAdd
+                  ? ask({
+                      title: `Add ${agent.name}?`,
+                      text: `Work can then go to it in the place of the ${base.name}, when it is about: ${agent.when ?? ""}`,
+                      confirmLabel: "Add it",
+                      run: add,
+                    })
+                  : run(add)
+              }
+            >
+              {mayAdd ? "Add to Arsenal" : "Ask to add it"}
+            </Button>
+          )}
+        </div>
+      </SettingsRow>
+    </SettingsGroup>
   );
 }
 
@@ -406,12 +542,13 @@ function Versions({
   mayRestore: boolean;
   busy: boolean;
   run: (work: () => Promise<void>) => void;
-  put: (change: AiTeamChange) => Promise<void>;
+  put: (change: AiTeamChange) => Promise<AiTeam>;
 }) {
   const { me, done } = useParts();
   const people = useLoaded<PersonShort[]>("/people", ["person"]).data ?? [];
   const base = baseOf(agent);
   const rows = history(base, agent.versions ?? []);
+  const told = agent.usualInstructions ? agent.instructions : undefined;
   const restore = (number: number, setup: AgentSetup) =>
     run(async () => {
       await put({
@@ -444,10 +581,12 @@ function Versions({
         >
           {at === 0 ? (
             <Flag tone="good" word="In use" />
-          ) : sameSetup(base, row.setup, agent.setup) ? (
+          ) : sameSetup(base, row.setup, agent.setup) &&
+            row.instructions === told ? (
             <span className={styles.note}>Same setup</span>
           ) : (
-            mayRestore && (
+            mayRestore &&
+            (row.instructions === told || may(me, "instr", "edit")) && (
               <Button
                 aria-label={
                   row.number

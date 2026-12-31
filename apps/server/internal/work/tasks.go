@@ -236,6 +236,9 @@ func (s *step) takePlan(it item, reports []report) ([]string, error) {
 	if i < 0 {
 		return nil, nil
 	}
+	if err := s.planAgents(it.ticket, reports[i].Agents); err != nil {
+		return nil, err
+	}
 	if reports[i].Batch != nil {
 		return s.takeBatch(it, reports[i])
 	}

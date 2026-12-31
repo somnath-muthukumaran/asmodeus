@@ -173,6 +173,7 @@ it("shows skills, tools and instructions of an agent", async () => {
   expect(screen.queryByText("Sentry")).toBeNull();
   await userEvent.click(screen.getByRole("tab", { name: "Instructions" }));
   await screen.findByText(/You are the Builder/);
+  screen.getByText("As they are built in");
   expect(screen.getByText("Look").tagName).toBe("STRONG");
 });
 

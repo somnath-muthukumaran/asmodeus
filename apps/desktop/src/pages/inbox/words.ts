@@ -199,6 +199,13 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} declined the app you asked for${news.why ? `: ${news.why}` : "."}`,
     };
   }
+  if (news.kind === "agent_asked") {
+    return {
+      kind: "New agent",
+      icon: "arsenal",
+      text: `${news.by ?? "Somebody"} made the agent “${item.title}” and asks to have it added.`,
+    };
+  }
   if (news.kind === "costs_asked") {
     return {
       kind: "Costs",

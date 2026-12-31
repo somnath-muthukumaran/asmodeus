@@ -70,6 +70,8 @@ export interface Confirms {
   places?: boolean;
   /** An exact change is made by a script: the first one, or one more. */
   script?: "first" | "again";
+  /** There are own agents that a plan can choose. */
+  agents?: boolean;
 }
 
 /** Only what a review found can be contested, and only until it is final. */
@@ -170,6 +172,11 @@ function fields(asked: Wanted): string[] {
     plan: [
       content,
       `"tasks": [{"key": "a", "title": "...", "part": "${oneOf(["BE", "WEB", "APP", "DATA", "DOCS", "TEST"])}", "repositoryId": "...", "files": ["..."], "dependsOn": []}] or, for the same change in many places, "batch": [{"repositoryId": "...", "part": "WEB", ${aSearchOf}, "shared": ["files that all places need, changed once at the end"]}]`,
+      ...(confirms.agents
+        ? [
+            `"agents": ["the key of an agent of this team that fits"] (optional)`,
+          ]
+        : []),
     ],
     tests: [
       `"newTests": [{"file": "path in the repository", "failsWith": "words copied exactly from one line of the output, that show the expected reason", "check": "AC1"}]`,
@@ -676,6 +683,8 @@ function build(given: Record_, asked: Wanted): Result {
     if (given.batch === undefined)
       result.tasks = list(given.tasks, "tasks", aTask);
     else result.batch = list(given.batch, "batch", aPlaceSearch);
+    if (asked.confirms.agents)
+      Object.assign(result, maybe(given, "agents", texts));
     if (result.batch && !result.batch.length)
       throw new Wrong("“batch” names one search for each repository.");
   }

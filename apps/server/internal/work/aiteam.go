@@ -16,16 +16,18 @@ const packageManager = "Package manager"
 
 // teamOf are the agents that an app changed or made.
 func (s *step) teamOf(appID string) ([]contracts.Agent, error) {
-	return store.List[contracts.Agent](s, store.Of{Kind: string(contracts.ObjectKindApp), ID: appID})
+	team, err := store.List[contracts.Agent](s, store.Of{Kind: string(contracts.ObjectKindApp), ID: appID})
+	return slices.DeleteFunc(team, func(a contracts.Agent) bool { return isTrue(a.Removed) }), err
 }
 
-// sizesOf are the sizes that an app set for the agents that are built in.
-func (s *step) sizesOf(appID string) (map[contracts.AgentKey]contracts.AgentSize, error) {
+// sizesOf are the sizes that an app set for its agents. chosen are the own
+// agents that work on an item in the place of those that are built in.
+func (s *step) sizesOf(appID string, chosen *[]string) (map[contracts.AgentKey]contracts.AgentSize, error) {
 	if sizes, ok := s.sizes[appID]; ok {
 		return sizes, nil
 	}
 	team, err := s.teamOf(appID)
-	return sizesIn(team), err
+	return s.sizesWith(team, chosen), err
 }
 
 func sizesIn(team []contracts.Agent) map[contracts.AgentKey]contracts.AgentSize {
@@ -105,6 +107,8 @@ func (s *Service) agentParts(agent contracts.Agent) []agentPart {
 		{"skills", contracts.FeatureSkills, append([]string{}, skills...)},
 		{"tools", contracts.FeatureTools, append([]string{}, tools...)},
 		{"off", contracts.FeatureModels, agent.State == contracts.AgentStateOff},
+		{"instructions", contracts.FeatureInstr, agent.Instructions},
+		{"when", contracts.FeatureInstr, text(agent.When)},
 	}
 }
 
@@ -157,7 +161,7 @@ func (s *step) aiTeam(who access.Asker, app contracts.App) (contracts.AiTeam, er
 		all.Agents = append(all.Agents, s.shown(sees, agent))
 	}
 	for _, agent := range team {
-		if agent.CopyOf != nil && agent.State != contracts.AgentStateDraft {
+		if agent.CopyOf != nil && (agent.State != contracts.AgentStateDraft || seesDraft(who, agent)) {
 			all.Agents = append(all.Agents, s.shown(sees, agent))
 		}
 	}
@@ -202,7 +206,10 @@ func (s *step) aiTeam(who access.Asker, app contracts.App) (contracts.AiTeam, er
 
 // shown is an agent without what the person may not see.
 func (s *Service) shown(sees func(contracts.Feature) bool, agent contracts.Agent) contracts.TeamAgent {
-	one := contracts.TeamAgent{Key: agent.Key, Name: agent.Name, CopyOf: agent.CopyOf, State: agent.State, Revision: agent.Revision}
+	one := contracts.TeamAgent{
+		Key: agent.Key, Name: agent.Name, CopyOf: agent.CopyOf, State: agent.State, Revision: agent.Revision,
+		When: agent.When, ById: agent.ById, AskedAt: agent.AskedAt,
+	}
 	models, skills, tools := sees(contracts.FeatureModels), sees(contracts.FeatureSkills), sees(contracts.FeatureTools)
 	if models {
 		one.Setup.Size, one.Setup.Effort = agent.Setup.Size, agent.Setup.Effort
@@ -215,12 +222,12 @@ func (s *Service) shown(sees func(contracts.Feature) bool, agent contracts.Agent
 	}
 	words := sees(contracts.FeatureInstr)
 	if words {
-		told := agent.Instructions
-		if told == "" {
-			base, _ := s.builtIn(agent)
-			told = s.agents.Text(base.Key)
+		base, _ := s.builtIn(agent)
+		usual := s.agents.Text(base.Key)
+		one.Instructions = &usual
+		if own := agent.Instructions; own != "" {
+			one.Instructions, one.UsualInstructions = &own, &usual
 		}
-		one.Instructions = &told
 	}
 	if models && skills && tools {
 		versions := slices.Clone(agent.Versions)
@@ -229,7 +236,7 @@ func (s *Service) shown(sees func(contracts.Feature) bool, agent contracts.Agent
 		}
 		for i := range versions {
 			if !words {
-				versions[i].Instructions = nil
+				versions[i].Instructions, versions[i].Note = nil, nil
 			}
 		}
 		one.Versions = &versions
@@ -387,8 +394,12 @@ func (s *step) changeAgent(who access.Asker, app contracts.App, team []contracts
 		agent = team[i]
 	}
 	base, ok := s.builtIn(agent)
-	if !ok || agent.State == contracts.AgentStateDraft {
+	draft := agent.State == contracts.AgentStateDraft
+	if !ok || draft && !seesDraft(who, agent) {
 		return agent, false, store.ErrNotFound
+	}
+	if draft && text(agent.ById) != who.Person.Id {
+		return agent, false, refuse(contracts.ErrorCodeWrongStep, "Only its maker changes a draft. Add it first.")
 	}
 	if agent.Revision == 0 {
 		agent.Name = base.Name
@@ -411,8 +422,11 @@ func (s *step) changeAgent(who access.Asker, app contracts.App, team []contracts
 	if agent.Setup, err = s.cleanSetup(base, setup); err != nil {
 		return agent, false, err
 	}
+	if err := s.changeWords(&agent, base, change); err != nil {
+		return agent, false, err
+	}
 	if off := change.TurnedOff; off != nil {
-		if agent.CopyOf == nil {
+		if agent.CopyOf == nil || draft {
 			return agent, false, invalid("Only an agent of your own can be turned off.")
 		}
 		agent.State = contracts.AgentStateInUse
@@ -424,21 +438,17 @@ func (s *step) changeAgent(who access.Asker, app contracts.App, team []contracts
 		if reflect.DeepEqual(part.value, before[i].value) {
 			continue
 		}
-		if err := who.Need(part.needs, contracts.LevelEdit, false); err != nil {
-			return agent, false, err
-		}
-		if part.name == "tools" {
-			had := before[i].value.([]string)
-			for _, tool := range part.value.([]string) {
-				if !slices.Contains(had, tool) && slices.Contains(orNone(s.toolRules(app).ToolsOff), tool) {
-					return agent, false, refuse(contracts.ErrorCodeNotAllowed, tool+" is off for this app. It is turned on in Tools and isolation.")
-				}
+		// A draft gets no work, so its maker may try everything. Whoever adds it
+		// needs the rights.
+		if !draft {
+			if err := s.mayDiffer(who, app, before[i], part); err != nil {
+				return agent, false, err
 			}
 		}
 		differs = true
 	}
-	if !differs {
-		return agent, false, nil
+	if !differs || draft {
+		return agent, differs, nil
 	}
 	if n := change.Restored; n != nil {
 		was := contracts.AgentSetup{}
@@ -453,11 +463,32 @@ func (s *step) changeAgent(who access.Asker, app contracts.App, team []contracts
 			return agent, false, invalid("This is not how that version was.")
 		}
 	}
-	agent.Versions = append(slices.Clone(agent.Versions), contracts.AgentVersion{
-		Number: len(agent.Versions) + 1, At: s.Now(), ById: who.Person.Id, Setup: agent.Setup,
-		Instructions: optionalText(agent.Instructions), Restored: change.Restored,
-	})
+	s.addVersion(&agent, optionalText(cover(strings.TrimSpace(text(change.Note)))), change.Restored)
 	return agent, true, nil
+}
+
+func (s *step) addVersion(agent *contracts.Agent, note *string, restored *int) {
+	agent.Versions = append(slices.Clone(agent.Versions), contracts.AgentVersion{
+		Number: len(agent.Versions) + 1, At: s.Now(), ById: s.person.Id, Setup: agent.Setup,
+		Instructions: optionalText(agent.Instructions), Note: note, Restored: restored,
+	})
+}
+
+// mayDiffer asks for the right that a part of an agent needs.
+func (s *step) mayDiffer(who access.Asker, app contracts.App, before, after agentPart) error {
+	if err := who.Need(after.needs, contracts.LevelEdit, false); err != nil {
+		return err
+	}
+	if after.name != "tools" {
+		return nil
+	}
+	had := before.value.([]string)
+	for _, tool := range after.value.([]string) {
+		if !slices.Contains(had, tool) && slices.Contains(orNone(s.toolRules(app).ToolsOff), tool) {
+			return refuse(contracts.ErrorCodeNotAllowed, tool+" is off for this app. It is turned on in Tools and isolation.")
+		}
+	}
+	return nil
 }
 
 // cleanSetup refuses what does not exist, and leaves out what is as built in.
@@ -567,6 +598,10 @@ func (s *Service) restoreAgent(ctx context.Context, who access.Asker, id string,
 		to.Setup.Tools, err = before[*[]string](change)
 	case "off":
 		to.TurnedOff, err = before[*bool](change)
+	case "instructions":
+		to.Instructions, err = before[*string](change)
+	case "when":
+		to.When, err = before[*string](change)
 	default:
 		return store.ErrNotFound
 	}

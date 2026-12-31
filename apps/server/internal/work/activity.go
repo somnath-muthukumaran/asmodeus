@@ -250,7 +250,7 @@ func rightsFor(change contracts.SettingChange) []contracts.Feature {
 			return []contracts.Feature{contracts.FeatureSkills}
 		case "tools":
 			return []contracts.Feature{contracts.FeatureTools}
-		case "instructions":
+		case "instructions", "when", "added":
 			return []contracts.Feature{contracts.FeatureInstr}
 		}
 		return []contracts.Feature{contracts.FeatureModels}
@@ -269,7 +269,8 @@ func canGoBack(change contracts.SettingChange) bool {
 	case contracts.SettingKeyMonthLimit, contracts.SettingKeyDocsRepository, contracts.SettingKeyProviders, contracts.SettingKeyModels:
 		return true
 	}
-	return change.Before != nil
+	// An agent that was added is turned off, and does not become a draft again.
+	return change.Before != nil && !(change.Setting == contracts.SettingKeyAgent && text(change.Part) == "added")
 }
 
 // already says that a setting stands where it stood before a change.

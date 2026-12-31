@@ -276,7 +276,7 @@ type remaining struct {
 // begin again.
 func (s *step) toCome(w ticketWork, stages []contracts.StageKey) ([]remaining, error) {
 	var all []remaining
-	sizes, err := s.sizesOf(w.ticket.AppId)
+	sizes, err := s.sizesOf(w.ticket.AppId, w.ticket.Agents)
 	if err != nil {
 		return nil, err
 	}

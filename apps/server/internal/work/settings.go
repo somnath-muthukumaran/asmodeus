@@ -56,6 +56,9 @@ func (s *Service) settingsOf(object any) []setting {
 		return all
 	case *contracts.Agent:
 		all := []setting{}
+		if o.CopyOf != nil {
+			all = append(all, setting{contracts.SettingKeyAgent, "added", o.State != contracts.AgentStateDraft})
+		}
 		for _, one := range s.agentParts(*o) {
 			all = append(all, setting{contracts.SettingKeyAgent, one.name, one.value})
 		}
@@ -113,6 +116,10 @@ func (s *step) settingsChanged(object any) ([]contracts.SettingChange, error) {
 		}
 		before = &old
 	case *contracts.Agent:
+		// A draft is for its maker alone.
+		if o.State == contracts.AgentStateDraft {
+			return nil, nil
+		}
 		// The first change of one that is built in is a change too.
 		old := contracts.Agent{Key: o.Key}
 		if o.Revision > 0 {

@@ -1,9 +1,10 @@
 // What each agent of an app uses. All changes are collected here and hold for
 // new tasks once they are saved. The server asks for the right of each part.
-import type {
-  AiTeamChange,
-  AiTeam as Team,
-  TeamPrice,
+import {
+  type AiTeamChange,
+  may,
+  type AiTeam as Team,
+  type TeamPrice,
 } from "@asmodeus/contracts";
 import {
   Button,
@@ -24,6 +25,7 @@ import { range } from "../../../parts/decision/money.ts";
 import { ListState } from "../../../parts/ListState.tsx";
 import { ToHome } from "../../home/first-day/Empty.tsx";
 import { useRun } from "../../home/useRun.ts";
+import { NewAgent } from "../instructions/NewAgent.tsx";
 import { AgentPage, BuiltIn } from "./AgentPage.tsx";
 import styles from "./AiTeam.module.css";
 import { Models } from "./Models.tsx";
@@ -36,9 +38,11 @@ import {
   effortName,
   full,
   groups,
+  isAdded,
   isChanged,
   mayText,
   nothing,
+  onto,
   sizeName,
 } from "./words.ts";
 
@@ -107,6 +111,8 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
   const [only, setOnly] = useState("all");
   const params = new URLSearchParams(address.split("?", 2)[1] ?? "");
   const wait = connection.wait;
+  // A copy holds the instructions, so whoever makes one can read them.
+  const mayMake = may(me, "instr", "view");
 
   const to = (next: Record<string, string>) =>
     go(`/arsenal?${new URLSearchParams(next)}`, true);
@@ -150,8 +156,9 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
   }, [api, path, change, count, priced, wait]);
 
   const put = async (body: AiTeamChange) => {
-    await api.request<Team>(path, { method: "PUT", body });
+    const now = await api.request<Team>(path, { method: "PUT", body });
     reload();
+    return now;
   };
   const save = async () => {
     await put(changeOf(draft.value));
@@ -175,7 +182,8 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
     const row = (key: string) => {
       const agent = team.agents.find((one) => one.key === key);
       if (!agent) return [];
-      const changed = isChanged(baseOf(agent), setupOf(key));
+      const changed =
+        !!agent.usualInstructions || isChanged(baseOf(agent), setupOf(key));
       if (only === "changed" && !changed) return [];
       return [
         {
@@ -186,6 +194,13 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
             ...(agent.state === "off"
               ? [{ tone: "neutral" as const, word: "Off" }]
               : []),
+            ...(isAdded(agent)
+              ? []
+              : [
+                  agent.askedAt && agent.byId !== me.person.id
+                    ? { tone: "you" as const, word: "Asks to be added" }
+                    : { tone: "neutral" as const, word: "Draft" },
+                ]),
             ...(draft.value.agents[key]
               ? [{ tone: "warn" as const, word: "Not saved" }]
               : changed
@@ -252,7 +267,7 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
             groups={[
               {
                 id: "all",
-                rows: team.agents.map((agent) => {
+                rows: team.agents.filter(isAdded).map((agent) => {
                   const now = full(baseOf(agent), setupOf(agent.key));
                   return {
                     id: agent.key,
@@ -277,6 +292,18 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
         </div>
       );
     }
+    if (params.has("new") && mayMake) {
+      return (
+        <NewAgent
+          appId={id}
+          onCancel={() => to({})}
+          onMade={(agent) => {
+            reload();
+            to({ agent, tab: "instructions" });
+          }}
+        />
+      );
+    }
     const agent =
       team.agents.find((one) => one.key === wantedAgent) ?? team.agents[0];
     if (wantedAgent === "asmodeus" || !agent) {
@@ -285,6 +312,7 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
     return (
       <AgentPage
         key={agent.key}
+        appId={id}
         team={team}
         agent={agent}
         draft={draft.value}
@@ -293,7 +321,16 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
         onTab={(tab) => to({ agent: agent.key, tab })}
         busy={busy}
         run={run}
-        put={put}
+        put={async (body) => {
+          const now = await put(body);
+          draft.change(onto(draft.value, now, agent.key));
+          return now;
+        }}
+        reload={reload}
+        onGone={() => {
+          reload();
+          to({});
+        }}
       />
     );
   };
@@ -305,6 +342,12 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
       {/* The table is a list of its own. */}
       {view !== "table" && (
         <nav className={styles.list} aria-label="Agents">
+          {mayMake && (
+            <Button onClick={() => to({ new: "1" })}>
+              <Icon name="plus" />
+              New agent
+            </Button>
+          )}
           <ViewSwitch
             label="Show"
             options={[
@@ -317,7 +360,9 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
           <RowList
             label="Agents"
             groups={list()}
-            current={view === "agents" ? wantedAgent : undefined}
+            current={
+              view === "agents" && !params.has("new") ? wantedAgent : undefined
+            }
             onOpen={(agent) => to({ agent })}
             empty="Nothing differs from what is built in."
           />
@@ -344,7 +389,10 @@ function OfApp({ id, pick }: { id: string; pick: ReactNode }) {
             )}
           </div>
         )}
-        <div className={styles.scroll}>
+        <div
+          key={params.has("new") ? "new" : wantedAgent}
+          className={styles.scroll}
+        >
           {refused && (
             <p className={styles.refused} role="alert">
               {refused}
