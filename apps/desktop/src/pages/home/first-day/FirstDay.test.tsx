@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { person, start } from "../../../app/testserver.ts";
 import { SessionContext } from "../../../lib/session.ts";
 import { frame, run, show, wait } from "../../../parts/harness.tsx";
+import { Knowledge } from "../../knowledge/Knowledge.tsx";
 import { Home } from "../Home.tsx";
 import { made } from "../testing.ts";
-import { Knowledge } from "./Empty.tsx";
 
 const owner = person(["owner"]);
 const nothing = {
@@ -80,6 +80,7 @@ describe("the first steps", () => {
   it("of somebody who joined are others", async () => {
     facts({ joined: true, tools: ["claude"] });
     const developer = person(["developer"]);
+    world.server.apps = [];
     const view = await open(developer);
     expect(steps().getByRole("status").textContent).toBe("1 of 3 done");
     expect(steps().queryByText("Invite your team")).toBeNull();
@@ -111,7 +112,14 @@ describe("the first steps", () => {
 });
 
 it("leads from an empty page to Home", async () => {
-  show(<Knowledge />, owner);
+  world.server.apps = [];
+  show(
+    <SessionContext value={world.session}>
+      <Knowledge />
+    </SessionContext>,
+    owner,
+  );
+  await wait();
   screen.getByText("No pages yet");
   await userEvent.click(screen.getByRole("button", { name: "Go to Home" }));
   await wait();

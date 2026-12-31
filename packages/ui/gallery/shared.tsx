@@ -207,6 +207,14 @@ export function Shared() {
             { value: "9", text: "beds with seeds" },
             { value: "about 28 l", text: "of water a day", tone: "good" },
             { value: "2.6 h", text: "of work, with the paths and the hedge" },
+            {
+              value: "3",
+              text: "beds are dry",
+              note: "Nobody was there since Monday",
+              tone: "warn",
+              onClick: () => {},
+            },
+            { value: "1", text: "snail", tone: "bad" },
           ]}
         />
       </Section>

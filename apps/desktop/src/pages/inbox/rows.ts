@@ -105,7 +105,9 @@ export const signedBy = (row: DecisionRow, person: string) =>
 export function groupOf(row: Row, { me, team }: Viewer): GroupId | undefined {
   if (row.type === "news") {
     // A question reaches only the person who is asked.
-    return team || row.item.ownerId === me || row.news.kind === "asked"
+    return team ||
+      row.item.ownerId === me ||
+      ["asked", "page_asked"].includes(row.news.kind)
       ? "updates"
       : undefined;
   }

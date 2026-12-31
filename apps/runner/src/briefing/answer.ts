@@ -236,6 +236,10 @@ const doneOf: Partial<Record<StageKey, string>> = {
     "first one sentence for a person who does not read code: what is different now when they use it. Then what you looked at. No file names, no commands",
 };
 
+/** They look for what is known about the app and its business before they work. */
+const looksUp: StageKey[] = [...writes, "tests", "build"];
+const mostNotFound = 3;
+
 /** Only these change files, so only these can meet one that is closed. */
 const changesFiles: StageKey[] = ["tests", "build"];
 
@@ -248,6 +252,11 @@ export function shape(asked: Wanted): string {
     `"done": ["${doneOf[asked.stage] ?? "..."}"]`,
     `"open": ["what is not done or not tested"]`,
     `"needs": ["what the next agent needs to know"]`,
+    ...(looksUp.includes(asked.stage) && !asked.second
+      ? [
+          `"notFound": ["what about this app or its business you looked for, needed and found nowhere, named in at most eight words like the title of a page"] (optional, at most three)`,
+        ]
+      : []),
   ];
   return [
     "End your last message with one block ```json … ``` of this shape:",
@@ -594,6 +603,12 @@ function build(given: Record_, asked: Wanted): Result {
     handover,
     checks: [],
   };
+  // It only helps people, so a wrong form of it never sends the work back.
+  const notFound = (Array.isArray(given.notFound) ? given.notFound : [])
+    .filter((one) => typeof one === "string" && one.trim())
+    .slice(0, mostNotFound);
+  if (notFound.length && !second && looksUp.includes(stage))
+    result.notFound = notFound;
   const reviews = second || stage === "review";
   if (reviews || own)
     result.findings = list(given.findings, "findings", aFinding);

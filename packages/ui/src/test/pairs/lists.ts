@@ -64,6 +64,8 @@ export const lists: Record<string, string[]> = {
     "hover",
     "sel",
   ],
+  "parts/lists/Tree.module.css .note": ["bg", "side", "panel", "hover", "sel"],
+  "parts/lists/Tree.module.css .count": ["bg", "side", "panel", "hover", "sel"],
   "parts/lists/Tree.module.css .empty": page,
   "parts/lists/PinnedScreen.module.css .nothing": ["panel"],
   "parts/lists/PinnedScreen.module.css .pin": ["ink"],

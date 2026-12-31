@@ -384,9 +384,11 @@ const tree: TreeNode[] = [
       {
         id: "veg",
         label: "Vegetables",
+        count: { all: 12, look: 1, said: "12 beds, 1 needs a look" },
         children: [
           { id: "leek", label: "Leeks", word: "Growing", tone: "good" },
           { id: "bean", label: "Beans", word: "Thirsty", tone: "warn" },
+          { id: "pea", label: "Peas", note: "…needs a stick to climb on…" },
         ],
       },
       { id: "long-leaf", label: long, word: "Old", tone: "neutral" },

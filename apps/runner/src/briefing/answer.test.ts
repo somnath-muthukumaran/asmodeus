@@ -48,6 +48,22 @@ const problemOf = (wanted: Wanted, more: object) => {
   return "problem" in found ? found.problem : undefined;
 };
 
+it("takes over what an agent looked for and did not find, and never fails for it", () => {
+  const all = ["Refund reasons", " ", 7, "Personas", "Fees", "One too many"];
+  expect(shape(asked("plan"))).toContain('"notFound"');
+  const plan = (notFound: unknown) =>
+    resultOf(asked("tests"), { newTests: [], notFound });
+  expect(plan(all)).toMatchObject({
+    notFound: ["Refund reasons", "Personas", "Fees"],
+  });
+  for (const nothing of ["Refund reasons", [], null])
+    expect(plan(nothing)).not.toHaveProperty("notFound");
+  expect(shape(asked("review"))).not.toContain('"notFound"');
+  expect(
+    resultOf(asked("review"), { findings: [], notFound: all }),
+  ).not.toHaveProperty("notFound");
+});
+
 const ticket = {
   key: "a",
   title: "One",

@@ -4,6 +4,7 @@ import type {
   Designs,
   Idea,
   Inbox,
+  KnowledgeTree,
   PersonShort,
   Release,
   RunList,
@@ -97,6 +98,13 @@ function Box({ close }: { close: () => void }) {
   const people = useLoaded<PersonShort[]>("/people", ["person"]);
   const runs = useLoaded<RunList>("/runs", ["job"]);
   const inbox = useLoaded<Inbox>("/inbox", ["decision"]);
+  const read = app ?? (apps.length === 1 ? apps[0] : undefined);
+  const known = useLoaded<KnowledgeTree>(
+    read && may(me, "knowledge", "view")
+      ? `/apps/${read.id}/knowledge`
+      : undefined,
+    ["page", "knowledge_folder"],
+  );
 
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<Kind | "all">("all");
@@ -117,6 +125,7 @@ function Box({ close }: { close: () => void }) {
           people: people.data,
           runs: runs.data?.runs,
           cards: inbox.data?.cards,
+          knowledge: read && known.data && { appId: read.id, tree: known.data },
         },
         me,
       ),
@@ -128,6 +137,8 @@ function Box({ close }: { close: () => void }) {
       chats.data,
       people.data,
       runs.data,
+      known.data,
+      read,
       inbox.data,
       me,
     ],

@@ -25,6 +25,9 @@ export function Entry({ row, now }: { row: NewsRow; now: number }) {
       {row.news.kind === "agent_asked" && (
         <AgentAsked agent={row.item.id} appId={row.news.appId} />
       )}
+      {(row.news.kind === "page_asked" || row.news.kind === "page_comment") && (
+        <OfKnowledge row={row} />
+      )}
       {row.news.kind === "costs_asked" && <CostsAsked />}
       {row.news.kind === "sign_in" && <SignIn tool={row.item.id} />}
     </section>
@@ -57,6 +60,37 @@ function AgentAsked({
           }}
         >
           Look at it
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** A page, or one that is missing, which stands on the overview. */
+function OfKnowledge({ row: { item, news } }: { row: NewsRow }) {
+  const { go } = useParts();
+  const { open } = useApps();
+  const missing = news.kind === "page_asked";
+  return (
+    <>
+      {missing && (
+        <p>
+          An agent can write a first draft from the code. You read it before
+          anybody uses it.
+        </p>
+      )}
+      <div>
+        <Button
+          onClick={() => {
+            if (news.appId) open(news.appId);
+            go(
+              missing
+                ? "/knowledge"
+                : `/knowledge?${new URLSearchParams({ page: item.id })}`,
+            );
+          }}
+        >
+          {missing ? "Open Knowledge" : "Open the page"}
         </Button>
       </div>
     </>

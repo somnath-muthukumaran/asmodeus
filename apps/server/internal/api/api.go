@@ -1057,6 +1057,44 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.AboutInstructions) (contracts.Message, error) {
 			return s.AskAboutInstructions(r.Context(), asker(r), r.PathValue("id"), body)
 		}))
+	handle("GET /apps/{id}/knowledge", need(contracts.FeatureKnowledge, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Knowledge(asker(r), r.PathValue("id"), r.URL.Query().Get("find"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("POST /apps/{id}/knowledge/folders", need(contracts.FeatureKnowledge, edit), in(http.StatusOK, anyBody[contracts.NewFolder],
+		func(r *http.Request, body contracts.NewFolder) (contracts.KnowledgeTree, error) {
+			return s.MakeFolder(r.Context(), asker(r), r.PathValue("id"), body)
+		}))
+	handle("PUT /apps/{id}/knowledge/folders/{folderId}", need(contracts.FeatureKnowledge, edit), in(http.StatusOK, anyBody[contracts.FolderChange],
+		func(r *http.Request, body contracts.FolderChange) (contracts.KnowledgeTree, error) {
+			return s.ChangeFolder(r.Context(), asker(r), r.PathValue("id"), r.PathValue("folderId"), body)
+		}))
+	handle("GET /apps/{id}/knowledge/pages/{pageId}", need(contracts.FeatureKnowledge, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.Page(asker(r), r.PathValue("id"), r.PathValue("pageId"))
+		answer(w, http.StatusOK, found, err)
+	})
+	// Its owner decides too, so who may is asked where it is decided.
+	handle("PUT /apps/{id}/knowledge/pages/{pageId}/read", need(contracts.FeatureKnowledge, view), in(http.StatusOK, anyBody[contracts.PageDraftAnswer],
+		func(r *http.Request, body contracts.PageDraftAnswer) (contracts.KnowledgeTree, error) {
+			return s.AnswerPageDraft(r.Context(), asker(r), r.PathValue("id"), r.PathValue("pageId"), body)
+		}))
+	handle("POST /apps/{id}/knowledge/pages/{pageId}/comments", need(contracts.FeatureKnowledge, view), in(http.StatusOK, anyBody[contracts.NewPageComment],
+		func(r *http.Request, body contracts.NewPageComment) (contracts.PageView, error) {
+			return s.CommentOnPage(r.Context(), asker(r), r.PathValue("id"), r.PathValue("pageId"), body)
+		}))
+	handle("DELETE /apps/{id}/knowledge/pages/{pageId}/comments/{commentId}", need(contracts.FeatureKnowledge, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.DeletePageComment(r.Context(), asker(r), r.PathValue("id"), r.PathValue("pageId"), r.PathValue("commentId"))
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("PUT /apps/{id}/knowledge/gaps/{gapId}", need(contracts.FeatureKnowledge, edit), in(http.StatusOK, anyBody[contracts.GapChange],
+		func(r *http.Request, body contracts.GapChange) (contracts.KnowledgeTree, error) {
+			return s.ChangeGap(r.Context(), asker(r), r.PathValue("id"), r.PathValue("gapId"), body)
+		}))
+	// Who was asked to write it may let an agent do so.
+	handle("POST /apps/{id}/knowledge/gaps/{gapId}/draft", need(contracts.FeatureKnowledge, view), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.DraftGap(r.Context(), asker(r), r.PathValue("id"), r.PathValue("gapId"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("GET /apps/{id}/skills", need(contracts.FeatureSkills, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Skills(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)

@@ -1866,6 +1866,8 @@ const (
 	InboxNewsKindFinished    InboxNewsKind = "finished"
 	InboxNewsKindHanded      InboxNewsKind = "handed"
 	InboxNewsKindMerged      InboxNewsKind = "merged"
+	InboxNewsKindPageAsked   InboxNewsKind = "page_asked"
+	InboxNewsKindPageComment InboxNewsKind = "page_comment"
 	InboxNewsKindSignIn      InboxNewsKind = "sign_in"
 	InboxNewsKindWorking     InboxNewsKind = "working"
 	InboxNewsKindWrote       InboxNewsKind = "wrote"
@@ -1891,6 +1893,10 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindHanded:
 		return true
 	case InboxNewsKindMerged:
+		return true
+	case InboxNewsKindPageAsked:
+		return true
+	case InboxNewsKindPageComment:
 		return true
 	case InboxNewsKindSignIn:
 		return true
@@ -2317,9 +2323,12 @@ const (
 	ObjectKindDrawing         ObjectKind = "drawing"
 	ObjectKindIdea            ObjectKind = "idea"
 	ObjectKindJob             ObjectKind = "job"
+	ObjectKindKnowledgeFolder ObjectKind = "knowledge_folder"
+	ObjectKindKnowledgeGap    ObjectKind = "knowledge_gap"
 	ObjectKindMessage         ObjectKind = "message"
 	ObjectKindOrganisation    ObjectKind = "organisation"
 	ObjectKindPage            ObjectKind = "page"
+	ObjectKindPageComment     ObjectKind = "page_comment"
 	ObjectKindPerson          ObjectKind = "person"
 	ObjectKindRelease         ObjectKind = "release"
 	ObjectKindRepository      ObjectKind = "repository"
@@ -2362,11 +2371,17 @@ func (e ObjectKind) Valid() bool {
 		return true
 	case ObjectKindJob:
 		return true
+	case ObjectKindKnowledgeFolder:
+		return true
+	case ObjectKindKnowledgeGap:
+		return true
 	case ObjectKindMessage:
 		return true
 	case ObjectKindOrganisation:
 		return true
 	case ObjectKindPage:
+		return true
+	case ObjectKindPageComment:
 		return true
 	case ObjectKindPerson:
 		return true
@@ -2509,6 +2524,54 @@ func (e OwnDocument) Valid() bool {
 	case OwnDocumentScreenMap:
 		return true
 	case OwnDocumentSplit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageKind.
+const (
+	PageKindAgreement PageKind = "agreement"
+	PageKindDocument  PageKind = "document"
+	PageKindMap       PageKind = "map"
+	PageKindScreens   PageKind = "screens"
+	PageKindWritten   PageKind = "written"
+)
+
+// Valid indicates whether the value is a known member of the PageKind enum.
+func (e PageKind) Valid() bool {
+	switch e {
+	case PageKindAgreement:
+		return true
+	case PageKindDocument:
+		return true
+	case PageKindMap:
+		return true
+	case PageKindScreens:
+		return true
+	case PageKindWritten:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageLinkKind.
+const (
+	PageLinkKindIdea   PageLinkKind = "idea"
+	PageLinkKindPage   PageLinkKind = "page"
+	PageLinkKindTicket PageLinkKind = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the PageLinkKind enum.
+func (e PageLinkKind) Valid() bool {
+	switch e {
+	case PageLinkKindIdea:
+		return true
+	case PageLinkKindPage:
+		return true
+	case PageLinkKindTicket:
 		return true
 	default:
 		return false
@@ -6566,6 +6629,13 @@ type Flag struct {
 // FlagKind defines model for FlagKind.
 type FlagKind string
 
+// FolderChange defines model for FolderChange.
+type FolderChange struct {
+	Name     string `json:"name"`
+	Parent   string `json:"parent"`
+	Revision int    `json:"revision"`
+}
+
 // FoundCall One repository needs another. Code read it from the files, no model did
 type FoundCall struct {
 	// Called Key of the one that is called
@@ -6641,6 +6711,23 @@ type FoundRun struct {
 	Settings []string `json:"settings"`
 	Start    *string  `json:"start,omitempty"`
 	Test     *string  `json:"test,omitempty"`
+}
+
+// GapChange defines model for GapChange.
+type GapChange struct {
+	// AssignedId The person who should write the page
+	AssignedId *string `json:"assignedId,omitempty"`
+	Dismissed  *bool   `json:"dismissed,omitempty"`
+	Revision   int     `json:"revision"`
+}
+
+// GapSearch defines model for GapSearch.
+type GapSearch struct {
+	Agent    AgentKey  `json:"agent"`
+	At       time.Time `json:"at"`
+	ItemId   string    `json:"itemId"`
+	ItemKind ItemKind  `json:"itemKind"`
+	JobId    string    `json:"jobId"`
 }
 
 // GateDefault defines model for GateDefault.
@@ -6782,7 +6869,7 @@ type HandInCommand struct {
 	// NoTestConfirmed Only for a review of work without a new test
 	NoTestConfirmed *bool `json:"noTestConfirmed,omitempty"`
 
-	// NotFound What the agent looked for and did not find
+	// NotFound What the agent looked for about the app and did not find, each like the title of a page
 	NotFound *[]string `json:"notFound,omitempty"`
 
 	// Places What code found with batch. An agent never writes this
@@ -7167,7 +7254,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -7177,7 +7264,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -7306,6 +7393,9 @@ type Job struct {
 
 	// OutOfDate A document that the job read has changed. The job finishes, and its result is held
 	OutOfDate bool `json:"outOfDate"`
+
+	// Pages The pages of Knowledge that its agent was given
+	Pages *[]JobPage `json:"pages,omitempty"`
 
 	// PersonId The person whose computer that is
 	PersonId *string `json:"personId,omitempty"`
@@ -7535,6 +7625,12 @@ type JobMove struct {
 // not_available: the model before cannot take work here any more.
 type JobMoveWhy string
 
+// JobPage A page of Knowledge that an agent was given
+type JobPage struct {
+	Id      string `json:"id"`
+	Version int    `json:"version"`
+}
+
 // JobsByHand defines model for JobsByHand.
 type JobsByHand struct {
 	Jobs []struct {
@@ -7587,6 +7683,92 @@ type KnowledgeExtract struct {
 	Source string `json:"source"`
 	Text   string `json:"text"`
 	Title  string `json:"title"`
+}
+
+// KnowledgeFolder defines model for KnowledgeFolder.
+type KnowledgeFolder struct {
+	// AppId Left out for a folder of all apps
+	AppId     *string   `json:"appId,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
+	Parent    string    `json:"parent"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int       `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// KnowledgeFolderLine defines model for KnowledgeFolderLine.
+type KnowledgeFolderLine struct {
+	About *string `json:"about,omitempty"`
+
+	// Holds New folders and pages can be put into it
+	Holds  bool    `json:"holds"`
+	Id     string  `json:"id"`
+	Name   string  `json:"name"`
+	Parent *string `json:"parent,omitempty"`
+
+	// Revision Of a folder that somebody made. Others cannot be changed
+	Revision *int `json:"revision,omitempty"`
+
+	// Shared Every app reads what is in it
+	Shared *bool `json:"shared,omitempty"`
+}
+
+// KnowledgeGap defines model for KnowledgeGap.
+type KnowledgeGap struct {
+	AppId        string     `json:"appId"`
+	AssignedAt   *time.Time `json:"assignedAt,omitempty"`
+	AssignedById *string    `json:"assignedById,omitempty"`
+
+	// AssignedId Who was asked to write it
+	AssignedId *string   `json:"assignedId,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+	Dismissed  *bool     `json:"dismissed,omitempty"`
+
+	// Folder Where the page belongs
+	Folder string `json:"folder"`
+	Id     string `json:"id"`
+
+	// MessageId The question to the agent that writes the page
+	MessageId *string `json:"messageId,omitempty"`
+
+	// PageId The page that was written for it
+	PageId *string `json:"pageId,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int         `json:"revision"`
+	Searches  []GapSearch `json:"searches"`
+	Title     string      `json:"title"`
+	UpdatedAt time.Time   `json:"updatedAt"`
+}
+
+// KnowledgeGapLine defines model for KnowledgeGapLine.
+type KnowledgeGapLine struct {
+	Agents     []AgentKey `json:"agents"`
+	AssignedId *string    `json:"assignedId,omitempty"`
+
+	// Count Searches in the last 30 days
+	Count int `json:"count"`
+
+	// Failed Why the last try gave no page
+	Failed   *string   `json:"failed,omitempty"`
+	Folder   string    `json:"folder"`
+	Id       string    `json:"id"`
+	LastAt   time.Time `json:"lastAt"`
+	Revision int       `json:"revision"`
+	Title    string    `json:"title"`
+
+	// Writing An agent writes the page now
+	Writing bool `json:"writing"`
+}
+
+// KnowledgeTree defines model for KnowledgeTree.
+type KnowledgeTree struct {
+	Folders []KnowledgeFolderLine `json:"folders"`
+	Gaps    []KnowledgeGapLine    `json:"gaps"`
+	Pages   []PageLine            `json:"pages"`
 }
 
 // Lands defines model for Lands.
@@ -7787,7 +7969,10 @@ type Message struct {
 
 	// Files Names of what was attached to it
 	Files *[]string `json:"files,omitempty"`
-	Id    string    `json:"id"`
+
+	// GapId It asks for the page that is missing in Knowledge
+	GapId *string `json:"gapId,omitempty"`
+	Id    string  `json:"id"`
 
 	// Map What an app consists of, as an agent read it from the code
 	Map             *CodeMap `json:"map,omitempty"`
@@ -8081,6 +8266,12 @@ type NewCheckpoint struct {
 	RepositoryId string `json:"repositoryId"`
 }
 
+// NewFolder defines model for NewFolder.
+type NewFolder struct {
+	Name   string `json:"name"`
+	Parent string `json:"parent"`
+}
+
 // NewItemMessage defines model for NewItemMessage.
 type NewItemMessage struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -8138,6 +8329,11 @@ type NewPackage struct {
 	Name         string `json:"name"`
 	Path         string `json:"path"`
 	RepositoryId string `json:"repositoryId"`
+}
+
+// NewPageComment defines model for NewPageComment.
+type NewPageComment struct {
+	Text string `json:"text"`
 }
 
 // NewRunSteps defines model for NewRunSteps.
@@ -8445,29 +8641,147 @@ type OwnerQuestion struct {
 
 // Page defines model for Page.
 type Page struct {
+	// AppId Left out for a page of all apps
+	AppId     *string   `json:"appId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
-	Flags     []Flag    `json:"flags"`
 	Folder    string    `json:"folder"`
-	Id        string    `json:"id"`
-	OwnerId   string    `json:"ownerId"`
 
-	// ReviewDate Example: 2026-03-09
+	// GapId The gap that it fills
+	GapId   *string `json:"gapId,omitempty"`
+	Id      string  `json:"id"`
+	OwnerId string  `json:"ownerId"`
+
+	// Removed A draft that was thrown away
+	Removed *bool `json:"removed,omitempty"`
+
+	// ReviewDate After this day somebody should look at it again
+	//
+	// Example: 2026-03-09
 	ReviewDate *string `json:"reviewDate,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
-	Revision  int              `json:"revision"`
-	Sections  []map[string]any `json:"sections"`
-	State     PageState        `json:"state"`
-	Title     string           `json:"title"`
-	UpdatedAt time.Time        `json:"updatedAt"`
+	Revision int       `json:"revision"`
+	State    PageState `json:"state"`
 
-	// UsedByAgentIds Agents that used the page
-	UsedByAgentIds []string `json:"usedByAgentIds"`
-	Version        int      `json:"version"`
+	// Text Markdown. Its headings are the sections
+	Text      string    `json:"text"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Version   int       `json:"version"`
+
+	// Versions All of them, the last is the one now
+	Versions []PageVersion `json:"versions"`
 }
+
+// PageComment defines model for PageComment.
+type PageComment struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	PageId    string    `json:"pageId"`
+	PersonId  string    `json:"personId"`
+	Removed   *bool     `json:"removed,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision  int       `json:"revision"`
+	Text      string    `json:"text"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// PageDraftAnswer defines model for PageDraftAnswer.
+type PageDraftAnswer struct {
+	// Accept No throws it away, and the gap is open again
+	Accept   bool `json:"accept"`
+	Revision int  `json:"revision"`
+}
+
+// PageKind written: a person or an agent wrote it.
+// map: the areas and parts of the app, that a person said yes to.
+// screens: the screens of the app.
+// agreement: how two parts of the app talk to each other, from the code.
+// document: a document of an idea.
+type PageKind string
+
+// PageLine defines model for PageLine.
+type PageLine struct {
+	ChangedAt   *time.Time `json:"changedAt,omitempty"`
+	ChangedById *string    `json:"changedById,omitempty"`
+	Folder      string     `json:"folder"`
+
+	// Found Where the words of a search stand in its text
+	Found *string `json:"found,omitempty"`
+	Id    string  `json:"id"`
+
+	// IdeaId Of a document
+	IdeaId *string `json:"ideaId,omitempty"`
+
+	// Kind written: a person or an agent wrote it.
+	// map: the areas and parts of the app, that a person said yes to.
+	// screens: the screens of the app.
+	// agreement: how two parts of the app talk to each other, from the code.
+	// document: a document of an idea.
+	Kind    PageKind  `json:"kind"`
+	OwnerId *string   `json:"ownerId,omitempty"`
+	State   PageState `json:"state"`
+	Title   string    `json:"title"`
+}
+
+// PageLink defines model for PageLink.
+type PageLink struct {
+	Id    string       `json:"id"`
+	Kind  PageLinkKind `json:"kind"`
+	Title string       `json:"title"`
+}
+
+// PageLinkKind defines model for PageLink.Kind.
+type PageLinkKind string
 
 // PageState defines model for PageState.
 type PageState string
+
+// PageUse defines model for PageUse.
+type PageUse struct {
+	Agent    AgentKey  `json:"agent"`
+	At       time.Time `json:"at"`
+	ItemId   string    `json:"itemId"`
+	ItemKind ItemKind  `json:"itemKind"`
+	Number   string    `json:"number"`
+	Title    string    `json:"title"`
+}
+
+// PageVersion defines model for PageVersion.
+type PageVersion struct {
+	At time.Time `json:"at"`
+
+	// ById Left out when an agent wrote it
+	ById *string `json:"byId,omitempty"`
+
+	// Note What changed and why
+	Note   *string `json:"note,omitempty"`
+	Number int     `json:"number"`
+	Text   string  `json:"text"`
+	Title  string  `json:"title"`
+}
+
+// PageView defines model for PageView.
+type PageView struct {
+	Comments []PageComment `json:"comments"`
+	Line     PageLine      `json:"line"`
+
+	// Links Pages that name it, and the work that it belongs to
+	Links      []PageLink `json:"links"`
+	ReviewDate *string    `json:"reviewDate,omitempty"`
+
+	// Revision Of a written page
+	Revision *int   `json:"revision,omitempty"`
+	Text     string `json:"text"`
+
+	// Uses Work of the last 30 days whose agent was given it
+	Uses    []PageUse `json:"uses"`
+	Version int       `json:"version"`
+
+	// Versions Only of a written page
+	Versions []PageVersion `json:"versions"`
+}
 
 // PartName Short name of a part of a ticket
 //
@@ -11202,6 +11516,12 @@ type GetFirstWorkParams struct {
 	Strong   *string `form:"strong,omitempty" json:"strong,omitempty"`
 }
 
+// ReadKnowledgeParams defines parameters for ReadKnowledge.
+type ReadKnowledgeParams struct {
+	// Find Only pages with these words in their title, a heading or their text
+	Find *string `form:"find,omitempty" json:"find,omitempty"`
+}
+
 // ListAttachmentsParams defines parameters for ListAttachments.
 type ListAttachmentsParams struct {
 	ItemKind AttachedTo `form:"itemKind" json:"itemKind"`
@@ -11386,6 +11706,21 @@ type ChangeDecisionRuleJSONRequestBody = DecisionRuleChange
 
 // AgreeFirstWorkJSONRequestBody defines body for AgreeFirstWork for application/json ContentType.
 type AgreeFirstWorkJSONRequestBody = AgreeFirstWork
+
+// MakeFolderJSONRequestBody defines body for MakeFolder for application/json ContentType.
+type MakeFolderJSONRequestBody = NewFolder
+
+// ChangeFolderJSONRequestBody defines body for ChangeFolder for application/json ContentType.
+type ChangeFolderJSONRequestBody = FolderChange
+
+// ChangeGapJSONRequestBody defines body for ChangeGap for application/json ContentType.
+type ChangeGapJSONRequestBody = GapChange
+
+// CommentOnPageJSONRequestBody defines body for CommentOnPage for application/json ContentType.
+type CommentOnPageJSONRequestBody = NewPageComment
+
+// AnswerPageDraftJSONRequestBody defines body for AnswerPageDraft for application/json ContentType.
+type AnswerPageDraftJSONRequestBody = PageDraftAnswer
 
 // KeepCodeMapJSONRequestBody defines body for KeepCodeMap for application/json ContentType.
 type KeepCodeMapJSONRequestBody = KeepCodeMap

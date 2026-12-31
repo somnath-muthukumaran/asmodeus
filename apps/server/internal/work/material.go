@@ -116,6 +116,11 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 			return m, err
 		}
 	}
+	if !code {
+		if err := s.withPages(&m, &job, app, len(here.Tools) > 0); err != nil {
+			return m, err
+		}
+	}
 	// The versions that the run started with. A job whose document changed since
 	// is held when it hands in. A second reader also gets what was just written.
 	reads := run.Reads

@@ -7,6 +7,7 @@ import {
   type Designs,
   type Idea,
   type InboxCard,
+  type KnowledgeTree,
   type Me,
   may,
   type PersonShort,
@@ -18,6 +19,7 @@ import {
 import type { FlagProps, IconName } from "@asmodeus/ui";
 import { stateWords as designStates } from "../../pages/designs/rows.ts";
 import * as ideaWords from "../../pages/ideas/words.ts";
+import { placeOf } from "../../pages/knowledge/words.ts";
 import { agentName } from "../../pages/tickets/ticket/words.ts";
 import * as ticketWords from "../../pages/tickets/words.ts";
 import { pages, sees } from "../pages.ts";
@@ -64,6 +66,8 @@ export type Lists = {
   people?: PersonShort[] | undefined;
   runs?: RunRow[] | undefined;
   cards?: InboxCard[] | undefined;
+  /** Of the app that is open. */
+  knowledge?: { appId: string; tree: KnowledgeTree } | undefined;
 };
 
 const flatten = (text: string) => text.toLowerCase().replace(/[\s-]/g, "");
@@ -154,6 +158,19 @@ export function entriesOf(lists: Lists, me: Me): Entry[] {
       title: page.title,
       note: page.settings ? `Settings › ${page.settings}` : (page.note ?? ""),
       to: page.path,
+    });
+  }
+  const known = lists.knowledge;
+  for (const { id, title, kind, folder } of known?.tree.pages ?? []) {
+    // The documents of an idea are found with the idea.
+    if (kind === "document") continue;
+    add({
+      key: `known:${id}`,
+      kind: "page",
+      title,
+      note: `Knowledge › ${placeOf(known?.tree.folders ?? [], folder)}`,
+      appId: known?.appId,
+      to: `/knowledge?${new URLSearchParams({ page: id })}`,
     });
   }
   for (const screen of lists.designs?.screens ?? []) {

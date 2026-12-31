@@ -104,7 +104,12 @@ it("says how long, in minutes, hours and days", () => {
 
 it("says what an update is and where a thing stands", () => {
   const words = (one: Parameters<typeof newsWords>[0]["news"]) =>
-    newsWords({ type: "news", item, news: one, at: Date.parse(ago(1)) });
+    newsWords({
+      type: "news",
+      item: one.item,
+      news: one,
+      at: Date.parse(ago(1)),
+    });
   expect(words(news("working", item, { stage: "map" }))).toMatchObject({
     kind: "Agent working",
     text: "Working on Screen map.",
@@ -143,6 +148,15 @@ it("says what an update is and where a thing stands", () => {
   expect(words(news("costs_asked", costs, { by: "Dan Ruiz" })).text).toBe(
     "Dan Ruiz asks to see what the AI work costs.",
   );
+  const missing = { kind: "knowledge_gap", id: "g1", title: "Fees" } as const;
+  expect(words(news("page_asked", missing, { by: "Dan Ruiz" })).text).toBe(
+    "Dan Ruiz asks you to write the page “Fees”. Agents looked for it and found nothing.",
+  );
+  const page = { kind: "page", id: "k1", title: "Fees" } as const;
+  expect(
+    words(news("page_comment", page, { by: "Dan Ruiz", why: "Is it old?" }))
+      .text,
+  ).toBe("Dan Ruiz wrote below “Fees”: Is it old?");
   const wished = { kind: "person", id: "d1", title: "New app" } as const;
   expect(words(news("app_agreed", wished, { by: "Dan Ruiz" })).text).toBe(
     "Dan Ruiz agreed to the app you asked for. It is added next.",

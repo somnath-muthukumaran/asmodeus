@@ -2,6 +2,7 @@ import { type KeyboardEvent, useId, useState } from "react";
 import type { Tone } from "../../chip/tone.ts";
 import { cx } from "../../cx.ts";
 import { Icon, type IconName } from "../../icon/Icon.tsx";
+import hidden from "../../visually-hidden.module.css";
 import { step, toggled, useRoving } from "./roving.ts";
 import styles from "./Tree.module.css";
 
@@ -12,6 +13,10 @@ export type TreeNode = {
   /** The state of the entry, in a word. */
   word?: string;
   tone?: Tone;
+  /** A second line, for example where a search found something. */
+  note?: string;
+  /** How many are inside, and how many of them need a look. */
+  count?: { all: number; look?: number; said: string };
   /** Given, even empty, when the entry can hold others. */
   children?: TreeNode[];
 };
@@ -144,9 +149,33 @@ export function Tree({
             </span>
             <span id={name} className={styles.name}>
               {node.icon && <Icon name={node.icon} />}
-              <span className={styles.label} title={node.label}>
-                {node.label}
-              </span>
+              <span className={styles.text}>
+                <span className={styles.label} title={node.label}>
+                  {node.label}
+                </span>
+                {node.note && (
+                  <>
+                    {" "}
+                    <span className={styles.note}>{node.note}</span>
+                  </>
+                )}
+              </span>{" "}
+              {node.count && (
+                <>
+                  {!!node.count.look && (
+                    <span
+                      aria-hidden="true"
+                      className={cx(styles.word, styles.warn)}
+                    >
+                      {node.count.look}
+                    </span>
+                  )}
+                  <span aria-hidden="true" className={styles.count}>
+                    {node.count.all}
+                  </span>
+                  <span className={hidden.hidden}>, {node.count.said}</span>
+                </>
+              )}
               {node.word && (
                 <span
                   className={cx(styles.word, styles[node.tone ?? "neutral"])}

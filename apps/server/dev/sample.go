@@ -258,6 +258,7 @@ func (f *filler) sample() {
 	s.fillReleases()
 	s.screens()
 	s.cards()
+	s.knowledge()
 	s.chats()
 	s.designerChat()
 	s.counter("idea", 22)

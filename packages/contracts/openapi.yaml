@@ -3799,6 +3799,204 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: readKnowledge
+      summary: The pages that people and agents of an app read
+      description: >-
+        Folders, pages without their text, and what agents looked for and did not find.
+      parameters:
+        - name: find
+          in: query
+          description: >-
+            Only pages with these words in their title, a heading or their text
+          schema: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/KnowledgeTree" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/folders":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: makeFolder
+      summary: Makes a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewFolder" }
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/KnowledgeTree" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/folders/{folderId}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: folderId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: changeFolder
+      summary: Renames or moves an own folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/FolderChange" }
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/KnowledgeTree" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/pages/{pageId}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: pageId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: readPage
+      summary: One page with its text and what is known about it
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/PageView" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/pages/{pageId}/read":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: pageId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: answerPageDraft
+      summary: Accepts a page that an agent wrote, or throws it away
+      description: >-
+        Agents read it only after a yes. Its owner decides, or somebody with the right.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/PageDraftAnswer" }
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/KnowledgeTree" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/pages/{pageId}/comments":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: pageId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: commentOnPage
+      summary: Writes a comment below a page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/NewPageComment" }
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/PageView" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/pages/{pageId}/comments/{commentId}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: pageId, in: path, required: true, schema: { type: string } }
+      - { name: commentId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deletePageComment
+      summary: Deletes an own comment
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/PageView" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/gaps/{gapId}":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: gapId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: changeGap
+      summary: Dismisses a gap, brings it back, or asks somebody to write the page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/GapChange" }
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/KnowledgeTree" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/apps/{id}/knowledge/gaps/{gapId}/draft":
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: gapId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: draftGap
+      summary: Lets an agent write the page that is missing
+      description: >-
+        It reads the code. Its text waits for a yes.
+      responses:
+        "200":
+          description: How it is now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/KnowledgeTree" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/apps/{id}/skills":
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -6008,6 +6206,9 @@ components:
               allOf: [{ "$ref": "#/components/schemas/AboutInstructions" }]
               description: >-
                 It wants to change or to try the instructions of an agent
+            gapId:
+              type: string
+              description: It asks for the page that is missing in Knowledge
             document:
               allOf: [{ "$ref": "#/components/schemas/DocumentRef" }]
               description: >-
@@ -7772,45 +7973,257 @@ components:
             - afterYes
             - afterNo
             - state
+    PageVersion:
+      type: object
+      properties:
+        number: { type: integer }
+        at: { type: string, format: date-time }
+        byId: { type: string, description: Left out when an agent wrote it }
+        title: { type: string }
+        text: { type: string }
+        note: { type: string, description: What changed and why }
+      required: [number, at, title, text]
     Page:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
         - type: object
+          description: A page in Knowledge that somebody or an agent wrote
           properties:
+            appId:
+              { type: string, description: Left out for a page of all apps }
             folder: { type: string }
             title: { type: string }
-            sections:
-              type: array
-              items:
-                type: object
-                additionalProperties: true
-                description: A section of the page
-            ownerId: { type: string }
-            version: { type: integer }
-            state: { "$ref": "#/components/schemas/PageState" }
-            reviewDate:
+            text:
               {
                 type: string,
-                pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-                example: "2026-03-09",
+                description: "Markdown. Its headings are the sections",
               }
-            usedByAgentIds:
+            ownerId: { type: string }
+            version: { type: integer }
+            versions:
               type: array
-              items: { type: string }
-              description: Agents that used the page
-            flags:
-              { type: array, items: { "$ref": "#/components/schemas/Flag" } }
-          required:
-            [
-              folder,
-              title,
-              sections,
-              ownerId,
-              version,
-              state,
-              usedByAgentIds,
-              flags,
-            ]
+              items: { "$ref": "#/components/schemas/PageVersion" }
+              description: All of them, the last is the one now
+            state: { "$ref": "#/components/schemas/PageState" }
+            reviewDate:
+              type: string
+              pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+              example: "2026-03-09"
+              description: After this day somebody should look at it again
+            gapId: { type: string, description: The gap that it fills }
+            removed:
+              { type: boolean, description: A draft that was thrown away }
+          required: [folder, title, text, ownerId, version, versions, state]
+    PageComment:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          properties:
+            pageId: { type: string }
+            personId: { type: string }
+            text: { type: string }
+            removed: { type: boolean }
+          required: [pageId, personId, text]
+    KnowledgeFolder:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          description: A folder that somebody made. Others are always there
+          properties:
+            appId:
+              { type: string, description: Left out for a folder of all apps }
+            parent: { type: string }
+            name: { type: string }
+          required: [parent, name]
+    KnowledgeGap:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          description: What agents looked for and did not find
+          properties:
+            appId: { type: string }
+            title: { type: string }
+            folder: { type: string, description: Where the page belongs }
+            searches:
+              type: array
+              items: { "$ref": "#/components/schemas/GapSearch" }
+            dismissed: { type: boolean }
+            assignedId: { type: string, description: Who was asked to write it }
+            assignedById: { type: string }
+            assignedAt: { type: string, format: date-time }
+            messageId:
+              type: string
+              description: The question to the agent that writes the page
+            pageId:
+              { type: string, description: The page that was written for it }
+          required: [appId, title, folder, searches]
+    GapSearch:
+      type: object
+      properties:
+        jobId: { type: string }
+        at: { type: string, format: date-time }
+        agent: { "$ref": "#/components/schemas/AgentKey" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+      required: [jobId, at, agent, itemKind, itemId]
+    PageKind:
+      type: string
+      enum: [written, map, screens, agreement, document]
+      description: |
+        written: a person or an agent wrote it.
+        map: the areas and parts of the app, that a person said yes to.
+        screens: the screens of the app.
+        agreement: how two parts of the app talk to each other, from the code.
+        document: a document of an idea.
+    PageLine:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { "$ref": "#/components/schemas/PageKind" }
+        title: { type: string }
+        folder: { type: string }
+        state: { "$ref": "#/components/schemas/PageState" }
+        ownerId: { type: string }
+        changedAt: { type: string, format: date-time }
+        changedById: { type: string }
+        found:
+          type: string
+          description: Where the words of a search stand in its text
+        ideaId: { type: string, description: Of a document }
+      required: [id, kind, title, folder, state]
+    KnowledgeFolderLine:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        about: { type: string }
+        parent: { type: string }
+        shared: { type: boolean, description: Every app reads what is in it }
+        revision:
+          type: integer
+          description: Of a folder that somebody made. Others cannot be changed
+        holds:
+          type: boolean
+          description: New folders and pages can be put into it
+      required: [id, name, holds]
+    KnowledgeGapLine:
+      type: object
+      properties:
+        id: { type: string }
+        revision: { type: integer }
+        title: { type: string }
+        folder: { type: string }
+        count: { type: integer, description: Searches in the last 30 days }
+        agents:
+          type: array
+          items: { "$ref": "#/components/schemas/AgentKey" }
+        lastAt: { type: string, format: date-time }
+        assignedId: { type: string }
+        writing: { type: boolean, description: An agent writes the page now }
+        failed: { type: string, description: Why the last try gave no page }
+      required: [id, revision, title, folder, count, agents, lastAt, writing]
+    KnowledgeTree:
+      type: object
+      properties:
+        folders:
+          type: array
+          items: { "$ref": "#/components/schemas/KnowledgeFolderLine" }
+        pages:
+          type: array
+          items: { "$ref": "#/components/schemas/PageLine" }
+        gaps:
+          type: array
+          items: { "$ref": "#/components/schemas/KnowledgeGapLine" }
+      required: [folders, pages, gaps]
+    JobPage:
+      type: object
+      description: A page of Knowledge that an agent was given
+      properties:
+        id: { type: string }
+        version: { type: integer }
+      required: [id, version]
+    PageUse:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        agent: { "$ref": "#/components/schemas/AgentKey" }
+        itemKind: { "$ref": "#/components/schemas/ItemKind" }
+        itemId: { type: string }
+        number: { type: string }
+        title: { type: string }
+      required: [at, agent, itemKind, itemId, number, title]
+    PageLink:
+      type: object
+      properties:
+        kind: { type: string, enum: [page, idea, ticket] }
+        id: { type: string }
+        title: { type: string }
+      required: [kind, id, title]
+    PageView:
+      type: object
+      properties:
+        line: { "$ref": "#/components/schemas/PageLine" }
+        text: { type: string }
+        version: { type: integer }
+        reviewDate: { type: string }
+        versions:
+          type: array
+          items: { "$ref": "#/components/schemas/PageVersion" }
+          description: Only of a written page
+        comments:
+          type: array
+          items: { "$ref": "#/components/schemas/PageComment" }
+        uses:
+          type: array
+          items: { "$ref": "#/components/schemas/PageUse" }
+          description: Work of the last 30 days whose agent was given it
+        links:
+          type: array
+          items: { "$ref": "#/components/schemas/PageLink" }
+          description: Pages that name it, and the work that it belongs to
+        revision: { type: integer, description: Of a written page }
+      required: [line, text, version, versions, comments, uses, links]
+    NewFolder:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        parent: { type: string }
+      required: [name, parent]
+      additionalProperties: false
+    FolderChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        parent: { type: string }
+      required: [revision, name, parent]
+      additionalProperties: false
+    PageDraftAnswer:
+      type: object
+      properties:
+        revision: { type: integer }
+        accept:
+          {
+            type: boolean,
+            description: "No throws it away, and the gap is open again",
+          }
+      required: [revision, accept]
+      additionalProperties: false
+    NewPageComment:
+      type: object
+      properties:
+        text: { type: string, minLength: 1, maxLength: 5000 }
+      required: [text]
+      additionalProperties: false
+    GapChange:
+      type: object
+      properties:
+        revision: { type: integer }
+        dismissed: { type: boolean }
+        assignedId:
+          { type: string, description: The person who should write the page }
+      required: [revision]
+      additionalProperties: false
     Skill:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -9492,6 +9905,10 @@ components:
               type: array
               items: { type: string }
               description: The keys of the skills that its agent was given
+            pages:
+              type: array
+              items: { "$ref": "#/components/schemas/JobPage" }
+              description: The pages of Knowledge that its agent was given
             failures:
               type: array
               items: { "$ref": "#/components/schemas/Failure" }
@@ -11052,8 +11469,11 @@ components:
           description: Only for a review or a second reader
         notFound:
           type: array
+          maxItems: 3
           items: { type: string }
-          description: What the agent looked for and did not find
+          description: >-
+            What the agent looked for about the app and did not find, each like
+            the title of a page
         screensChange:
           type: boolean
           description: Only for requirements
@@ -11485,6 +11905,9 @@ components:
         - screen_comment
         - drawing
         - suggestion
+        - page_comment
+        - knowledge_folder
+        - knowledge_gap
     ActorKind: { type: string, enum: [person, agent, engine] }
     Actor:
       type: object
@@ -12454,6 +12877,8 @@ components:
             - app_declined
             - agent_asked
             - costs_asked
+            - page_asked
+            - page_comment
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -12466,7 +12891,10 @@ components:
             app_agreed, app_declined: what became of the app that the reader
             asked for, since the last 26 hours. agent_asked: somebody
             made an agent and wants it to be added. costs_asked: somebody asks the
-            reader, who sets the permissions, to show them the costs, for a week
+            reader, who sets the permissions, to show them the costs, for a week.
+            page_asked: somebody asks the reader to write a page in Knowledge,
+            until there is one. page_comment: somebody wrote below a page of the
+            reader, since the last 26 hours
         item: { "$ref": "#/components/schemas/InboxItem" }
         appId: { type: string, description: Of agent_asked }
         at:

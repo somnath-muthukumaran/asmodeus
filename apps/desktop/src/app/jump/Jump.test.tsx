@@ -302,6 +302,26 @@ describe("the index", () => {
     expect(found(entries, "shf9999", {})[0]?.title).toContain("9998");
   });
 
+  it("finds the written pages of an app with their folder", () => {
+    const line = { folder: "f", state: "current" } as const;
+    const tree = {
+      folders: [{ id: "f", name: "Product", holds: true }],
+      pages: [
+        { ...line, id: "k1", kind: "written" as const, title: "Glossary" },
+        { ...line, id: "k2", kind: "document" as const, title: "Glossy brief" },
+      ],
+      gaps: [],
+    };
+    const entries = entriesOf(
+      { knowledge: { appId: "a1", tree } },
+      person(["owner"]),
+    );
+    const hits = found(entries, "glos", {});
+    expect(hits.map(({ title, note, to }) => [title, note, to])).toEqual([
+      ["Glossary", "Knowledge › Product", "/knowledge?page=k1"],
+    ]);
+  });
+
   it("puts a whole number first, then what begins with the words", () => {
     const entries = entriesOf(
       {

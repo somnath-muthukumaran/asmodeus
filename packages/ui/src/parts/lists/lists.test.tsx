@@ -439,6 +439,26 @@ describe("Tree", () => {
   ];
   const item = (name: RegExp) => screen.getByRole("treeitem", { name });
 
+  it("reads the numbers of an entry as words, and shows its second line", () => {
+    render(
+      <Tree
+        label="Garden"
+        onSelect={() => {}}
+        nodes={[
+          {
+            id: "f",
+            label: "Fruit",
+            note: "…plums…",
+            count: { all: 4, look: 1, said: "4 trees, 1 needs a look" },
+          },
+        ]}
+      />,
+    );
+    expect(
+      item(/^Fruit …plums… ?, 4 trees, 1 needs a look$/).textContent,
+    ).toContain("14");
+  });
+
   it("behaves like a tree with the keyboard", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

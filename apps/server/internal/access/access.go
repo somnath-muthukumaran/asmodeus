@@ -264,7 +264,7 @@ func (a Asker) ask(kind contracts.ObjectKind, id string, wanted contracts.Level)
 		return a.Need(contracts.FeatureCosts, view, false)
 	case contracts.ObjectKindScreen, contracts.ObjectKindScreenComment, contracts.ObjectKindDrawing:
 		return a.Need(contracts.FeatureDesigns, view, false)
-	case contracts.ObjectKindPage:
+	case contracts.ObjectKindPage, contracts.ObjectKindPageComment, contracts.ObjectKindKnowledgeFolder, contracts.ObjectKindKnowledgeGap:
 		return a.Need(contracts.FeatureKnowledge, view, false)
 	case contracts.ObjectKindSkill:
 		return a.Need(contracts.FeatureSkills, view, false)

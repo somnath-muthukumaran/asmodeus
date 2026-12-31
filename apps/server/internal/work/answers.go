@@ -143,6 +143,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 			instructions = s.agents.WritingSkill()
 		}
 	}
+	if m.GapId != nil {
+		to, size, instructions = contracts.MessageStepAnswering, contracts.ModelSizeStandard, s.agents.WritingPage()
+	}
 	if isTrue(in.Designs) {
 		to, instructions = contracts.MessageStepDrawing, s.agents.Drawing()
 	}
@@ -382,6 +385,9 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 			}
 			if words == "" {
 				return st.setStep(&one, contracts.MessageStepFailed, noSenseText)
+			}
+			if one.GapId != nil {
+				return st.takePage(in, &one, words)
 			}
 			if one.AboutInstructions != nil {
 				if err := st.reply(&in, one, contracts.Message{Text: words}); err != nil {

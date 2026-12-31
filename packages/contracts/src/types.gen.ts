@@ -3218,6 +3218,194 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/apps/{id}/knowledge": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The pages that people and agents of an app read
+     * @description Folders, pages without their text, and what agents looked for and did not find.
+     */
+    get: operations["readKnowledge"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/folders": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Makes a folder */
+    post: operations["makeFolder"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/folders/{folderId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        folderId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Renames or moves an own folder */
+    put: operations["changeFolder"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/pages/{pageId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+      };
+      cookie?: never;
+    };
+    /** One page with its text and what is known about it */
+    get: operations["readPage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/pages/{pageId}/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Accepts a page that an agent wrote, or throws it away
+     * @description Agents read it only after a yes. Its owner decides, or somebody with the right.
+     */
+    put: operations["answerPageDraft"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/pages/{pageId}/comments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Writes a comment below a page */
+    post: operations["commentOnPage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/pages/{pageId}/comments/{commentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+        commentId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Deletes an own comment */
+    delete: operations["deletePageComment"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/gaps/{gapId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        gapId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Dismisses a gap, brings it back, or asks somebody to write the page */
+    put: operations["changeGap"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/apps/{id}/knowledge/gaps/{gapId}/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        gapId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets an agent write the page that is missing
+     * @description It reads the code. Its text waits for a yes.
+     */
+    post: operations["draftGap"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/apps/{id}/skills": {
     parameters: {
       query?: never;
@@ -4848,6 +5036,8 @@ export interface components {
       nothingChanged?: boolean;
       /** @description It wants to change or to try the instructions of an agent */
       aboutInstructions?: components["schemas"]["AboutInstructions"];
+      /** @description It asks for the page that is missing in Knowledge */
+      gapId?: string;
       /** @description The text in which an agent suggests the changes that were asked for */
       document?: components["schemas"]["DocumentRef"];
       /** @description How many changes were suggested in that text */
@@ -5896,20 +6086,190 @@ export interface components {
       reminders?: components["schemas"]["CardReminder"][];
       state: components["schemas"]["DecisionState"];
     };
+    PageVersion: {
+      number: number;
+      /** Format: date-time */
+      at: string;
+      /** @description Left out when an agent wrote it */
+      byId?: string;
+      title: string;
+      text: string;
+      /** @description What changed and why */
+      note?: string;
+    };
     Page: components["schemas"]["Stored"] & {
+      /** @description Left out for a page of all apps */
+      appId?: string;
       folder: string;
       title: string;
-      sections: {
-        [key: string]: unknown;
-      }[];
+      /** @description Markdown. Its headings are the sections */
+      text: string;
       ownerId: string;
       version: number;
+      /** @description All of them, the last is the one now */
+      versions: components["schemas"]["PageVersion"][];
       state: components["schemas"]["PageState"];
-      /** @example 2026-03-09 */
+      /**
+       * @description After this day somebody should look at it again
+       * @example 2026-03-09
+       */
       reviewDate?: string;
-      /** @description Agents that used the page */
-      usedByAgentIds: string[];
-      flags: components["schemas"]["Flag"][];
+      /** @description The gap that it fills */
+      gapId?: string;
+      /** @description A draft that was thrown away */
+      removed?: boolean;
+    };
+    PageComment: components["schemas"]["Stored"] & {
+      pageId: string;
+      personId: string;
+      text: string;
+      removed?: boolean;
+    };
+    KnowledgeFolder: components["schemas"]["Stored"] & {
+      /** @description Left out for a folder of all apps */
+      appId?: string;
+      parent: string;
+      name: string;
+    };
+    KnowledgeGap: components["schemas"]["Stored"] & {
+      appId: string;
+      title: string;
+      /** @description Where the page belongs */
+      folder: string;
+      searches: components["schemas"]["GapSearch"][];
+      dismissed?: boolean;
+      /** @description Who was asked to write it */
+      assignedId?: string;
+      assignedById?: string;
+      /** Format: date-time */
+      assignedAt?: string;
+      /** @description The question to the agent that writes the page */
+      messageId?: string;
+      /** @description The page that was written for it */
+      pageId?: string;
+    };
+    GapSearch: {
+      jobId: string;
+      /** Format: date-time */
+      at: string;
+      agent: components["schemas"]["AgentKey"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+    };
+    /**
+     * @description written: a person or an agent wrote it.
+     *     map: the areas and parts of the app, that a person said yes to.
+     *     screens: the screens of the app.
+     *     agreement: how two parts of the app talk to each other, from the code.
+     *     document: a document of an idea.
+     * @enum {string}
+     */
+    PageKind: "written" | "map" | "screens" | "agreement" | "document";
+    PageLine: {
+      id: string;
+      kind: components["schemas"]["PageKind"];
+      title: string;
+      folder: string;
+      state: components["schemas"]["PageState"];
+      ownerId?: string;
+      /** Format: date-time */
+      changedAt?: string;
+      changedById?: string;
+      /** @description Where the words of a search stand in its text */
+      found?: string;
+      /** @description Of a document */
+      ideaId?: string;
+    };
+    KnowledgeFolderLine: {
+      id: string;
+      name: string;
+      about?: string;
+      parent?: string;
+      /** @description Every app reads what is in it */
+      shared?: boolean;
+      /** @description Of a folder that somebody made. Others cannot be changed */
+      revision?: number;
+      /** @description New folders and pages can be put into it */
+      holds: boolean;
+    };
+    KnowledgeGapLine: {
+      id: string;
+      revision: number;
+      title: string;
+      folder: string;
+      /** @description Searches in the last 30 days */
+      count: number;
+      agents: components["schemas"]["AgentKey"][];
+      /** Format: date-time */
+      lastAt: string;
+      assignedId?: string;
+      /** @description An agent writes the page now */
+      writing: boolean;
+      /** @description Why the last try gave no page */
+      failed?: string;
+    };
+    KnowledgeTree: {
+      folders: components["schemas"]["KnowledgeFolderLine"][];
+      pages: components["schemas"]["PageLine"][];
+      gaps: components["schemas"]["KnowledgeGapLine"][];
+    };
+    /** @description A page of Knowledge that an agent was given */
+    JobPage: {
+      id: string;
+      version: number;
+    };
+    PageUse: {
+      /** Format: date-time */
+      at: string;
+      agent: components["schemas"]["AgentKey"];
+      itemKind: components["schemas"]["ItemKind"];
+      itemId: string;
+      number: string;
+      title: string;
+    };
+    PageLink: {
+      /** @enum {string} */
+      kind: "page" | "idea" | "ticket";
+      id: string;
+      title: string;
+    };
+    PageView: {
+      line: components["schemas"]["PageLine"];
+      text: string;
+      version: number;
+      reviewDate?: string;
+      /** @description Only of a written page */
+      versions: components["schemas"]["PageVersion"][];
+      comments: components["schemas"]["PageComment"][];
+      /** @description Work of the last 30 days whose agent was given it */
+      uses: components["schemas"]["PageUse"][];
+      /** @description Pages that name it, and the work that it belongs to */
+      links: components["schemas"]["PageLink"][];
+      /** @description Of a written page */
+      revision?: number;
+    };
+    NewFolder: {
+      name: string;
+      parent: string;
+    };
+    FolderChange: {
+      revision: number;
+      name: string;
+      parent: string;
+    };
+    PageDraftAnswer: {
+      revision: number;
+      /** @description No throws it away, and the gap is open again */
+      accept: boolean;
+    };
+    NewPageComment: {
+      text: string;
+    };
+    GapChange: {
+      revision: number;
+      dismissed?: boolean;
+      /** @description The person who should write the page */
+      assignedId?: string;
     };
     Skill: components["schemas"]["Stored"] & {
       appId: string;
@@ -7011,6 +7371,8 @@ export interface components {
       versions: components["schemas"]["RuleVersions"];
       /** @description The keys of the skills that its agent was given */
       skills?: string[];
+      /** @description The pages of Knowledge that its agent was given */
+      pages?: components["schemas"]["JobPage"][];
       /** @description What went wrong in the attempt before */
       failures: components["schemas"]["Failure"][];
       /** @description A document that the job read has changed. The job finishes, and its result is held */
@@ -8007,7 +8369,7 @@ export interface components {
       leftOut?: components["schemas"]["LeftOut"][];
       /** @description Only for a review or a second reader */
       findings?: components["schemas"]["Finding"][];
-      /** @description What the agent looked for and did not find */
+      /** @description What the agent looked for about the app and did not find, each like the title of a page */
       notFound?: string[];
       /** @description Only for requirements */
       screensChange?: boolean;
@@ -8281,7 +8643,10 @@ export interface components {
       | "document_comment"
       | "screen_comment"
       | "drawing"
-      | "suggestion";
+      | "suggestion"
+      | "page_comment"
+      | "knowledge_folder"
+      | "knowledge_gap";
     /** @enum {string} */
     ActorKind: "person" | "agent" | "engine";
     Actor: {
@@ -8977,7 +9342,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours
        * @enum {string}
        */
       kind:
@@ -8992,7 +9357,9 @@ export interface components {
         | "app_agreed"
         | "app_declined"
         | "agent_asked"
-        | "costs_asked";
+        | "costs_asked"
+        | "page_asked"
+        | "page_comment";
       item: components["schemas"]["InboxItem"];
       /** @description Of agent_asked */
       appId?: string;
@@ -14469,6 +14836,280 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Message"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  readKnowledge: {
+    parameters: {
+      query?: {
+        /** @description Only pages with these words in their title, a heading or their text */
+        find?: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeTree"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  makeFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewFolder"];
+      };
+    };
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeTree"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeFolder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        folderId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FolderChange"];
+      };
+    };
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeTree"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  readPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PageView"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  answerPageDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PageDraftAnswer"];
+      };
+    };
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeTree"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  commentOnPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewPageComment"];
+      };
+    };
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PageView"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  deletePageComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        pageId: string;
+        commentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PageView"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeGap: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        gapId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GapChange"];
+      };
+    };
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeTree"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  draftGap: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        gapId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description How it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeTree"];
         };
       };
       400: components["responses"]["Invalid"];

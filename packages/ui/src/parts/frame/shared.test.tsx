@@ -205,6 +205,20 @@ describe("SaveBar and Figures", () => {
     expect(screen.getByRole("alert").textContent).toBe("No water.");
   });
 
+  it("opens what a figure counts", async () => {
+    const open = vi.fn();
+    render(
+      <Figures
+        label="Garden"
+        figures={[
+          { value: "3", text: "beds", note: "They are dry", onClick: open },
+        ]}
+      />,
+    );
+    await userEvent.click(button("3 beds They are dry"));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("reads a figure together with what it counts", () => {
     render(<Figures label="Garden" figures={[{ value: "9", text: "beds" }]} />);
     expect(

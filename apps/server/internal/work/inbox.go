@@ -178,6 +178,12 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 	if err := s.handed(who, add); err != nil {
 		return err
 	}
+	if err := s.askedForPages(who, add); err != nil {
+		return err
+	}
+	if err := s.commentedPages(who, since, add); err != nil {
+		return err
+	}
 	if err := s.toSignIn(who.Person.Id, inbox); err != nil {
 		return err
 	}

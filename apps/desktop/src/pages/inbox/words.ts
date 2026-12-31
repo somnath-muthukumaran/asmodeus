@@ -206,6 +206,20 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} made the agent “${item.title}” and asks to have it added.`,
     };
   }
+  if (news.kind === "page_asked") {
+    return {
+      kind: "A page to write",
+      icon: "knowledge",
+      text: `${news.by ?? "Somebody"} asks you to write the page “${item.title}”. Agents looked for it and found nothing.`,
+    };
+  }
+  if (news.kind === "page_comment") {
+    return {
+      kind: "Comment on your page",
+      icon: "chat",
+      text: `${news.by ?? "Somebody"} wrote below “${item.title}”: ${news.why ?? ""}`,
+    };
+  }
   if (news.kind === "costs_asked") {
     return {
       kind: "Costs",
