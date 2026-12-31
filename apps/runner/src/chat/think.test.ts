@@ -429,3 +429,46 @@ test("a question to the Designer is answered and changes nothing", async () => {
   expect(result.text).toBe("Because it is asked for.");
   expect(result.drawn).toBeUndefined();
 });
+
+test("a new product is suggested without code, tools or the network", async () => {
+  const good = JSON.stringify({
+    name: "Notes",
+    understood: "Keeps notes.",
+    technology: "Zig",
+    why: "You named it.",
+    named: true,
+    starter: false,
+    kind: "command",
+    needs: ["zig"],
+  });
+  const { tools, seen } = madeUp(["Use Zig.", good]);
+  const answer = await think(tools)(
+    work({ step: "choosing", text: "Notes, with Zig" }),
+    never(),
+  );
+  expect(seen.sent[0]).toContain("It is not JSON.");
+  expect(answer.suggestion).toMatchObject({ technology: "Zig", named: true });
+  expect(answer.suggestion?.cannot).toContain("needs zig");
+  expect(answer.usage).toHaveLength(1);
+  expect(seen.start?.noTools).toBe(true);
+  expect(await allowed(seen.start, "Read")).toBe(false);
+  expect(seen.reach).toMatchObject({ internet: "none", writesNothing: true });
+  expect(await left()).toEqual([]);
+});
+
+test("the Planner may ask first, and then no more", async () => {
+  const asks = JSON.stringify({ questions: ["Who uses it?", "On a phone?"] });
+  const first = madeUp([asks]);
+  expect(
+    (await think(first.tools)(work({ step: "choosing" }), never())).text,
+  ).toBe("Who uses it?\n\nOn a phone?");
+  const again = madeUp([asks, asks]);
+  const answer = await think(again.tools)(
+    work({
+      step: "choosing",
+      earlier: [{ fromPerson: false, text: "Who uses it?" }],
+    }),
+    never(),
+  );
+  expect(answer.failed).toContain("could not read what the agent suggests");
+});

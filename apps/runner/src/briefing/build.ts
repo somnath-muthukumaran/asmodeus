@@ -475,6 +475,16 @@ function parts(
       : "",
   });
   part({
+    key: "about-base",
+    title: "About AGENTS.md",
+    source: "Built in",
+    text: material.base
+      ? stageRun.stage === "review"
+        ? "This is the base of a new product. Code of the app wrote AGENTS.md from what the files say, and the builder cannot change it. So it is not a part of what you judge: report nothing about its text, and nothing about a difference between it and another file. The app has started the product and run its tests with the commands in it."
+        : "This is the base of a new product. Code of the app writes AGENTS.md from what the files say. Leave it out, and propose no text for it."
+      : "",
+  });
+  part({
     key: "settled",
     title: "Left as they are by a person",
     source: "Do not raise them again",

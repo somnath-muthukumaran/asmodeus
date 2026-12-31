@@ -279,3 +279,46 @@ test("rules are proposed only when there are none", async () => {
   expect(one.hasRules).toBe(true);
   expect(one.rules).toBeUndefined();
 });
+
+test.each([
+  ["16.5.3", "next dev", "", " --webpack"],
+  ["latest", "next", "", " --webpack"],
+  ["^15.1.0", "next dev", "", ""],
+  ["16.0.0", "next dev --turbopack", "", ""],
+  ["16.0.0", "next dev", "watchOptions: { pollIntervalMs: 900 }", ""],
+])(
+  "Next.js %s with “%s” starts without events of files",
+  async (next, dev, config, more) => {
+    const app = { scripts: { dev }, dependencies: { next } };
+    const alone = await found({
+      "package.json": json(app),
+      "next.config.ts": config,
+    });
+    expect(alone.run.start).toBe(`npm run dev --${more} --port {port}`);
+    const inside = await found({
+      "package.json": json({ workspaces: ["apps/*"] }),
+      "apps/web/package.json": json(app),
+      "apps/web/next.config.ts": config,
+    });
+    expect(inside.run.start).toBe(
+      `cd apps/web && npm run dev --${more} --port {port}`,
+    );
+  },
+);
+
+test("a plain driver for Postgres is known by its script", async () => {
+  const one = (scripts: object) =>
+    found({
+      "package.json": json({ scripts, dependencies: { pg: "8" } }),
+      ".env.example": "DATABASE_URL=\n",
+    });
+  const { run } = await one({ migrate: "node migrate.js" });
+  expect(run.database).toEqual({
+    kind: "postgres",
+    setting: "DATABASE_URL",
+    migrate: "npm run migrate",
+  });
+  // Nobody is asked for it.
+  expect(run.settings).toEqual([]);
+  expect((await one({ dev: "next dev" })).run.database).toBeUndefined();
+});

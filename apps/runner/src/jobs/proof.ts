@@ -14,14 +14,17 @@ import type {
   TestRun,
 } from "@asmodeus/contracts";
 import { neededParts } from "../app/choose.ts";
+import { hasDocker, noDocker } from "../app/database.ts";
 import { createLog } from "../app/log.ts";
 import { openNeeded } from "../app/open.ts";
 import { createApps, DidNotStart, type Limits, within } from "../app/run.ts";
+import { readComputer } from "../computer.ts";
+import { detect } from "../connect/detect.ts";
 import { givePorts } from "../sandbox/ports.ts";
 import { createProgramSpace, endGroup } from "../sandbox/program.ts";
 import { cover, coverAll } from "../sandbox/secrets.ts";
 import { findBreaks, saysBreak } from "./breaks.ts";
-import type { Git } from "./git.ts";
+import { type Git, NeedsPerson } from "./git.ts";
 import { collectPictures, type Picture } from "./pictures.ts";
 import { Refused, type ServerClient } from "./server.ts";
 import { type Proving, replace } from "./state.ts";
@@ -751,6 +754,113 @@ export function createProof(options: {
     return { run, wrong, ...shown };
   };
 
+  /**
+   * The base of a new product. Nobody said how it starts and is tested, so code
+   * finds it out from the files, as for code that a person connects. It has to
+   * open or run, and its tests have to pass. Nothing excuses a failure, because
+   * nothing was there before. It gets an AGENTS.md from what the files say.
+   */
+  const judgeBase = async (given: Asked): Promise<TestRun> => {
+    const { own } = given;
+    const built = testRun(given, "passed").commit;
+    const { run, missing, rules, languages } = await detect(
+      {
+        paths: await git.paths(own.id, built),
+        read: (path) => git.read(own.id, built, path),
+      },
+      await readComputer(env, data),
+    );
+    const asked = rules
+      ? at(
+          given,
+          await git.withFile(
+            own.id,
+            built,
+            "AGENTS.md",
+            rules,
+            "Add rules for agents\n",
+          ),
+        )
+      : given;
+    const found = { recipe: run, languages };
+    const wrong = (check: string, expected: string, happened: string) =>
+      testRun(asked, "failed", {
+        ...found,
+        failure: failure(check, expected, happened),
+      });
+    if (missing.length)
+      throw new NeedsPerson(
+        `${missing.map((one) => one.name).join(" and ")} is not on this computer, and the product needs it.`,
+      );
+    if (run.database?.kind === "postgres" && !(await hasDocker(env)))
+      throw new NeedsPerson(noDocker);
+    const { kind, start, test, install, build, settings, database } = run;
+    if (kind === "tests_only" || !start)
+      return wrong(
+        "Start",
+        "It opens or runs with one command.",
+        "Nothing in the files says how to start it. Use the usual place of this technology, such as “bin” or a script of a known framework in package.json, a main package in Go, or src/main.rs in Rust.",
+      );
+    if (!test)
+      return wrong(
+        "Tests",
+        "One command runs the tests.",
+        "Nothing in the files says how to test it, or there is no test yet.",
+      );
+    const settled = await settle(
+      {
+        ...asked,
+        own: {
+          ...own,
+          commands: {
+            start,
+            test,
+            ...(install ? { install } : {}),
+            ...(build ? { build } : {}),
+          },
+        },
+        material: {
+          ...asked.material,
+          recipe: {
+            parts: [
+              {
+                repositoryId: own.id,
+                kind,
+                start,
+                tests: test,
+                settings,
+                ...(install ? { install } : {}),
+                ...(database ? { database } : {}),
+              },
+            ],
+          },
+        },
+      },
+      testRun(asked, "passed").commit,
+    );
+    if (settled.outcome !== "passed")
+      return testRun(asked, "failed", {
+        ...found,
+        failure: failure(
+          "Start and tests",
+          "It opens or runs, and every test passes.",
+          settled.names.length
+            ? `These tests fail: ${listed(settled.names)}.`
+            : settled.happened || "The tests did not run.",
+          settled.log,
+        ),
+      });
+    const sent = settled.pictures
+      ? await sendPictures(asked, settled.pictures)
+      : [];
+    return testRun(asked, "passed", {
+      ...found,
+      unreliable: settled.unreliable,
+      ...(settled.end ? { log: settled.end } : {}),
+      ...(sent.length ? { pictures: sent } : {}),
+    });
+  };
+
   const missing = (asked: Asked) =>
     testRun(asked, "failed", {
       failure: failure(
@@ -914,6 +1024,8 @@ export function createProof(options: {
     signal: AbortSignal,
   ): Promise<TestRun[]> => {
     const asked = await askedFor(from, work, dir, signal);
+    if (asked.material.base && work.stage === "build")
+      return [await judgeBase(asked)];
     if (work.byHand) return [await judge(asked)];
     const { material } = asked;
     const written = work.newTests ?? [];

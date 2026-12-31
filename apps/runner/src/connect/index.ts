@@ -7,6 +7,7 @@ import { foldersOf, readComputer } from "../computer.ts";
 import { createGit, isAddress, NeedsPerson } from "../jobs/git.ts";
 import { findCalls } from "./calls.ts";
 import { createConnect, type Handle } from "./loop.ts";
+import { makeProduct } from "./product.ts";
 import { idOf, look, lookAt, Problem } from "./read.ts";
 import { beginGit, saveChanges } from "./save.ts";
 import { endStarts, type Starting, startCode } from "./start.ts";
@@ -82,6 +83,15 @@ export function createHandle(options: Connecting): Handle {
         });
         found.set(work.id, list);
         await report({ found: list, calls: await findCalls(list) });
+        return;
+      }
+      if (work.do === "make_product" && work.product) {
+        const place = await makeProduct(work.from, work.product, {
+          computer: await computer(),
+          env,
+        });
+        const list = await lookAt(place, { data, computer: await computer() });
+        await report({ found: list });
         return;
       }
       const [first] = work.repositories;

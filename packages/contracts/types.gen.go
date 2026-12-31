@@ -768,6 +768,7 @@ const (
 	ConnectionWorkDoAddRules    ConnectionWorkDo = "add_rules"
 	ConnectionWorkDoBeginGit    ConnectionWorkDo = "begin_git"
 	ConnectionWorkDoLook        ConnectionWorkDo = "look"
+	ConnectionWorkDoMakeProduct ConnectionWorkDo = "make_product"
 	ConnectionWorkDoSaveChanges ConnectionWorkDo = "save_changes"
 	ConnectionWorkDoStart       ConnectionWorkDo = "start"
 	ConnectionWorkDoStop        ConnectionWorkDo = "stop"
@@ -781,6 +782,8 @@ func (e ConnectionWorkDo) Valid() bool {
 	case ConnectionWorkDoBeginGit:
 		return true
 	case ConnectionWorkDoLook:
+		return true
+	case ConnectionWorkDoMakeProduct:
 		return true
 	case ConnectionWorkDoSaveChanges:
 		return true
@@ -1861,6 +1864,7 @@ func (e MapRowChange) Valid() bool {
 // Defines values for MessageStep.
 const (
 	MessageStepAnswering MessageStep = "answering"
+	MessageStepChoosing  MessageStep = "choosing"
 	MessageStepDone      MessageStep = "done"
 	MessageStepDrawing   MessageStep = "drawing"
 	MessageStepFailed    MessageStep = "failed"
@@ -1873,6 +1877,8 @@ const (
 func (e MessageStep) Valid() bool {
 	switch e {
 	case MessageStepAnswering:
+		return true
+	case MessageStepChoosing:
 		return true
 	case MessageStepDone:
 		return true
@@ -3737,8 +3743,11 @@ type App struct {
 	Archived bool `json:"archived"`
 
 	// AskBeforeWork No agent begins until a person has seen which tool and model will work and what it may cost
-	AskBeforeWork *bool     `json:"askBeforeWork,omitempty"`
-	CreatedAt     time.Time `json:"createdAt"`
+	AskBeforeWork *bool `json:"askBeforeWork,omitempty"`
+
+	// Base What a new product stands on. Left out for code that was there
+	Base      *AppBase  `json:"base,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 
 	// DecisionRules Rules that differ for this app, by the kind of decision
 	DecisionRules *map[string]RoleRule `json:"decisionRules,omitempty"`
@@ -3774,6 +3783,16 @@ type App struct {
 	// ToolRules What agents may reach. Never wins over ask, ask over run
 	ToolRules *ToolRules `json:"toolRules,omitempty"`
 	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+// AppBase What a new product stands on. Left out for code that was there
+type AppBase struct {
+	// Starter Code copied it. Otherwise agents build it as the first ticket
+	Starter    bool   `json:"starter"`
+	Technology string `json:"technology"`
+
+	// TicketId The ticket that builds it. No other ticket is worked on before it is in main
+	TicketId *string `json:"ticketId,omitempty"`
 }
 
 // AppKey IDEA is reserved, so that ticket and idea numbers never match
@@ -3932,6 +3951,26 @@ type AttachmentChange struct {
 
 	// ItemKind chat: only for the person whose chat it is. person: kept by the person who added it, for a text that is not sent yet. Nobody else sees it
 	ItemKind *AttachedTo `json:"itemKind,omitempty"`
+}
+
+// BeginProduct defines model for BeginProduct.
+type BeginProduct struct {
+	// Key IDEA is reserved, so that ticket and idea numbers never match
+	//
+	// Example: PAY
+	Key AppKey `json:"key"`
+
+	// MessageId The message with the suggestion that the person saw
+	MessageId string       `json:"messageId"`
+	Models    ModelChoices `json:"models"`
+	Name      string       `json:"name"`
+
+	// Place A new or empty folder on this computer
+	Place string `json:"place"`
+
+	// Reader The other tool that the person saw reading the hardest work
+	Reader   *ModelChoice `json:"reader,omitempty"`
+	Strategy string       `json:"strategy"`
 }
 
 // BlockedCommand defines model for BlockedCommand.
@@ -4356,9 +4395,12 @@ type Chat struct {
 	IdeaId *string `json:"ideaId,omitempty"`
 
 	// Last The start of the last message
-	Last     string    `json:"last"`
-	LastAt   time.Time `json:"lastAt"`
-	PersonId string    `json:"personId"`
+	Last   string    `json:"last"`
+	LastAt time.Time `json:"lastAt"`
+
+	// NewProduct It is about a product that does not exist yet. The Planner answers with a suggestion how to build it. It is in no list of chats
+	NewProduct *bool  `json:"newProduct,omitempty"`
+	PersonId   string `json:"personId"`
 
 	// Private It is in no app, so nobody else reads it
 	Private bool  `json:"private"`
@@ -4715,6 +4757,9 @@ type ConnectCode struct {
 
 // Connection Code that a person wants to work on, before it belongs to an app
 type Connection struct {
+	// AppId The app that was made for a new product
+	AppId *string `json:"appId,omitempty"`
+
 	// Calls Which repository calls which
 	Calls *[]FoundCall `json:"calls,omitempty"`
 	From  string       `json:"from"`
@@ -4766,6 +4811,9 @@ type ConnectionWork struct {
 	Do   ConnectionWorkDo `json:"do"`
 	From string           `json:"from"`
 	Id   string           `json:"id"`
+
+	// Product Only for make_product
+	Product *ProductToMake `json:"product,omitempty"`
 
 	// Repositories What the step is about, with what a person corrected
 	Repositories []FoundRepository `json:"repositories"`
@@ -5525,6 +5573,9 @@ type FirstQuestion struct {
 
 // FirstWork defines model for FirstWork.
 type FirstWork struct {
+	// BasePrice Only for a new product. What the ticket that builds the base will probably cost
+	BasePrice *PriceRange `json:"basePrice,omitempty"`
+
 	// Needed Nobody has said yes yet, so no agent begins
 	Needed bool `json:"needed"`
 
@@ -6215,7 +6266,10 @@ type JobMaterial struct {
 
 	// Attachments Only those that the agent may read
 	Attachments *[]Attachment `json:"attachments,omitempty"`
-	Checks      []Check       `json:"checks"`
+
+	// Base The ticket builds the base of a new product. The runner finds out by itself how to start and test it
+	Base   *bool   `json:"base,omitempty"`
+	Checks []Check `json:"checks"`
 
 	// Contested The one point that this reviewer looks at, and nothing else
 	Contested     *ContestedPoint `json:"contested,omitempty"`
@@ -6485,8 +6539,11 @@ type Message struct {
 	Step *MessageStep `json:"step,omitempty"`
 
 	// Suggested How many changes were suggested in that text
-	Suggested *int   `json:"suggested,omitempty"`
-	Text      string `json:"text"`
+	Suggested *int `json:"suggested,omitempty"`
+
+	// Suggestion How a new product could be built. Nothing exists before a yes
+	Suggestion *ProductSuggestion `json:"suggestion,omitempty"`
+	Text       string             `json:"text"`
 
 	// ToOwner It is for the owner of the idea, and no agent answers
 	ToOwner   *bool     `json:"toOwner,omitempty"`
@@ -6510,6 +6567,9 @@ type MessageAnswer struct {
 	// Failed Why there is no answer, in plain words
 	Failed *string `json:"failed,omitempty"`
 
+	// Suggestion Only for a message about a new product
+	Suggestion *ProductSuggestion `json:"suggestion,omitempty"`
+
 	// Text After answering
 	Text  *string `json:"text,omitempty"`
 	Usage []Usage `json:"usage"`
@@ -6528,6 +6588,7 @@ type MessageChange struct {
 // reading: an agent finds out what kind of work it is.
 // answering: an agent answers a question.
 // drawing: the Designer draws or changes screens.
+// choosing: the Planner suggests how to build a new product.
 type MessageStep string
 
 // MessageText defines model for MessageText.
@@ -6580,6 +6641,7 @@ type MessageWork struct {
 	// reading: an agent finds out what kind of work it is.
 	// answering: an agent answers a question.
 	// drawing: the Designer draws or changes screens.
+	// choosing: the Planner suggests how to build a new product.
 	Step  MessageStep `json:"step"`
 	Text  string      `json:"text"`
 	Token string      `json:"token"`
@@ -6668,6 +6730,9 @@ type NewChat struct {
 
 	// CommandId Sent again with the same commandId, no second chat is made
 	CommandId CommandId `json:"commandId"`
+
+	// NewProduct It is about something that does not exist yet
+	NewProduct *bool `json:"newProduct,omitempty"`
 
 	// Text Left out when the message is only files
 	Text *MessageText `json:"text,omitempty"`
@@ -7140,6 +7205,40 @@ type Point struct {
 type PriceRange struct {
 	High float64 `json:"high"`
 	Low  float64 `json:"low"`
+}
+
+// ProductSuggestion How a new product could be built. Nothing exists before a yes
+type ProductSuggestion struct {
+	// Cannot Why this computer cannot build or run it, in plain words
+	Cannot *string `json:"cannot,omitempty"`
+	Kind   RunKind `json:"kind"`
+
+	// Missing What this computer lacks to build or run it
+	Missing []MissingTool `json:"missing"`
+	Name    string        `json:"name"`
+
+	// Named The person named the technology themselves
+	Named bool `json:"named"`
+
+	// Needs What has to be installed, in the words of the runner. It looks again after the yes
+	Needs []string `json:"needs"`
+
+	// Starter The tested starter for web apps fits
+	Starter    bool   `json:"starter"`
+	Technology string `json:"technology"`
+	Understood string `json:"understood"`
+
+	// Why One plain sentence
+	Why string `json:"why"`
+}
+
+// ProductToMake defines model for ProductToMake.
+type ProductToMake struct {
+	// About What it is
+	About   string   `json:"about"`
+	Name    string   `json:"name"`
+	Needs   []string `json:"needs"`
+	Starter bool     `json:"starter"`
 }
 
 // ProposedChange What an agent wants to change in a text. A person decides on each
@@ -8457,6 +8556,9 @@ type TestRun struct {
 	// Known Tests that already failed before the ticket. They do not count
 	Known []string `json:"known"`
 
+	// Languages Comes with recipe
+	Languages *[]string `json:"languages,omitempty"`
+
 	// Log The end of what the tests wrote, when they passed
 	Log     *string      `json:"log,omitempty"`
 	Outcome CheckOutcome `json:"outcome"`
@@ -8465,8 +8567,11 @@ type TestRun struct {
 	Pictures *[]TestPicture `json:"pictures,omitempty"`
 
 	// Reason Set when nothing was run
-	Reason       *string `json:"reason,omitempty"`
-	RepositoryId string  `json:"repositoryId"`
+	Reason *string `json:"reason,omitempty"`
+
+	// Recipe Only for the base of a new product. How code found out to start and test it
+	Recipe       *FoundRun `json:"recipe,omitempty"`
+	RepositoryId string    `json:"repositoryId"`
 
 	// StandIns The repositories that could not run and were answered from their description
 	StandIns *[]string `json:"standIns,omitempty"`
@@ -9187,6 +9292,16 @@ type WatchEventsParams struct {
 	After *After `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// GetNewProductWorkParams defines parameters for GetNewProductWork.
+type GetNewProductWorkParams struct {
+	Strategy string `form:"strategy" json:"strategy"`
+
+	// Small The tool and the model, with a slash between them
+	Small    *string `form:"small,omitempty" json:"small,omitempty"`
+	Standard *string `form:"standard,omitempty" json:"standard,omitempty"`
+	Strong   *string `form:"strong,omitempty" json:"strong,omitempty"`
+}
+
 // ListRunsParams defines parameters for ListRuns.
 type ListRunsParams struct {
 	ItemKind *ItemKind `form:"itemKind,omitempty" json:"itemKind,omitempty"`
@@ -9441,6 +9556,9 @@ type AnswerMessageJSONRequestBody = MessageAnswer
 
 // AnswerWishJSONRequestBody defines body for AnswerWish for application/json ContentType.
 type AnswerWishJSONRequestBody = WishAnswer
+
+// BeginProductJSONRequestBody defines body for BeginProduct for application/json ContentType.
+type BeginProductJSONRequestBody = BeginProduct
 
 // ReportOpeningJSONRequestBody defines body for ReportOpening for application/json ContentType.
 type ReportOpeningJSONRequestBody = OpeningReport

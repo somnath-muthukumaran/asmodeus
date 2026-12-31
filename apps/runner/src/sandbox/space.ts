@@ -107,6 +107,9 @@ export function commandEnvironment(options: {
     CI: "1",
     GIT_TERMINAL_PROMPT: "0",
     GOTOOLCHAIN: "local",
+    // The closed space of a Mac has no events of files. Next.js then takes its
+    // own folder for deleted, unless it looks by itself.
+    ...(mac ? { WATCHPACK_POLLING: "1000" } : {}),
     ...(developer ? { DEVELOPER_DIR: developer } : {}),
     ...(xcode
       ? {

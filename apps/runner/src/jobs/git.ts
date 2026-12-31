@@ -523,6 +523,37 @@ export function createGit(options: { data: string; path?: string }) {
     return own;
   };
 
+  /** The files of a commit with one more, as a tree. */
+  const treeWith = async (
+    id: string,
+    commit: string,
+    path: string,
+    text: string,
+    name: string,
+  ) => {
+    const index = join(dirname(at(id)), `${id}.${name}.index`);
+    const clean = async () => {
+      for (const left of [index, `${index}.lock`])
+        await rm(left, { force: true });
+    };
+    // A runner that was killed in the middle leaves both.
+    await clean();
+    try {
+      await git(id, ["read-tree", commit], { index });
+      const blob = await git(id, ["hash-object", "-w", "--stdin"], {
+        input: Buffer.from(text).toString("latin1"),
+      });
+      await git(
+        id,
+        ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`],
+        { index },
+      );
+      return await git(id, ["write-tree"], { index });
+    } finally {
+      await clean();
+    }
+  };
+
   /** Both together as one tree, with marks at the places that do not fit. */
   const together = async (id: string, ticket: string, main: string) => {
     const { code, output } = await run(id, [
@@ -659,6 +690,25 @@ export function createGit(options: { data: string; path?: string }) {
           found.push(name);
       }
       return found;
+    },
+
+    /**
+     * A commit with one more file on top of another. Called again, it gives the
+     * same commit. No branch moves.
+     */
+    async withFile(
+      id: string,
+      commit: string,
+      path: string,
+      text: string,
+      message: string,
+    ) {
+      const tree = await treeWith(id, commit, path, text, commit);
+      const date = await git(id, ["show", "-s", "--format=%cI", commit]);
+      return git(id, ["commit-tree", tree, "-p", commit], {
+        input: message,
+        env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      });
     },
 
     /** The last commit that both have, if they have one. */
@@ -1028,28 +1078,14 @@ export function createGit(options: { data: string; path?: string }) {
     ) {
       const { id } = source;
       const old = await main(source);
-      const index = join(dirname(at(id)), `${id}.${jobId}.index`);
-      try {
-        await git(id, ["read-tree", old], { index });
-        const blob = await git(id, ["hash-object", "-w", "--stdin"], {
-          input: Buffer.from(text).toString("latin1"),
-        });
-        await git(
-          id,
-          ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`],
-          { index },
-        );
-        const tree = await git(id, ["write-tree"], { index });
-        const planned = await git(id, ["commit-tree", tree, "-p", old], {
-          input: message,
-        });
-        await git(id, ["update-ref", "--stdin"], {
-          input: `update ${mergeRef(jobId, "old")} ${old}\nupdate ${mergeRef(jobId, "planned")} ${planned}\n`,
-        });
-        return { old, planned };
-      } finally {
-        await rm(index, { force: true });
-      }
+      const tree = await treeWith(id, old, path, text, jobId);
+      const planned = await git(id, ["commit-tree", tree, "-p", old], {
+        input: message,
+      });
+      await git(id, ["update-ref", "--stdin"], {
+        input: `update ${mergeRef(jobId, "old")} ${old}\nupdate ${mergeRef(jobId, "planned")} ${planned}\n`,
+      });
+      return { old, planned };
     },
 
     /**

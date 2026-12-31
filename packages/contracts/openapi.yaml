@@ -725,6 +725,65 @@ paths:
         "400": { "$ref": "#/components/responses/Invalid" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "404": { "$ref": "#/components/responses/NotFound" }
+  "/new-product/work":
+    get:
+      operationId: getNewProductWork
+      summary: Says what will work on a new product, and what its first ticket may cost
+      description: |
+        Asked before there is an app. With models of its own choice, it says what
+        those would cost. Nothing is kept.
+      parameters:
+        - {
+            name: strategy,
+            in: query,
+            required: true,
+            schema: { type: string },
+          }
+        - {
+            name: small,
+            in: query,
+            description: "The tool and the model, with a slash between them",
+            schema: { type: string },
+          }
+        - { name: standard, in: query, schema: { type: string } }
+        - { name: strong, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: What a person sees before the yes
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/FirstWork" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/new-product":
+    post:
+      operationId: beginProduct
+      summary: Says yes to the suggestion for a new product
+      description: |
+        The runner of the person makes the folder, with a first commit on this
+        computer. Then the app, its first idea and, without a starter, the ticket
+        that builds the base are there. Look at the connection to follow it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/BeginProduct" }
+      responses:
+        "200":
+          description: Being made
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Connection" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It is not the last suggestion, or something else would work now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
   "/connections":
     post:
       operationId: connectCode
@@ -3997,6 +4056,7 @@ components:
             runRecipe: { "$ref": "#/components/schemas/RunRecipe" }
             models: { "$ref": "#/components/schemas/ModelChoices" }
             strategy: { type: string, description: Key of the strategy }
+            base: { "$ref": "#/components/schemas/AppBase" }
             askBeforeWork:
               type: boolean
               description: >-
@@ -4168,6 +4228,87 @@ components:
           items: { "$ref": "#/components/schemas/RunPart" }
           description: In the order they start
       required: [parts]
+    AppBase:
+      type: object
+      description: What a new product stands on. Left out for code that was there
+      properties:
+        technology: { type: string }
+        starter:
+          type: boolean
+          description: Code copied it. Otherwise agents build it as the first ticket
+        ticketId:
+          type: string
+          description: >-
+            The ticket that builds it. No other ticket is worked on before it is
+            in main
+      required: [technology, starter]
+      additionalProperties: false
+    ProductSuggestion:
+      type: object
+      description: How a new product could be built. Nothing exists before a yes
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        understood: { type: string, minLength: 1, maxLength: 1000 }
+        technology: { type: string, minLength: 1, maxLength: 200 }
+        why:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: One plain sentence
+        named:
+          type: boolean
+          description: The person named the technology themselves
+        starter:
+          type: boolean
+          description: The tested starter for web apps fits
+        kind: { "$ref": "#/components/schemas/RunKind" }
+        missing:
+          type: array
+          maxItems: 20
+          items: { "$ref": "#/components/schemas/MissingTool" }
+          description: What this computer lacks to build or run it
+        needs:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 80 }
+          description: >-
+            What has to be installed, in the words of the runner. It looks again
+            after the yes
+        cannot:
+          type: string
+          maxLength: 500
+          description: Why this computer cannot build or run it, in plain words
+      required:
+        [
+          name,
+          understood,
+          technology,
+          why,
+          named,
+          starter,
+          kind,
+          missing,
+          needs,
+        ]
+      additionalProperties: false
+    BeginProduct:
+      type: object
+      properties:
+        messageId:
+          type: string
+          description: The message with the suggestion that the person saw
+        name: { type: string }
+        key: { "$ref": "#/components/schemas/AppKey" }
+        strategy: { type: string }
+        place:
+          type: string
+          description: A new or empty folder on this computer
+        models: { "$ref": "#/components/schemas/ModelChoices" }
+        reader:
+          allOf: [{ "$ref": "#/components/schemas/ModelChoice" }]
+          description: The other tool that the person saw reading the hardest work
+      required: [messageId, name, key, strategy, place, models]
+      additionalProperties: false
     Chat:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -4189,6 +4330,11 @@ components:
               description: >-
                 It is with the Designer about the screens of the idea. Whoever
                 sees designs and the idea reads it. Left out otherwise
+            newProduct:
+              type: boolean
+              description: >-
+                It is about a product that does not exist yet. The Planner answers
+                with a suggestion how to build it. It is in no list of chats
             private:
               type: boolean
               description: It is in no app, so nobody else reads it
@@ -4265,15 +4411,18 @@ components:
               type: array
               items: { "$ref": "#/components/schemas/Wish" }
               description: What was understood. Nothing exists before a yes
+            suggestion: { "$ref": "#/components/schemas/ProductSuggestion" }
           required: [chatId, text]
     MessageStep:
       type: string
-      enum: [waiting, reading, answering, drawing, done, stopped, failed]
+      enum:
+        [waiting, reading, answering, drawing, choosing, done, stopped, failed]
       description: |
         waiting: no agent has it yet.
         reading: an agent finds out what kind of work it is.
         answering: an agent answers a question.
         drawing: the Designer draws or changes screens.
+        choosing: the Planner suggests how to build a new product.
     WishKind:
       type: string
       enum: [question, quick_fix, exact, batch, clear_change, idea]
@@ -4463,6 +4612,9 @@ components:
           maxItems: 100
           items: { "$ref": "#/components/schemas/DrawnFile" }
           description: Only for a message to the Designer. The files that are new or changed
+        suggestion:
+          allOf: [{ "$ref": "#/components/schemas/ProductSuggestion" }]
+          description: Only for a message about a new product
         failed:
           type: string
           description: Why there is no answer, in plain words
@@ -4539,6 +4691,9 @@ components:
         appId:
           type: string
           description: Left out for a private chat
+        newProduct:
+          type: boolean
+          description: It is about something that does not exist yet
         text:
           allOf: [{ "$ref": "#/components/schemas/MessageText" }]
           description: Left out when the message is only files
@@ -6391,6 +6546,11 @@ components:
           items: { "$ref": "#/components/schemas/DrawnFile" }
           description: >-
             The drawn screens of the idea, or those that the ticket builds
+        base:
+          type: boolean
+          description: >-
+            The ticket builds the base of a new product. The runner finds out by
+            itself how to start and test it
         merge: { "$ref": "#/components/schemas/MergeWork" }
         settle: { "$ref": "#/components/schemas/SettleWork" }
         testsOnly:
@@ -7582,6 +7742,16 @@ components:
           description: >-
             The repositories that could not run and were answered from their
             description
+        recipe:
+          allOf: [{ "$ref": "#/components/schemas/FoundRun" }]
+          description: >-
+            Only for the base of a new product. How code found out to start and
+            test it
+        languages:
+          type: array
+          maxItems: 50
+          items: { type: string }
+          description: Comes with recipe
       required: [repositoryId, commit, outcome, known, unreliable]
       additionalProperties: false
     NewTest:
@@ -9023,6 +9193,9 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/FoundCall" }
           description: Which repository calls which
+        appId:
+          type: string
+          description: The app that was made for a new product
       required: [id, from, state, repositories]
     FoundCall:
       type: object
@@ -9147,12 +9320,33 @@ components:
         from: { type: string }
         do:
           type: string
-          enum: [look, begin_git, save_changes, start, stop, add_rules]
+          enum:
+            [
+              look,
+              begin_git,
+              save_changes,
+              start,
+              stop,
+              add_rules,
+              make_product,
+            ]
         repositories:
           type: array
           items: { "$ref": "#/components/schemas/FoundRepository" }
           description: What the step is about, with what a person corrected
+        product:
+          allOf: [{ "$ref": "#/components/schemas/ProductToMake" }]
+          description: Only for make_product
       required: [id, from, do, repositories]
+    ProductToMake:
+      type: object
+      properties:
+        name: { type: string }
+        about: { type: string, description: What it is, in a sentence or two }
+        starter: { type: boolean }
+        needs: { type: array, items: { type: string } }
+      required: [name, about, starter, needs]
+      additionalProperties: false
     ConnectionReport:
       type: object
       description: One of them. Only what is new
@@ -9267,6 +9461,11 @@ components:
           description: >-
             What one quick fix will probably cost. Left out for people who may not
             see costs
+        basePrice:
+          allOf: [{ "$ref": "#/components/schemas/PriceRange" }]
+          description: >-
+            Only for a new product. What the ticket that builds the base will
+            probably cost
         priceNotKnown:
           type: boolean
           description: One of the models has no known price

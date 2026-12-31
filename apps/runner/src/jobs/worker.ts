@@ -1566,7 +1566,8 @@ export async function createWorker(options: WorkerOptions) {
           ...report,
           body: {
             ...body,
-            commit,
+            // Rules may have been added to the base of a new product.
+            commit: testRuns?.[0]?.commit ?? commit,
             ...(testRuns ? { testRuns } : {}),
             ...(broken.length
               ? {

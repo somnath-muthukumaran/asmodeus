@@ -186,7 +186,11 @@ export async function detect(
   const hasRules = files.paths.includes("AGENTS.md");
   return {
     languages,
-    run: { ...run, settings },
+    // The app fills in the address of the database itself.
+    run: {
+      ...run,
+      settings: settings.filter((name) => name !== run.database?.setting),
+    },
     hasTests: tests.length > 0 || Boolean(run.test),
     hasRules,
     ...(hasRules ? {} : { rules: rulesFor(languages, recipe, tests) }),

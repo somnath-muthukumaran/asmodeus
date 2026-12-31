@@ -529,6 +529,19 @@ describe("what a job is told about its proof", () => {
     expect(entries["hand-in"]?.text).toContain("Write no file for them.");
   });
 
+  it("never lets AGENTS.md of a base be judged as the work of the builder", () => {
+    const text = (base: boolean, stage: "review" | "build") =>
+      byKey(
+        buildBriefing(material(base ? { base } : {}), job(), {
+          ...stageRun,
+          stage,
+        }),
+      )["about-base"]?.text;
+    expect(text(true, "review")).toContain("report nothing about its text");
+    expect(text(true, "build")).toContain("Leave it out");
+    expect(text(false, "review")).toBeUndefined();
+  });
+
   it("gives a reviewer the change, and only what it has to judge", () => {
     const { repositoryId: _, ...reviewing } = job();
     const entries = byKey(

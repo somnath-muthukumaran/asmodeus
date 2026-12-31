@@ -27,6 +27,8 @@ const (
 	wrongStepText = "This cannot be done now."
 	notAskedText  = "Nobody asked for this."
 	testsTitle    = "Add a small basic set of tests"
+
+	noStrategyText = "This strategy does not exist."
 )
 
 // connection is code that a person looks at before it belongs to an app. It is
@@ -44,6 +46,8 @@ type connection struct {
 	running bool
 	// since is when the step was asked for, taken or last reported.
 	since time.Time
+	// product is what the person said yes to, while its folder is made.
+	product *agreedProduct
 }
 
 // at is the connection as it is, also when the runner is too late.
@@ -230,7 +234,11 @@ func (s *Service) TakeConnection(person contracts.Person) *contracts.ConnectionW
 	}
 	c.pending, c.since = false, s.Now()
 	c.running = c.running || c.do == contracts.ConnectionWorkDoStart
-	return &contracts.ConnectionWork{Id: c.Id, From: c.from, Do: c.do, Repositories: c.about}
+	work := &contracts.ConnectionWork{Id: c.Id, From: c.from, Do: c.do, Repositories: c.about}
+	if c.product != nil {
+		work.Product = &c.product.make
+	}
+	return work
 }
 
 // ReportConnection keeps what the runner found or did for its person.
@@ -252,6 +260,9 @@ func (s *Service) ReportConnection(ctx context.Context, person contracts.Person,
 	if body.Found != nil {
 		if with, err := s.rulesAdded(ctx, person, id, found); with || err != nil {
 			return contracts.Connection{Id: id, Repositories: found, State: contracts.ConnectionStateFound}, err
+		}
+		if made, one, err := s.productMade(ctx, person, id, found); made || err != nil {
+			return one, err
 		}
 	}
 	s.mu.Lock()
@@ -598,7 +609,7 @@ func (s *Service) CreateApp(ctx context.Context, person contracts.Person, body c
 		if err != nil {
 			return err
 		}
-		if app, err = st.newApp(body, picked); err != nil {
+		if app, err = st.newApp(body); err != nil {
 			return err
 		}
 		if body.AddRules != nil {
@@ -641,7 +652,18 @@ func (s *Service) CreateApp(ctx context.Context, person contracts.Person, body c
 	return app, nil
 }
 
-func (s *step) newApp(body contracts.NewApp, picked []contracts.FoundRepository) (contracts.App, error) {
+func (s *step) newApp(body contracts.NewApp) (contracts.App, error) {
+	app, err := s.checkNewApp(body)
+	if err != nil {
+		return app, err
+	}
+	ask := true
+	app.PeopleIds, app.AskBeforeWork = []string{s.person.Id}, &ask
+	return app, s.save(&app)
+}
+
+// checkNewApp refuses a name or a key that another app has.
+func (s *step) checkNewApp(body contracts.NewApp) (contracts.App, error) {
 	var app contracts.App
 	name := strings.Join(strings.Fields(body.Name), " ")
 	if name == "" || len([]rune(name)) > 80 {
@@ -652,7 +674,7 @@ func (s *step) newApp(body contracts.NewApp, picked []contracts.FoundRepository)
 		return app, invalid("The key has 2 to 4 capital letters, and is not IDEA.")
 	}
 	if _, ok := s.defaults.Strategies.Strategies[body.Strategy]; !ok {
-		return app, invalid("This strategy does not exist.")
+		return app, invalid(noStrategyText)
 	}
 	all, err := store.List[contracts.App](s, store.Of{})
 	if err != nil {
@@ -666,9 +688,7 @@ func (s *step) newApp(body contracts.NewApp, picked []contracts.FoundRepository)
 			return app, invalid("Another app has this key.")
 		}
 	}
-	ask := true
-	app = contracts.App{Name: name, Key: body.Key, Strategy: body.Strategy, PeopleIds: []string{s.person.Id}, AskBeforeWork: &ask}
-	return app, s.save(&app)
+	return contracts.App{Name: name, Key: body.Key, Strategy: body.Strategy}, nil
 }
 
 // addRepositories saves the repositories of a new app, how they run, and the
@@ -684,8 +704,7 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 			AppId: app.Id, Name: one.Name, Place: one.Place, MainBranch: *one.MainBranch,
 			Languages: one.Languages, ProtectedFiles: one.ProtectedFiles, LastGoodCommit: one.Commit,
 		}
-		repository.Commands.Install, repository.Commands.Build = run.Install, run.Build
-		repository.Commands.Test, repository.Commands.Start = run.Test, run.Start
+		runsAs(&repository, run)
 		if started != nil {
 			for _, part := range started.Parts {
 				if part.Key == one.Key && part.Tests != nil && part.Tests.Outcome != contracts.MainTestsOutcomeDidNotRun {
@@ -700,10 +719,7 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 		if untested < 0 && !one.HasTests && text(run.Test) == "" {
 			untested = i
 		}
-		recipe.Parts = append(recipe.Parts, contracts.RunPart{
-			RepositoryId: repository.Id, Kind: run.Kind, Install: run.Install, Start: run.Start, Address: run.Address,
-			ReadyWhen: run.ReadyWhen, Tests: run.Test, Settings: run.Settings, Database: run.Database,
-		})
+		recipe.Parts = append(recipe.Parts, partOf(repository.Id, run))
 	}
 	app.RunRecipe = &recipe
 	if err := s.save(app); err != nil {
@@ -725,6 +741,18 @@ func (s *step) addRepositories(app *contracts.App, picked []contracts.FoundRepos
 		HowToCheck: "The command runs the tests, and they pass on the code as it is.",
 	}))
 	return ids, err
+}
+
+func runsAs(repository *contracts.Repository, run contracts.FoundRun) {
+	repository.Commands.Install, repository.Commands.Build = run.Install, run.Build
+	repository.Commands.Test, repository.Commands.Start = run.Test, run.Start
+}
+
+func partOf(repositoryID string, run contracts.FoundRun) contracts.RunPart {
+	return contracts.RunPart{
+		RepositoryId: repositoryID, Kind: run.Kind, Install: run.Install, Start: run.Start, Address: run.Address,
+		ReadyWhen: run.ReadyWhen, Tests: run.Test, Settings: run.Settings, Database: run.Database,
+	}
 }
 
 // addAgreements saves the calls that the person confirmed. What was found

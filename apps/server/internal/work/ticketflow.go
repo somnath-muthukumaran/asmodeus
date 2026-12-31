@@ -101,8 +101,15 @@ func (s *step) ticketWork(id string) (ticketWork, error) {
 	case splitDone && finishedRun(split) && w.idea.AppId == w.ticket.AppId:
 		w.key, w.strategy = split.StrategyKey, split.Strategy
 	default:
-		if w.key, w.strategy, err = s.strategyOf(w.ticket.AppId); err != nil {
+		app, err := store.Get[contracts.App](s, w.ticket.AppId)
+		if err != nil {
 			return w, err
+		}
+		if w.key, w.strategy, err = s.strategyNamed(app.Strategy); err != nil {
+			return w, err
+		}
+		if isBase(app, id) {
+			w.strategy = forBase(w.strategy)
 		}
 	}
 	w.rules = contracts.RulesFor(w.strategy, *w.ticket, tries, last)

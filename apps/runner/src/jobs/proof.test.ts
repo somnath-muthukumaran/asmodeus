@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { JobMaterial, Repository } from "@asmodeus/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { material } from "../briefing/testing.ts";
+import { nodeFolder } from "../computer.ts";
 import { spaceReady } from "../sandbox/ready.ts";
 import { createGit } from "./git.ts";
 import {
@@ -25,7 +26,7 @@ const runs = it.skipIf(!ready.ready);
 let root: string;
 let count = 0;
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "jobs-proof-"));
+  root = await realpath(await mkdtemp(join(tmpdir(), "jobs-proof-")));
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
@@ -79,6 +80,7 @@ async function setup(
     git,
     server: { material: async () => given, ...server } as never,
     pictureTime: 300,
+    toolchains: async () => [await nodeFolder()],
     repository: async () => source,
     ...(once ? { once } : {}),
     ...(command ? { limits: { command } } : {}),
@@ -552,6 +554,124 @@ describe("what the runner saw of a job", () => {
     } as Ran);
     expect(broken?.failure?.happened).toContain(
       "before the code: a.test.js. This was put back.",
+    );
+  });
+});
+
+describe("the base of a new product", () => {
+  const program = {
+    "package.json": JSON.stringify({
+      name: "notes",
+      bin: "notes.js",
+      scripts: { test: "node --test" },
+    }),
+    "notes.js": 'console.log("notes: keeps short notes");\n',
+    "notes.test.js": test("says what it is", ""),
+  };
+  const prove = async (
+    files: Record<string, string>,
+    once?: (asked: Asked) => Promise<Ran>,
+  ) => {
+    const w = await setup({ "README.md": "# Notes\n" }, once, { base: true });
+    const commit = await w.commit(files);
+    const [run] = await w.proof.prove(
+      { jobId: "j", token: "t" },
+      {
+        repositoryId: "web",
+        commit,
+        stage: "build",
+        starts: [{ repositoryId: "web", commit: w.base }],
+      },
+      join(w.data, "job"),
+      new AbortController().signal,
+    );
+    return { ...w, commit, run };
+  };
+
+  it("is run as its files say, and gets its rules from them", async () => {
+    let seen: Asked | undefined;
+    const { run, git, commit } = await prove(program, async (asked) => {
+      seen = asked;
+      return passing;
+    });
+    expect(run).toMatchObject({
+      outcome: "passed",
+      languages: ["JavaScript"],
+      recipe: {
+        kind: "command",
+        start: "node notes.js --help",
+        test: "npm test",
+      },
+    });
+    expect(seen?.material.recipe?.parts).toMatchObject([
+      { repositoryId: "web", kind: "command", tests: "npm test" },
+    ]);
+    // The rules are one commit on top of the work, and the tests ran on it.
+    expect(run?.commit).not.toBe(commit);
+    expect(seen?.all[0]?.commit).toBe(run?.commit);
+    expect(await git.isIn("web", commit, run?.commit as string)).toBe(true);
+    const rules = await git.read("web", run?.commit as string, "AGENTS.md");
+    expect(rules).toContain("- Start: `node notes.js --help`");
+    expect(rules).toContain("- Test: `npm run test`");
+  });
+
+  it("gives the same commit when it is proved again", async () => {
+    const w = await prove(program, async () => passing);
+    const add = () =>
+      w.git.withFile("web", w.commit, "AGENTS.md", "Rules\n", "Add rules\n");
+    const first = await add();
+    // What a runner leaves that was killed in the middle.
+    const index = `web.${w.commit}.index`;
+    for (const name of [index, `${index}.lock`])
+      await writeFile(join(w.data, "repositories", name), "half");
+    expect(await add()).toBe(first);
+  });
+
+  it("goes back when nothing starts it, or nothing tests it", async () => {
+    const never = async () => {
+      throw new Error("It was run.");
+    };
+    const { run: still } = await prove({ "notes.txt": "a" }, never);
+    expect(still?.failure).toMatchObject({ check: "Start" });
+    const { "notes.test.js": _, ...untested } = program;
+    const { run } = await prove(
+      {
+        ...untested,
+        "package.json": JSON.stringify({ name: "notes", bin: "notes.js" }),
+      },
+      never,
+    );
+    expect(run?.failure).toMatchObject({ check: "Tests" });
+  });
+
+  it("is not excused because nothing was there before", async () => {
+    const { run } = await prove(program, async () => failing("a", "b"));
+    expect(run).toMatchObject({ outcome: "failed", known: [] });
+    expect(run?.failure?.happened).toBe("These tests fail: a, b.");
+    const { run: built } = await prove(program, async () => ({
+      outcome: "built",
+    }));
+    expect(built?.outcome).toBe("failed");
+  });
+
+  runs("really runs, in a closed space", async () => {
+    const { "package.json": _, ...rest } = program;
+    // Nothing to install, so that no registry is needed.
+    const manifest = JSON.stringify({
+      name: "notes",
+      bin: "notes.js",
+      scripts: { test: "node --test" },
+    });
+    const good = await prove({ ...rest, "package.json": manifest });
+    expect(good.run?.failure).toBeUndefined();
+    expect(good.run?.outcome).toBe("passed");
+    const bad = await prove({
+      ...rest,
+      "package.json": manifest,
+      "notes.js": "process.exit(3);\n",
+    });
+    expect(bad.run?.failure?.happened).toBe(
+      "A part of the app ended with an error.",
     );
   });
 });

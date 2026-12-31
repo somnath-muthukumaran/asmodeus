@@ -30,7 +30,7 @@ func short(text string, signs int) string {
 func (s *Service) Chats(person contracts.Person) ([]contracts.Chat, error) {
 	all, err := store.List[contracts.Chat](s.Store, store.Of{Kind: string(contracts.ObjectKindPerson), ID: person.Id})
 	all = slices.DeleteFunc(all, func(c contracts.Chat) bool {
-		return isTrue(c.Removed) || isTrue(c.Hidden) || c.TicketId != nil || c.IdeaId != nil
+		return isTrue(c.Removed) || isTrue(c.Hidden) || c.TicketId != nil || c.IdeaId != nil || isTrue(c.NewProduct)
 	})
 	slices.SortStableFunc(all, func(a, b contracts.Chat) int { return b.LastAt.Compare(a.LastAt) })
 	return all, err
@@ -67,6 +67,9 @@ func messagesOf(r store.Reader, chatID string) ([]contracts.Message, error) {
 // CreateChat begins a chat with its first message.
 func (s *Service) CreateChat(ctx context.Context, person contracts.Person, body contracts.NewChat) (one contracts.Chat, err error) {
 	err = s.once(ctx, person, &body.CommandId, body, s.readChat(&one), func(st *step) error {
+		if body.AppId != nil && isTrue(body.NewProduct) {
+			return invalid("A new product is in no app yet.")
+		}
 		if body.AppId != nil {
 			app, err := store.Get[contracts.App](st, *body.AppId)
 			if err != nil {
@@ -76,7 +79,7 @@ func (s *Service) CreateChat(ctx context.Context, person contracts.Person, body 
 				return refuse(contracts.ErrorCodeWrongStep, app.Name+" is archived.")
 			}
 		}
-		one = contracts.Chat{PersonId: person.Id, AppId: body.AppId, Private: body.AppId == nil, LastAt: st.Now().UTC()}
+		one = contracts.Chat{PersonId: person.Id, AppId: body.AppId, Private: body.AppId == nil, NewProduct: body.NewProduct, LastAt: st.Now().UTC()}
 		if err := st.save(&one); err != nil {
 			return err
 		}

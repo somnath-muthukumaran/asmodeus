@@ -309,6 +309,9 @@ func (s *step) checkProof(run contracts.StageRun, job contracts.Job, cmd contrac
 		if hasTests(app, repository) && (cmd.TestRuns == nil || len(*cmd.TestRuns) == 0) {
 			return invalid("The tests of this repository did not run.")
 		}
+		if isBase(app, run.ItemId) {
+			return checkBase(cmd)
+		}
 	}
 	return nil
 }
@@ -551,7 +554,8 @@ func (s *step) proofMaterial(m *contracts.JobMaterial, it item, run contracts.St
 		if err != nil {
 			return err
 		}
-		if needs {
+		// All tests of a base are new, and nothing was there without it.
+		if needs && !isTrue(m.Base) {
 			m.NeedsTest = &needs
 		}
 		written, err := s.writtenTests(it, runs)

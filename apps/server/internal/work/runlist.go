@@ -288,7 +288,19 @@ func (s *step) stateOfRun(row *rowWith, job contracts.Job, run contracts.StageRu
 		if asks {
 			return say(contracts.RunStateWaitingToStart, askFirstText)
 		}
-		return say(contracts.RunStateWaitingToStart, "")
+		id, err := it.appID(s)
+		if err != nil {
+			return err
+		}
+		app, err := store.Get[contracts.App](s, id)
+		if err != nil {
+			return err
+		}
+		because, err := s.waitsForBase(app, it)
+		if err != nil {
+			return err
+		}
+		return say(contracts.RunStateWaitingToStart, because)
 	case working:
 		row.Doing = optionalText(s.heard(job).doing)
 		// Other changes of the job, such as a message, do not begin it anew.

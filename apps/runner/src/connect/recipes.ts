@@ -384,6 +384,10 @@ async function databaseOf(files: Files, settings: string[], run: FoundRun) {
       kindOf(/dialect:\s*["'](\w+)/.exec(drizzle)?.[1]),
       "npx --no-install drizzle-kit migrate",
     );
+  // A script of the project itself, for a driver without a tool of its own.
+  const { scripts, dependencies } = (await manifest(files)) ?? {};
+  if (scripts?.migrate && (dependencies?.pg || dependencies?.postgres))
+    return found("postgres", "npm run migrate");
   if (django.length)
     return found(
       "postgres",

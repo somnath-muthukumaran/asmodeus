@@ -92,11 +92,15 @@ func (s *step) strategyOf(appID string) (string, contracts.Strategy, error) {
 	if err != nil {
 		return "", contracts.Strategy{}, err
 	}
-	strategy, ok := s.defaults.Strategies.Strategies[app.Strategy]
+	return s.strategyNamed(app.Strategy)
+}
+
+func (s *step) strategyNamed(key string) (string, contracts.Strategy, error) {
+	strategy, ok := s.defaults.Strategies.Strategies[key]
 	if !ok {
 		return "", strategy, refuse(contracts.ErrorCodeWrongStep, "The strategy of this app does not exist.")
 	}
-	return app.Strategy, strategy, nil
+	return key, strategy, nil
 }
 
 // untilFixed repeats a pass until it changes nothing more.

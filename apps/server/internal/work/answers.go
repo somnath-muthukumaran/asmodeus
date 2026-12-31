@@ -28,12 +28,13 @@ const (
 // readTimes are how long an agent may have a message before it counts as lost.
 var readTimes = map[contracts.MessageStep]time.Duration{
 	contracts.MessageStepReading: 5 * time.Minute, contracts.MessageStepAnswering: 12 * time.Minute,
-	contracts.MessageStepDrawing: 32 * time.Minute,
+	contracts.MessageStepDrawing: 32 * time.Minute, contracts.MessageStepChoosing: 5 * time.Minute,
 }
 
 // carefulAnswer is what an answer counts as when its price is not known.
 var carefulAnswer = map[contracts.MessageStep]float64{
 	contracts.MessageStepReading: 0.02, contracts.MessageStepAnswering: 0.3, contracts.MessageStepDrawing: 1,
+	contracts.MessageStepChoosing: 0.1,
 }
 
 func stepOf(m contracts.Message) contracts.MessageStep {
@@ -131,6 +132,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if isTrue(in.Designs) {
 		to, instructions = contracts.MessageStepDrawing, s.agents.Drawing()
 	}
+	if isTrue(in.NewProduct) {
+		to, size, instructions = contracts.MessageStepChoosing, contracts.ModelSizeStandard, s.agents.Choosing()
+	}
 	l, err := s.ledger()
 	if err != nil {
 		return nil, err
@@ -221,7 +225,11 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	}
 	for _, before := range all {
 		if before.CreatedAt.Before(m.CreatedAt) && before.Text != "" {
-			work.Earlier = append(work.Earlier, contracts.EarlierMessage{FromPerson: before.PersonId != nil, Text: before.Text})
+			said := before.Text
+			if one := before.Suggestion; one != nil {
+				said = "I suggested " + one.Technology + ". " + one.Why
+			}
+			work.Earlier = append(work.Earlier, contracts.EarlierMessage{FromPerson: before.PersonId != nil, Text: said})
 		}
 	}
 	work.Earlier = work.Earlier[max(0, len(work.Earlier)-earlierMessages):]
@@ -313,6 +321,9 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 		}
 		if isTrue(in.Designs) {
 			return st.takeDrawing(&in, &one, body)
+		}
+		if isTrue(in.NewProduct) {
+			return st.takeSuggestion(&in, &one, body)
 		}
 		if at == contracts.MessageStepAnswering {
 			words := ""
@@ -423,7 +434,7 @@ func (s *Service) StopMessage(ctx context.Context, person contracts.Person, id s
 		case contracts.MessageStepStopped:
 			return nil
 		case contracts.MessageStepWaiting, contracts.MessageStepReading, contracts.MessageStepAnswering,
-			contracts.MessageStepDrawing:
+			contracts.MessageStepDrawing, contracts.MessageStepChoosing:
 		default:
 			return refuse(contracts.ErrorCodeWrongStep, "No agent works on this message.")
 		}

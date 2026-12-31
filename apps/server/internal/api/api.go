@@ -405,6 +405,18 @@ var (
 	byToken = everybody
 )
 
+// chosenModels are those that somebody only looks at.
+func chosenModels(r *http.Request) contracts.ModelChoices {
+	var chosen contracts.ModelChoices
+	for name, choice := range map[string]**contracts.ModelChoice{"small": &chosen.Small, "standard": &chosen.Standard, "strong": &chosen.Strong} {
+		// A name of a model may hold a slash itself.
+		if provider, model, ok := strings.Cut(r.URL.Query().Get(name), "/"); ok {
+			*choice = &contracts.ModelChoice{Provider: provider, Model: model}
+		}
+	}
+	return chosen
+}
+
 func anyBody[B any](access.Asker, B) error { return nil }
 
 func need(feature contracts.Feature, wanted contracts.Level) gate {
@@ -538,16 +550,22 @@ func (a *API) routes() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	handle("GET /apps/{id}/first-work", need(contracts.FeatureTickets, view), func(w http.ResponseWriter, r *http.Request) {
-		var chosen contracts.ModelChoices
-		for name, choice := range map[string]**contracts.ModelChoice{"small": &chosen.Small, "standard": &chosen.Standard, "strong": &chosen.Strong} {
-			// A name of a model may hold a slash itself.
-			if provider, model, ok := strings.Cut(r.URL.Query().Get(name), "/"); ok {
-				*choice = &contracts.ModelChoice{Provider: provider, Model: model}
-			}
-		}
-		found, err := s.FirstWork(person(r), r.PathValue("id"), chosen)
+		found, err := s.FirstWork(person(r), r.PathValue("id"), chosenModels(r))
 		answer(w, http.StatusOK, found, err)
 	})
+	handle("GET /new-product/work", need(contracts.FeatureApps, contracts.LevelOn), func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.NewProductWork(person(r), r.URL.Query().Get("strategy"), chosenModels(r))
+		answer(w, http.StatusOK, found, err)
+	})
+	// It makes an app and lets work start, so it asks for both rights.
+	handle("POST /new-product", func(who access.Asker, _ *http.Request) error {
+		if err := who.Need(contracts.FeatureApps, contracts.LevelOn, false); err != nil {
+			return err
+		}
+		return who.Need(contracts.FeatureStart, contracts.LevelOn, false)
+	}, in(http.StatusOK, anyBody[contracts.BeginProduct], func(r *http.Request, body contracts.BeginProduct) (contracts.Connection, error) {
+		return s.BeginProduct(r.Context(), person(r), body)
+	}))
 	// It is what lets work start, so it asks for the same right.
 	handle("POST /apps/{id}/first-work", need(contracts.FeatureStart, contracts.LevelOn), change(anyBody[contracts.AgreeFirstWork], s.AgreeFirstWork))
 	// The place is a folder of somebody, so only those who see apps read it.

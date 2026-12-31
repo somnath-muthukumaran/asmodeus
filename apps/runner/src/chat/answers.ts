@@ -59,9 +59,11 @@ export function createAnswers(options: {
 
   const thought = async (work: MessageWork): Promise<MessageAnswer> => {
     const limit =
-      work.step === "reading" || work.step === "drawing"
-        ? limits[work.step]
-        : limits.answering;
+      work.step === "reading" || work.step === "choosing"
+        ? limits.reading
+        : work.step === "drawing"
+          ? limits.drawing
+          : limits.answering;
     const stop = new AbortController();
     let late = false;
     const timer = setTimeout(() => {

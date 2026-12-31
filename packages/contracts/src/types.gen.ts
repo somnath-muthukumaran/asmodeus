@@ -610,6 +610,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/new-product/work": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Says what will work on a new product, and what its first ticket may cost
+     * @description Asked before there is an app. With models of its own choice, it says what
+     *     those would cost. Nothing is kept.
+     */
+    get: operations["getNewProductWork"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/new-product": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says yes to the suggestion for a new product
+     * @description The runner of the person makes the folder, with a first commit on this
+     *     computer. Then the app, its first idea and, without a starter, the ticket
+     *     that builds the base are there. Look at the connection to follow it.
+     */
+    post: operations["beginProduct"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/connections": {
     parameters: {
       query?: never;
@@ -3336,6 +3379,7 @@ export interface components {
       models?: components["schemas"]["ModelChoices"];
       /** @description Key of the strategy */
       strategy: string;
+      base?: components["schemas"]["AppBase"];
       /** @description No agent begins until a person has seen which tool and model will work and what it may cost */
       askBeforeWork?: boolean;
       peopleIds: string[];
@@ -3437,6 +3481,45 @@ export interface components {
       /** @description In the order they start */
       parts: components["schemas"]["RunPart"][];
     };
+    /** @description What a new product stands on. Left out for code that was there */
+    AppBase: {
+      technology: string;
+      /** @description Code copied it. Otherwise agents build it as the first ticket */
+      starter: boolean;
+      /** @description The ticket that builds it. No other ticket is worked on before it is in main */
+      ticketId?: string;
+    };
+    /** @description How a new product could be built. Nothing exists before a yes */
+    ProductSuggestion: {
+      name: string;
+      understood: string;
+      technology: string;
+      /** @description One plain sentence */
+      why: string;
+      /** @description The person named the technology themselves */
+      named: boolean;
+      /** @description The tested starter for web apps fits */
+      starter: boolean;
+      kind: components["schemas"]["RunKind"];
+      /** @description What this computer lacks to build or run it */
+      missing: components["schemas"]["MissingTool"][];
+      /** @description What has to be installed, in the words of the runner. It looks again after the yes */
+      needs: string[];
+      /** @description Why this computer cannot build or run it, in plain words */
+      cannot?: string;
+    };
+    BeginProduct: {
+      /** @description The message with the suggestion that the person saw */
+      messageId: string;
+      name: string;
+      key: components["schemas"]["AppKey"];
+      strategy: string;
+      /** @description A new or empty folder on this computer */
+      place: string;
+      models: components["schemas"]["ModelChoices"];
+      /** @description The other tool that the person saw reading the hardest work */
+      reader?: components["schemas"]["ModelChoice"];
+    };
     Chat: components["schemas"]["Stored"] & {
       personId: string;
       appId?: string;
@@ -3447,6 +3530,8 @@ export interface components {
       ideaId?: string;
       /** @description It is with the Designer about the screens of the idea. Whoever sees designs and the idea reads it. Left out otherwise */
       designs?: boolean;
+      /** @description It is about a product that does not exist yet. The Planner answers with a suggestion how to build it. It is in no list of chats */
+      newProduct?: boolean;
       /** @description It is in no app, so nobody else reads it */
       private: boolean;
       /** @description It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person */
@@ -3492,12 +3577,14 @@ export interface components {
       drawingId?: string;
       /** @description What was understood. Nothing exists before a yes */
       wishes?: components["schemas"]["Wish"][];
+      suggestion?: components["schemas"]["ProductSuggestion"];
     };
     /**
      * @description waiting: no agent has it yet.
      *     reading: an agent finds out what kind of work it is.
      *     answering: an agent answers a question.
      *     drawing: the Designer draws or changes screens.
+     *     choosing: the Planner suggests how to build a new product.
      * @enum {string}
      */
     MessageStep:
@@ -3505,6 +3592,7 @@ export interface components {
       | "reading"
       | "answering"
       | "drawing"
+      | "choosing"
       | "done"
       | "stopped"
       | "failed";
@@ -3623,6 +3711,8 @@ export interface components {
       changes?: components["schemas"]["ProposedChange"][];
       /** @description Only for a message to the Designer. The files that are new or changed */
       drawn?: components["schemas"]["DrawnFile"][];
+      /** @description Only for a message about a new product */
+      suggestion?: components["schemas"]["ProductSuggestion"];
       /** @description Why there is no answer, in plain words */
       failed?: string;
       usage: components["schemas"]["Usage"][];
@@ -3669,6 +3759,8 @@ export interface components {
       commandId: components["schemas"]["CommandId"];
       /** @description Left out for a private chat */
       appId?: string;
+      /** @description It is about something that does not exist yet */
+      newProduct?: boolean;
       /** @description Left out when the message is only files */
       text?: components["schemas"]["MessageText"];
       way?: components["schemas"]["MessageWay"];
@@ -4788,6 +4880,8 @@ export interface components {
       attachments?: components["schemas"]["Attachment"][];
       /** @description The drawn screens of the idea, or those that the ticket builds */
       drawn?: components["schemas"]["DrawnFile"][];
+      /** @description The ticket builds the base of a new product. The runner finds out by itself how to start and test it */
+      base?: boolean;
       merge?: components["schemas"]["MergeWork"];
       settle?: components["schemas"]["SettleWork"];
       /** @description Nothing is written. The tests run again on the start commit of the job, without an agent and without a model */
@@ -5561,6 +5655,10 @@ export interface components {
       pictures?: components["schemas"]["TestPicture"][];
       /** @description The repositories that could not run and were answered from their description */
       standIns?: string[];
+      /** @description Only for the base of a new product. How code found out to start and test it */
+      recipe?: components["schemas"]["FoundRun"];
+      /** @description Comes with recipe */
+      languages?: string[];
     };
     /** @description A test that failed before the change, for the reason it names */
     NewTest: {
@@ -6529,6 +6627,8 @@ export interface components {
       saved?: string;
       /** @description Which repository calls which */
       calls?: components["schemas"]["FoundCall"][];
+      /** @description The app that was made for a new product */
+      appId?: string;
     };
     /** @description One repository needs another. Code read it from the files, no model did */
     FoundCall: {
@@ -6613,9 +6713,19 @@ export interface components {
         | "save_changes"
         | "start"
         | "stop"
-        | "add_rules";
+        | "add_rules"
+        | "make_product";
       /** @description What the step is about, with what a person corrected */
       repositories: components["schemas"]["FoundRepository"][];
+      /** @description Only for make_product */
+      product?: components["schemas"]["ProductToMake"];
+    };
+    ProductToMake: {
+      name: string;
+      /** @description What it is */
+      about: string;
+      starter: boolean;
+      needs: string[];
     };
     /** @description One of them. Only what is new */
     ConnectionReport: {
@@ -6683,6 +6793,8 @@ export interface components {
       work: components["schemas"]["WorkOfSize"][];
       /** @description What one quick fix will probably cost. Left out for people who may not see costs */
       quickFix?: components["schemas"]["PriceRange"];
+      /** @description Only for a new product. What the ticket that builds the base will probably cost */
+      basePrice?: components["schemas"]["PriceRange"];
       /** @description One of the models has no known price */
       priceNotKnown?: boolean;
       /** @description What could be chosen instead */
@@ -8326,6 +8438,72 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["NotSignedIn"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  getNewProductWork: {
+    parameters: {
+      query: {
+        strategy: string;
+        /** @description The tool and the model, with a slash between them */
+        small?: string;
+        standard?: string;
+        strong?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What a person sees before the yes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FirstWork"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  beginProduct: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BeginProduct"];
+      };
+    };
+    responses: {
+      /** @description Being made */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Connection"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It is not the last suggestion, or something else would work now */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   connectCode: {

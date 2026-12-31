@@ -124,9 +124,32 @@ function framework(scripts: Record<string, string>) {
   ]) {
     const script = scripts[name];
     const found = script && frameworks.find((f) => f.is.test(script));
-    if (found) return { name, args: found.args ?? "" };
+    if (found)
+      return {
+        name,
+        args: found.args ?? "",
+        next: /\bnext(?!\s+(start|build))/.test(script),
+      };
   }
   return undefined;
+}
+
+/**
+ * From version 16 on, Next.js learns of changes from events of the Mac, which a
+ * closed space does not have, and it ends without them. With webpack it does not
+ * need them, and neither when the app itself says how often to look.
+ */
+async function withoutEvents(files: Files, own: Manifest, folder = "") {
+  const version = own.dependencies?.next ?? own.devDependencies?.next;
+  if (!version) return "";
+  const major = /\d+/.exec(version)?.[0];
+  if (major && Number(major) < 16) return "";
+  if (/--(webpack|turbo(pack)?)\b/.test(own.scripts?.dev ?? "")) return "";
+  for (const end of ["ts", "js", "mjs"]) {
+    const config = await files.read(`${folder}next.config.${end}`);
+    if (config?.includes("pollIntervalMs")) return "";
+  }
+  return "--webpack ";
 }
 
 const entries = [
@@ -212,7 +235,8 @@ export async function nodeRecipe(files: Files): Promise<Recipe | undefined> {
     (await listens(files, scripts));
   if (found) {
     kind = "opens";
-    start = pm.run(found.name, found.args);
+    const more = found.next ? await withoutEvents(files, root) : "";
+    start = pm.run(found.name, `${more}${found.args}`);
     shown = pm.plain(found.name);
   } else if (spaces) {
     // The page of a repository with several packages.
@@ -222,12 +246,16 @@ export async function nodeRecipe(files: Files): Promise<Recipe | undefined> {
       return at < 0 ? order.length : at;
     };
     for (const path of inner.sort((a, b) => rank(a) - rank(b))) {
-      const page = framework((await manifest(files, path))?.scripts ?? {});
+      const own = (await manifest(files, path)) ?? {};
+      const page = framework(own.scripts ?? {});
       if (!page) continue;
       const folder = path.slice(0, -"/package.json".length);
       if (!/^[\w./-]+$/.test(folder)) continue;
       kind = "opens";
-      start = `cd ${folder} && ${pm.run(page.name, page.args)}`;
+      const more = page.next
+        ? await withoutEvents(files, own, `${folder}/`)
+        : "";
+      start = `cd ${folder} && ${pm.run(page.name, `${more}${page.args}`)}`;
       shown = `cd ${folder} && ${pm.plain(page.name)}`;
       break;
     }

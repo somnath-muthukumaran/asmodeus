@@ -156,6 +156,11 @@ func (s *step) nextJob(body contracts.TakeJob) (*contracts.Job, error) {
 		if isTrue(apps[app].AskBeforeWork) {
 			continue
 		}
+		if because, err := s.waitsForBase(apps[app], it); err != nil {
+			return nil, err
+		} else if because != "" {
+			continue
+		}
 		held, err := s.held(it, job)
 		if err != nil {
 			return nil, err
@@ -582,11 +587,19 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 	if err := checkCommit(run, *job, cmd); err != nil {
 		return nil, err
 	}
+	if err := s.withoutBaseRules(run, &cmd); err != nil {
+		return nil, err
+	}
 	if !job.OutOfDate {
 		if err := checkHanded(run, *job, cmd); err != nil {
 			return nil, err
 		}
 		if err := s.checkProof(run, *job, cmd); err != nil {
+			return nil, err
+		}
+	}
+	if !job.OutOfDate {
+		if err := s.keepBaseRecipe(run, cmd); err != nil {
 			return nil, err
 		}
 	}

@@ -78,10 +78,15 @@ func (s *step) firstWork(appID string, chosen contracts.ModelChoices) (contracts
 	if err != nil {
 		return first, err
 	}
+	return s.firstWorkIn(l, app, chosen)
+}
+
+func (s *step) firstWorkIn(l *ledger, app contracts.App, chosen contracts.ModelChoices) (contracts.FirstWork, error) {
+	first := contracts.FirstWork{Work: []contracts.WorkOfSize{}}
 	if chosen != (contracts.ModelChoices{}) {
 		app.Models = &chosen
-		l.apps[appID] = app
 	}
+	l.apps[app.Id] = app
 	first.Needed = isTrue(app.AskBeforeWork)
 	first.Tools = l.withReaders(toolModels(l.person.Tools))
 	if len(first.Tools) == 0 {
@@ -90,7 +95,7 @@ func (s *step) firstWork(appID string, chosen contracts.ModelChoices) (contracts
 		return first, nil
 	}
 	for _, size := range allSizes {
-		model, err := l.model(appID, size)
+		model, err := l.model(app.Id, size)
 		if err != nil {
 			return first, err
 		}
@@ -104,19 +109,22 @@ func (s *step) firstWork(appID string, chosen contracts.ModelChoices) (contracts
 		}
 		first.Work = append(first.Work, contracts.WorkOfSize{Size: size, Provider: model.Provider, Model: model.Name, PriceKnown: known})
 	}
-	first.QuickFix, err = s.quickFix(l, app)
+	path := contracts.TicketPathQuickFix
+	var err error
+	first.QuickFix, err = s.priceOf(l, app, contracts.Ticket{Kind: contracts.TicketKindSmallChange, Path: &path})
 	return first, err
 }
 
-// quickFix is what one small, safe quick fix in the app will probably cost.
-func (s *step) quickFix(l *ledger, app contracts.App) (*contracts.PriceRange, error) {
-	key, strategy, err := s.strategyOf(app.Id)
+// priceOf is what a ticket in one repository of the app will probably cost.
+func (s *step) priceOf(l *ledger, app contracts.App, ticket contracts.Ticket) (*contracts.PriceRange, error) {
+	key, strategy, err := s.strategyNamed(app.Strategy)
 	if err != nil {
 		return nil, err
 	}
-	path := contracts.TicketPathQuickFix
-	ticket := contracts.Ticket{AppId: app.Id, Kind: contracts.TicketKindSmallChange, Path: &path,
-		Repositories: []contracts.TicketRepository{{}}}
+	if isBase(app, ticket.Id) {
+		strategy = forBase(strategy)
+	}
+	ticket.AppId, ticket.Repositories = app.Id, []contracts.TicketRepository{{}}
 	w := ticketWork{item: item{kind: contracts.ItemKindTicket, ticket: &ticket}, key: key, strategy: strategy,
 		rules: contracts.RulesFor(strategy, ticket, "", true)}
 	var low, high []float64
