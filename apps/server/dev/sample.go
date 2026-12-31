@@ -249,6 +249,8 @@ func (s *sampled) organisation() {
 		if data.key == "PAY" {
 			month := 300.0
 			app.Limits = &contracts.Limits{MonthUSD: &month}
+			menu, last := slices.Clone(menuToday), len(menuToday)
+			app.Menu, app.LastScreen = &menu, &last
 		}
 		// The sandbox tries a model of its own.
 		if data.key == "LAB" {
@@ -277,17 +279,54 @@ func (s *sampled) organisation() {
 	}
 }
 
+func screen(id, name, under string) contracts.MenuScreen {
+	one := contracts.MenuScreen{Id: id, Name: name}
+	if under != "" {
+		one.Under = &under
+	}
+	return one
+}
+
+// menuToday are the screens of the payments app.
+var menuToday = []contracts.MenuScreen{
+	screen("M1", "Payments", ""), screen("M2", "Refunds", "M1"), screen("M3", "Refunds list", "M2"),
+	screen("M4", "Refund form", "M2"), screen("M5", "Payouts", "M1"), screen("M6", "Account", ""),
+	screen("M7", "Payment details", "M6"), screen("M8", "Settings", ""),
+}
+
+func added(id, name, under, why string) contracts.MapRow {
+	return contracts.MapRow{Id: id, Name: name, Change: contracts.MapRowChangeNew, Why: why, Under: &under}
+}
+
+func changed(id, name, of, why string) contracts.MapRow {
+	return contracts.MapRow{Id: id, Name: name, Change: contracts.MapRowChangeChanged, Why: why, Of: &of}
+}
+
 // screenMaps are the screens that ideas add or change.
 var screenMaps = map[string][]contracts.MapRow{
 	"IDEA-14": {
-		{Id: "S1", Name: "Payouts list", Change: "new", Why: "Merchants see every payout and its state."},
-		{Id: "S2", Name: "Payout detail", Change: "new", Why: "It shows which orders are in a payout."},
-		{Id: "S3", Name: "Delay alert", Change: "new", Why: "It says why a payout is late."},
-		{Id: "S4", Name: "Payout settings", Change: "changed", Why: "Merchants choose who gets the alert."},
+		added("S1", "Payouts list", "M5", "Every payout and its state"),
+		added("S2", "Payout detail", "M5", "One payout with its refunds"),
+		added("S3", "Delay alert", "M5", "Says why a payout is late"),
+		added("S4", "Payout settings", "M8", "Who hears about a delay"),
 	},
 	"IDEA-7": {
-		{Id: "S1", Name: "Refund an order", Change: "changed", Why: "A part of the payment can be refunded."},
-		{Id: "S2", Name: "Refund status", Change: "new", Why: "It shows where a refund is."},
+		changed("S1", "Refund form", "M4", "Asks for the amount and the reason"),
+		added("S2", "Refund confirmation", "M2", "Shows what will happen before it is sent"),
+		changed("S3", "Refunds list", "M3", "Shows who refunded and why"),
+		added("S4", "Refund status", "M6", "Customers see where their refund is"),
+	},
+	"IDEA-13": {
+		changed("S1", "Payment details", "M7", "Links to Saved cards"),
+		added("S2", "Saved cards", "M6", "New in the menu"),
+		added("S3", "Add card", "S2", "The form for a new card"),
+		added("S4", "Card removed", "S2", "A message with Undo"),
+	},
+	"IDEA-16": {
+		changed("S1", "Refunds list", "M3", "Shows a link when a refund has a dispute"),
+		added("S2", "Disputes", "M1", "New in the menu"),
+		added("S3", "Disputes list", "S2", "Every dispute with its last day to answer"),
+		added("S4", "Dispute overview", "S2", "One dispute, its evidence and its answer"),
 	},
 }
 
@@ -352,6 +391,10 @@ func (s *sampled) addIdea(d ideaData) {
 				to, state = "deciding", contracts.DocumentStateInReview
 			}
 		}
+		// The map waits for the same yes as the screens.
+		if x.stage == "map" && d.state == "screens" {
+			state = contracts.DocumentStateInReview
+		}
 		run := s.stage(contracts.ItemKindIdea, idea.Id, x.stage, app.Strategy, to, 1, when)
 		if state == "" {
 			w := holding{run: run, by: d.owner, computer: computer(d.owner)}
@@ -379,6 +422,9 @@ func (s *sampled) addIdea(d ideaData) {
 			if d.number == "IDEA-7" {
 				content = refundsBefore
 			}
+			if d.number == "IDEA-14" {
+				content = strings.Replace(content, "1. "+d.problem+" This is no longer so.", payoutPoints, 1)
+			}
 		}
 		s.documents[d.number+"/"+string(x.document)] =
 			s.document(contracts.ItemKindIdea, idea.Id, d.number, x.document, 1, nil, state, content, when)
@@ -387,7 +433,7 @@ func (s *sampled) addIdea(d ideaData) {
 		}
 		if rows, ok := screenMaps[d.number]; ok && x.document == contracts.DocumentTypeScreenMap {
 			screenMap := s.documents[d.number+"/screen_map"]
-			screenMap.Screens = &rows
+			screenMap.Screens, screenMap.Menu = &rows, &menuToday
 			s.change(store.Change{Object: screenMap}, when)
 		}
 	}
@@ -424,6 +470,30 @@ func (s *sampled) points(document *contracts.Document, at time.Time) {
 	}
 	document.Points, document.LastPoint = &points, &last
 	s.change(store.Change{Object: document}, at)
+}
+
+const payoutPoints = `1. Merchants see every payout and its state
+2. A payout shows the refunds that are in it
+3. The amounts are the same as in the ledger
+4. A payout that is late is found within an hour
+5. Merchants read why a payout is late
+6. Merchants choose who hears about a delay`
+
+// payouts is the split of the payouts dashboard: what each ticket covers, where
+// it is built, and what it may cost.
+var payouts = map[string]struct {
+	points       []int
+	screens      []string
+	repositories []int
+	low, high    float64
+	size         contracts.ModelSize
+	risks        []contracts.RiskKind
+}{
+	"PAY-160": {[]int{3}, []string{}, []int{0}, 6, 8, contracts.ModelSizeStrong, []contracts.RiskKind{contracts.RiskKindMoney}},
+	"PAY-161": {[]int{4}, []string{}, []int{0}, 4, 6, contracts.ModelSizeStandard, nil},
+	"PAY-162": {[]int{1, 2}, []string{"S1", "S2"}, []int{1}, 7, 9, contracts.ModelSizeStandard, nil},
+	"PAY-163": {[]int{5}, []string{"S3"}, []int{1}, 5, 7, contracts.ModelSizeStandard, nil},
+	"PAY-164": {[]int{6}, []string{"S4"}, []int{0, 1}, 3, 5, contracts.ModelSizeSmall, nil},
 }
 
 func requirementsOf(title, problem string) string {
@@ -569,12 +639,21 @@ func (s *sampled) addTicket(d ticketData) {
 	if slices.Contains([]string{"PAY-131", "PAY-132", "PAY-150"}, d.number) {
 		ticket.Risks, size = []contracts.RiskKind{contracts.RiskKindMoney}, contracts.ModelSizeStrong
 	}
+	if one, ok := payouts[d.number]; ok {
+		ticket.Covers = contracts.TicketCovers{Points: one.points, ScreenIds: one.screens}
+		ticket.Range, size = &contracts.PriceRange{Low: one.low, High: one.high}, one.size
+		ticket.Risks = append(ticket.Risks, one.risks...)
+		for _, i := range one.repositories {
+			ticket.Repositories = append(ticket.Repositories, contracts.TicketRepository{RepositoryId: s.repos[key][i].Id, Branch: d.number})
+		}
+	}
 	switch d.number {
 	case "PAY-137":
-		ticket.Covers.ScreenIds = []string{"S04"}
+		ticket.Covers.ScreenIds = []string{"S3"}
 	case "PAY-131":
 		ticket.Covers.Points = []int{1, 2, 6}
 	case "PAY-150":
+		ticket.Covers.Points = []int{1}
 		ticket.Range = &contracts.PriceRange{Low: 14, High: 19}
 	case "PAY-135":
 		ticket.Flags = []contracts.Flag{{Kind: contracts.FlagKindStuck, Reason: "Budget reached"}}

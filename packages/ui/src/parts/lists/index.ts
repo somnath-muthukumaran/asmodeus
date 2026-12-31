@@ -35,6 +35,11 @@ export {
 export { Fold, type FoldProps } from "./Fold.tsx";
 export { LoadMore, type LoadMoreProps } from "./LoadMore.tsx";
 export {
+  PlaceList,
+  type PlaceListPlace,
+  type PlaceListProps,
+} from "./PlaceList.tsx";
+export {
   RowList,
   type RowListColumn,
   type RowListGroup,

@@ -276,6 +276,16 @@ describe("the stages of an idea", () => {
     document("screen_map", "The map", { screens: [...rows] }),
   ];
 
+  it("name the screens of today for a map, or ask for them", () => {
+    expect(told("map")).toContain("Read them from the code");
+    const menu = [
+      { id: "M1", name: "Payments" },
+      { id: "M2", name: "Refunds", under: "M1" },
+    ];
+    expect(told("map", { menu })).toContain("- M2 = Refunds, under M1");
+    expect(told("map", { menu: [] })).toContain("has no screens today");
+  });
+
   it("say what is signed, and keep that out of the text", () => {
     const parts = buildBriefing(
       {

@@ -119,6 +119,9 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 		if card.NotReadyBecause != nil && strings.TrimSpace(note) == "" {
 			return none, invalid("This is not ready. A yes needs a note that says why it is right.")
 		}
+		if err := st.checkCovered(card); err != nil {
+			return none, err
+		}
 		if err := st.setPrice(&card, cmd); err != nil {
 			return none, err
 		}

@@ -13,6 +13,7 @@ import type {
   Job,
   JobDelivery,
   MapRow,
+  MenuScreen,
   NewTest,
   OwnDocument,
   RuleChange,
@@ -52,6 +53,8 @@ export interface Confirms {
   asked?: string[];
   /** The documents that a person wrote. */
   own?: OwnDocument[];
+  /** The screens of the app today. Left out when nobody knows them yet. */
+  menu?: MenuScreen[];
 }
 
 /** Only what a review found can be contested, and only until it is final. */
@@ -134,7 +137,12 @@ function fields(asked: Wanted): string[] {
     ],
     map: [
       content,
-      `"screens": [{"id": "S1", "name": "...", "change": "${oneOf(changes)}", "why": "one plain line"}]`,
+      `"screens": [{"id": "S1", "name": "...", "change": "${oneOf(changes)}", "of": "only when it changes: the id of that screen of today", "under": "the id of the screen that it stands under", "why": "one plain line"}]`,
+      ...(confirms.menu
+        ? []
+        : [
+            `"menu": [{"id": "M1", "name": "...", "under": "the id of the screen above it, left out at the top"}]`,
+          ]),
     ],
     screens: [content],
     slicing: [
@@ -320,8 +328,50 @@ const aRow = (value: unknown, at: string): MapRow => {
     name: text(one.name, `${at}.name`),
     change: oneOf(one.change, changes, `${at}.change`),
     why: text(one.why, `${at}.why`),
+    ...maybe(one, "of", text, `${at}.`),
+    ...maybe(one, "under", text, `${at}.`),
   };
 };
+const aScreen = (value: unknown, at: string): MenuScreen => {
+  const one = object(value, at);
+  const id = text(one.id, `${at}.id`);
+  if (!/^M[1-9][0-9]*$/.test(id))
+    throw new Wrong(`“${at}.id” has to be M with a number, such as M1.`);
+  return {
+    id,
+    name: text(one.name, `${at}.name`),
+    ...maybe(one, "under", text, `${at}.`),
+  };
+};
+/** The app checks it again. Here the agent can still correct it. */
+function fits(rows: MapRow[], menu: MenuScreen[]) {
+  const above = new Map(
+    [...menu, ...rows].map((one) => [one.id, one.under] as const),
+  );
+  if (above.size < menu.length + rows.length)
+    throw new Wrong("Each screen needs an id of its own.");
+  const changed = new Set<string>();
+  for (const { id, change, of } of rows) {
+    if (!of) continue;
+    if (change === "new") throw new Wrong(`${id} is new, so it has no “of”.`);
+    if (!menu.some((one) => one.id === of))
+      throw new Wrong(`${id} changes ${of}, which is no screen of today.`);
+    if (changed.has(of))
+      throw new Wrong(`Two rows change ${of}. Make them one row.`);
+    changed.add(of);
+    if (above.get(id)) above.set(of, above.get(id));
+    above.set(id, of);
+  }
+  for (const id of above.keys()) {
+    const seen = new Set<string>();
+    for (let at: string | undefined = id; at; at = above.get(at)) {
+      if (!above.has(at))
+        throw new Wrong(`A screen stands under ${at}, which does not exist.`);
+      if (seen.has(at)) throw new Wrong(`${id} stands under itself.`);
+      seen.add(at);
+    }
+  }
+}
 const aTask = (value: unknown, at: string): HandedTask => {
   const one = object(value, at);
   const part = text(one.part, `${at}.part`);
@@ -520,9 +570,9 @@ function build(given: Record_, asked: Wanted): Result {
       document.screens = list(given.screens, "screens", aRow);
       if (!document.screens.length)
         throw new Wrong("“screens” has to name every screen of the map.");
-      const ids = document.screens.map((row) => row.id);
-      if (new Set(ids).size < ids.length)
-        throw new Wrong("Each screen needs an id of its own.");
+      if (!asked.confirms.menu)
+        document.menu = list(given.menu, "menu", aScreen);
+      fits(document.screens, asked.confirms.menu ?? document.menu ?? []);
     }
     result.documents.push(document);
   }

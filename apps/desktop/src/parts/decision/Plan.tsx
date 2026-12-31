@@ -15,6 +15,7 @@ import {
 } from "@asmodeus/ui";
 import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded } from "../../lib/session.ts";
+import { coverageOf, pointsOf } from "../../pages/ideas/split/rows.ts";
 import { useParts } from "../context.ts";
 import { useTechnical } from "../technical.tsx";
 import { Card } from "./Card.tsx";
@@ -129,6 +130,16 @@ export function Plan({ ctx }: { ctx: Ctx }) {
 
   const own = idea ? (tickets.data ?? []).filter((t) => t.ideaId === id) : [];
   const noPrice = estimate.data?.noPrice ?? [];
+  // The server refuses the first yes to a split with gaps, and names them.
+  const read = ctx.documents?.data ?? [];
+  const open =
+    idea && own.length > 0
+      ? coverageOf(
+          pointsOf(read),
+          read.find((d) => d.type === "screen_map")?.screens ?? [],
+          own.filter((t) => t.state !== "cancelled"),
+        ).open
+      : [];
 
   return (
     <Card
@@ -191,6 +202,16 @@ export function Plan({ ctx }: { ctx: Ctx }) {
                   </p>
                 )}
               </>
+            )}
+            {open.length > 0 && (
+              <PreviewRows
+                label="Not covered by a ticket"
+                rows={open.map((one) => ({
+                  id: one.id,
+                  label: one.name,
+                  state: { tone: "bad", word: "No ticket" },
+                }))}
+              />
             )}
             {own.length > 0 && (
               <PreviewRows label="The tickets" rows={rowsOf(own)} />

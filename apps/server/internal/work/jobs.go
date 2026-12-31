@@ -808,6 +808,13 @@ func (s *step) jobCard(jobID string, number int, token string, task contracts.Ta
 		}
 		card.Facts = nil
 	}
+	// The answers change the text, so nothing of it is finished yet.
+	if card.Kind == contracts.DecisionKindQuestions && job.Copy == nil && run.Draft != nil {
+		run.Draft = nil
+		if err := s.save(&run); err != nil {
+			return none, err
+		}
+	}
 	if card, err = s.openCard(it, card, texts); err != nil {
 		return none, err
 	}

@@ -38,13 +38,17 @@ import { mineOf, openCards } from "../../tickets/ticket/facts.ts";
 import styles from "../../tickets/ticket/Ticket.module.css";
 import { Actions as Beginning } from "../Actions.tsx";
 import { useCommands as useBeginning } from "../commands.tsx";
+import { ScreenMap } from "../map/ScreenMap.tsx";
 import { Bring } from "../requirements/Bring.tsx";
 import { Drafting } from "../requirements/Drafting.tsx";
 import { Requirements } from "../requirements/Requirements.tsx";
 import { itemsOf } from "../rows.ts";
+import { coverageOf, pointsOf } from "../split/rows.ts";
+import { Coverage, Split } from "../split/Split.tsx";
 import { Actions, useCommands } from "./Actions.tsx";
 import {
   isOver,
+  isProposed,
   peopleOf,
   rowsOf,
   stagesOf,
@@ -260,7 +264,17 @@ function Full({
   const designs = pages.find((p) => p.path === "/designs/workspace");
   const byType = (type: Document["type"]) => read.find((d) => d.type === type);
 
+  /** A decision, also about one document: open, or it can still be taken back. */
+  const cardOf = (kind: "what" | "look" | "plan_price", one?: Document) =>
+    cards.find(
+      (card) =>
+        (open.includes(card) || counts(card.decision)) &&
+        card.decision.kind === kind &&
+        (!one || card.decision.versions.some((v) => v.documentId === one.id)),
+    );
   const prd = stages.find((one) => one.key === "prd");
+  const mapped = stages.find((one) => one.key === "map");
+  const slicing = stages.find((one) => one.key === "slicing");
   const stuck = open.some((card) => card.decision.kind === "stuck");
   const writing = (stageRuns.data ?? none).find(
     (run) =>
@@ -304,12 +318,7 @@ function Full({
         key={one.id}
         idea={idea}
         document={one}
-        card={cards.find(
-          (card) =>
-            (open.includes(card) || counts(card.decision)) &&
-            card.decision.kind === "what" &&
-            card.decision.versions.some((v) => v.documentId === one.id),
-        )}
+        card={cardOf("what", one)}
         people={[...people]}
         mayChange={may(me, "ideas", "edit", idea.ownerId)}
         maySteer={maySteer}
@@ -328,6 +337,21 @@ function Full({
               : undefined
         }
         who={`${whoCan(me.access, "ideas", "edit")} can edit it.`}
+        reload={reload}
+      />
+    ) : one?.type === "screen_map" ? (
+      <ScreenMap
+        key={one.id}
+        idea={idea}
+        document={one}
+        card={cardOf("look", one)}
+        people={[...people]}
+        mayChange={may(me, "ideas", "edit", idea.ownerId)}
+        at={
+          mapped?.state === "now" && !mapped.waits
+            ? `${one.version > 1 || one.state !== "writing" ? "Being changed. " : ""}${mapped.line}`
+            : undefined
+        }
         reload={reload}
       />
     ) : one ? (
@@ -356,6 +380,7 @@ function Full({
     <div className={styles.page}>
       <Head
         item={item}
+        map={isOver(idea) ? undefined : byType("screen_map")}
         app={appOf(idea.appId)}
         people={[...people]}
         reload={reload}
@@ -593,14 +618,33 @@ function Full({
               value: "tickets",
               label: "Tickets",
               count: own.length,
-              content: (
-                <Tickets
-                  idea={idea}
-                  tickets={own}
-                  people={[...people]}
-                  releases={releases?.data}
-                />
-              ),
+              content:
+                own.length && (isProposed(idea) || cardOf("plan_price")) ? (
+                  <Split
+                    idea={idea}
+                    tickets={own}
+                    documents={read}
+                    screens={rows}
+                    app={appOf(idea.appId)}
+                    card={cardOf("plan_price")}
+                    people={[...people]}
+                    at={
+                      slicing?.state === "now" && !slicing.waits
+                        ? `Being made again. ${slicing.line}`
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <Tickets
+                    idea={idea}
+                    tickets={own}
+                    people={[...people]}
+                    releases={releases?.data}
+                    end={
+                      <Coverage {...coverageOf(pointsOf(read), rows, own)} />
+                    }
+                  />
+                ),
             },
           ]}
         />

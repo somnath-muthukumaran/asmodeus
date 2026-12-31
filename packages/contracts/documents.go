@@ -3,7 +3,9 @@ package contracts
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 )
 
 // CheckSplit returns nil if every point has a ticket and every ticket names
@@ -34,16 +36,69 @@ func CheckSplit(points []Point, tickets []Ticket) error {
 	return errors.Join(problems...)
 }
 
-// CheckMap returns nil if every row of a screen map has an id of its own.
-func CheckMap(rows []MapRow) error {
-	seen := map[string]bool{}
+// CheckMap returns nil if every row of a screen map has an id of its own and
+// fits the screens of today. Those are not always known.
+func CheckMap(rows []MapRow, menu []MenuScreen) error {
+	above, changed := map[string]string{}, map[string]string{}
+	for _, screen := range menu {
+		if _, twice := above[screen.Id]; twice {
+			return fmt.Errorf("Two screens have the id %s.", screen.Id)
+		}
+		above[screen.Id] = deref(screen.Under)
+	}
 	for _, row := range rows {
-		if seen[row.Id] {
+		if _, twice := above[row.Id]; twice {
 			return fmt.Errorf("Two screens have the id %s.", row.Id)
 		}
-		seen[row.Id] = true
+		above[row.Id] = deref(row.Under)
+	}
+	for _, row := range rows {
+		_, exists := above[deref(row.Of)]
+		switch {
+		case row.Change == MapRowChangeNew && row.Of != nil:
+			return fmt.Errorf("Screen %s “%s” is new, so it changes no screen of today.", row.Id, row.Name)
+		case row.Of != nil && (!exists || !strings.HasPrefix(*row.Of, "M")):
+			return fmt.Errorf("Screen %s “%s” changes %s, which the app does not have.", row.Id, row.Name, *row.Of)
+		case row.Of != nil && changed[*row.Of] != "":
+			return fmt.Errorf("%s and %s change the same screen. Make it one row.", changed[*row.Of], row.Id)
+		case row.Of != nil:
+			changed[*row.Of] = row.Id
+			// Both names are the same screen.
+			if row.Under != nil {
+				above[*row.Of] = *row.Under
+			}
+			above[row.Id] = *row.Of
+		}
+	}
+	return checkUnder(above)
+}
+
+// CheckMenu returns nil if every screen has its own id and a place.
+func CheckMenu(menu []MenuScreen) error { return CheckMap(nil, menu) }
+
+// checkUnder follows each screen up to the top.
+func checkUnder(above map[string]string) error {
+	for _, id := range slices.Sorted(maps.Keys(above)) {
+		at := id
+		for steps := 0; at != ""; steps++ {
+			next, exists := above[at]
+			if !exists {
+				return fmt.Errorf("A screen stands under %s, which does not exist.", at)
+			}
+			if steps > len(above) {
+				return fmt.Errorf("Screen %s stands under itself.", id)
+			}
+			at = next
+		}
 	}
 	return nil
+}
+
+func deref(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }
 
 // CheckScreens returns nil if every row of the map is in a ticket. drafts are

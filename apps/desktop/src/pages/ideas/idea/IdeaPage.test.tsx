@@ -240,7 +240,7 @@ describe("the tabs", () => {
     ["", "Overview", "Is it worth this price?"],
     ["?tab=conversation", "Conversation", "Kim Sand wrote this idea."],
     ["?tab=requirements", "Requirements", "Text of d2."],
-    ["?tab=map", "Screen map", "Text of d3."],
+    ["?tab=map", "Screen map", "1 new screen and 1 screen changes"],
     ["?tab=screens", "Screens", "Refund an order"],
     ["?tab=documents", "Documents", "Text of d1."],
     ["?tab=tickets", "Tickets", "Refund API"],
@@ -282,7 +282,7 @@ describe("the tabs", () => {
   it("list only the open tickets of this idea", async () => {
     await open(owner, "?tab=tickets");
     const panel = screen.getByRole("tabpanel");
-    expect(panel.textContent).toContain("1 ticket is proposed.");
+    expect(panel.textContent).toContain("Split into tickets1 ticket");
     expect(panel.textContent).not.toContain("GA-2");
     expect(panel.textContent).not.toContain("Of another one");
     await press("GA-1 Refund API");

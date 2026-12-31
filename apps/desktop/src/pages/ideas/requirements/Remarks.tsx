@@ -29,6 +29,8 @@ export function Remarks({
   mayChange,
   say,
   onAsk,
+  about = (one, words) =>
+    one.outdated ? `These words have changed: “${words}”` : `“${words}”`,
 }: {
   comments: DocumentComment[];
   people: PersonShort[];
@@ -36,6 +38,8 @@ export function Remarks({
   mayChange: boolean;
   say: Say;
   onAsk: (comment: DocumentComment) => void;
+  /** Says what a comment is about. */
+  about?: (comment: DocumentComment, words: string) => string;
 }) {
   const { me } = useParts();
   const name = (id: string) =>
@@ -62,9 +66,7 @@ export function Remarks({
           when={when(new Date(one.createdAt), new Date())}
           text={one.text}
           state={!open ? "resolved" : one.outdated ? "outdated" : "open"}
-          note={
-            one.outdated ? `These words have changed: “${words}”` : `“${words}”`
-          }
+          note={about(one, words)}
           answers={one.replies.map((reply) => ({
             who: name(reply.personId),
             text: reply.text,

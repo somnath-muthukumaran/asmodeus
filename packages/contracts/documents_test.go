@@ -81,10 +81,10 @@ func TestCheckChange(t *testing.T) {
 
 func TestCheckMapAndScreens(t *testing.T) {
 	row := func(id string) MapRow { return MapRow{Id: id, Name: "Screen " + id, Change: MapRowChangeNew, Why: "x"} }
-	if got := message(CheckMap([]MapRow{row("S1"), row("S2")})); got != "" {
+	if got := message(CheckMap([]MapRow{row("S1"), row("S2")}, nil)); got != "" {
 		t.Error(got)
 	}
-	if got := message(CheckMap([]MapRow{row("S1"), row("S1")})); got != "Two screens have the id S1." {
+	if got := message(CheckMap([]MapRow{row("S1"), row("S1")}, nil)); got != "Two screens have the id S1." {
 		t.Error(got)
 	}
 	covering := func(number string, screens ...string) []Ticket {
@@ -105,5 +105,43 @@ func TestCheckMapAndScreens(t *testing.T) {
 		if got := message(CheckScreens(rows, c.stay, c.drafts)); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+func TestAMapFitsTheScreensOfToday(t *testing.T) {
+	menu := []MenuScreen{{Id: "M1", Name: "Payments"}, {Id: "M2", Name: "Refunds", Under: new("M1")}}
+	added := func(id, under string) MapRow {
+		return MapRow{Id: id, Name: id, Change: MapRowChangeNew, Why: "W", Under: &under}
+	}
+	changed := func(id, of string) MapRow {
+		return MapRow{Id: id, Name: id, Change: MapRowChangeChanged, Why: "W", Of: &of}
+	}
+	moved := func(id, of, under string) MapRow {
+		row := changed(id, of)
+		row.Under = &under
+		return row
+	}
+	for name, one := range map[string]struct {
+		rows []MapRow
+		want string
+	}{
+		"below today and below a new one": {[]MapRow{added("S1", "M1"), added("S2", "S1"), changed("S3", "M2")}, ""},
+		"moved below a new one":           {[]MapRow{added("S1", "M1"), moved("S2", "M2", "S1")}, ""},
+		"below nothing":                   {[]MapRow{added("S1", "M9")}, "A screen stands under M9, which does not exist."},
+		"changes nothing":                 {[]MapRow{changed("S1", "M9")}, "Screen S1 “S1” changes M9, which the app does not have."},
+		"changes a new one":               {[]MapRow{added("S1", "M1"), changed("S2", "S1")}, "Screen S2 “S2” changes S1, which the app does not have."},
+		"not in the list":                 {[]MapRow{{Id: "S1", Name: "Pay", Change: MapRowChangeChanged}}, ""},
+		"new and changed": {[]MapRow{{Id: "S1", Name: "Pay", Change: MapRowChangeNew, Of: new("M1")}},
+			"Screen S1 “Pay” is new, so it changes no screen of today."},
+		"twice":           {[]MapRow{changed("S1", "M2"), changed("S2", "M2")}, "S1 and S2 change the same screen. Make it one row."},
+		"below itself":    {[]MapRow{moved("S1", "M2", "S1")}, "Screen M2 stands under itself."},
+		"below its child": {[]MapRow{moved("S1", "M1", "M2")}, "Screen M1 stands under itself."},
+	} {
+		if err := CheckMap(one.rows, menu); (err == nil) != (one.want == "") || err != nil && err.Error() != one.want {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := CheckMenu(append(menu, menu[0])); err == nil {
+		t.Error("the same screen twice")
 	}
 }

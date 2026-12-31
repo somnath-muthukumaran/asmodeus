@@ -74,7 +74,7 @@ describe("the answer of an agent", () => {
       { content: "Text", points: [{ number: 1, text: "A" }] },
       "requirements",
     ],
-    ["map", { content: "Text", screens: [row] }, "screen_map"],
+    ["map", { content: "Text", screens: [row], menu: [] }, "screen_map"],
     ["screens", { content: "Text" }, "screen"],
     ["slicing", { content: "Text", tickets: [ticket] }, "split"],
     ["plan", { content: "Text", tasks: [task] }, "ticket_plan"],
@@ -119,7 +119,8 @@ describe("the answer of an agent", () => {
   });
 
   it("of a screen map names each screen once", () => {
-    const map = asked("map");
+    const map = asked("map", { confirms: { menu: [] } });
+    expect(shape(map)).not.toContain('"menu"');
     const result = resultOf(map, { content: "Text", screens: [row] });
     expect(result).toMatchObject({ documents: [{ screens: [row] }] });
     const wrong = (screens: object[]) =>
@@ -129,6 +130,41 @@ describe("the answer of an agent", () => {
     expect(wrong([{ ...row, id: "Pay" }])).toContain("such as S1");
     expect(wrong([{ ...row, change: "old" }])).toContain("new, changed");
     expect(wrong([{ ...row, why: "" }])).toContain("why");
+  });
+
+  it("of a screen map fits the screens of today", () => {
+    const menu = [
+      { id: "M1", name: "Payments" },
+      { id: "M2", name: "Refunds", under: "M1" },
+    ];
+    const known = asked("map", { confirms: { menu } });
+    const wrong = (...screens: object[]) =>
+      problemOf(known, {
+        content: "Text",
+        screens: screens.map((one, i) => ({ ...row, id: `S${i + 1}`, ...one })),
+      });
+    const changed = { change: "changed", of: "M2" };
+    expect(wrong({ under: "M1" }, { under: "S1" }, changed)).toBeUndefined();
+    expect(wrong({ change: "changed" })).toBeUndefined();
+    expect(wrong({ under: "M9" })).toContain("under M9, which does not exist");
+    expect(wrong({ of: "M1" })).toContain("is new");
+    expect(wrong({ ...changed, of: "M9" })).toContain("no screen of today");
+    expect(wrong(changed, changed)).toContain("Make them one row");
+    expect(wrong({ change: "changed", of: "M1", under: "M2" })).toContain(
+      "stands under itself",
+    );
+
+    // The first map of an app brings them along.
+    const first = asked("map");
+    expect(shape(first)).toContain('"menu"');
+    const given = { content: "Text", screens: [{ ...row, under: "M2" }] };
+    expect(problemOf(first, given)).toContain("menu");
+    expect(resultOf(first, { ...given, menu })).toMatchObject({
+      documents: [{ menu }],
+    });
+    expect(
+      resultOf(first, { ...given, screens: [row], menu: [] }),
+    ).toBeTruthy();
   });
 
   it("about the document of a person names what is missing", () => {

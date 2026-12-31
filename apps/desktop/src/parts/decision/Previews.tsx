@@ -1,5 +1,6 @@
 import type { Document, DocumentComment } from "@asmodeus/contracts";
 import { PreviewRows } from "@asmodeus/ui";
+import type { ReactNode } from "react";
 import { useDraft } from "../../lib/drafts.ts";
 import { useLoaded } from "../../lib/session.ts";
 import { useParts } from "../context.ts";
@@ -18,29 +19,43 @@ const said = [
 export function What({ ctx }: { ctx: Ctx }) {
   const text = coveredBy(ctx).find((d) => d.type === "requirements");
   return text ? (
-    <WithComments key={text.id} ctx={ctx} id={text.id} />
+    <WithComments id={text.id}>
+      {(comments, loaded) => (
+        <Affecting ctx={ctx} id={text.id} comments={comments} loaded={loaded} />
+      )}
+    </WithComments>
   ) : (
     <Assumed ctx={ctx} comments={[]} />
   );
 }
 
-function WithComments({ ctx, id }: { ctx: Ctx; id: string }) {
-  const comments = useLoaded<DocumentComment[]>(`/documents/${id}/comments`, [
+/** With the open comments about a document. */
+function WithComments({
+  id,
+  children,
+}: {
+  id: string;
+  children: (comments: DocumentComment[], loaded: boolean) => ReactNode;
+}) {
+  const { data } = useLoaded<DocumentComment[]>(`/documents/${id}/comments`, [
     "document_comment",
     "document",
   ]);
-  // The list has no room for what is worked out only when one text is read.
-  const text = useLoaded<Document>(`/documents/${id}`, ["document", "ticket"]);
-  return (
-    <Assumed
-      ctx={ctx}
-      affects={text.data?.affects}
-      comments={(comments.data ?? []).filter(
-        (one) => !one.resolvedAt && !one.outdated,
-      )}
-      loaded={comments.data !== undefined}
-    />
+  return children(
+    (data ?? []).filter((one) => !one.resolvedAt && !one.outdated),
+    data !== undefined,
   );
+}
+
+function Affecting(
+  props: Omit<Parameters<typeof Assumed>[0], "affects"> & { id: string },
+) {
+  // The list has no room for what is worked out only when one text is read.
+  const text = useLoaded<Document>(`/documents/${props.id}`, [
+    "document",
+    "ticket",
+  ]);
+  return <Assumed {...props} affects={text.data?.affects} />;
 }
 
 function Assumed({
@@ -130,11 +145,13 @@ function Assumed({
 }
 
 export function Look({ ctx }: { ctx: Ctx }) {
-  return (
+  const map = coveredBy(ctx).find((d) => d.type === "screen_map");
+  const card = (comments: DocumentComment[], loaded: boolean) => (
     <Card
       ctx={ctx}
       body={{
-        loaded: documentsThere(ctx),
+        loaded: loaded && documentsThere(ctx),
+        said: comments.map(markOf),
         show: (
           <>
             <Documents ctx={ctx} label="Menu and screens" />
@@ -144,4 +161,5 @@ export function Look({ ctx }: { ctx: Ctx }) {
       }}
     />
   );
+  return map ? <WithComments id={map.id}>{card}</WithComments> : card([], true);
 }

@@ -79,3 +79,23 @@ func TestAStopKeepsTheFinishedSections(t *testing.T) {
 		t.Fatalf("%v %+v", second.Job.Copy, run.Draft)
 	}
 }
+
+func TestAQuestionBeginsTheTextAnew(t *testing.T) {
+	a := newAgents(t, "production")
+	a.started("Pay later")
+	first := a.take("mac")
+	a.wrote(first, "## Problem\n\nToo long.", "")
+	if m := a.material(first); first.StageRun.Stage != contracts.StageKeyDiscovery || m.Draft != nil {
+		t.Fatalf("a page goes on after %v", m.Draft)
+	}
+	a.handIn(first, a.result(first))
+
+	d := a.until(contracts.StageKeyPrd)
+	a.wrote(d, "## Goal\n\nPay later.", "Checks")
+	want[contracts.CommandAnswer](t, a.send("POST", "/commands/ask", contracts.AskCommand{
+		CommandId: id(), JobId: d.Job.Id, Delivery: d.Job.Delivery, Question: "In how many parts?", Reason: "Nobody said it",
+	}, "Job-Token", d.Token), 200)
+	if run := a.run(d.StageRun.Id); run.Draft != nil {
+		t.Fatalf("%+v", run.Draft)
+	}
+}

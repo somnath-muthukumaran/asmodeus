@@ -38,7 +38,7 @@ export const next: Record<WishKind, string> = {
   idea: "It changes what people can do. First you get a short brief and the requirements to read. Then the screens, then the tickets with their price.",
 };
 
-const riskWords: Record<RiskKind, string> = {
+export const riskWords: Record<RiskKind, string> = {
   money: "money",
   sign_in: "sign-in",
   personal_data: "personal data",

@@ -51,6 +51,11 @@ func shown(parts []documents.Part) []contracts.DocumentPart {
 }
 
 func partText(document contracts.Document, id *string) (string, bool) {
+	if id != nil && document.Type == contracts.DocumentTypeScreenMap {
+		if name, found := mapPart(document, *id); found {
+			return name, true
+		}
+	}
 	for _, p := range textParts(document) {
 		if id != nil && p.Id == *id {
 			return p.Text, true
@@ -68,6 +73,9 @@ func (s *Service) Document(who access.Asker, id string) (contracts.Document, err
 	parts := textParts(document)
 	document.Parts = &parts
 	if document.OutdatedBy, err = outdatedBy(s.Store, document); err != nil {
+		return document, err
+	}
+	if document.SameScreens, err = s.sameScreens(who, document); err != nil {
 		return document, err
 	}
 	document.Affects, err = s.affected(who, document)

@@ -8,6 +8,7 @@ import type {
   Ticket,
 } from "@asmodeus/contracts";
 import { Button, Chip, EmptyState, LinkButton, Status } from "@asmodeus/ui";
+import type { ReactNode } from "react";
 import { useParts } from "../../../parts/context.ts";
 import { Reader } from "../../tickets/ticket/Documents.tsx";
 import ticketStyles from "../../tickets/ticket/Ticket.module.css";
@@ -97,11 +98,14 @@ export function Tickets({
   tickets,
   people,
   releases,
+  end,
 }: {
   idea: Idea;
   tickets: Ticket[];
   people: PersonShort[];
   releases: Release[] | undefined;
+  /** Stands below the list. */
+  end?: ReactNode;
 }) {
   const { me, go } = useParts();
   if (!tickets.length) {
@@ -142,6 +146,7 @@ export function Tickets({
           })}
         </ul>
       </section>
+      {end}
     </div>
   );
 }

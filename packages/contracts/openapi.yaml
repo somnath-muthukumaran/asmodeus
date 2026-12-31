@@ -3679,6 +3679,16 @@ components:
                 Rules that differ for this app, by the kind of decision
             limits: { "$ref": "#/components/schemas/Limits" }
             toolRules: { "$ref": "#/components/schemas/ToolRules" }
+            menu:
+              type: array
+              items: { "$ref": "#/components/schemas/MenuScreen" }
+              description: >-
+                The screens of the app and how they are reached. Left out until
+                the first screen map
+            lastScreen:
+              type: integer
+              minimum: 0
+              description: Highest number of a screen ever given
           required: [name, key, strategy, peopleIds, archived]
     RoleRule:
       type: object
@@ -4456,6 +4466,18 @@ components:
               type: array
               items: { "$ref": "#/components/schemas/MapRow" }
               description: The rows of a screen map
+            menu:
+              type: array
+              items: { "$ref": "#/components/schemas/MenuScreen" }
+              description: >-
+                The screens that the app had when a screen map was made. Left out
+                when they were not known
+            sameScreens:
+              type: array
+              items: { "$ref": "#/components/schemas/SameScreen" }
+              description: >-
+                Other ideas that change a screen of this map too. Worked out when
+                it is read. Left out when there is none
           required:
             - itemKind
             - itemId
@@ -4501,8 +4523,48 @@ components:
         name: { type: string, minLength: 1 }
         change: { type: string, enum: [new, changed] }
         why: { type: string, minLength: 1, description: In one plain line }
+        of:
+          type: string
+          description: >-
+            The screen of today that it changes, by its id in the menu. Left out
+            for a new one, and for one that the menu does not have
+        under:
+          type: string
+          description: >-
+            The screen that it stands under, by its id in the menu or in this
+            map. Left out at the top, or when a changed screen stays where it is
       required: [id, name, change, why]
       additionalProperties: false
+    MenuScreen:
+      type: object
+      description: A screen that an app has today
+      properties:
+        id:
+          type: string
+          pattern: "^M[1-9][0-9]*$"
+          description: Never changes and is never used again
+        name: { type: string, minLength: 1 }
+        under: { type: string, description: The screen that it stands under }
+        from: { "$ref": "#/components/schemas/MenuOrigin" }
+      required: [id, name]
+      additionalProperties: false
+    MenuOrigin:
+      type: object
+      description: The row of a screen map that added a screen
+      properties:
+        ideaId: { type: string }
+        row: { type: string }
+      required: [ideaId, row]
+      additionalProperties: false
+    SameScreen:
+      type: object
+      description: Another idea that changes a screen of this map too
+      properties:
+        screenId: { type: string, description: Its id in the menu }
+        ideaId: { type: string }
+        number: { type: string }
+        title: { type: string }
+      required: [screenId, ideaId, number, title]
     Point:
       type: object
       properties:
@@ -5568,6 +5630,10 @@ components:
         outside:
           type: array
           items: { "$ref": "#/components/schemas/OutsideText" }
+        menu:
+          type: array
+          items: { "$ref": "#/components/schemas/MenuScreen" }
+          description: The screens of the app today. Left out when nobody knows them yet
         attachments:
           type: array
           items: { "$ref": "#/components/schemas/Attachment" }
@@ -6825,6 +6891,12 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/MapRow" }
           description: The rows of a screen map
+        menu:
+          type: array
+          items: { "$ref": "#/components/schemas/MenuScreen" }
+          description: >-
+            The screens that the app has today, read from the code. Asked for with
+            the first screen map of an app
       required: [type, content, facts]
     HandedTicket:
       type: object

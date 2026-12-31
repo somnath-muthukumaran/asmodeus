@@ -357,3 +357,106 @@ test("requirements of one's own with 40 points stay quick", async ({ as }) => {
   // Half of the screens a person sees come at least 30 times a second.
   expect(late).toBeLessThan(34);
 });
+
+test("two ideas that change the same screen are both warned", async ({
+  as,
+}) => {
+  const { page } = await as("ishaan");
+  const warning = page.getByText("Another change touches the same screen");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page
+    .getByRole("button", { name: /Dispute evidence uploads/ })
+    .first()
+    .press("Enter");
+  await expect(warning).toBeVisible();
+  await page
+    .getByRole("tablist", { name: "Views of the idea" })
+    .getByRole("tab", { name: "Screen map" })
+    .press("Enter");
+  const after = page.getByRole("region", { name: "With this idea" });
+  await expect(after.getByText("Every dispute with its last")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Today" }).getByText("Disputes"),
+  ).toHaveCount(0);
+
+  // A comment belongs to its row, and is counted there.
+  await after
+    .getByRole("button", { name: "Comment on Disputes", exact: true })
+    .press("Enter");
+  const field = page.getByRole("textbox", { name: "About Disputes" });
+  await expect(field).toBeFocused();
+  await field.fill("Next to Payments?");
+  await field.press("Enter");
+  await expect(
+    after.getByRole("button", { name: "Comment on Disputes, 1 so far" }),
+  ).toBeVisible();
+
+  // The other idea names this one.
+  await after.getByRole("button", { name: /IDEA-7/ }).press("Enter");
+  await expect(page).toHaveURL(/\/ideas\/IDEA-7\?tab=map$/);
+  await expect(warning).toBeVisible();
+  await expect(after.getByRole("button", { name: /IDEA-16/ })).toBeVisible();
+
+  // The comment goes with the note when the map is sent back.
+  await after.getByRole("button", { name: /IDEA-16/ }).press("Enter");
+  await page.getByRole("button", { name: "Decide" }).press("Enter");
+  const panel = page.getByRole("dialog", { name: "Menu and screens" });
+  await expect(panel.getByText("You decide")).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Yes, like this" }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Ask for changes" }),
+  ).toBeVisible();
+});
+
+test("a split names what waits, and a gap in it stops the yes", async ({
+  as,
+}) => {
+  const { page, url, session } = await as("priya");
+  await page.getByRole("link", { name: "Ideas" }).press("Enter");
+  await page
+    .getByRole("button", { name: /Merchant payouts dashboard/ })
+    .first()
+    .press("Enter");
+  const tabs = page.getByRole("tablist", { name: "Views of the idea" });
+  await tabs.getByRole("tab", { name: "Tickets" }).press("Enter");
+  await expect(page.getByText("Can start now · 3")).toBeVisible();
+  await expect(page.getByText("Waiting for screens · 2")).toBeVisible();
+  await expect(
+    page.getByText(
+      /waits for the screen Delay alert · waits for Payout delay detection job/,
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/5 tickets · all 10 points and screens covered/),
+  ).toBeVisible();
+
+  // Without the ledger one point has no ticket.
+  const ask = async (path: string, body?: object) => {
+    const answer = await fetch(`${url}${path}`, {
+      ...(body && { method: "POST", body: JSON.stringify(body) }),
+      headers: {
+        authorization: `Bearer ${session}`,
+        "content-type": "application/json",
+      },
+    });
+    expect(answer.ok).toBe(true);
+    return answer.json();
+  };
+  const tickets: { id: string; number: string }[] = await ask("/tickets");
+  await ask("/commands/cancel", {
+    commandId: crypto.randomUUID(),
+    itemKind: "ticket",
+    itemId: tickets.find((one) => one.number === "PAY-160")?.id,
+  });
+  await expect(
+    page.getByText("Nothing builds “3. The amounts are the same as in"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Decide" }).press("Enter");
+  const panel = page.getByRole("dialog", { name: "Plan and price" });
+  await panel.getByRole("button", { name: /^Start the work/ }).press("Enter");
+  await expect(
+    panel.getByText(/Nothing builds this yet: Point 3/),
+  ).toBeVisible();
+});

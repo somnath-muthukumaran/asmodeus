@@ -41,7 +41,10 @@ const namesOf = (ids: string[], { me, people }: Names) =>
     });
 
 /** The one line that says who decides an open card. Working alone, nothing. */
-export function whoDecides({ card }: DecisionRow, who: Names): string {
+export function whoDecides(
+  { card }: Pick<DecisionRow, "card">,
+  who: Names,
+): string {
   if (who.alone) return "";
   const { rule, mayDecide, signatures } = card.decision;
   const waiting = card.waitsForIds;

@@ -84,10 +84,9 @@ func (s *step) writeDocument(kind contracts.ItemKind, id string, handed contract
 		}
 	}
 	if handed.Screens != nil {
-		if err := contracts.CheckMap(*handed.Screens); err != nil {
-			return none, invalid(err.Error())
+		if err := s.setScreens(&document, handed); err != nil {
+			return none, err
 		}
-		document.Screens = handed.Screens
 	}
 	known(&document)
 	if err := s.save(&document); err != nil {

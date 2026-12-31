@@ -628,3 +628,48 @@ func TestACancelledTicketIsNotSplitAgain(t *testing.T) {
 		t.Fatalf("%+v %+v", open, cancelled)
 	}
 }
+
+func TestAPointWithoutATicketStopsTheYes(t *testing.T) {
+	a := newAgents(t, "production")
+	rows := []contracts.MapRow{row("S1", "Pay"), row("S2", "See the rest")}
+	mapped(a, &rows)
+	a.started("Pay later")
+	a.work()
+	a.yes(contracts.DecisionKindWhat)
+	a.work()
+	cancel := func(ticket contracts.Ticket) {
+		t.Helper()
+		want[contracts.CommandAnswer](t, a.send("POST", "/commands/cancel",
+			contracts.CancelCommand{CommandId: id(), ItemKind: contracts.ItemKindTicket, ItemId: ticket.Id}), 200)
+	}
+	second := a.tickets()[1]
+	cancel(second)
+	yes := seen(a.card(contracts.DecisionKindPlanPrice))
+	yes.Answer = "yes"
+	answer := a.send("POST", "/commands/decide", yes)
+	refused(t, answer, 409, contracts.ErrorCodeWrongStep)
+	for _, words := range []string{"Point 2 “See what is left”", "The screen “Screen S2”"} {
+		if !strings.Contains(string(answer.body), words) {
+			t.Fatalf("does not name %s: %s", words, answer.body)
+		}
+	}
+	a.begin(contracts.ItemKindTicket, second.Id)
+	a.yes(contracts.DecisionKindPlanPrice)
+
+	// After the yes, a person leaves out what they want.
+	cancel(second)
+	a.sendBack(contracts.DecisionKindLook, "Pay on one page", contracts.StageKeyMap)
+	rows = []contracts.MapRow{row("S1", "Pay on one page"), row("S2", "See the rest")}
+	a.change = func(d contracts.JobDelivery, cmd *contracts.HandInCommand) {
+		if d.StageRun.Stage == contracts.StageKeyMap && d.Job.Copy == nil {
+			cmd.Documents[0].Screens = &rows
+		}
+		if cmd.Tickets != nil {
+			one := draft("again", []int{1}, []string{}, a.repo.Id)
+			one.ScreenIds = []string{"S1"}
+			cmd.Tickets = &[]contracts.HandedTicket{one}
+		}
+	}
+	a.work()
+	a.yes(contracts.DecisionKindPlanPrice)
+}

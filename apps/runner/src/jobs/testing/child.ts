@@ -187,10 +187,12 @@ function handed({ job, stageRun: { stage } }: JobDelivery): Result {
     document.points = [{ number: 1, text: "Pay later" }];
     result.screensChange = true;
   }
-  if (stage === "map")
+  if (stage === "map") {
     document.screens = [
       { id: "S1", name: "Pay", change: "new", why: "It is asked for" },
     ];
+    document.menu = [{ id: "M1", name: "Start" }];
+  }
   if (stage === "slicing")
     result.tickets = [
       {

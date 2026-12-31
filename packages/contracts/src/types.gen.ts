@@ -2998,6 +2998,10 @@ export interface components {
       };
       limits?: components["schemas"]["Limits"];
       toolRules?: components["schemas"]["ToolRules"];
+      /** @description The screens of the app and how they are reached. Left out until the first screen map */
+      menu?: components["schemas"]["MenuScreen"][];
+      /** @description Highest number of a screen ever given */
+      lastScreen?: number;
     };
     /** @description Who takes a kind of decision */
     RoleRule: {
@@ -3469,6 +3473,10 @@ export interface components {
       lastPoint?: number;
       /** @description The rows of a screen map */
       screens?: components["schemas"]["MapRow"][];
+      /** @description The screens that the app had when a screen map was made. Left out when they were not known */
+      menu?: components["schemas"]["MenuScreen"][];
+      /** @description Other ideas that change a screen of this map too. Worked out when it is read. Left out when there is none */
+      sameScreens?: components["schemas"]["SameScreen"][];
     };
     Brief: components["schemas"]["Document"] & {
       problem: string;
@@ -3495,6 +3503,32 @@ export interface components {
       change: "new" | "changed";
       /** @description In one plain line */
       why: string;
+      /** @description The screen of today that it changes, by its id in the menu. Left out for a new one, and for one that the menu does not have */
+      of?: string;
+      /** @description The screen that it stands under, by its id in the menu or in this map. Left out at the top, or when a changed screen stays where it is */
+      under?: string;
+    };
+    /** @description A screen that an app has today */
+    MenuScreen: {
+      /** @description Never changes and is never used again */
+      id: string;
+      name: string;
+      /** @description The screen that it stands under */
+      under?: string;
+      from?: components["schemas"]["MenuOrigin"];
+    };
+    /** @description The row of a screen map that added a screen */
+    MenuOrigin: {
+      ideaId: string;
+      row: string;
+    };
+    /** @description Another idea that changes a screen of this map too */
+    SameScreen: {
+      /** @description Its id in the menu */
+      screenId: string;
+      ideaId: string;
+      number: string;
+      title: string;
     };
     Point: {
       /** @description Never changes and is never used again */
@@ -4147,6 +4181,8 @@ export interface components {
       wishes: components["schemas"]["AnsweredWish"][];
       knowledge: components["schemas"]["KnowledgeExtract"][];
       outside: components["schemas"]["OutsideText"][];
+      /** @description The screens of the app today. Left out when nobody knows them yet */
+      menu?: components["schemas"]["MenuScreen"][];
       /** @description Only those that the agent may read */
       attachments?: components["schemas"]["Attachment"][];
       merge?: components["schemas"]["MergeWork"];
@@ -4964,6 +5000,8 @@ export interface components {
       points?: components["schemas"]["Point"][];
       /** @description The rows of a screen map */
       screens?: components["schemas"]["MapRow"][];
+      /** @description The screens that the app has today, read from the code. Asked for with the first screen map of an app */
+      menu?: components["schemas"]["MenuScreen"][];
     };
     /** @description One ticket of a split */
     HandedTicket: {

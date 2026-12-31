@@ -3608,8 +3608,14 @@ type App struct {
 	// Example: PAY
 	Key AppKey `json:"key"`
 
+	// LastScreen Highest number of a screen ever given
+	LastScreen *int `json:"lastScreen,omitempty"`
+
 	// Limits Left out means the default, or no limit where there is none
-	Limits    *Limits       `json:"limits,omitempty"`
+	Limits *Limits `json:"limits,omitempty"`
+
+	// Menu The screens of the app and how they are reached. Left out until the first screen map
+	Menu      *[]MenuScreen `json:"menu,omitempty"`
 	Models    *ModelChoices `json:"models,omitempty"`
 	Name      string        `json:"name"`
 	PeopleIds []string      `json:"peopleIds"`
@@ -3816,8 +3822,11 @@ type Brief struct {
 	ItemKind    ItemKind  `json:"itemKind"`
 
 	// LastPoint Highest point number ever given
-	LastPoint     *int     `json:"lastPoint,omitempty"`
-	OpenQuestions []string `json:"openQuestions"`
+	LastPoint *int `json:"lastPoint,omitempty"`
+
+	// Menu The screens that the app had when a screen map was made. Left out when they were not known
+	Menu          *[]MenuScreen `json:"menu,omitempty"`
+	OpenQuestions []string      `json:"openQuestions"`
 
 	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
 	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
@@ -3831,6 +3840,9 @@ type Brief struct {
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
+
+	// SameScreens Other ideas that change a screen of this map too. Worked out when it is read. Left out when there is none
+	SameScreens *[]SameScreen `json:"sameScreens,omitempty"`
 
 	// Screens The rows of a screen map
 	Screens   *[]MapRow     `json:"screens,omitempty"`
@@ -4809,6 +4821,9 @@ type Document struct {
 	// LastPoint Highest point number ever given
 	LastPoint *int `json:"lastPoint,omitempty"`
 
+	// Menu The screens that the app had when a screen map was made. Left out when they were not known
+	Menu *[]MenuScreen `json:"menu,omitempty"`
+
 	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
 	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
 
@@ -4820,6 +4835,9 @@ type Document struct {
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
+
+	// SameScreens Other ideas that change a screen of this map too. Worked out when it is read. Left out when there is none
+	SameScreens *[]SameScreen `json:"sameScreens,omitempty"`
 
 	// Screens The rows of a screen map
 	Screens   *[]MapRow     `json:"screens,omitempty"`
@@ -5284,6 +5302,9 @@ type HandInCommand struct {
 type HandedDocument struct {
 	Content string `json:"content"`
 	Facts   []Fact `json:"facts"`
+
+	// Menu The screens that the app has today, read from the code. Asked for with the first screen map of an app
+	Menu *[]MenuScreen `json:"menu,omitempty"`
 
 	// Points The numbered points of requirements
 	Points *[]Point `json:"points,omitempty"`
@@ -5764,6 +5785,9 @@ type JobMaterial struct {
 	// LooksTheSame Only for a review. What changed, when the builder says that nothing can be seen
 	LooksTheSame *string `json:"looksTheSame,omitempty"`
 
+	// Menu The screens of the app today. Left out when nobody knows them yet
+	Menu *[]MenuScreen `json:"menu,omitempty"`
+
 	// Merge Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
 	Merge *MergeWork `json:"merge,omitempty"`
 
@@ -5898,6 +5922,12 @@ type MapRow struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 
+	// Of The screen of today that it changes, by its id in the menu. Left out for a new one, and for one that the menu does not have
+	Of *string `json:"of,omitempty"`
+
+	// Under The screen that it stands under, by its id in the menu or in this map. Left out at the top, or when a changed screen stays where it is
+	Under *string `json:"under,omitempty"`
+
 	// Why In one plain line
 	Why string `json:"why"`
 }
@@ -5920,6 +5950,25 @@ type Me struct {
 		ShortName string `json:"shortName"`
 	} `json:"organisation,omitempty"`
 	Person Person `json:"person"`
+}
+
+// MenuOrigin The row of a screen map that added a screen
+type MenuOrigin struct {
+	IdeaId string `json:"ideaId"`
+	Row    string `json:"row"`
+}
+
+// MenuScreen A screen that an app has today
+type MenuScreen struct {
+	// From The row of a screen map that added a screen
+	From *MenuOrigin `json:"from,omitempty"`
+
+	// Id Never changes and is never used again
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Under The screen that it stands under
+	Under *string `json:"under,omitempty"`
 }
 
 // MergeWork Only for a job that brings a ticket into main, or takes it back. Code does it, no agent. Job.repositoryId is the repository, Job.startCommits the commits of the others that it is tested with
@@ -6252,6 +6301,9 @@ type Note struct {
 	// LastPoint Highest point number ever given
 	LastPoint int `json:"lastPoint"`
 
+	// Menu The screens that the app had when a screen map was made. Left out when they were not known
+	Menu *[]MenuScreen `json:"menu,omitempty"`
+
 	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
 	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
 
@@ -6261,6 +6313,9 @@ type Note struct {
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
+
+	// SameScreens Other ideas that change a screen of this map too. Worked out when it is read. Left out when there is none
+	SameScreens *[]SameScreen `json:"sameScreens,omitempty"`
 
 	// Screens The rows of a screen map
 	Screens *[]MapRow     `json:"screens,omitempty"`
@@ -6852,6 +6907,9 @@ type Requirements struct {
 	// LastPoint Highest point number ever given
 	LastPoint int `json:"lastPoint"`
 
+	// Menu The screens that the app had when a screen map was made. Left out when they were not known
+	Menu *[]MenuScreen `json:"menu,omitempty"`
+
 	// OutdatedBy The documents that changed since this one was written from them. Worked out when it is read. Left out when there is none
 	OutdatedBy *[]DocumentRef `json:"outdatedBy,omitempty"`
 
@@ -6861,6 +6919,9 @@ type Requirements struct {
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
+
+	// SameScreens Other ideas that change a screen of this map too. Worked out when it is read. Left out when there is none
+	SameScreens *[]SameScreen `json:"sameScreens,omitempty"`
 
 	// Screens The rows of a screen map
 	Screens     *[]MapRow        `json:"screens,omitempty"`
@@ -7205,6 +7266,16 @@ type RunSteps struct {
 // RunStepsKept defines model for RunStepsKept.
 type RunStepsKept struct {
 	UpTo int `json:"upTo"`
+}
+
+// SameScreen Another idea that changes a screen of this map too
+type SameScreen struct {
+	IdeaId string `json:"ideaId"`
+	Number string `json:"number"`
+
+	// ScreenId Its id in the menu
+	ScreenId string `json:"screenId"`
+	Title    string `json:"title"`
 }
 
 // Screen defines model for Screen.

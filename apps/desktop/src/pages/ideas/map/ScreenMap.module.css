@@ -1,0 +1,44 @@
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+/* Beside each other while both have room for their names. */
+.maps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.same {
+  color: var(--amT);
+  font-size: 0.75rem;
+}
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 53rem;
+}
+
+.write {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.write > :first-child {
+  flex: 1 1 18rem;
+}

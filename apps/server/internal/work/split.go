@@ -3,6 +3,7 @@ package work
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -276,4 +277,50 @@ func (s *step) oneTicket(it item) error {
 		ids = []string{repositories[0].Id}
 	}
 	return s.addTicket(&t, *it.idea, ids)
+}
+
+// checkCovered refuses the first yes to a split that leaves something without a
+// ticket, such as after one was cancelled. What a person cancels later is left
+// out on purpose.
+func (s *step) checkCovered(card contracts.Decision) error {
+	if card.Kind != contracts.DecisionKindPlanPrice || card.ItemKind != contracts.ObjectKindIdea {
+		return nil
+	}
+	cards, err := decisionsOf(s, contracts.ItemKindIdea, card.ItemId)
+	if err != nil || slices.ContainsFunc(cards, func(c contracts.Decision) bool {
+		// A yes that counted stays one, also when work went back behind it since.
+		return c.Kind == card.Kind && text(c.Answer) == "yes" && c.EffectiveAt != nil &&
+			(c.State == contracts.DecisionStateDone || c.State == contracts.DecisionStateVoid)
+	}) {
+		return err
+	}
+	points, err := s.pointsOf(card.ItemId)
+	if err != nil {
+		return err
+	}
+	rows, err := s.rowsOf(card.ItemId)
+	if err != nil {
+		return err
+	}
+	tickets, err := ticketsOf(s, card.ItemId)
+	if err != nil || len(tickets) == 0 {
+		return err
+	}
+	tickets = slices.DeleteFunc(tickets, func(t contracts.Ticket) bool { return t.State == contracts.TicketStateCancelled })
+	var open []string
+	for _, p := range points {
+		if !slices.ContainsFunc(tickets, func(t contracts.Ticket) bool { return slices.Contains(t.Covers.Points, p.Number) }) {
+			open = append(open, "Point "+strconv.Itoa(p.Number)+" “"+p.Text+"”")
+		}
+	}
+	for _, row := range rows {
+		if !slices.ContainsFunc(tickets, func(t contracts.Ticket) bool { return slices.Contains(t.Covers.ScreenIds, row.Id) }) {
+			open = append(open, "The screen “"+row.Name+"”")
+		}
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	return refuse(contracts.ErrorCodeWrongStep, "Nothing builds this yet: "+strings.Join(open, ". ")+
+		". Start the cancelled ticket again, or take it out of the requirements.")
 }

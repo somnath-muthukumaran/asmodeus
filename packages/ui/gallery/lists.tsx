@@ -14,6 +14,7 @@ import {
   LoadMore,
   Mark,
   NoticeLink,
+  PlaceList,
   RowList,
   type RowListGroup,
   Tree,
@@ -605,6 +606,57 @@ export function Lists() {
             nodes={[]}
             onSelect={setCurrent}
             empty="No place has been named."
+          />
+        </div>
+      </Section>
+
+      <Section title="Place list">
+        <div className={styles.middle}>
+          <PlaceList
+            title="Today"
+            places={[
+              {
+                id: "garden",
+                name: "Garden",
+                places: [{ id: "beds", name: "Beds" }],
+              },
+              { id: "shed", name: "Shed" },
+            ]}
+          />
+          <PlaceList
+            title="Next spring"
+            current="pond"
+            onComment={() => {}}
+            places={[
+              {
+                id: "garden",
+                name: "Garden",
+                places: [
+                  {
+                    id: "beds",
+                    name: "Beds",
+                    note: long,
+                    flag: { tone: "warn", word: "Changed" },
+                    comments: 12,
+                    places: [
+                      {
+                        id: "pond",
+                        name: "Pond between the beds",
+                        note: "Frogs eat the snails",
+                        flag: { tone: "good", word: "New" },
+                        more: "Two people dig here",
+                      },
+                    ],
+                  },
+                ],
+              },
+              { id: "shed", name: "Shed" },
+            ]}
+          />
+          <PlaceList
+            title="An empty plot"
+            places={[]}
+            empty="Nothing grows here yet."
           />
         </div>
       </Section>

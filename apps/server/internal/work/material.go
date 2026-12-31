@@ -84,7 +84,8 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		}
 		m.Idea = &idea
 	}
-	if job.Copy == nil && run.Draft != nil && run.Draft.Text != "" {
+	// One page is written again as a whole, so that it stays one page.
+	if job.Copy == nil && run.Draft != nil && run.Draft.Text != "" && run.Stage != contracts.StageKeyDiscovery {
 		m.Draft = &run.Draft.Text
 	}
 	m.Recipe = app.RunRecipe
@@ -141,6 +142,10 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		if len(stays) > 0 {
 			m.Stays = &stays
 		}
+	}
+	if it.idea != nil && app.Menu != nil {
+		today, _ := withoutAdded(*app.Menu, it.idea.Id, nil)
+		m.Menu = &today
 	}
 	attached, err := s.forAgent(it)
 	if err != nil {

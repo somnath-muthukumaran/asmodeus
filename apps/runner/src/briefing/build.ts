@@ -37,6 +37,7 @@ export const confirmsOf = (material: JobMaterial): Confirms => ({
   ...(!material.ticket && material.idea?.ownDocuments?.length
     ? { own: material.idea.ownDocuments }
     : {}),
+  ...(material.menu ? { menu: material.menu } : {}),
   noTest: !!material.noTest,
   looksTheSame: !!material.looksTheSame,
   ...(material.checks.length
@@ -73,7 +74,7 @@ const noState =
 const handIn: Partial<Record<StageRun["stage"], string>> = {
   discovery: `The brief, with a heading (“##”) for each part, and what is assumed marked as assumed.${noState}`,
   prd: `The requirements, with a heading (“##”) for each of the eight sections, numbered points and checks.${noState}`,
-  map: `The screen map, with one row in “screens” for each screen that is new or changes. A screen that was in the map before keeps its id. A row that does not change keeps every word.${noState}`,
+  map: `The screen map, with one row in “screens” for each screen that is new or changes. A screen that was in the map before keeps its id. A row that does not change keeps every word. “of” is the screen of today that a row changes, and “under” the screen that it stands under. A changed screen needs “under” only when it moves. One that the app has and that the list does not name is “changed” without “of”.${noState}`,
   screens: `The key screens in their main state, with the real words. In one line each, also with the real words and what one can do next: what they show when they are empty, load, fail, or may only be looked at. Those are drawn after the yes.${noState}`,
   slicing:
     "The screens are drawn at the same time, so a map that is not signed yet is no reason to wait: a changed screen is split again. The tickets, their order, what waits for what, size and price. Each point is in a ticket, and each ticket names all the points it does. What one build can make and a person can try at once is one ticket. Keep a ticket in one repository when that part can go into main alone and is useful alone. Otherwise it names all it changes. A ticket waits for another one only when it cannot work without what that one adds, such as a new field. Name the risks of each ticket: they decide how it is checked. The size is small for a fix in one known place, standard for normal building, strong for hard or risky work.",
@@ -181,6 +182,15 @@ function rowsOf(documents: Document[]) {
   return rows.length
     ? `Name each of these screens in the “screenIds” of the ticket that builds it:\n${list(rows.map((row) => `${row.id} = ${row.name} (${row.change}): ${row.why}`))}`
     : "No screen changes, so “screenIds” stays empty.";
+}
+
+/** Where people can go in the app now, or how the agent finds that out. */
+function todayOf({ menu }: JobMaterial) {
+  if (!menu)
+    return "Nobody has listed the screens of this app yet. Read them from the code: every entry of the menu and every screen that a person can open, with the names that people see, and which one stands under which. Hand all of them in as “menu”, as they are today, without what this idea adds. An app without screens has none.";
+  return menu.length
+    ? `The screens of the app today:\n${list(menu.map((one) => `${one.id} = ${one.name}${one.under ? `, under ${one.under}` : ""}`))}`
+    : "The app has no screens today.";
 }
 
 /** Tickets of an earlier split that are not split again. */
@@ -484,6 +494,7 @@ function parts(
           : rowsOf(documents)
         : "",
       stageRun.stage === "slicing" ? staysOf(material) : "",
+      stageRun.stage === "map" ? todayOf(material) : "",
       shape(asked),
     ]),
   });

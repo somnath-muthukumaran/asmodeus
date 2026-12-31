@@ -1,6 +1,11 @@
-import { type AppShort, may, type PersonShort } from "@asmodeus/contracts";
+import {
+  type AppShort,
+  type Document,
+  may,
+  type PersonShort,
+} from "@asmodeus/contracts";
 import { Chip, Path, Status } from "@asmodeus/ui";
-import { useSession } from "../../../lib/session.ts";
+import { useLoaded, useSession } from "../../../lib/session.ts";
 import { useParts } from "../../../parts/context.ts";
 import { OwnerMenu } from "../../../parts/OwnerMenu.tsx";
 import { when } from "../../../parts/time.tsx";
@@ -14,11 +19,14 @@ export function Head({
   item,
   app,
   people,
+  map,
   reload,
 }: {
   item: Item;
   app: AppShort | undefined;
   people: PersonShort[];
+  /** Left out while there is none, and when nothing is built from it any more. */
+  map: Document | undefined;
   reload: () => void;
 }) {
   const { me, go } = useParts();
@@ -84,9 +92,21 @@ export function Head({
         {flags.map((flag) => (
           <Status key={flag.word} plain tone={flag.tone} word={flag.word} />
         ))}
+        {map && <SameScreen id={map.id} />}
         <span className={styles.quiet}>{facts.join(" · ")}</span>
         {spend && <span className={styles.quiet}>{spend}</span>}
       </div>
     </header>
   );
+}
+
+/** Warns when another idea changes a screen of this one too. */
+function SameScreen({ id }: { id: string }) {
+  const { data } = useLoaded<Document>(`/documents/${id}`, [
+    "document",
+    "idea",
+  ]);
+  return data?.sameScreens ? (
+    <Status plain tone="warn" word="Another change touches the same screen" />
+  ) : null;
 }

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import {
   type FilterConditionsField,
   Fold,
   LoadMore,
+  PlaceList,
   RowList,
   type RowListGroup,
   Tree,
@@ -799,5 +800,48 @@ describe("ChatRows", () => {
   it("says when there is none", () => {
     render(<ChatRows label="Talks" rows={[]} empty="No talks yet." />);
     expect(screen.getByText("No talks yet.")).toBeDefined();
+  });
+});
+
+describe("the place list", () => {
+  it("shows places below each other, with what is new and said", async () => {
+    const said: string[] = [];
+    render(
+      <PlaceList
+        title="Next spring"
+        current="pond"
+        onComment={(id) => said.push(id)}
+        places={[
+          {
+            id: "garden",
+            name: "Garden",
+            places: [
+              {
+                id: "pond",
+                name: "Pond",
+                note: "Frogs eat the snails",
+                flag: { tone: "good", word: "New" },
+                comments: 2,
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    const garden = screen.getByText("Garden").closest("li") as HTMLElement;
+    for (const words of ["Pond", "Frogs eat the snails", "New"])
+      within(garden).getByText(words);
+    const pond = button("Comment on Pond, 2 so far");
+    expect(pond.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(button("Comment on Garden"));
+    expect(said).toEqual(["garden"]);
+  });
+
+  it("says when there is none, and offers no comment where none is wanted", () => {
+    render(<PlaceList title="Today" places={[]} empty="No places yet." />);
+    screen.getByText("No places yet.");
+    cleanup();
+    render(<PlaceList title="Today" places={[{ id: "a", name: "Shed" }]} />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
