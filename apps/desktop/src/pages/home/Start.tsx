@@ -11,6 +11,7 @@ import { useStartChat } from "../../parts/message-box/useChat.ts";
 import { AppChip } from "./AppChip.tsx";
 import { BackButton } from "./BackButton.tsx";
 import { Chats } from "./Chats.tsx";
+import { FirstSteps } from "./first-day/FirstSteps.tsx";
 import { focusBox } from "./focus.ts";
 import styles from "./Home.module.css";
 import { Now } from "./Now.tsx";
@@ -151,6 +152,7 @@ export function Start({ fresh }: { fresh: boolean }) {
             }}
           />
         )}
+        <FirstSteps onWrite={() => focusBox(box.current)} />
         <Chats />
       </div>
     </div>

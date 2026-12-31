@@ -19,6 +19,7 @@ import { mine, useScope } from "../../parts/scope.ts";
 import { useTechnical } from "../../parts/technical.tsx";
 import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { type Filter, useView } from "../../parts/view.ts";
+import { ToHome } from "../home/first-day/Empty.tsx";
 import { Cards } from "./Cards.tsx";
 import { List } from "./List.tsx";
 import { NewTicket } from "./new/NewTicket.tsx";
@@ -344,6 +345,7 @@ function Page({
           empty={{
             title: "No tickets yet",
             text: "Tickets appear when an idea is split or a bug is written down.",
+            action: <ToHome />,
           }}
           search={view.search}
           onClear={() => {

@@ -79,6 +79,10 @@ test("people are invited with a role, and the person still works alone", async (
   await expect(page.getByText("Only you, for now · 1 invited")).toBeVisible();
   await page.getByRole("button", { name: "Go to Home" }).press("Enter");
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  // What was done in Setup is ticked on Home by itself.
+  const steps = page.getByRole("region", { name: "Your first steps" });
+  await expect(steps.getByText("1 more person in your team")).toBeVisible();
+  await expect(steps.getByRole("button", { name: "Invite" })).toHaveCount(0);
   const me = await fetch(`${url}/me`, {
     headers: { Authorization: `Bearer ${session}` },
   });

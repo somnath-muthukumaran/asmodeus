@@ -457,6 +457,11 @@ func (a *API) routes() {
 	handle("GET /me", everybody, a.me)
 	handle("GET /counts", everybody, a.counts)
 	handle("GET /inbox", filtered, a.inbox)
+	// Yes and no about what is there, never what it is.
+	handle("GET /first-steps", everybody, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.FirstSteps(asker(r))
+		answer(w, http.StatusOK, found, err)
+	})
 	// Only about what the person owns, and money only for those who see costs.
 	handle("GET /last-visit", everybody, a.lastVisit)
 	// What the person used themselves. Amounts go only to those who see costs.

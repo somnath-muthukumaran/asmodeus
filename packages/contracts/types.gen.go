@@ -5663,6 +5663,27 @@ type FirstQuestion struct {
 	Question string `json:"question"`
 }
 
+// FirstSteps defines model for FirstSteps.
+type FirstSteps struct {
+	// Approved Somebody said yes to a brief, or to a result
+	Approved bool `json:"approved"`
+
+	// Begun Somebody has said what to build or change
+	Begun bool `json:"begun"`
+
+	// Decided The person has taken a decision
+	Decided bool `json:"decided"`
+
+	// Joined Somebody else made the organisation
+	Joined bool `json:"joined"`
+
+	// Others How many more people joined or are invited
+	Others int `json:"others"`
+
+	// Tools The coding tools of the person that can work
+	Tools []string `json:"tools"`
+}
+
 // FirstWork defines model for FirstWork.
 type FirstWork struct {
 	// BasePrice Only for a new product. What the ticket that builds the base will probably cost

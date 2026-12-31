@@ -263,6 +263,7 @@ export type Permission = Schemas["Permission"];
 export type PermissionAnswer = Schemas["PermissionAnswer"];
 export type PermissionKey = Schemas["PermissionKey"];
 export type Person = Schemas["Person"];
+export type FirstSteps = Schemas["FirstSteps"];
 export type InvitePeople = Schemas["InvitePeople"];
 export type InviteRole = Schemas["InviteRole"];
 export type PersonShort = Schemas["PersonShort"];

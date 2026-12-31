@@ -13,6 +13,10 @@ export type Prefs = {
   app?: string | undefined;
   /** The step of Setup that was left open. Unset when none is. */
   setup?: number | undefined;
+  /** The person does not want to see their first steps any more. */
+  stepsHidden?: boolean;
+  /** Knowledge was open once. */
+  knowledgeSeen?: boolean;
   /** What pops up on this computer. */
   desktop?: "all" | "decisions" | "none";
 };

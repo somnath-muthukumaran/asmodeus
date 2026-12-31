@@ -5,7 +5,6 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { useLoaded, useSession } from "../../lib/session.ts";
 import { useParts } from "../../parts/context.ts";
 import { ListState } from "../../parts/ListState.tsx";
-import { FirstSteps } from "./FirstSteps.tsx";
 import styles from "./Home.module.css";
 import { removeLabel, useRemoveChat } from "./useRemoveChat.ts";
 import { shortTime } from "./words.ts";
@@ -107,7 +106,9 @@ export function Chats() {
         offline={connection.state !== "online"}
       >
         {chats?.length === 0 ? (
-          <FirstSteps />
+          <p className={styles.quiet}>
+            No chats yet. Write something above to start one.
+          </p>
         ) : (
           <ChatRows
             label="Your chats"

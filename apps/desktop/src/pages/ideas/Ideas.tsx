@@ -18,6 +18,7 @@ import { ListState } from "../../parts/ListState.tsx";
 import { mine, useScope } from "../../parts/scope.ts";
 import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { useView } from "../../parts/view.ts";
+import { ToHome } from "../home/first-day/Empty.tsx";
 import { count, needYou } from "../tickets/words.ts";
 import { Cards } from "./Cards.tsx";
 import { useCommands } from "./commands.tsx";
@@ -242,6 +243,7 @@ function Page({
           empty={{
             title: app ? `No ideas in ${app.name} yet` : "No ideas yet",
             text: "Write one down, or describe it in a chat on Home.",
+            action: <ToHome label="Start with a sentence" />,
           }}
           search={view.search}
           onClear={() => {

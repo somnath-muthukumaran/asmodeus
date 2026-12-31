@@ -3,6 +3,7 @@
 import type { ComponentType } from "react";
 import { Designs } from "../pages/designs/Designs.tsx";
 import { Workspace } from "../pages/designs/workspace/Workspace.tsx";
+import { Arsenal, Knowledge } from "../pages/home/first-day/Empty.tsx";
 import { Home } from "../pages/home/Home.tsx";
 import { Ideas } from "../pages/ideas/Ideas.tsx";
 import { IdeaPage } from "../pages/ideas/idea/IdeaPage.tsx";
@@ -19,6 +20,8 @@ import { TicketPage } from "../pages/tickets/ticket/TicketPage.tsx";
 export const content: Record<string, ComponentType> = {
   "/": Home,
   "/inbox": Inbox,
+  "/knowledge": Knowledge,
+  "/arsenal": Arsenal,
   "/designs": Designs,
   "/designs/workspace": Workspace,
   "/ideas": Ideas,

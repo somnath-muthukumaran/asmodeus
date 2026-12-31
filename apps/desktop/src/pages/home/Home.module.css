@@ -240,3 +240,7 @@
 .now p:empty {
   display: none;
 }
+
+.empty {
+  padding: 2.5rem 1.25rem;
+}

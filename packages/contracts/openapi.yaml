@@ -68,6 +68,19 @@ paths:
             application/json:
               schema: { "$ref": "#/components/schemas/Counts" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/first-steps":
+    get:
+      operationId: getFirstSteps
+      summary: What a person has done of their first steps
+      description: >-
+        Worked out from what is there, so a step is done wherever it was done
+      responses:
+        "200":
+          description: The facts behind the steps
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/FirstSteps" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
   "/last-visit":
     get:
       operationId: getSinceLastVisit
@@ -10070,6 +10083,29 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/InboxNews" }
       required: [cards, news]
+    FirstSteps:
+      type: object
+      properties:
+        joined:
+          type: boolean
+          description: Somebody else made the organisation
+        tools:
+          type: array
+          items: { type: string }
+          description: The coding tools of the person that can work
+        begun:
+          type: boolean
+          description: Somebody has said what to build or change
+        approved:
+          type: boolean
+          description: Somebody said yes to a brief, or to a result
+        others:
+          type: integer
+          description: How many more people joined or are invited
+        decided:
+          type: boolean
+          description: The person has taken a decision
+      required: [joined, tools, begun, approved, others, decided]
     UsageOfTool:
       type: object
       description: One coding tool, with the sign-in of the person who asks

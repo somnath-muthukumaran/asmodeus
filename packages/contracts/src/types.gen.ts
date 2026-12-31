@@ -55,6 +55,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/first-steps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What a person has done of their first steps
+     * @description Worked out from what is there, so a step is done wherever it was done
+     */
+    get: operations["getFirstSteps"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/last-visit": {
     parameters: {
       query?: never;
@@ -7198,6 +7218,20 @@ export interface components {
       cards: components["schemas"]["InboxCard"][];
       news: components["schemas"]["InboxNews"][];
     };
+    FirstSteps: {
+      /** @description Somebody else made the organisation */
+      joined: boolean;
+      /** @description The coding tools of the person that can work */
+      tools: string[];
+      /** @description Somebody has said what to build or change */
+      begun: boolean;
+      /** @description Somebody said yes to a brief, or to a result */
+      approved: boolean;
+      /** @description How many more people joined or are invited */
+      others: number;
+      /** @description The person has taken a decision */
+      decided: boolean;
+    };
     /** @description One coding tool, with the sign-in of the person who asks */
     UsageOfTool: {
       provider: string;
@@ -7688,6 +7722,27 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Counts"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+    };
+  };
+  getFirstSteps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The facts behind the steps */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FirstSteps"];
         };
       };
       401: components["responses"]["NotSignedIn"];

@@ -128,6 +128,7 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"GET", "/me", nil, nil},
 		{"GET", "/people", nil, nil},
 		{"GET", "/last-visit?from=2026-01-01T00:00:00Z", nil, nil},
+		{"GET", "/first-steps", nil, nil},
 		{"GET", "/tool-checks", nil, nil},
 		{"POST", "/tool-checks", contracts.CheckTools{}, nil},
 		{"POST", "/tool-checks/take", nil, nil},

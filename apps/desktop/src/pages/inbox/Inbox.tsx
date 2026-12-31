@@ -12,6 +12,7 @@ import { useScope } from "../../parts/scope.ts";
 import { useTechnical } from "../../parts/technical.tsx";
 import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { type Filter, useView } from "../../parts/view.ts";
+import { ToHome } from "../home/first-day/Empty.tsx";
 import { appIdOf, cardOf, type Shown } from "./cards.ts";
 import styles from "./Inbox.module.css";
 import { Pane, rowId } from "./Pane.tsx";
@@ -204,6 +205,7 @@ export function Inbox() {
     text: me.alone
       ? "Decisions arrive here when an agent needs you."
       : `Decisions for the ${roles.length === 1 ? "role" : "roles"} ${roles.join(" and ")} arrive here. Team shows what waits for others.`,
+    action: <ToHome />,
   };
   // Only what is done is left.
   const quiet =

@@ -21,6 +21,7 @@ import {
   ScreenPictures,
   type ScreenText,
   ScreenTexts,
+  TodoRows,
   Tree,
   type TreeNode,
   WorkGraph,
@@ -682,6 +683,24 @@ export function Lists() {
         >
           Gloves.
         </Fold>
+      </Section>
+
+      <Section title="Todo rows">
+        <TodoRows
+          label="This morning"
+          actions={<Button variant="quiet">Hide</Button>}
+          rows={[
+            { id: "a", title: "Water the leeks", line: "Bed 4", done: true },
+            {
+              id: "b",
+              title: "Rake the path",
+              line: "It takes ten minutes",
+              done: false,
+              action: <Button variant="main">Begin</Button>,
+            },
+            { id: "c", title: long, line: long, done: false },
+          ]}
+        />
       </Section>
 
       <Section title="Tree">

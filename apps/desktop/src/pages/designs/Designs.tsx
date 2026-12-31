@@ -27,6 +27,7 @@ import { ListState } from "../../parts/ListState.tsx";
 import { mine, useScope } from "../../parts/scope.ts";
 import { ViewOptions } from "../../parts/ViewOptions.tsx";
 import { useView } from "../../parts/view.ts";
+import { ToHome } from "../home/first-day/Empty.tsx";
 import listStyles from "../tickets/Tickets.module.css";
 import { count, listed, needYou } from "../tickets/words.ts";
 import styles from "./Designs.module.css";
@@ -209,10 +210,12 @@ function Page({ ideas }: { ideas: Loaded<Idea[]> }) {
               ? {
                   title: "No screens are drawn yet",
                   text: "Every HTML file in docs/design of a repository appears here by itself.",
+                  action: <ToHome />,
                 }
               : {
                   title: "Nothing needs screens",
                   text: "Ideas and tickets that change a screen appear here.",
+                  action: <ToHome />,
                 }
           }
           search={view.search}

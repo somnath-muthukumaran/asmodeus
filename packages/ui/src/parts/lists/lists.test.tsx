@@ -20,6 +20,7 @@ import {
   type RowListGroup,
   ScreenPictures,
   ScreenTexts,
+  TodoRows,
   Tree,
   type TreeNode,
   WorkGraph,
@@ -33,6 +34,32 @@ const rows = (from: number, count: number) =>
     id: `r${from + i}`,
     title: `Bed ${from + i}`,
   }));
+
+describe("TodoRows", () => {
+  it("counts what is done, and offers only what is left", () => {
+    const water = <button type="button">Water</button>;
+    render(
+      <TodoRows
+        label="This morning"
+        rows={[
+          { id: "a", title: "Water the leeks", done: true, action: water },
+          { id: "b", title: "Rake", line: long, done: false, action: water },
+          { id: "c", title: "Rest", done: false },
+        ]}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "This morning" });
+    expect(within(box).getByRole("status").textContent).toBe("1 of 3 done");
+    expect(within(box).getAllByRole("button")).toHaveLength(1);
+    const items = within(box).getAllByRole("listitem");
+    expect(items.map((one) => one.getAttribute("aria-current"))).toEqual([
+      null,
+      "step",
+      null,
+    ]);
+    expect(items[0]?.textContent).toContain("Done");
+  });
+});
 
 describe("RowList", () => {
   const groups: RowListGroup[] = [

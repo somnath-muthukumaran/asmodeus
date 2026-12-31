@@ -566,13 +566,21 @@ describe("an idea that was made here", () => {
     });
   });
 
-  it("leads to the idea for every other decision", async () => {
-    made("requirements");
-    progress(0);
-    cardsOf("what");
-    await open();
-    screen.getByText("It waits for a decision. Open the idea to read it.");
-  });
+  it.each([
+    ["requirements", "what"],
+    ["screens", "look"],
+    ["split", "plan_price"],
+  ] as const)(
+    "is decided here in %s, with the card of the Inbox",
+    async (state, kind) => {
+      made(state);
+      progress(0);
+      cardsOf(kind);
+      await open();
+      screen.getByRole("button", { name: /^(Approve|Yes|Start the work)/ });
+      expect(page()).not.toContain("It waits");
+    },
+  );
 });
 
 describe("an answered question", () => {

@@ -44,7 +44,7 @@ const over: Partial<Record<IdeaState, string>> = {
   done: "Done",
 };
 
-/** An idea asks its questions where it was wished for. */
+/** An idea asks and is signed where it was wished for, as in the Inbox. */
 export function IdeaAtWork({ id, decides }: { id: string; decides: string }) {
   const idea = useLoaded<Idea>(`/ideas/${id}`, ["idea"]).data;
   const progress = useLoaded<IdeasProgress>("/idea-progress", [
@@ -58,7 +58,6 @@ export function IdeaAtWork({ id, decides }: { id: string; decides: string }) {
     ({ item, decision }) =>
       item.id === id && (isOpen(decision) || counts(decision)),
   );
-  const questions = cards.filter((c) => c.decision.kind === "questions");
   const ended = over[idea.state];
   const why = progress?.why ? `: ${progress.why}` : "";
   const text = ended
@@ -67,19 +66,17 @@ export function IdeaAtWork({ id, decides }: { id: string; decides: string }) {
       ? decides
       : isPaused(idea)
         ? "Paused. You can continue it on the idea’s page."
-        : questions.length
+        : cards.length
           ? undefined
-          : cards.length
-            ? "It waits for a decision. Open the idea to read it."
-            : progress?.working
-              ? (atWork[idea.state] ?? "An agent works on it now")
-              : progress && idea.state in atWork
-                ? "It waits for an agent"
-                : undefined;
+          : progress?.working
+            ? (atWork[idea.state] ?? "An agent works on it now")
+            : progress && idea.state in atWork
+              ? "It waits for an agent"
+              : undefined;
   return (
     <>
       {text && <Line>{text}</Line>}
-      {questions.map((card) => (
+      {cards.map((card) => (
         <Decision key={card.decision.id} card={card} now={Date.now()} />
       ))}
     </>
