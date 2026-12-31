@@ -51,6 +51,7 @@ import {
   rowsOf,
   statusOf,
 } from "./facts.ts";
+import { GoLive } from "./GoLive.tsx";
 import { EditRelease } from "./NameAndDate.tsx";
 import { mayDecideRelease, Now } from "./Now.tsx";
 import { type Draft, Note, useCopyNote } from "./note/Note.tsx";
@@ -326,6 +327,9 @@ function Full({
                     noteLines={note.data?.lines.length ?? 0}
                     steps={steps}
                   />
+                  {(phase === "ready" || phase === "released") && (
+                    <GoLive release={release} people={people} mayPlan={plans} />
+                  )}
                   <ReleaseTickets
                     rows={rows}
                     mayMove={plans && open}

@@ -2428,6 +2428,53 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/releases/{id}/go-live": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Reads what a person still has to do before people can use the app
+     * @description Made from what is known about the app: how it runs, its database and the
+     *     names of its settings. Asmodeus does none of it. What was done once counts
+     *     for the later releases of the app too.
+     */
+    get: operations["getGoLive"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/mark-todo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Says that a step before people can use the app is done or not needed
+     * @description Allowed when: the release is ready to release or released, and the person may
+     *     change it. Somebody has to be named for the step "on_call".
+     *     Voids: nothing.
+     *     Sent twice: the first answer again.
+     */
+    post: operations["markTodo"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/merge-order": {
     parameters: {
       query?: never;
@@ -3693,6 +3740,8 @@ export interface components {
       base?: components["schemas"]["AppBase"];
       /** @description The tickets that a person put in an order for the merge. The others come after them, the first that waited first */
       mergeOrder?: string[];
+      /** @description What a person did so that people can use the app */
+      goLive?: components["schemas"]["GoLiveMark"][];
       /** @description No agent begins until a person has seen which tool and model will work and what it may cost */
       askBeforeWork?: boolean;
       peopleIds: string[];
@@ -6783,6 +6832,59 @@ export interface components {
       step: components["schemas"]["ReleaseStep"];
       reason?: string;
     };
+    /** @enum {string} */
+    GoLiveKey:
+      | "hosting"
+      | "handing_out"
+      | "address"
+      | "live_keys"
+      | "backups"
+      | "monitoring"
+      | "legal"
+      | "on_call"
+      | "payment"
+      | "email";
+    /** @enum {string} */
+    GoLiveState: "open" | "done" | "not_needed";
+    GoLiveMark: {
+      key: components["schemas"]["GoLiveKey"];
+      state: components["schemas"]["GoLiveState"];
+      byId: string;
+      /** Format: date-time */
+      at: string;
+      /** @description The names of the settings that there were then */
+      settings: string[];
+      /** @description Who is on call */
+      personId?: string;
+    };
+    GoLiveStep: {
+      key: components["schemas"]["GoLiveKey"];
+      title: string;
+      why: string;
+      /** @description What to do, one thing after the other */
+      how: string[];
+      /** @description Names of the settings it is about, never their values */
+      settings: string[];
+      state: components["schemas"]["GoLiveState"];
+      /** @description Settings that are new since it was done. It is open again */
+      addedSince?: string[];
+      /** @description Who is on call */
+      personId?: string;
+      byId?: string;
+      /** Format: date-time */
+      at?: string;
+    };
+    GoLive: {
+      steps: components["schemas"]["GoLiveStep"][];
+    };
+    MarkTodoCommand: {
+      commandId: components["schemas"]["CommandId"];
+      releaseId: string;
+      key: components["schemas"]["GoLiveKey"];
+      answer: components["schemas"]["GoLiveState"];
+      /** @description Only for "on_call" */
+      personId?: string;
+    };
     MergeOrderCommand: {
       commandId: components["schemas"]["CommandId"];
       appId: string;
@@ -6936,6 +7038,7 @@ export interface components {
       | "promote"
       | "release_step"
       | "merge_order"
+      | "mark_todo"
       | "word_note"
       | "archive"
       | "bring_document"
@@ -6994,6 +7097,7 @@ export interface components {
       | "promote"
       | "release_step"
       | "merge_order"
+      | "mark_todo"
       | "word_note"
       | "archive"
       | "bring_document"
@@ -11640,6 +11744,60 @@ export interface operations {
     };
     responses: {
       /** @description It is asked for, also when it was asked for before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  getGoLive: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The steps, in the order to do them */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GoLive"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  markTodo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MarkTodoCommand"];
+      };
+    };
+    responses: {
+      /** @description Marked, also when it was sent before */
       200: {
         headers: {
           [name: string]: unknown;

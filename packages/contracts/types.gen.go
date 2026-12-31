@@ -544,6 +544,7 @@ const (
 	CommandNameDecline             CommandName = "decline"
 	CommandNameHandBack            CommandName = "hand_back"
 	CommandNameHandIn              CommandName = "hand_in"
+	CommandNameMarkTodo            CommandName = "mark_todo"
 	CommandNameMergeOrder          CommandName = "merge_order"
 	CommandNamePassOn              CommandName = "pass_on"
 	CommandNamePause               CommandName = "pause"
@@ -621,6 +622,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameHandBack:
 		return true
 	case CommandNameHandIn:
+		return true
+	case CommandNameMarkTodo:
 		return true
 	case CommandNameMergeOrder:
 		return true
@@ -1192,6 +1195,7 @@ const (
 	EventCommandDecline             EventCommand = "decline"
 	EventCommandHandBack            EventCommand = "hand_back"
 	EventCommandHandIn              EventCommand = "hand_in"
+	EventCommandMarkTodo            EventCommand = "mark_todo"
 	EventCommandMergeOrder          EventCommand = "merge_order"
 	EventCommandNextStep            EventCommand = "next_step"
 	EventCommandPassOn              EventCommand = "pass_on"
@@ -1277,6 +1281,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandHandBack:
 		return true
 	case EventCommandHandIn:
+		return true
+	case EventCommandMarkTodo:
 		return true
 	case EventCommandMergeOrder:
 		return true
@@ -1507,6 +1513,69 @@ func (e GateMode) Valid() bool {
 	case GateModeNone:
 		return true
 	case GateModePerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GoLiveKey.
+const (
+	GoLiveKeyAddress    GoLiveKey = "address"
+	GoLiveKeyBackups    GoLiveKey = "backups"
+	GoLiveKeyEmail      GoLiveKey = "email"
+	GoLiveKeyHandingOut GoLiveKey = "handing_out"
+	GoLiveKeyHosting    GoLiveKey = "hosting"
+	GoLiveKeyLegal      GoLiveKey = "legal"
+	GoLiveKeyLiveKeys   GoLiveKey = "live_keys"
+	GoLiveKeyMonitoring GoLiveKey = "monitoring"
+	GoLiveKeyOnCall     GoLiveKey = "on_call"
+	GoLiveKeyPayment    GoLiveKey = "payment"
+)
+
+// Valid indicates whether the value is a known member of the GoLiveKey enum.
+func (e GoLiveKey) Valid() bool {
+	switch e {
+	case GoLiveKeyAddress:
+		return true
+	case GoLiveKeyBackups:
+		return true
+	case GoLiveKeyEmail:
+		return true
+	case GoLiveKeyHandingOut:
+		return true
+	case GoLiveKeyHosting:
+		return true
+	case GoLiveKeyLegal:
+		return true
+	case GoLiveKeyLiveKeys:
+		return true
+	case GoLiveKeyMonitoring:
+		return true
+	case GoLiveKeyOnCall:
+		return true
+	case GoLiveKeyPayment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GoLiveState.
+const (
+	GoLiveStateDone      GoLiveState = "done"
+	GoLiveStateNotNeeded GoLiveState = "not_needed"
+	GoLiveStateOpen      GoLiveState = "open"
+)
+
+// Valid indicates whether the value is a known member of the GoLiveState enum.
+func (e GoLiveState) Valid() bool {
+	switch e {
+	case GoLiveStateDone:
+		return true
+	case GoLiveStateNotNeeded:
+		return true
+	case GoLiveStateOpen:
 		return true
 	default:
 		return false
@@ -3943,7 +4012,10 @@ type App struct {
 
 	// DocsRepositoryId The repository that holds the documents
 	DocsRepositoryId *string `json:"docsRepositoryId,omitempty"`
-	Id               string  `json:"id"`
+
+	// GoLive What a person did so that people can use the app
+	GoLive *[]GoLiveMark `json:"goLive,omitempty"`
+	Id     string        `json:"id"`
 
 	// Key IDEA is reserved, so that ticket and idea numbers never match
 	//
@@ -5966,6 +6038,52 @@ type GateKey string
 // GateMode defines model for GateMode.
 type GateMode string
 
+// GoLive defines model for GoLive.
+type GoLive struct {
+	Steps []GoLiveStep `json:"steps"`
+}
+
+// GoLiveKey defines model for GoLiveKey.
+type GoLiveKey string
+
+// GoLiveMark defines model for GoLiveMark.
+type GoLiveMark struct {
+	At   time.Time `json:"at"`
+	ById string    `json:"byId"`
+	Key  GoLiveKey `json:"key"`
+
+	// PersonId Who is on call
+	PersonId *string `json:"personId,omitempty"`
+
+	// Settings The names of the settings that there were then
+	Settings []string    `json:"settings"`
+	State    GoLiveState `json:"state"`
+}
+
+// GoLiveState defines model for GoLiveState.
+type GoLiveState string
+
+// GoLiveStep defines model for GoLiveStep.
+type GoLiveStep struct {
+	// AddedSince Settings that are new since it was done. It is open again
+	AddedSince *[]string  `json:"addedSince,omitempty"`
+	At         *time.Time `json:"at,omitempty"`
+	ById       *string    `json:"byId,omitempty"`
+
+	// How What to do, one thing after the other
+	How []string  `json:"how"`
+	Key GoLiveKey `json:"key"`
+
+	// PersonId Who is on call
+	PersonId *string `json:"personId,omitempty"`
+
+	// Settings Names of the settings it is about, never their values
+	Settings []string    `json:"settings"`
+	State    GoLiveState `json:"state"`
+	Title    string      `json:"title"`
+	Why      string      `json:"why"`
+}
+
 // GrantLevels defines model for GrantLevels.
 type GrantLevels struct {
 	Admin     Level `json:"admin"`
@@ -6769,6 +6887,21 @@ type MapRow struct {
 
 // MapRowChange defines model for MapRow.Change.
 type MapRowChange string
+
+// MarkTodoCommand defines model for MarkTodoCommand.
+type MarkTodoCommand struct {
+	Answer GoLiveState `json:"answer"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	Key       GoLiveKey `json:"key"`
+
+	// PersonId Only for "on_call"
+	PersonId  *string `json:"personId,omitempty"`
+	ReleaseId string  `json:"releaseId"`
+}
 
 // Me defines model for Me.
 type Me struct {
@@ -10006,6 +10139,9 @@ type HandBackJSONRequestBody = HandBackCommand
 
 // HandInJSONRequestBody defines body for HandIn for application/json ContentType.
 type HandInJSONRequestBody = HandInCommand
+
+// MarkTodoJSONRequestBody defines body for MarkTodo for application/json ContentType.
+type MarkTodoJSONRequestBody = MarkTodoCommand
 
 // ChangeMergeOrderJSONRequestBody defines body for ChangeMergeOrder for application/json ContentType.
 type ChangeMergeOrderJSONRequestBody = MergeOrderCommand

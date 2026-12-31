@@ -423,3 +423,7 @@ export type NoteLine = Schemas["NoteLine"];
 export type NoteTicket = Schemas["NoteTicket"];
 export type ReleaseNote = Schemas["ReleaseNote"];
 export type WordedLine = Schemas["WordedLine"];
+export type GoLive = Schemas["GoLive"];
+export type GoLiveKey = Schemas["GoLiveKey"];
+export type GoLiveState = Schemas["GoLiveState"];
+export type GoLiveStep = Schemas["GoLiveStep"];

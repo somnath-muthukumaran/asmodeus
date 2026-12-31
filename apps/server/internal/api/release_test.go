@@ -1,7 +1,9 @@
 package api
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -311,5 +313,31 @@ func TestNothingDeploys(t *testing.T) {
 	}
 	if found := regexp.MustCompile(`(?i)handle\("[^"]*(deploy|publish|rollout)[^"]*"`).Find(routes); found != nil {
 		t.Fatalf("%s", found)
+	}
+}
+
+// Nor does a word say so. Only a person puts something live.
+func TestNoWordSaysThatItWasDeployed(t *testing.T) {
+	says := regexp.MustCompile(`(?i)\b(was|is|has been|have been|been|we|asmodeus|app) (now )?(deployed|put live|published)\b|\bis (now )?live\b|\bdeployed (to|on)\b|\bdeploy now\b`)
+	for _, root := range []string{"../../internal", "../../../desktop/src", "../../../runner/src"} {
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.Contains(path, "test") || !slices.Contains([]string{".go", ".ts", ".tsx"}, filepath.Ext(path)) {
+				return err
+			}
+			text, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			for _, line := range strings.Split(string(text), "\n") {
+				if found := says.FindString(line); found != "" && !strings.Contains(line, "Nothing is deployed") &&
+					!strings.Contains(line, "when it is live") && !strings.Contains(line, "Nothing that is live changes") {
+					t.Errorf("%s says %q", path, found)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }

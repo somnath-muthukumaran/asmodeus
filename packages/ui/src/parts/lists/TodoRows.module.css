@@ -45,6 +45,10 @@
   border-top: 1px solid var(--line);
 }
 
+.row:has(details[open]) {
+  align-items: flex-start;
+}
+
 .mark {
   display: inline-flex;
   box-sizing: border-box;
@@ -89,4 +93,17 @@
 .row[data-done] .title {
   color: var(--ink2);
   font-weight: 500;
+}
+
+.more {
+  color: var(--ink2);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.more summary {
+  width: fit-content;
+  min-height: var(--target);
+  line-height: var(--target);
+  cursor: pointer;
 }

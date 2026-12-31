@@ -224,6 +224,8 @@ func TestEveryRoleAtEveryAddress(t *testing.T) {
 		{"POST", "/commands/release-step", contracts.ReleaseStepCommand{CommandId: id(), ReleaseId: release.Id, Step: "released"}, []question{{"releases", "others"}}},
 		{"GET", "/releases/" + release.Id + "/note", nil, []question{{"releases", "view"}}},
 		{"POST", "/commands/word-note", contracts.WordNoteCommand{CommandId: id(), ReleaseId: release.Id}, []question{{"releases", "others"}}},
+		{"GET", "/releases/" + release.Id + "/go-live", nil, []question{{"releases", "view"}}},
+		{"POST", "/commands/mark-todo", contracts.MarkTodoCommand{CommandId: id(), ReleaseId: release.Id, Key: "legal", Answer: "done"}, []question{{"releases", "others"}}},
 		{"POST", "/commands/merge-order", contracts.MergeOrderCommand{CommandId: id(), AppId: "none", TicketIds: []string{}}, []question{{"releases", "others"}}},
 		{"GET", "/apps/" + e.app.Id + "/merge-queue", nil, []question{{"tickets", "view"}}},
 		{"POST", "/releases", contracts.ReleaseNew{AppId: "none", Name: "2"}, []question{{"releases", "others"}}},

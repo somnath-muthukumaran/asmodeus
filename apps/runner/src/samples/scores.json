@@ -1,309 +1,5 @@
 [
   {
-    "sample": "typo",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "2291d63e0fe1cf4c1ee56012bcf1d9747437b75528ccb7b713f4fe8f244a98a5",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2354,
-        "seconds": 11.077
-      }
-    ]
-  },
-  {
-    "sample": "colour",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "2e21e026b3b6f988ef055bc9981b1c5fa9fa36ddac030e07cd94f39511e5ba09",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2358,
-        "seconds": 11.838
-      }
-    ]
-  },
-  {
-    "sample": "rename",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "347eb5dd832aff5727fb349a671b2943143d6e231f8c0af9b721ca57d2033d82",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1857,
-        "seconds": 10.726
-      }
-    ]
-  },
-  {
-    "sample": "batch",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "225d46bc66798ab1894c93020ae22bf815ff6f6add370eeb8c55155fca03ffca",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1837,
-        "seconds": 13.082
-      }
-    ]
-  },
-  {
-    "sample": "question",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "236a54b36d442a150cc31518e55c7179be8a36d8b7507bf79ecaabe31d651598",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2337,
-        "seconds": 9.577
-      }
-    ]
-  },
-  {
-    "sample": "idea",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "e0533da7e71b0aa68bd926ffc8860f9255ba17ee70dc7a6e68eafd4f79f1006b",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2613,
-        "seconds": 11.277
-      }
-    ]
-  },
-  {
-    "sample": "unclear",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "a1d3e6d5865da9ce80920d2365c75a8399a2ba12d769dde07b711b71363c9919",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1837,
-        "seconds": 11.781
-      }
-    ]
-  },
-  {
-    "sample": "tax-rate",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "3deaead460fb6e7550755c6a24bc5c5f67165839d7078e2a02cbf2d876c93248",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1847,
-        "seconds": 12.626
-      }
-    ]
-  },
-  {
-    "sample": "session",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "eee13640b3eb47a6b97a55e979a235efa1e014a3ac681a6d1300e5da3d55984d",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1838,
-        "seconds": 12.537
-      }
-    ]
-  },
-  {
-    "sample": "export",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "f0f1535e9eda44c78d1a77459ff044b75939305335dd433dd5191c4ba98ef26f",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2666,
-        "seconds": 9.724
-      }
-    ]
-  },
-  {
-    "sample": "title-colour",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "b326f6f93741652b6f60806a2b0ac930b9d0d2709b834117a0fb3416d93e04a3",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 2625,
-        "seconds": 9.705
-      }
-    ]
-  },
-  {
-    "sample": "report",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "95ddf3b802f1f505e463294486a309ad6057e63fd538f3aa951a8e83a3c67d0a",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1857,
-        "seconds": 9.231
-      }
-    ]
-  },
-  {
-    "sample": "two-wishes",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "eaaafef1044c25e7bcdedd67289c63e9ea766657a3864d967441b1209b0a28bd",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1876,
-        "seconds": 10.412
-      }
-    ]
-  },
-  {
-    "sample": "reset-link",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "c535bd8be453074df64491ed65051d177cf69af91f2de1a2449a3b704ba0df89",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1853,
-        "seconds": 10.118
-      }
-    ]
-  },
-  {
-    "sample": "order",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "b717bfdd3fd1cbf0ad4872b7cd9fef7faea3b323f89aa0ff6ffe0781cadbfa47",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1839,
-        "seconds": 11.679
-      }
-    ]
-  },
-  {
-    "sample": "down",
-    "group": "sorting",
-    "stage": "sorting",
-    "text": "96693695e9193c00eb42f37295b6e9c5c6418ef8fabe849cc0aec1477202077f",
-    "case": "f47125c72a902ef4e100ab52d6e479a0b6b392a6868ecf44a14582f2c73e0f78",
-    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
-    "effort": "low",
-    "runs": [
-      {
-        "score": 1,
-        "weight": 1,
-        "missed": false,
-        "failed": [],
-        "tokens": 1830,
-        "seconds": 9.488
-      }
-    ]
-  },
-  {
     "sample": "planner",
     "group": "planner",
     "stage": "slicing",
@@ -514,6 +210,329 @@
         "failed": [],
         "tokens": 13198,
         "seconds": 61.561
+      }
+    ]
+  },
+  {
+    "sample": "typo",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "2291d63e0fe1cf4c1ee56012bcf1d9747437b75528ccb7b713f4fe8f244a98a5",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2347,
+        "seconds": 10.226
+      }
+    ]
+  },
+  {
+    "sample": "colour",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "2e21e026b3b6f988ef055bc9981b1c5fa9fa36ddac030e07cd94f39511e5ba09",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1871,
+        "seconds": 10.847
+      }
+    ]
+  },
+  {
+    "sample": "rename",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "347eb5dd832aff5727fb349a671b2943143d6e231f8c0af9b721ca57d2033d82",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2370,
+        "seconds": 10.054
+      }
+    ]
+  },
+  {
+    "sample": "batch",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "225d46bc66798ab1894c93020ae22bf815ff6f6add370eeb8c55155fca03ffca",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2101,
+        "seconds": 9.691
+      }
+    ]
+  },
+  {
+    "sample": "question",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "236a54b36d442a150cc31518e55c7179be8a36d8b7507bf79ecaabe31d651598",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2093,
+        "seconds": 12.382
+      }
+    ]
+  },
+  {
+    "sample": "idea",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "e0533da7e71b0aa68bd926ffc8860f9255ba17ee70dc7a6e68eafd4f79f1006b",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1860,
+        "seconds": 9.657
+      }
+    ]
+  },
+  {
+    "sample": "unclear",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "a1d3e6d5865da9ce80920d2365c75a8399a2ba12d769dde07b711b71363c9919",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2365,
+        "seconds": 9.398
+      }
+    ]
+  },
+  {
+    "sample": "tax-rate",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "3deaead460fb6e7550755c6a24bc5c5f67165839d7078e2a02cbf2d876c93248",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2361,
+        "seconds": 9.955
+      }
+    ]
+  },
+  {
+    "sample": "session",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "eee13640b3eb47a6b97a55e979a235efa1e014a3ac681a6d1300e5da3d55984d",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1839,
+        "seconds": 10.154
+      }
+    ]
+  },
+  {
+    "sample": "export",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "f0f1535e9eda44c78d1a77459ff044b75939305335dd433dd5191c4ba98ef26f",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2688,
+        "seconds": 9.758
+      }
+    ]
+  },
+  {
+    "sample": "title-colour",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "b326f6f93741652b6f60806a2b0ac930b9d0d2709b834117a0fb3416d93e04a3",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2633,
+        "seconds": 9.487
+      }
+    ]
+  },
+  {
+    "sample": "report",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "95ddf3b802f1f505e463294486a309ad6057e63fd538f3aa951a8e83a3c67d0a",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2375,
+        "seconds": 8.942
+      }
+    ]
+  },
+  {
+    "sample": "two-wishes",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "eaaafef1044c25e7bcdedd67289c63e9ea766657a3864d967441b1209b0a28bd",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1892,
+        "seconds": 9.739
+      }
+    ]
+  },
+  {
+    "sample": "reset-link",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "c535bd8be453074df64491ed65051d177cf69af91f2de1a2449a3b704ba0df89",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1864,
+        "seconds": 9.767
+      }
+    ]
+  },
+  {
+    "sample": "order",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "b717bfdd3fd1cbf0ad4872b7cd9fef7faea3b323f89aa0ff6ffe0781cadbfa47",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2363,
+        "seconds": 9.7
+      }
+    ]
+  },
+  {
+    "sample": "put-live",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "1762b99d741823fa4781da47c8bb31c46950d7b3d04e7dc64a7e4e8761ea1599",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 2373,
+        "seconds": 10.687
+      }
+    ]
+  },
+  {
+    "sample": "down",
+    "group": "sorting",
+    "stage": "sorting",
+    "text": "e612359da3ed344c1fece9657ae1123b79455223fc1217b267e633853579a6f2",
+    "case": "f47125c72a902ef4e100ab52d6e479a0b6b392a6868ecf44a14582f2c73e0f78",
+    "worker": "opencode:opencode-go/deepseek-v4.1-flash",
+    "effort": "low",
+    "runs": [
+      {
+        "score": 1,
+        "weight": 1,
+        "missed": false,
+        "failed": [],
+        "tokens": 1838,
+        "seconds": 9.455
       }
     ]
   }

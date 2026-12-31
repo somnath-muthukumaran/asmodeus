@@ -12,6 +12,10 @@ export type TodoRowsProps = {
     done: boolean;
     /** Only as long as it is not done. */
     action?: ReactNode;
+    /** Only when it is done, for example to open it again. */
+    doneAction?: ReactNode;
+    /** What stands in it when it is opened. */
+    more?: { label: string; content: ReactNode };
   }[];
   /** Beside the number that is done, for example a button to hide it. */
   actions?: ReactNode;
@@ -40,14 +44,23 @@ export function TodoRows({ label, rows, actions }: TodoRowsProps) {
             <span className={styles.mark} aria-hidden="true">
               {row.done ? <Icon name="approve" /> : at + 1}
             </span>
-            <span className={styles.words}>
+            <div className={styles.words}>
               <span className={styles.title}>
                 {row.title}
                 {row.done && <span className={hidden.hidden}> Done</span>}
               </span>
               {row.line && <span className={styles.line}>{row.line}</span>}
-            </span>
-            {!row.done && row.action}
+              {row.more && (
+                <details className={styles.more}>
+                  <summary>
+                    {row.more.label}
+                    <span className={hidden.hidden}>: {row.title}</span>
+                  </summary>
+                  {row.more.content}
+                </details>
+              )}
+            </div>
+            {row.done ? row.doneAction : row.action}
           </li>
         ))}
       </ol>

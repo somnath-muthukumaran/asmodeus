@@ -32,6 +32,7 @@ export const lists: Record<string, string[]> = {
   "parts/lists/TodoRows.module.css .label": ["panel"],
   "parts/lists/TodoRows.module.css .count, .line": ["panel"],
   "parts/lists/TodoRows.module.css .mark": ["panel"],
+  "parts/lists/TodoRows.module.css .more": ["panel"],
   "parts/lists/TodoRows.module.css .title": ["panel"],
   "parts/lists/TodoRows.module.css .row[data-done] .mark": ["#1e7f4f"],
   "parts/lists/TodoRows.module.css .row[data-done] .title": ["panel"],

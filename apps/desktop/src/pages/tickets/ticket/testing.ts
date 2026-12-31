@@ -5,6 +5,7 @@ import type {
   Decision,
   Document,
   Event,
+  GoLiveStep,
   HistoryLine,
   Idea,
   InboxCard,
@@ -177,6 +178,7 @@ export function world(connection: Connection["state"] = "online") {
     queue: [] as MergeEntry[],
     history: [] as HistoryLine[],
     note: { lines: [] } as ReleaseNote,
+    live: [] as GoLiveStep[],
     sent: [] as Sent[],
     asked: [] as string[],
     down: false,
@@ -201,6 +203,7 @@ export function world(connection: Connection["state"] = "online") {
     if (name.endsWith("/first-work")) return server.firstWork ?? [];
     if (name.endsWith("/merge-queue")) return { entries: server.queue };
     if (name.endsWith("/history")) return server.history;
+    if (name.endsWith("/go-live")) return { steps: server.live };
     if (/^\/releases\/.*\/note$/.test(name)) return server.note;
     if (name === "/inbox") return { cards: server.cards, news: [] };
     if (name === "/releases") return server.releases;

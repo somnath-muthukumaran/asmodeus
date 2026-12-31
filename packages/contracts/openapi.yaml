@@ -2858,6 +2858,49 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/releases/{id}/go-live":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getGoLive
+      summary: Reads what a person still has to do before people can use the app
+      description: |
+        Made from what is known about the app: how it runs, its database and the
+        names of its settings. Asmodeus does none of it. What was done once counts
+        for the later releases of the app too.
+      responses:
+        "200":
+          description: The steps, in the order to do them
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/GoLive" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/commands/mark-todo":
+    post:
+      operationId: markTodo
+      summary: Says that a step before people can use the app is done or not needed
+      description: |
+        Allowed when: the release is ready to release or released, and the person may
+        change it. Somebody has to be named for the step "on_call".
+        Voids: nothing.
+        Sent twice: the first answer again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/MarkTodoCommand" }
+      responses:
+        "200":
+          description: Marked, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/merge-order":
     post:
       operationId: changeMergeOrder
@@ -4392,6 +4435,10 @@ components:
               description: >-
                 The tickets that a person put in an order for the merge. The
                 others come after them, the first that waited first
+            goLive:
+              type: array
+              items: { "$ref": "#/components/schemas/GoLiveMark" }
+              description: What a person did so that people can use the app
             askBeforeWork:
               type: boolean
               description: >-
@@ -9417,6 +9464,74 @@ components:
         reason: { type: string }
       required: [commandId, releaseId, step]
       additionalProperties: false
+    GoLiveKey:
+      type: string
+      enum:
+        - hosting
+        - handing_out
+        - address
+        - live_keys
+        - backups
+        - monitoring
+        - legal
+        - on_call
+        - payment
+        - email
+    GoLiveState: { type: string, enum: [open, done, not_needed] }
+    GoLiveMark:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/GoLiveKey" }
+        state: { "$ref": "#/components/schemas/GoLiveState" }
+        byId: { type: string }
+        at: { type: string, format: date-time }
+        settings:
+          type: array
+          items: { type: string }
+          description: The names of the settings that there were then
+        personId: { type: string, description: Who is on call }
+      required: [key, state, byId, at, settings]
+      additionalProperties: false
+    GoLiveStep:
+      type: object
+      properties:
+        key: { "$ref": "#/components/schemas/GoLiveKey" }
+        title: { type: string }
+        why: { type: string }
+        how:
+          type: array
+          items: { type: string }
+          description: What to do, one thing after the other
+        settings:
+          type: array
+          items: { type: string }
+          description: Names of the settings it is about, never their values
+        state: { "$ref": "#/components/schemas/GoLiveState" }
+        addedSince:
+          type: array
+          items: { type: string }
+          description: Settings that are new since it was done. It is open again
+        personId: { type: string, description: Who is on call }
+        byId: { type: string }
+        at: { type: string, format: date-time }
+      required: [key, title, why, how, settings, state]
+    GoLive:
+      type: object
+      properties:
+        steps:
+          type: array
+          items: { "$ref": "#/components/schemas/GoLiveStep" }
+      required: [steps]
+    MarkTodoCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        releaseId: { type: string }
+        key: { "$ref": "#/components/schemas/GoLiveKey" }
+        answer: { "$ref": "#/components/schemas/GoLiveState" }
+        personId: { type: string, description: Only for "on_call" }
+      required: [commandId, releaseId, key, answer]
+      additionalProperties: false
     MergeOrderCommand:
       type: object
       properties:
@@ -9625,6 +9740,7 @@ components:
         - promote
         - release_step
         - merge_order
+        - mark_todo
         - word_note
         - archive
         - bring_document
@@ -9683,6 +9799,7 @@ components:
         - promote
         - release_step
         - merge_order
+        - mark_todo
         - word_note
         - archive
         - bring_document

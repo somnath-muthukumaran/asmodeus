@@ -63,3 +63,20 @@ test("a line of the release note is written, and opens its ticket", async ({
     page.getByRole("heading", { level: 1, name: "Partial refunds" }),
   ).toBeVisible();
 });
+
+test("a person ticks what comes after the release", async ({ as }) => {
+  const { page } = await as("kavya");
+  await page.goto(new URL("/releases/PAY-R3", page.url()).href);
+  const pack = page.getByRole("region", { name: "Go-live pack" });
+  await expect(pack.getByRole("status")).toHaveText("0 of 9 done");
+  await pack.getByText("How to do it").first().press("Enter");
+  await expect(pack.getByText(/^Create an account there/)).toBeVisible();
+  await pack
+    .getByRole("button", { name: "Done: Choose where the app runs" })
+    .press("Enter");
+  await expect(pack.getByRole("status")).toHaveText("1 of 9 done");
+  await pack
+    .getByRole("button", { name: "Open again: Choose where the app runs" })
+    .press("Enter");
+  await expect(pack.getByRole("status")).toHaveText("0 of 9 done");
+});

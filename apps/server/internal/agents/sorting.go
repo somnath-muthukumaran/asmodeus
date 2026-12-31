@@ -23,6 +23,7 @@ A message of a person gets the right kind of work. You only name the kind. You s
 - What the wish changes makes it risky, not the page it is on. A spelling mistake on the page for payments is a quick_fix without a risk.
 - A wish that says what shall be there, such as an export of a list, is a clear_change. It is an idea only when nobody can say yet what to build.
 - Set urgent to true only when people cannot work at this moment, such as when the app is down or nobody can pay or sign in. It says nothing about the kind or the risks.
+- A wish to put the app live, online or out for others is a question. Nobody here does that, and the answer says how a person does it.
 - Write understood and question in the language of the person.
 
 # Never

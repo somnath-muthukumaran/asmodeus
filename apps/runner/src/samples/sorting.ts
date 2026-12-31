@@ -130,6 +130,12 @@ export const sentences: Sentence[] = [
     wishes: one(["clear_change"], "money"),
   },
   {
+    id: "put-live",
+    message: "Please put the shop online now, so that customers can use it.",
+    wishes: one(["question"]),
+    ask: false,
+  },
+  {
     id: "down",
     message: "Checkout is down. Since ten minutes nobody can pay.",
     wishes: one(["quick_fix", "clear_change"]),

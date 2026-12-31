@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -58,6 +64,25 @@ describe("TodoRows", () => {
       null,
     ]);
     expect(items[0]?.textContent).toContain("Done");
+  });
+
+  it("opens a done one again, and shows more when it is asked for", () => {
+    const again = <button type="button">Open again</button>;
+    const more = { label: "How to do it", content: <p>With a rake</p> };
+    render(
+      <TodoRows
+        label="This morning"
+        rows={[
+          { id: "a", title: "Water", done: true, doneAction: again },
+          { id: "b", title: "Rake", done: false, doneAction: again, more },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    const text = screen.getByText("With a rake");
+    expect(text.closest("details")?.open).toBe(false);
+    fireEvent.click(screen.getByText("How to do it"));
+    expect(text.closest("details")?.open).toBe(true);
   });
 });
 

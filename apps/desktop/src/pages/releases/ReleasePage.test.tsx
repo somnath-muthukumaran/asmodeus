@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import type { NoteKind, NoteLine, Release, Ticket } from "@asmodeus/contracts";
+import type {
+  GoLiveStep,
+  NoteKind,
+  NoteLine,
+  Release,
+  Ticket,
+} from "@asmodeus/contracts";
 import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -653,5 +659,93 @@ describe("the release note", () => {
     await open();
     await press("Copy the release note");
     expect(await navigator.clipboard.readText()).toContain("Take care");
+  });
+});
+
+describe("the go-live pack", () => {
+  const step = (
+    key: GoLiveStep["key"],
+    title: string,
+    part: Partial<GoLiveStep> = {},
+  ): GoLiveStep => ({
+    key,
+    title,
+    why: `Why ${title}`,
+    how: ["First this", "Then that"],
+    settings: [],
+    state: "open",
+    ...part,
+  });
+  const pack = () =>
+    within(screen.getByRole("region", { name: "Go-live pack" }));
+  beforeEach(() => {
+    holds(inMain(1));
+    first().state = "ready_to_release";
+    world.server.live = [
+      step("live_keys", "Enter the keys", {
+        settings: ["SHOP_KEY", "MAP_KEY"],
+        addedSince: ["MAP_KEY"],
+      }),
+      step("legal", "Legal pages", {
+        state: "done",
+        byId: "p1",
+        at: today.toISOString(),
+      }),
+      step("on_call", "Who is called"),
+    ];
+  });
+
+  it("says what a person does, how, and that nothing is put live", async () => {
+    await open();
+    screen.getByText(/Asmodeus puts nothing live/);
+    expect(pack().getByRole("status").textContent).toBe("1 of 3 done");
+    pack().getByText("New since it was done: MAP_KEY");
+    pack().getByText("SHOP_KEY, MAP_KEY");
+    pack().getByText(/^Marked by you/);
+    expect(pack().getAllByText("First this")).toHaveLength(3);
+  });
+
+  it("is ticked, left out and opened again", async () => {
+    await open();
+    await press("Done: Enter the keys");
+    const sent = (body: object) =>
+      expect(world.server.sent.at(-1)).toMatchObject({
+        path: "/commands/mark-todo",
+        body: { releaseId: "r1", ...body },
+      });
+    sent({ key: "live_keys", answer: "done" });
+    await choose("More actions for: Enter the keys", "Not needed");
+    sent({ key: "live_keys", answer: "not_needed" });
+    await press("Open again: Legal pages");
+    sent({ key: "legal", answer: "open" });
+    world.server.no = new ApiError("wrong_step", "This comes later.");
+    await press("Done: Enter the keys");
+    screen.getByText("This comes later.");
+  });
+
+  it("asks who is called first, and alone it is you", async () => {
+    const view = await open();
+    await press("Choose: Who is called");
+    await press(/^Kim Sand/);
+    expect(world.server.sent.at(-1)).toMatchObject({
+      body: { key: "on_call", answer: "done", personId: expect.any(String) },
+    });
+    view.unmount();
+    await open(alone);
+    await press("Done: Who is called");
+    expect(world.server.sent.at(-1)).toMatchObject({
+      body: { key: "on_call", answer: "done", personId: "p1" },
+    });
+    expect(document.body.textContent).not.toContain("by you");
+  });
+
+  it("is only read without the right, and comes only after the yes", async () => {
+    const view = await open(developer);
+    pack().getByText("Legal pages");
+    expect(pack().queryAllByRole("button")).toEqual([]);
+    view.unmount();
+    first().state = "planned";
+    await open();
+    expect(screen.queryByText("Go-live pack")).toBeNull();
   });
 });

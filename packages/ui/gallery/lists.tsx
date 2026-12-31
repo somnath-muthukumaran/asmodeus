@@ -690,13 +690,20 @@ export function Lists() {
           label="This morning"
           actions={<Button variant="quiet">Hide</Button>}
           rows={[
-            { id: "a", title: "Water the leeks", line: "Bed 4", done: true },
+            {
+              id: "a",
+              title: "Water the leeks",
+              line: "Bed 4",
+              done: true,
+              doneAction: <Button variant="quiet">Open again</Button>,
+            },
             {
               id: "b",
               title: "Rake the path",
               line: "It takes ten minutes",
               done: false,
               action: <Button variant="main">Begin</Button>,
+              more: { label: "How to do it", content: <p>{long}</p> },
             },
             { id: "c", title: long, line: long, done: false },
           ]}
