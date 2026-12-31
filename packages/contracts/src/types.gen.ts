@@ -486,6 +486,149 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/people/details": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists all people with their role, status and last activity */
+    get: operations["listPeopleDetails"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Changes the role or the apps of a person
+     * @description Nobody changes their own role. The last Owner and the last Lead keep
+     *     theirs. Only an Owner makes an Owner, or changes one.
+     */
+    patch: operations["changePerson"];
+    trace?: never;
+  };
+  "/people/{id}/holds": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Says what a person holds, and who could take it over or stand in
+     * @description Everybody may ask about themselves
+     */
+    get: operations["getPersonHolds"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people/{id}/stand-in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Lets somebody decide too while a person is away
+     * @description Everybody may do this for themselves
+     */
+    put: operations["setStandIn"];
+    post?: never;
+    /** Ends the time away */
+    delete: operations["endStandIn"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people/{id}/deactivate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Signs a person out everywhere and gives what they hold to somebody */
+    post: operations["deactivatePerson"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people/{id}/reactivate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Lets a person sign in again. What was handed over stays where it is */
+    post: operations["reactivatePerson"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/people/{id}/invitation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sends an invitation again, also to somebody who said no */
+    post: operations["inviteAgain"];
+    /** Takes an invitation back */
+    delete: operations["cancelInvitation"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/people/invites": {
     parameters: {
       query?: never;
@@ -4889,8 +5032,9 @@ export interface components {
       joinedAt?: string;
       notifications?: components["schemas"]["NotificationSettings"];
       invitation?: components["schemas"]["InvitedBy"];
-      /** @example 2026-03-09 */
-      standInUntil?: string;
+      standIn?: components["schemas"]["StandIn"];
+      /** @description Who took over what they held when they left */
+      tookOver?: components["schemas"]["TookOver"];
       /** @description Personal settings */
       settings?: {
         [key: string]: unknown;
@@ -9050,7 +9194,11 @@ export interface components {
       | "tool_rules"
       | "models"
       | "agent"
-      | "skill";
+      | "skill"
+      | "person_role"
+      | "person_status"
+      | "person_apps"
+      | "stand_in";
     SettingChange: {
       setting: components["schemas"]["SettingKey"];
       /** @description strategy: its key. providers: the field of the rules. access: the feature and the role, as "costs/qa". decision_rule: the kind. tool_rules: internet, protectedFiles, toolsOff, or the list of commands, run, ask or never. models: the size. agent: size, effort, skills, tools, off or instructions. skill: name, when, text, off, added or deleted, and for one that is built in its key */
@@ -9101,6 +9249,8 @@ export interface components {
       skill?: string;
       decision?: components["schemas"]["ActivityDecision"];
       invited?: components["schemas"]["PersonShort"];
+      /** @description The person whose role, status, apps or stand-in changed */
+      about?: components["schemas"]["PersonShort"];
       note?: string;
       standingInForId?: string;
     };
@@ -9573,7 +9723,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours
        * @enum {string}
        */
       kind:
@@ -9593,7 +9743,9 @@ export interface components {
         | "page_comment"
         | "usage"
         | "signed_out"
-        | "invite_declined";
+        | "invite_declined"
+        | "stands_in"
+        | "took_over";
       item: components["schemas"]["InboxItem"];
       /** @description Of agent_asked */
       appId?: string;
@@ -9696,6 +9848,8 @@ export interface components {
     Invite: {
       email: string;
       role: components["schemas"]["InviteRole"];
+      /** @description Left out for all apps */
+      appIds?: string[];
     };
     InvitePeople: {
       invites: components["schemas"]["Invite"][];
@@ -9714,6 +9868,79 @@ export interface components {
       /** @description Addresses at these sign in there and in no other way */
       domains: string[];
     };
+    /** @description Who can decide too while a person is away. It ends when the day begins on which they are back, in the time zone of the organisation */
+    StandIn: {
+      personId: string;
+      backOn: components["schemas"]["Day"];
+      /** Format: date-time */
+      at: string;
+    };
+    StandInChange: {
+      personId: string;
+      backOn: components["schemas"]["Day"];
+    };
+    /** @example 2026-03-09 */
+    Day: string;
+    TookOver: {
+      personId: string;
+      /** Format: date-time */
+      at: string;
+    };
+    PersonChange: {
+      role?: components["schemas"]["Role"];
+      appIds?: string[];
+    };
+    Deactivation: {
+      /** @description Who takes over */
+      personId: string;
+    };
+    HandedOver: {
+      /** @description The names of those who got what the chosen person may not own */
+      others: string[];
+    };
+    PersonRow: {
+      id: string;
+      name: string;
+      email: string;
+      roles: components["schemas"]["Role"][];
+      /** @enum {string} */
+      status: "active" | "invited" | "deactivated";
+      appIds: string[];
+      /**
+       * Format: date-time
+       * @description When they last used the app, about to the minute
+       */
+      activeAt?: string;
+      /** Format: date-time */
+      invitedAt?: string;
+      /** Format: date-time */
+      declinedAt?: string;
+      standIn?: components["schemas"]["StandIn"];
+      tools: components["schemas"]["ToolConnection"][];
+    };
+    PeopleList: {
+      people: components["schemas"]["PersonRow"][];
+      /** @description Whether this server sends invitations by email */
+      sendsEmail: boolean;
+    };
+    HeldItem: {
+      id: string;
+      title: string;
+    };
+    PersonHolds: {
+      decisions: components["schemas"]["HeldItem"][];
+      ideas: components["schemas"]["HeldItem"][];
+      tickets: components["schemas"]["HeldItem"][];
+      releases: components["schemas"]["HeldItem"][];
+      /** @description In Knowledge */
+      pages: number;
+      /** @description That work on their computers now */
+      agents: number;
+      /** @description Who could take it over, the most fitting first */
+      successors: string[];
+      /** @description Who sees enough to decide for them, the most fitting first */
+      standIns: string[];
+    };
     /** @description Who invited a person. It stays after the answer */
     InvitedBy: {
       personId: string;
@@ -9721,6 +9948,8 @@ export interface components {
       at: string;
       /** Format: date-time */
       declinedAt?: string;
+      /** Format: date-time */
+      cancelledAt?: string;
     };
     SignInStart: {
       way: components["schemas"]["SignInWay"];
@@ -11096,6 +11325,285 @@ export interface operations {
         };
       };
       401: components["responses"]["NotSignedIn"];
+    };
+  };
+  listPeopleDetails: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The people */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PeopleList"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  changePerson: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PersonChange"];
+      };
+    };
+    responses: {
+      /** @description Changed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It cannot be done as things are */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  getPersonHolds: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What they hold */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PersonHolds"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  setStandIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StandInChange"];
+      };
+    };
+    responses: {
+      /** @description Named */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It cannot be done as things are */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  endStandIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ended */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  deactivatePerson: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Deactivation"];
+      };
+    };
+    responses: {
+      /** @description Who has it now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HandedOver"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It cannot be done as things are */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  reactivatePerson: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active again */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It cannot be done as things are */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  inviteAgain: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Invited again */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It cannot be done as things are */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  cancelInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Taken back */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      /** @description It cannot be done as things are */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   invitePeople: {

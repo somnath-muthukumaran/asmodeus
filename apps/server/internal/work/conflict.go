@@ -315,7 +315,7 @@ func (s *step) mayCheckConflict(it item, card contracts.Decision, last *contract
 	if last != nil && last.State == contracts.ConflictCheckStateRunning {
 		return refuse(contracts.ErrorCodeWrongStep, "A result is being checked. Wait for it first.")
 	}
-	people, err := store.List[contracts.Person](s, store.Of{})
+	people, err := s.teamNow(s)
 	if err != nil {
 		return err
 	}

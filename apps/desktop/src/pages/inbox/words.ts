@@ -10,6 +10,7 @@ import {
 } from "@asmodeus/contracts";
 import type { IconName, StatusProps, Tone } from "@asmodeus/ui";
 import { roleNames } from "../../app/words.ts";
+import { dayText } from "../settings/people/words.ts";
 import type { DecisionRow, NewsRow, Row } from "./rows.ts";
 
 export type Names = { me: string; alone: boolean; people: PersonShort[] };
@@ -197,6 +198,22 @@ export function newsWords({ news, item }: NewsRow): {
       kind: "Invitation declined",
       icon: "close",
       text: `${news.by ?? "Somebody"} declined your invitation. If that was a mistake, invite them again.`,
+    };
+  }
+  if (news.kind === "stands_in") {
+    const name = news.by ?? "Somebody";
+    return {
+      kind: `You stand in for ${name}`,
+      icon: "inbox",
+      text: `${name} is away until ${dayText(news.why ?? "")}. Their decisions also come to your Inbox.`,
+    };
+  }
+  if (news.kind === "took_over") {
+    const name = news.by ?? "Somebody";
+    return {
+      kind: `You take over from ${name}`,
+      icon: "inbox",
+      text: `${name} left. What they held is yours now.`,
     };
   }
   if (news.kind === "app_declined") {

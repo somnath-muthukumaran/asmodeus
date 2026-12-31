@@ -107,6 +107,8 @@ type May struct {
 	// StandingIn marks an Owner, or somebody working alone, who decides without
 	// holding the role.
 	StandingIn bool
+	// For is the person who is away and for whom they decide.
+	For string
 	// OwnWork marks an Owner who decides about their own work, because nobody
 	// else may. It needs a reason.
 	OwnWork bool
@@ -116,7 +118,9 @@ type May struct {
 const OwnWorkText = "Own work, nobody else could decide"
 
 // MayDecide says in which role a person may take a decision that is open to any
-// one of the roles. people are all people of the organisation.
+// one of the roles. people are all people of the organisation. A stand-in counts
+// for as long as it stands there, so whoever reads the people leaves out those
+// that have ended.
 func MayDecide(roles []Role, person Person, people []Person, authors []string) (May, error) {
 	if person.Status != PersonStatusActive {
 		return May{}, refuse(ErrorCodeNotAllowed, "Only an active person can decide.")
@@ -132,12 +136,28 @@ func MayDecide(roles []Role, person Person, people []Person, authors []string) (
 			return May{As: role, OwnWork: own}, nil
 		}
 	}
-	if alone || owner {
-		as := RoleOwner
-		if len(roles) > 0 {
-			as = roles[0]
+	first := RoleOwner
+	if len(roles) > 0 {
+		first = roles[0]
+	}
+	away := []Person{}
+	if !own {
+		away = awayFor(person, people, authors)
+	}
+	for _, role := range roles {
+		for _, p := range away {
+			if slices.Contains(p.Roles, role) {
+				return May{As: role, For: p.Id}, nil
+			}
 		}
-		return May{As: as, StandingIn: true, OwnWork: own}, nil
+	}
+	if alone || owner {
+		return May{As: first, StandingIn: true, OwnWork: own}, nil
+	}
+	for _, p := range away {
+		if slices.Contains(p.Roles, RoleOwner) {
+			return May{As: first, StandingIn: true, For: p.Id}, nil
+		}
 	}
 	if len(roles) == 0 {
 		roles = []Role{RoleOwner}
@@ -147,6 +167,19 @@ func MayDecide(roles []Role, person Person, people []Person, authors []string) (
 		names[i] = roleName(role)
 	}
 	return May{}, refuse(ErrorCodeNotAllowed, "Only %s can decide this.", strings.Join(names, " or "))
+}
+
+// awayFor lists for whom a person stands in. Nobody gets a right that the person
+// who is away would not have: not about their own work, and not from somebody
+// for whom they stand in themselves.
+func awayFor(person Person, people []Person, authors []string) []Person {
+	var away []Person
+	for _, p := range people {
+		if p.StandIn != nil && p.StandIn.PersonId == person.Id && p.Id != person.Id && p.Status == PersonStatusActive && !slices.Contains(authors, p.Id) {
+			away = append(away, p)
+		}
+	}
+	return away
 }
 
 // WorksAlone says that nobody else has joined, or that nobody else is left.

@@ -178,6 +178,13 @@ it("says what an update is and where a thing stands", () => {
     words(news("app_declined", wished, { by: "Dan Ruiz", why: "Too early." }))
       .text,
   ).toBe("Dan Ruiz declined the app you asked for: Too early.");
+  const away = { by: "Dan Ruiz", why: "2027-01-04" };
+  expect(words(news("stands_in", item, away)).text).toBe(
+    "Dan Ruiz is away until Mon 4 Jan. Their decisions also come to your Inbox.",
+  );
+  expect(words(news("took_over", item, { by: "Dan Ruiz" })).kind).toBe(
+    "You take over from Dan Ruiz",
+  );
   const asks = { asks: "Dan Ruiz", jobId: "j1" };
   expect(words(news("asked", item, { ...asks, byHand: true })).text).toBe(
     "Dan Ruiz asks: do you still work on this? The agent waits until you hand it back.",

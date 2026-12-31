@@ -229,7 +229,10 @@ func (s *Service) SetUp(ctx context.Context, folder, secret string) error {
 	if err != nil {
 		return err
 	}
-	i := slices.IndexFunc(people, func(p contracts.Person) bool { return slices.Contains(p.Roles, contracts.RoleOwner) })
+	i, err := s.whoseComputer(people)
+	if err != nil {
+		return err
+	}
 	kept, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -275,6 +278,19 @@ func (s *Service) SetUp(ctx context.Context, folder, secret string) error {
 		return nil
 	}
 	return os.WriteFile(path, []byte(token), 0o600)
+}
+
+// whoseComputer finds the person whose app runs beside this server. Roles change,
+// so nobody becomes somebody else because of theirs. Before there was a session
+// here, it is the Owner.
+func (s *Service) whoseComputer(people []contracts.Person) (int, error) {
+	for i, p := range people {
+		sessions, err := s.Store.Sessions(p.Id)
+		if err != nil || slices.ContainsFunc(sessions, func(one store.Session) bool { return one.Local }) {
+			return i, err
+		}
+	}
+	return slices.IndexFunc(people, isOwner), nil
 }
 
 func computerUser() string {

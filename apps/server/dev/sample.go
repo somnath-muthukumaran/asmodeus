@@ -356,6 +356,12 @@ func (s *sampled) organisation() {
 		person.AppIds = appIDs
 		s.change(store.Change{Object: person}, start)
 	}
+	if !s.alone {
+		s.create(&contracts.Person{
+			Name: "Arjun", Email: "arjun@northwind.dev", Roles: []contracts.Role{"developer"}, Status: contracts.PersonStatusInvited,
+			AppIds: appIDs, Invitation: &contracts.InvitedBy{PersonId: s.person("niklaus").Id, At: daysAgo(2)},
+		}, daysAgo(2))
+	}
 }
 
 func screen(id, name, under string) contracts.MenuScreen {

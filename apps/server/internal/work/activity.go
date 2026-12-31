@@ -145,6 +145,13 @@ func (a *aboutActivity) entries(who access.Asker, event contracts.Event) ([]cont
 		base.Invited = &contracts.PersonShort{Id: invited.Id, Name: invited.Name, Roles: invited.Roles, Status: contracts.PersonShortStatus(invited.Status)}
 		return []contracts.ActivityEntry{base}, nil
 	}
+	if event.Object == contracts.ObjectKindPerson {
+		p, ok := a.people[event.Id]
+		if !ok {
+			return nil, nil
+		}
+		base.About = &contracts.PersonShort{Id: p.Id, Name: p.Name, Roles: p.Roles, Status: contracts.PersonShortStatus(p.Status)}
+	}
 	if event.Object == contracts.ObjectKindApp {
 		base.AppId = &event.Id
 	}
@@ -262,10 +269,17 @@ func aboutAgents(change contracts.SettingChange) bool {
 	return change.Setting == contracts.SettingKeyModels || change.Setting == contracts.SettingKeyAgent || change.Setting == contracts.SettingKeySkill
 }
 
+// aboutPeople says that a setting belongs to a person. It is changed where the
+// people are, with what that needs.
+func aboutPeople(change contracts.SettingChange) bool {
+	return slices.Contains([]contracts.SettingKey{contracts.SettingKeyPersonRole, contracts.SettingKeyPersonStatus,
+		contracts.SettingKeyPersonApps, contracts.SettingKeyStandIn}, change.Setting)
+}
+
 // rightsFor is who may set this setting, like at the address that is made for it.
 func rightsFor(change contracts.SettingChange) []contracts.Feature {
 	switch {
-	case change.Setting == contracts.SettingKeyAccess || change.Setting == contracts.SettingKeyDecisionRule:
+	case change.Setting == contracts.SettingKeyAccess || change.Setting == contracts.SettingKeyDecisionRule || aboutPeople(change):
 		return []contracts.Feature{contracts.FeaturePeople}
 	case change.Setting == contracts.SettingKeyModels:
 		return []contracts.Feature{contracts.FeatureModels}
@@ -290,6 +304,9 @@ func rightsFor(change contracts.SettingChange) []contracts.Feature {
 // canGoBack says that there was something before that can be set again. A
 // strategy that was copied or deleted has no way back.
 func canGoBack(change contracts.SettingChange) bool {
+	if aboutPeople(change) {
+		return false
+	}
 	switch change.Setting {
 	case contracts.SettingKeyStrategy:
 		return change.Before != nil && change.After != nil

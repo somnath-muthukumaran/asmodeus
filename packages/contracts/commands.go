@@ -337,7 +337,7 @@ func unsigned(card Decision) []Role {
 
 // signatures makes the signatures of a person. When each role signs, a person
 // signs at once for every open role they hold, and somebody working alone for
-// all. An Owner stands in for one role at a time. It returns none when the
+// all. An Owner, and who decides for somebody away, signs for one role at a time. It returns none when the
 // person has signed already.
 func signatures(card Decision, person Person, people []Person, authors []string) (signs []Signature, own bool, err error) {
 	choices := [][]Role{card.MayDecide}
@@ -359,7 +359,10 @@ func signatures(card Decision, person Person, people []Person, authors []string)
 		if may.OwnWork {
 			sign.OwnWork = &may.OwnWork
 		}
-		if may.StandingIn && !WorksAlone(people) {
+		if may.For != "" {
+			sign.StandingInFor = &may.For
+		}
+		if (may.StandingIn || may.For != "") && !WorksAlone(people) {
 			if standIn == nil {
 				standIn = &sign
 			}
@@ -383,7 +386,17 @@ func WaitsFor(card Decision, person Person, people []Person, authors []string) b
 	if !isOpen(card) {
 		return false
 	}
+	if waitsFor(card, person, people, authors) {
+		return true
+	}
+	// What waits for somebody who is away also waits for their stand-in.
+	return !passedOn(card, person, people, authors) && maySign(card, person, people, authors) &&
+		slices.ContainsFunc(awayFor(person, people, authors), func(p Person) bool { return waitsFor(card, p, people, authors) })
+}
+
+func waitsFor(card Decision, person Person, people []Person, authors []string) bool {
 	signs, _, err := signatures(card, person, people, authors)
+	signs = slices.DeleteFunc(signs, func(s Signature) bool { return s.StandingInFor != nil })
 	if err != nil || len(signs) == 0 || passedOn(card, person, people, authors) {
 		return false
 	}

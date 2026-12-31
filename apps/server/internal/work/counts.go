@@ -42,7 +42,7 @@ func working(r store.Reader, now time.Time) ([]atWork, error) {
 // their computers.
 func (s *Service) Counts(person contracts.Person) (contracts.Counts, error) {
 	counts := contracts.Counts{DecisionsByApp: map[string]int{}}
-	people, err := store.List[contracts.Person](s.Store, store.Of{})
+	people, err := s.teamNow(s.Store)
 	if err != nil {
 		return counts, err
 	}

@@ -104,7 +104,10 @@ export function signersOf(
     ...named(s.personId),
     role: roleNames[s.role],
     state: s.standingInFor ? ("stoodIn" as const) : ("signed" as const),
-    word: s.standingInFor ? "signed, standing in" : "signed",
+    // In the middle of a line "You" is not a name.
+    word: s.standingInFor
+      ? `signed for ${s.standingInFor === me ? "you" : nameOf(s.standingInFor, people, me)}`
+      : "signed",
   }));
   const waiting = (isOpen(d) ? card.waitsForIds : []).flatMap((id) => {
     if (d.signatures.some((s) => s.personId === id)) return [];

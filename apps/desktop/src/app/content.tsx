@@ -17,6 +17,7 @@ import { Running } from "../pages/running/Running.tsx";
 import { Activity } from "../pages/settings/activity/Activity.tsx";
 import { Apps } from "../pages/settings/apps/Apps.tsx";
 import { Costs } from "../pages/settings/costs/Costs.tsx";
+import { People } from "../pages/settings/people/People.tsx";
 import { Providers } from "../pages/settings/providers/Providers.tsx";
 import { Strategies } from "../pages/settings/strategies/Strategies.tsx";
 import { Tools } from "../pages/settings/tools/Tools.tsx";
@@ -37,6 +38,7 @@ export const content: Record<string, ComponentType> = {
   "/ideas/*": IdeaPage,
   "/settings/strategies": Strategies,
   "/settings/providers": Providers,
+  "/settings/people": People,
   "/settings/apps": Apps,
   "/settings/activity": Activity,
   "/settings/costs": Costs,

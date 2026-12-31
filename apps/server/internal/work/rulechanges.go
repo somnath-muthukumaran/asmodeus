@@ -181,7 +181,7 @@ func (s *step) mayAcceptRules(ticket contracts.Ticket) (*contracts.Decision, err
 	if err != nil {
 		return nil, err
 	}
-	people, err := store.List[contracts.Person](s, store.Of{})
+	people, err := s.teamNow(s)
 	if err != nil {
 		return nil, err
 	}

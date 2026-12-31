@@ -127,7 +127,7 @@ func (s *step) setLimit(ticket *contracts.Ticket, usd float64) error {
 	if err != nil {
 		return err
 	}
-	people, err := store.List[contracts.Person](s, store.Of{})
+	people, err := s.teamNow(s)
 	if err != nil {
 		return err
 	}

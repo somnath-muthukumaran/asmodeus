@@ -57,6 +57,16 @@ func (s *Service) settingsOf(object any) []setting {
 			all = append(all, setting{contracts.SettingKeyDecisionRule, string(d.Key), rule})
 		}
 		return all
+	case *contracts.Person:
+		all := []setting{
+			{contracts.SettingKeyPersonRole, "", o.Roles},
+			{contracts.SettingKeyPersonStatus, "", o.Status},
+			{contracts.SettingKeyPersonApps, "", o.AppIds},
+		}
+		if o.StandIn != nil {
+			all = append(all, setting{contracts.SettingKeyStandIn, "", *o.StandIn})
+		}
+		return all
 	case *contracts.Skill:
 		return skillSettings(*o)
 	case *contracts.Agent:
@@ -116,6 +126,15 @@ func (s *step) settingsChanged(object any) ([]contracts.SettingChange, error) {
 			return nil, nil
 		}
 		old, err := store.Get[contracts.App](s, o.Id)
+		if err != nil {
+			return nil, err
+		}
+		before = &old
+	case *contracts.Person:
+		if o.Revision == 0 {
+			return nil, nil
+		}
+		old, err := store.Get[contracts.Person](s, o.Id)
 		if err != nil {
 			return nil, err
 		}

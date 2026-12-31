@@ -40,6 +40,8 @@ var eventOf = map[contracts.InboxNewsKind]contracts.NotificationKey{
 	contracts.InboxNewsKindInviteDeclined: contracts.NotificationKeyDone,
 	contracts.InboxNewsKindHanded:         contracts.NotificationKeyMention,
 	contracts.InboxNewsKindPageComment:    contracts.NotificationKeyMention,
+	contracts.InboxNewsKindStandsIn:       contracts.NotificationKeyMention,
+	contracts.InboxNewsKindTookOver:       contracts.NotificationKeyMention,
 	contracts.InboxNewsKindUsage:          contracts.NotificationKeyUsage,
 	contracts.InboxNewsKindSignedOut:      contracts.NotificationKeySignin,
 	contracts.InboxNewsKindSignIn:         contracts.NotificationKeySignin,
@@ -272,6 +274,10 @@ func noticeWords(n contracts.InboxNews) (title, words string) {
 		return "Comment on your page", by + " wrote below " + thing + "."
 	case contracts.InboxNewsKindInviteDeclined:
 		return "Invitation declined", by + " declined your invitation."
+	case contracts.InboxNewsKindStandsIn:
+		return "You stand in for " + by, by + " is away until " + text(n.Why) + ". Their decisions also come to your Inbox."
+	case contracts.InboxNewsKindTookOver:
+		return "You take over from " + by, "What " + by + " held is yours now."
 	case contracts.InboxNewsKindSignIn:
 		return "Sign in", by + " asks you to sign in to " + n.Item.Title + "."
 	case contracts.InboxNewsKindSignedOut:
@@ -290,6 +296,15 @@ func noticeWords(n contracts.InboxNews) (title, words string) {
 func (s *Service) Zone() (*time.Location, error) {
 	org, _, err := organisation(s.Store)
 	return zoneOf(org), err
+}
+
+// OrganisationName is what the organisation is called.
+func (s *Service) OrganisationName() (string, error) {
+	org, found, err := organisation(s.Store)
+	if !found {
+		return "a team", err
+	}
+	return org.Name, err
 }
 
 // Week says what was finished in the last seven days, what waits and what it cost.

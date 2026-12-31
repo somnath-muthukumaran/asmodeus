@@ -14,6 +14,7 @@ import {
   type ProviderProfile,
   type ProviderRules,
   type Role,
+  type StandIn,
   type Strategy,
   type ToolRules,
 } from "@asmodeus/contracts";
@@ -26,6 +27,7 @@ import {
   wordOf,
 } from "../../arsenal/agents/words.ts";
 import { modelName, providerName } from "../../running/rows.ts";
+import { dayText } from "../people/words.ts";
 import { difference } from "../strategies/words.ts";
 import { internetName } from "../tools/words.ts";
 
@@ -100,7 +102,7 @@ type Decision = NonNullable<ActivityEntry["decision"]>;
 
 /** The rest of a sentence that begins with the person. */
 export function didWhat(entry: ActivityEntry): string {
-  const { decision, invited, setting } = entry;
+  const { decision, invited, setting, about } = entry;
   if (decision) return decided(decision);
   if (invited) {
     const roles = invited.roles.map((role) => roleNames[role]).join(" and ");
@@ -160,6 +162,27 @@ export function didWhat(entry: ActivityEntry): string {
       if (part === "text") return `changed the text of the skill ${skill}`;
       return `turned the skill ${skill} ${after ? "off" : "on"}`;
     }
+    case "person_role":
+      return `changed the role of ${about?.name ?? "somebody"}`;
+    case "person_status":
+      // An answer to an invitation is given by the person.
+      if (before === "invited" && after === "active") {
+        return "joined the organisation";
+      }
+      if (after === "deactivated") {
+        return before === "invited"
+          ? `took back the invitation of ${about?.name ?? "somebody"}`
+          : `deactivated ${about?.name ?? "somebody"}`;
+      }
+      return after === "invited"
+        ? `invited ${about?.name ?? "somebody"} again`
+        : `reactivated ${about?.name ?? "somebody"}`;
+    case "person_apps":
+      return `changed the apps of ${about?.name ?? "somebody"}`;
+    case "stand_in":
+      return after
+        ? `named a stand-in for ${about?.name ?? "somebody"}`
+        : `ended the time away of ${about?.name ?? "somebody"}`;
     case "month_limit":
       if (typeof before !== "number" || typeof after !== "number") {
         return typeof before === "number"
@@ -189,7 +212,13 @@ function valueText(
   switch (setting) {
     case "archived":
     case "strategy":
+    case "person_status":
+    case "person_apps":
       return undefined;
+    case "person_role":
+      return (value as Role[]).map((role) => roleNames[role]).join(", ");
+    case "stand_in":
+      return value ? `Until ${dayText((value as StandIn).backOn)}` : "Nobody";
     case "month_limit":
       return typeof value === "number" ? dollars(value) : "No limit";
     case "access":

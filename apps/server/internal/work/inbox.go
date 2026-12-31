@@ -68,7 +68,7 @@ func (s *Service) everything(who access.Asker) (contracts.Inbox, error) {
 		about.add(contracts.ObjectKindRelease, short(l.Id, l.Number, l.Name, string(l.State), l.AppId, l.OwnerId))
 	}
 
-	people, err := store.List[contracts.Person](r, store.Of{})
+	people, err := s.teamNow(r)
 	if err != nil {
 		return inbox, err
 	}
@@ -204,6 +204,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 		return err
 	}
 	if err := saidNo(s.Store, who.Person.Id, since, inbox); err != nil {
+		return err
+	}
+	if err := s.concerns(who.Person.Id, since, inbox); err != nil {
 		return err
 	}
 	if err := s.askedForApps(who.Person.Id, since, inbox); err != nil {

@@ -242,6 +242,16 @@ func (n *Notify) Emails(ctx context.Context) error {
 	now := n.work.Now().In(zone)
 	var later error
 	for _, person := range people {
+		if person.Status == contracts.PersonStatusInvited {
+			if err := n.invite(ctx, person, people, now); err != nil {
+				var one *identity.NotTaken
+				if !errors.As(err, &one) {
+					return err
+				}
+				later = err
+			}
+			continue
+		}
 		view := n.View(person)
 		if person.Status != contracts.PersonStatusActive || !view.SendsEmail || view.Email == contracts.EmailWhenOff ||
 			!quietUntil(view.Quiet, now).IsZero() {
@@ -260,6 +270,44 @@ func (n *Notify) Emails(ctx context.Context) error {
 		}
 	}
 	return later
+}
+
+// inviteFor is how long an invitation still goes out, for example after a mail
+// server was set up. Later it is sent again by hand.
+const inviteFor = 7 * 24 * time.Hour
+
+// invitation is the way of these emails. It is apart from that of the others, so
+// that those begin when the person has joined.
+const invitation = "invitation"
+
+// invite sends an invitation once, and once more when somebody sends it again.
+func (n *Notify) invite(ctx context.Context, person contracts.Person, people []contracts.Person, now time.Time) error {
+	by := person.Invitation
+	if by == nil || by.DeclinedAt != nil || person.Email == "" || now.Sub(by.At) > inviteFor {
+		return nil
+	}
+	told, err := n.work.Store.Told(person.Id, invitation)
+	if err != nil {
+		return err
+	}
+	key := "invite:" + by.At.UTC().Format(time.RFC3339Nano)
+	if _, sent := told[key]; sent {
+		return nil
+	}
+	who := "Somebody"
+	for _, one := range people {
+		if one.Id == by.PersonId {
+			who = short(one.Name)
+		}
+	}
+	name, err := n.work.OrganisationName()
+	if err != nil {
+		return err
+	}
+	subject := short(who + " invites you to " + name)
+	text := subject + " in Asmodeus.\n\nOpen the app, choose “My team already uses Asmodeus” and enter this address of the team server:\n" +
+		n.address + "\n\nThen sign in as " + person.Email + ". Nobody asks you for a password.\n"
+	return n.once(ctx, person, invitation, []string{key}, told, nil, true, subject, text)
 }
 
 func (n *Notify) emailsTo(ctx context.Context, who access.Asker, view contracts.NotificationView, now time.Time) error {
@@ -295,7 +343,7 @@ func (n *Notify) emailsTo(ctx context.Context, who access.Asker, view contracts.
 		}
 		if len(keys) > 0 {
 			subject, text := n.words(tell)
-			if err := n.once(ctx, who.Person, keys, told, all, len(tell) > 0, subject, text); err != nil {
+			if err := n.once(ctx, who.Person, email, keys, told, all, len(tell) > 0, subject, text); err != nil {
 				return err
 			}
 		}
@@ -315,17 +363,20 @@ func (n *Notify) emailsTo(ctx context.Context, who access.Asker, view contracts.
 	if err != nil {
 		return err
 	}
-	return n.once(ctx, who.Person, []string{thisWeek}, told, nil, wanted, "Your week in Asmodeus", text+"\n"+n.link("/"))
+	return n.once(ctx, who.Person, email, []string{thisWeek}, told, nil, wanted, "Your week in Asmodeus", text+"\n"+n.link("/"))
 }
 
 // once writes down first and sends then, so that nothing goes out twice, also
 // when the server ends in between. What did not go out is tried again.
-func (n *Notify) once(ctx context.Context, person contracts.Person, keys []string, told map[string]time.Time, all []work.Notice, send bool, subject, text string) error {
-	ok, err := n.mark(ctx, person.Id, email, keys, told, all)
+func (n *Notify) once(ctx context.Context, person contracts.Person, way string, keys []string, told map[string]time.Time, all []work.Notice, send bool, subject, text string) error {
+	ok, err := n.mark(ctx, person.Id, way, keys, told, all)
 	if err != nil || !ok || !send {
 		return err
 	}
-	err = n.Send(person.Email, subject, text+"\n\nWhat reaches you is chosen in Settings, Notifications.\n")
+	if person.Status == contracts.PersonStatusActive {
+		text += "\n\nWhat reaches you is chosen in Settings, Notifications.\n"
+	}
+	err = n.Send(person.Email, subject, text)
 	if err == nil {
 		return nil
 	}
@@ -339,9 +390,9 @@ func (n *Notify) once(ctx context.Context, person contracts.Person, keys []strin
 			at, before := told[key]
 			err := error(nil)
 			if before {
-				err = tx.Tell(person.Id, email, key, at)
+				err = tx.Tell(person.Id, way, key, at)
 			} else {
-				err = tx.Untell(person.Id, email, key)
+				err = tx.Untell(person.Id, way, key)
 			}
 			if err != nil {
 				return err

@@ -104,7 +104,9 @@ export function useServer(url: string, secret: string) {
         if (
           object === "decision" ||
           object === "job" ||
-          object === "stage_run"
+          object === "stage_run" ||
+          // Who stands in for somebody decides more.
+          object === "person"
         ) {
           countsSoon(ws);
         }

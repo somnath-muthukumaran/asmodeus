@@ -628,6 +628,16 @@ describe("after an answer", () => {
     screen.getByText(/Noa\. Chosen: Try again\. “Look at the log”/);
   });
 
+  it("says for whom somebody stood in", async () => {
+    await open(
+      accept({
+        state: "signed_by_one",
+        signatures: [{ ...signed("p3"), standingInFor: "p1" }],
+      }),
+    );
+    screen.getByText(/signed for you/);
+  });
+
   it("shows that it was sent back", async () => {
     await open(
       card("c1", "what", idea, {

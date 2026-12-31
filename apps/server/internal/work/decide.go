@@ -13,7 +13,7 @@ import (
 // judge checks an answer to a card on behalf of the person of the step.
 func (s *step) judge(card contracts.Decision, seen contracts.Seen, note string) (contracts.Decided, error) {
 	var none contracts.Decided
-	people, err := store.List[contracts.Person](s, store.Of{})
+	people, err := s.teamNow(s)
 	if err != nil {
 		return none, err
 	}
@@ -139,7 +139,7 @@ func (s *Service) Decide(ctx context.Context, person contracts.Person, cmd contr
 				return none, err
 			}
 		}
-		if err := st.change(store.Change{Object: &card, Note: note}); err != nil {
+		if err := st.change(store.Change{Object: &card, Note: note, StandingInFor: text(decided.Signatures[0].StandingInFor)}); err != nil {
 			return none, err
 		}
 		return cardAnswer(contracts.EffectDone, card), nil
@@ -284,7 +284,7 @@ func (s *Service) SendBack(ctx context.Context, person contracts.Person, cmd con
 		if err := st.countDown(&card); err != nil {
 			return none, err
 		}
-		if err := st.change(store.Change{Object: &card, Note: cmd.Note}); err != nil {
+		if err := st.change(store.Change{Object: &card, Note: cmd.Note, StandingInFor: text(decided.Signatures[0].StandingInFor)}); err != nil {
 			return none, err
 		}
 		return cardAnswer(contracts.EffectDone, card), nil
@@ -382,7 +382,7 @@ func (s *step) handleCard(id string, change func(*contracts.Decision, []contract
 	if err != nil {
 		return none, err
 	}
-	people, err := store.List[contracts.Person](s, store.Of{})
+	people, err := s.teamNow(s)
 	if err != nil {
 		return none, err
 	}

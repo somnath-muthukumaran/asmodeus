@@ -411,3 +411,48 @@ it("names the days", () => {
   expect(dayName(new Date(2026, 11, 18), now)).toBe("Friday, 18 Dec");
   expect(dayName(new Date(2025, 11, 18), now)).toBe("Thursday, 18 Dec 2025");
 });
+
+it("names the person whose role, status, apps or time away changed", () => {
+  const about = {
+    about: { id: "p7", name: "Kim Ode", roles: [], status: "active" },
+  } as unknown as Partial<ActivityEntry>;
+  const says = (...of: Parameters<typeof set>) => {
+    const one = entry(1, { ...set(...of), ...about });
+    return [didWhat(one), details(one)[0]?.[1]];
+  };
+  expect(says("person_role", ["qa"], ["lead"])).toEqual([
+    "changed the role of Kim Ode",
+    "QA",
+  ]);
+  expect(says("person_status", "active", "deactivated")[0]).toBe(
+    "deactivated Kim Ode",
+  );
+  expect(says("person_status", "deactivated", "active")[0]).toBe(
+    "reactivated Kim Ode",
+  );
+  expect(says("person_status", "invited", "deactivated")[0]).toBe(
+    "took back the invitation of Kim Ode",
+  );
+  expect(says("person_status", "deactivated", "invited")[0]).toBe(
+    "invited Kim Ode again",
+  );
+  expect(says("person_status", "invited", "active")[0]).toBe(
+    "joined the organisation",
+  );
+  expect(says("person_apps", ["a1"], ["a2"])[0]).toBe(
+    "changed the apps of Kim Ode",
+  );
+  const away = {
+    personId: "p8",
+    backOn: "2027-01-04",
+    at: "2027-01-01T00:00:00Z",
+  };
+  expect(says("stand_in", undefined, away)).toEqual([
+    "named a stand-in for Kim Ode",
+    "Nobody",
+  ]);
+  expect(says("stand_in", away, undefined)).toEqual([
+    "ended the time away of Kim Ode",
+    "Until Mon 4 Jan",
+  ]);
+});

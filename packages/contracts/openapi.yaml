@@ -562,6 +562,155 @@ paths:
                 type: array
                 items: { "$ref": "#/components/schemas/PersonShort" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
+  "/people/details":
+    get:
+      operationId: listPeopleDetails
+      summary: Lists all people with their role, status and last activity
+      responses:
+        "200":
+          description: The people
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/PeopleList" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/people/{id}":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    patch:
+      operationId: changePerson
+      summary: Changes the role or the apps of a person
+      description: |
+        Nobody changes their own role. The last Owner and the last Lead keep
+        theirs. Only an Owner makes an Owner, or changes one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/PersonChange" }
+      responses:
+        "204": { description: Changed }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It cannot be done as things are
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/people/{id}/holds":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    get:
+      operationId: getPersonHolds
+      summary: Says what a person holds, and who could take it over or stand in
+      description: Everybody may ask about themselves
+      responses:
+        "200":
+          description: What they hold
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/PersonHolds" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/people/{id}/stand-in":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    put:
+      operationId: setStandIn
+      summary: Lets somebody decide too while a person is away
+      description: Everybody may do this for themselves
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/StandInChange" }
+      responses:
+        "204": { description: Named }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It cannot be done as things are
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: endStandIn
+      summary: Ends the time away
+      responses:
+        "204": { description: Ended }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+  "/people/{id}/deactivate":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: deactivatePerson
+      summary: Signs a person out everywhere and gives what they hold to somebody
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/Deactivation" }
+      responses:
+        "200":
+          description: Who has it now
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/HandedOver" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It cannot be done as things are
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/people/{id}/reactivate":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: reactivatePerson
+      summary: Lets a person sign in again. What was handed over stays where it is
+      responses:
+        "204": { description: Active again }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It cannot be done as things are
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+  "/people/{id}/invitation":
+    parameters: [{ "$ref": "#/components/parameters/id" }]
+    post:
+      operationId: inviteAgain
+      summary: Sends an invitation again, also to somebody who said no
+      responses:
+        "204": { description: Invited again }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It cannot be done as things are
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
+    delete:
+      operationId: cancelInvitation
+      summary: Takes an invitation back
+      responses:
+        "204": { description: Taken back }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409":
+          description: It cannot be done as things are
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/Error" }
   "/people/invites":
     post:
       operationId: invitePeople
@@ -5785,12 +5934,10 @@ components:
             notifications:
               { "$ref": "#/components/schemas/NotificationSettings" }
             invitation: { "$ref": "#/components/schemas/InvitedBy" }
-            standInUntil:
-              {
-                type: string,
-                pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-                example: "2026-03-09",
-              }
+            standIn: { "$ref": "#/components/schemas/StandIn" }
+            tookOver:
+              allOf: [{ "$ref": "#/components/schemas/TookOver" }]
+              description: Who took over what they held when they left
             settings:
               {
                 type: object,
@@ -12327,6 +12474,10 @@ components:
         - models
         - agent
         - skill
+        - person_role
+        - person_status
+        - person_apps
+        - stand_in
     SettingChange:
       type: object
       properties:
@@ -12386,6 +12537,9 @@ components:
         skill: { type: string, description: The name of the skill it is about }
         decision: { "$ref": "#/components/schemas/ActivityDecision" }
         invited: { "$ref": "#/components/schemas/PersonShort" }
+        about:
+          allOf: [{ "$ref": "#/components/schemas/PersonShort" }]
+          description: The person whose role, status, apps or stand-in changed
         note: { type: string }
         standingInForId: { type: string }
       required: [number, at, kind, personId]
@@ -13106,6 +13260,8 @@ components:
             - usage
             - signed_out
             - invite_declined
+            - stands_in
+            - took_over
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -13124,7 +13280,10 @@ components:
             reader, since the last 26 hours. usage: a plan of the reader nears
             its limit. signed_out: a sign-in of the reader to a coding tool has
             run out. The key of the tool is the id of the item of both.
-            invite_declined: somebody whom the reader invited said no
+            invite_declined: somebody whom the reader invited said no. stands_in:
+            the reader decides for somebody who is away, until the day in why.
+            took_over: the reader has what somebody held who left, since the last
+            26 hours
         item: { "$ref": "#/components/schemas/InboxItem" }
         appId: { type: string, description: Of agent_asked }
         at:
@@ -13268,6 +13427,11 @@ components:
       properties:
         email: { type: string, maxLength: 254 }
         role: { "$ref": "#/components/schemas/InviteRole" }
+        appIds:
+          type: array
+          minItems: 1
+          items: { type: string }
+          description: Left out for all apps
       required: [email, role]
       additionalProperties: false
     InvitePeople:
@@ -13306,6 +13470,121 @@ components:
             description: Addresses at these sign in there and in no other way,
           }
       required: [name, domains]
+    StandIn:
+      type: object
+      description: >-
+        Who can decide too while a person is away. It ends when the day begins on
+        which they are back, in the time zone of the organisation
+      properties:
+        personId: { type: string }
+        backOn: { "$ref": "#/components/schemas/Day" }
+        at: { type: string, format: date-time }
+      required: [personId, backOn, at]
+    StandInChange:
+      type: object
+      properties:
+        personId: { type: string }
+        backOn: { "$ref": "#/components/schemas/Day" }
+      required: [personId, backOn]
+      additionalProperties: false
+    Day:
+      type: string
+      pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+      example: "2026-03-09"
+    TookOver:
+      type: object
+      properties:
+        personId: { type: string }
+        at: { type: string, format: date-time }
+      required: [personId, at]
+    PersonChange:
+      type: object
+      properties:
+        role: { "$ref": "#/components/schemas/Role" }
+        appIds: { type: array, minItems: 1, items: { type: string } }
+      additionalProperties: false
+    Deactivation:
+      type: object
+      properties:
+        personId: { type: string, description: Who takes over }
+      required: [personId]
+      additionalProperties: false
+    HandedOver:
+      type: object
+      properties:
+        others:
+          type: array
+          items: { type: string }
+          description: >-
+            The names of those who got what the chosen person may not own
+      required: [others]
+    PersonRow:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        roles: { type: array, items: { "$ref": "#/components/schemas/Role" } }
+        status: { type: string, enum: [active, invited, deactivated] }
+        appIds: { type: array, items: { type: string } }
+        activeAt:
+          type: string
+          format: date-time
+          description: When they last used the app, about to the minute
+        invitedAt: { type: string, format: date-time }
+        declinedAt: { type: string, format: date-time }
+        standIn: { "$ref": "#/components/schemas/StandIn" }
+        tools:
+          type: array
+          items: { "$ref": "#/components/schemas/ToolConnection" }
+      required: [id, name, email, roles, status, appIds, tools]
+    PeopleList:
+      type: object
+      properties:
+        people:
+          { type: array, items: { "$ref": "#/components/schemas/PersonRow" } }
+        sendsEmail:
+          type: boolean
+          description: Whether this server sends invitations by email
+      required: [people, sendsEmail]
+    HeldItem:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+      required: [id, title]
+    PersonHolds:
+      type: object
+      properties:
+        decisions:
+          { type: array, items: { "$ref": "#/components/schemas/HeldItem" } }
+        ideas:
+          { type: array, items: { "$ref": "#/components/schemas/HeldItem" } }
+        tickets:
+          { type: array, items: { "$ref": "#/components/schemas/HeldItem" } }
+        releases:
+          { type: array, items: { "$ref": "#/components/schemas/HeldItem" } }
+        pages: { type: integer, description: In Knowledge }
+        agents: { type: integer, description: That work on their computers now }
+        successors:
+          type: array
+          items: { type: string }
+          description: Who could take it over, the most fitting first
+        standIns:
+          type: array
+          items: { type: string }
+          description: Who sees enough to decide for them, the most fitting first
+      required:
+        [
+          decisions,
+          ideas,
+          tickets,
+          releases,
+          pages,
+          agents,
+          successors,
+          standIns,
+        ]
     InvitedBy:
       type: object
       description: Who invited a person. It stays after the answer
@@ -13313,6 +13592,7 @@ components:
         personId: { type: string }
         at: { type: string, format: date-time }
         declinedAt: { type: string, format: date-time }
+        cancelledAt: { type: string, format: date-time }
       required: [personId, at]
     SignInStart:
       type: object

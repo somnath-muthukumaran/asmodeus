@@ -247,7 +247,7 @@ func (s *step) mayRelease(appID string) error {
 	if err != nil {
 		return err
 	}
-	people, err := store.List[contracts.Person](s, store.Of{})
+	people, err := s.teamNow(s)
 	if err != nil {
 		return err
 	}

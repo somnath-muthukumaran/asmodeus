@@ -3,6 +3,7 @@ package work
 import (
 	"context"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 const mostInvites = 50
 
 // InvitePeople writes down whom somebody wants in the organisation. Who is only
-// invited sees and decides nothing before they join. This server sends no email.
+// invited sees and decides nothing before they join.
 func (s *Service) InvitePeople(ctx context.Context, person contracts.Person, body contracts.InvitePeople) ([]contracts.PersonShort, error) {
 	if len(body.Invites) == 0 || len(body.Invites) > mostInvites {
 		return nil, invalid("Invite between 1 and 50 people at once.")
@@ -31,7 +32,9 @@ func (s *Service) InvitePeople(ctx context.Context, person contracts.Person, bod
 		}
 		known := map[string]contracts.Person{}
 		for _, p := range people {
-			known[strings.ToLower(p.Email)] = p
+			if p.Email != "" {
+				known[strings.ToLower(p.Email)] = p
+			}
 		}
 		appIDs := []string{}
 		for _, app := range apps {
@@ -49,17 +52,32 @@ func (s *Service) InvitePeople(ctx context.Context, person contracts.Person, bod
 				return invalid("Choose a role from the list.")
 			}
 			role := contracts.Role(one.Role)
+			works := appIDs
+			if one.AppIds != nil {
+				for i, id := range *one.AppIds {
+					if !slices.Contains(appIDs, id) || slices.Contains((*one.AppIds)[:i], id) {
+						return invalid("Choose apps that are in use, each once.")
+					}
+				}
+				if works = *one.AppIds; len(works) == 0 {
+					return invalid("Choose at least one app.")
+				}
+			}
 			p, there := known[email]
+			again := there && wasCancelled(p)
+			if again {
+				p.Status, p.Roles, p.AppIds = contracts.PersonStatusInvited, []contracts.Role{role}, works
+			}
 			by := &contracts.InvitedBy{PersonId: person.Id, At: s.Now()}
 			if there && (p.Status != contracts.PersonStatusInvited || len(p.Roles) != 1 || p.Roles[0] != role) {
 				return refuse(contracts.ErrorCodeWrongStep, email+" is there already.")
 			}
 			if !there {
 				p = contracts.Person{Name: name, Email: email, Roles: []contracts.Role{role},
-					Status: contracts.PersonStatusInvited, AppIds: appIDs}
+					Status: contracts.PersonStatusInvited, AppIds: works}
 			}
 			// Who said no is asked again.
-			if !there || p.Invitation != nil && p.Invitation.DeclinedAt != nil {
+			if !there || again || p.Invitation != nil && p.Invitation.DeclinedAt != nil {
 				p.Invitation = by
 				if err := st.save(&p); err != nil {
 					return err

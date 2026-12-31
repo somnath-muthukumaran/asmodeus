@@ -1895,6 +1895,8 @@ const (
 	InboxNewsKindPageComment    InboxNewsKind = "page_comment"
 	InboxNewsKindSignIn         InboxNewsKind = "sign_in"
 	InboxNewsKindSignedOut      InboxNewsKind = "signed_out"
+	InboxNewsKindStandsIn       InboxNewsKind = "stands_in"
+	InboxNewsKindTookOver       InboxNewsKind = "took_over"
 	InboxNewsKindUsage          InboxNewsKind = "usage"
 	InboxNewsKindWorking        InboxNewsKind = "working"
 	InboxNewsKindWrote          InboxNewsKind = "wrote"
@@ -1930,6 +1932,10 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindSignIn:
 		return true
 	case InboxNewsKindSignedOut:
+		return true
+	case InboxNewsKindStandsIn:
+		return true
+	case InboxNewsKindTookOver:
 		return true
 	case InboxNewsKindUsage:
 		return true
@@ -2758,6 +2764,27 @@ func (e PersonStatus) Valid() bool {
 	}
 }
 
+// Defines values for PersonRowStatus.
+const (
+	PersonRowStatusActive      PersonRowStatus = "active"
+	PersonRowStatusDeactivated PersonRowStatus = "deactivated"
+	PersonRowStatusInvited     PersonRowStatus = "invited"
+)
+
+// Valid indicates whether the value is a known member of the PersonRowStatus enum.
+func (e PersonRowStatus) Valid() bool {
+	switch e {
+	case PersonRowStatusActive:
+		return true
+	case PersonRowStatusDeactivated:
+		return true
+	case PersonRowStatusInvited:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PersonShortStatus.
 const (
 	PersonShortStatusActive      PersonShortStatus = "active"
@@ -3225,8 +3252,12 @@ const (
 	SettingKeyModels           SettingKey = "models"
 	SettingKeyMonthLimit       SettingKey = "month_limit"
 	SettingKeyOrganisationName SettingKey = "organisation_name"
+	SettingKeyPersonApps       SettingKey = "person_apps"
+	SettingKeyPersonRole       SettingKey = "person_role"
+	SettingKeyPersonStatus     SettingKey = "person_status"
 	SettingKeyProviders        SettingKey = "providers"
 	SettingKeySkill            SettingKey = "skill"
+	SettingKeyStandIn          SettingKey = "stand_in"
 	SettingKeyStrategy         SettingKey = "strategy"
 	SettingKeyToolRules        SettingKey = "tool_rules"
 )
@@ -3258,9 +3289,17 @@ func (e SettingKey) Valid() bool {
 		return true
 	case SettingKeyOrganisationName:
 		return true
+	case SettingKeyPersonApps:
+		return true
+	case SettingKeyPersonRole:
+		return true
+	case SettingKeyPersonStatus:
+		return true
 	case SettingKeyProviders:
 		return true
 	case SettingKeySkill:
+		return true
+	case SettingKeyStandIn:
 		return true
 	case SettingKeyStrategy:
 		return true
@@ -4299,6 +4338,9 @@ type ActivityDecisionDid string
 
 // ActivityEntry defines model for ActivityEntry.
 type ActivityEntry struct {
+	// About The person whose role, status, apps or stand-in changed
+	About *PersonShort `json:"about,omitempty"`
+
 	// Agent The name of the agent it is about
 	Agent *string `json:"agent,omitempty"`
 
@@ -6082,6 +6124,15 @@ type Counts struct {
 	DecisionsByApp map[string]int `json:"decisionsByApp"`
 }
 
+// Day Example: 2026-03-09
+type Day = string
+
+// Deactivation defines model for Deactivation.
+type Deactivation struct {
+	// PersonId Who takes over
+	PersonId string `json:"personId"`
+}
+
 // DecideCommand defines model for DecideCommand.
 type DecideCommand struct {
 	Answer string `json:"answer"`
@@ -7071,6 +7122,12 @@ type HandedDocument struct {
 	Type    DocumentType `json:"type"`
 }
 
+// HandedOver defines model for HandedOver.
+type HandedOver struct {
+	// Others The names of those who got what the chosen person may not own
+	Others []string `json:"others"`
+}
+
 // HandedScript Makes an exact change. The runner starts it with Node in the folder of the repository, and gives it the names of the files on its standard input, one on each line
 type HandedScript struct {
 	// Search How code finds every place of a change in a repository
@@ -7138,6 +7195,12 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HeldItem defines model for HeldItem.
+type HeldItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
 
 // HelperDefault defines model for HelperDefault.
 type HelperDefault struct {
@@ -7374,7 +7437,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -7387,7 +7450,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no. stands_in: the reader decides for somebody who is away, until the day in why. took_over: the reader has what somebody held who left, since the last 26 hours
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -7415,7 +7478,9 @@ type InvitationAnswer struct {
 
 // Invite defines model for Invite.
 type Invite struct {
-	Email string `json:"email"`
+	// AppIds Left out for all apps
+	AppIds *[]string `json:"appIds,omitempty"`
+	Email  string    `json:"email"`
 
 	// Role Owners and admins are named later, by a person who joined
 	Role InviteRole `json:"role"`
@@ -7431,9 +7496,10 @@ type InviteRole string
 
 // InvitedBy Who invited a person. It stays after the answer
 type InvitedBy struct {
-	At         time.Time  `json:"at"`
-	DeclinedAt *time.Time `json:"declinedAt,omitempty"`
-	PersonId   string     `json:"personId"`
+	At          time.Time  `json:"at"`
+	CancelledAt *time.Time `json:"cancelledAt,omitempty"`
+	DeclinedAt  *time.Time `json:"declinedAt,omitempty"`
+	PersonId    string     `json:"personId"`
 }
 
 // ItemConversation defines model for ItemConversation.
@@ -9074,6 +9140,14 @@ type PaymentMessages struct {
 	} `json:"samples"`
 }
 
+// PeopleList defines model for PeopleList.
+type PeopleList struct {
+	People []PersonRow `json:"people"`
+
+	// SendsEmail Whether this server sends invitations by email
+	SendsEmail bool `json:"sendsEmail"`
+}
+
 // Permission defines model for Permission.
 type Permission struct {
 	About string        `json:"about"`
@@ -9115,9 +9189,12 @@ type Person struct {
 	Settings        *map[string]any   `json:"settings,omitempty"`
 	SignInReminders *[]SignInReminder `json:"signInReminders,omitempty"`
 
-	// StandInUntil Example: 2026-03-09
-	StandInUntil *string      `json:"standInUntil,omitempty"`
-	Status       PersonStatus `json:"status"`
+	// StandIn Who can decide too while a person is away. It ends when the day begins on which they are back, in the time zone of the organisation
+	StandIn *StandIn     `json:"standIn,omitempty"`
+	Status  PersonStatus `json:"status"`
+
+	// TookOver Who took over what they held when they left
+	TookOver *TookOver `json:"tookOver,omitempty"`
 
 	// Tools The ready coding tools of their computer, as of their last job. Estimates use the prices of the models that would be chosen
 	Tools *[]ToolHere `json:"tools,omitempty"`
@@ -9129,6 +9206,52 @@ type Person struct {
 
 // PersonStatus defines model for Person.Status.
 type PersonStatus string
+
+// PersonChange defines model for PersonChange.
+type PersonChange struct {
+	AppIds *[]string `json:"appIds,omitempty"`
+	Role   *Role     `json:"role,omitempty"`
+}
+
+// PersonHolds defines model for PersonHolds.
+type PersonHolds struct {
+	// Agents That work on their computers now
+	Agents    int        `json:"agents"`
+	Decisions []HeldItem `json:"decisions"`
+	Ideas     []HeldItem `json:"ideas"`
+
+	// Pages In Knowledge
+	Pages    int        `json:"pages"`
+	Releases []HeldItem `json:"releases"`
+
+	// StandIns Who sees enough to decide for them, the most fitting first
+	StandIns []string `json:"standIns"`
+
+	// Successors Who could take it over, the most fitting first
+	Successors []string   `json:"successors"`
+	Tickets    []HeldItem `json:"tickets"`
+}
+
+// PersonRow defines model for PersonRow.
+type PersonRow struct {
+	// ActiveAt When they last used the app, about to the minute
+	ActiveAt   *time.Time `json:"activeAt,omitempty"`
+	AppIds     []string   `json:"appIds"`
+	DeclinedAt *time.Time `json:"declinedAt,omitempty"`
+	Email      string     `json:"email"`
+	Id         string     `json:"id"`
+	InvitedAt  *time.Time `json:"invitedAt,omitempty"`
+	Name       string     `json:"name"`
+	Roles      []Role     `json:"roles"`
+
+	// StandIn Who can decide too while a person is away. It ends when the day begins on which they are back, in the time zone of the organisation
+	StandIn *StandIn         `json:"standIn,omitempty"`
+	Status  PersonRowStatus  `json:"status"`
+	Tools   []ToolConnection `json:"tools"`
+}
+
+// PersonRowStatus defines model for PersonRow.Status.
+type PersonRowStatus string
 
 // PersonShort defines model for PersonShort.
 type PersonShort struct {
@@ -10637,6 +10760,22 @@ type StageRun struct {
 // StageRunState defines model for StageRunState.
 type StageRunState string
 
+// StandIn Who can decide too while a person is away. It ends when the day begins on which they are back, in the time zone of the organisation
+type StandIn struct {
+	At time.Time `json:"at"`
+
+	// BackOn Example: 2026-03-09
+	BackOn   Day    `json:"backOn"`
+	PersonId string `json:"personId"`
+}
+
+// StandInChange defines model for StandInChange.
+type StandInChange struct {
+	// BackOn Example: 2026-03-09
+	BackOn   Day    `json:"backOn"`
+	PersonId string `json:"personId"`
+}
+
 // StartCommand defines model for StartCommand.
 type StartCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -11361,6 +11500,12 @@ type TicketRepository struct {
 
 // TicketState defines model for TicketState.
 type TicketState string
+
+// TookOver defines model for TookOver.
+type TookOver struct {
+	At       time.Time `json:"at"`
+	PersonId string    `json:"personId"`
+}
 
 // ToolCheck What is known of one coding tool on the computer of a person
 type ToolCheck struct {
@@ -12328,6 +12473,15 @@ type SetUpOrganisationJSONRequestBody = OrganisationSetup
 
 // InvitePeopleJSONRequestBody defines body for InvitePeople for application/json ContentType.
 type InvitePeopleJSONRequestBody = InvitePeople
+
+// ChangePersonJSONRequestBody defines body for ChangePerson for application/json ContentType.
+type ChangePersonJSONRequestBody = PersonChange
+
+// DeactivatePersonJSONRequestBody defines body for DeactivatePerson for application/json ContentType.
+type DeactivatePersonJSONRequestBody = Deactivation
+
+// SetStandInJSONRequestBody defines body for SetStandIn for application/json ContentType.
+type SetStandInJSONRequestBody = StandInChange
 
 // SetProviderRulesJSONRequestBody defines body for SetProviderRules for application/json ContentType.
 type SetProviderRulesJSONRequestBody = ProviderRules

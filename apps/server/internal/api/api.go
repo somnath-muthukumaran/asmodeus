@@ -213,6 +213,33 @@ func in[B, A any](status int, may may[B], do func(*http.Request, B) (A, error)) 
 	}
 }
 
+// nothing is for what has no answer but that it was done.
+func nothing[B any](do func(*http.Request, B) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body B
+		err := decode(w, r, &body)
+		if err == nil {
+			err = do(r, body)
+		}
+		wasDone(w, err)
+	}
+}
+
+// plainly does something with what the address names.
+func plainly(do func(context.Context, contracts.Person, string) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		wasDone(w, do(r.Context(), person(r), r.PathValue("id")))
+	}
+}
+
+func wasDone(w http.ResponseWriter, err error) {
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func command[B any](may may[B], do func(context.Context, contracts.Person, B) (contracts.CommandAnswer, error)) http.HandlerFunc {
 	return in(http.StatusOK, may, func(r *http.Request, body B) (contracts.CommandAnswer, error) {
 		return do(r.Context(), person(r), body)
@@ -437,6 +464,16 @@ func need(feature contracts.Feature, wanted contracts.Level) gate {
 	return func(who access.Asker, _ *http.Request) error { return who.Need(feature, wanted, false) }
 }
 
+// ownOr lets everybody ask about themselves, and others with the right to people.
+func ownOr(wanted contracts.Level) gate {
+	return func(who access.Asker, r *http.Request) error {
+		if r.PathValue("id") == who.Person.Id {
+			return nil
+		}
+		return who.Need(contracts.FeaturePeople, wanted, false)
+	}
+}
+
 // bringsCode is for those who make apps, or who may change what an app has.
 func bringsCode(who access.Asker, _ *http.Request) error {
 	err := who.Need(contracts.FeatureApps, contracts.LevelOn, false)
@@ -514,6 +551,30 @@ func (a *API) routes() {
 		func(r *http.Request, body contracts.TakeNotices) (contracts.NoticesTaken, error) {
 			return a.notify.Take(r.Context(), asker(r), body.Front)
 		}))
+	people := need(contracts.FeaturePeople, edit)
+	handle("GET /people/details", need(contracts.FeaturePeople, view), func(w http.ResponseWriter, r *http.Request) {
+		list, err := s.People()
+		list.SendsEmail = a.notify.Send != nil
+		answer(w, http.StatusOK, list, err)
+	})
+	handle("PATCH /people/{id}", people, nothing(func(r *http.Request, body contracts.PersonChange) error {
+		return s.ChangePerson(r.Context(), person(r), r.PathValue("id"), body)
+	}))
+	handle("GET /people/{id}/holds", ownOr(view), func(w http.ResponseWriter, r *http.Request) {
+		holds, err := s.Holds(asker(r), r.PathValue("id"))
+		answer(w, http.StatusOK, holds, err)
+	})
+	handle("PUT /people/{id}/stand-in", ownOr(edit), nothing(func(r *http.Request, body contracts.StandInChange) error {
+		return s.StandIn(r.Context(), person(r), r.PathValue("id"), body)
+	}))
+	handle("DELETE /people/{id}/stand-in", ownOr(edit), plainly(s.EndStandIn))
+	handle("POST /people/{id}/deactivate", people, in(http.StatusOK, anyBody[contracts.Deactivation],
+		func(r *http.Request, body contracts.Deactivation) (contracts.HandedOver, error) {
+			return s.Deactivate(r.Context(), person(r), r.PathValue("id"), body)
+		}))
+	handle("POST /people/{id}/reactivate", people, plainly(s.Reactivate))
+	handle("POST /people/{id}/invitation", people, plainly(s.InviteAgain))
+	handle("DELETE /people/{id}/invitation", people, plainly(s.CancelInvitation))
 	handle("POST /people/invites", need(contracts.FeaturePeople, edit), in(http.StatusOK, anyBody[contracts.InvitePeople],
 		func(r *http.Request, body contracts.InvitePeople) ([]contracts.PersonShort, error) {
 			return s.InvitePeople(r.Context(), person(r), body)

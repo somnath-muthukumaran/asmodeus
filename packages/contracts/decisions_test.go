@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -117,6 +118,71 @@ func TestMayDecide(t *testing.T) {
 		if got != c.want || message(err) != c.err {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
+	}
+}
+
+func TestStandIn(t *testing.T) {
+	owner, helper := active("owner", RoleOwner), active("helper", RoleDeveloper)
+	lead, other := active("lead", RoleLead), active("other", RoleDesign)
+	away := func(p Person, by string) Person {
+		p.StandIn = &StandIn{PersonId: by, BackOn: "2026-03-09"}
+		return p
+	}
+	left := away(lead, "helper")
+	left.Status = PersonStatusDeactivated
+	leads := []Role{RoleLead}
+	for name, c := range map[string]struct {
+		roles   []Role
+		person  Person
+		people  []Person
+		authors []string
+		want    May
+		no      bool
+		waits   bool
+	}{
+		"for the Lead":                            {leads, helper, []Person{owner, helper, away(lead, "helper")}, nil, May{As: RoleLead, For: "lead"}, false, true},
+		"the Lead still decides":                  {leads, lead, []Person{owner, helper, away(lead, "helper")}, nil, May{As: RoleLead}, false, true},
+		"somebody else is named":                  {leads, helper, []Person{owner, helper, away(lead, "other"), other}, nil, May{}, true, false},
+		"not about own work":                      {leads, helper, []Person{owner, helper, away(lead, "helper")}, []string{"helper"}, May{}, true, false},
+		"not about work of theirs":                {leads, helper, []Person{owner, helper, away(lead, "helper")}, []string{"lead"}, May{}, true, false},
+		"who left passes on no right":             {leads, helper, []Person{owner, helper, left}, nil, May{}, true, false},
+		"not from one to the next":                {leads, other, []Person{owner, other, away(helper, "other"), away(lead, "helper")}, nil, May{}, true, false},
+		"an own role comes first":                 {[]Role{RoleLead, RoleDeveloper}, helper, []Person{owner, helper, away(lead, "helper")}, nil, May{As: RoleDeveloper}, false, true},
+		"for the Owner, an empty role":            {[]Role{RoleQa}, helper, []Person{away(owner, "helper"), helper, lead}, nil, May{As: RoleQa, StandingIn: true, For: "owner"}, false, true},
+		"for the Owner, a role that somebody has": {leads, helper, []Person{away(owner, "helper"), helper, lead}, nil, May{As: RoleLead, StandingIn: true, For: "owner"}, false, false},
+		"an Owner for the Lead":                   {leads, owner, []Person{owner, helper, away(lead, "owner")}, nil, May{As: RoleLead, For: "lead"}, false, true},
+	} {
+		got, err := MayDecide(c.roles, c.person, c.people, c.authors)
+		if got != c.want || (err != nil) != c.no {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+		card := Decision{State: DecisionStateWaiting, Rule: DecisionRuleOneIsEnough, MayDecide: c.roles}
+		if WaitsFor(card, c.person, c.people, c.authors) != c.waits {
+			t.Errorf("%s: waits is not %v", name, c.waits)
+		}
+	}
+
+	// When each role signs, a stand-in signs for one at a time, and says for whom.
+	product := active("product", RoleProduct)
+	people := []Person{owner, product, away(lead, "product")}
+	card := Decision{State: DecisionStateWaiting, Rule: DecisionRuleEachRoleSigns, MayDecide: []Role{RoleProduct, RoleLead}}
+	for _, want := range []Signature{{PersonId: "product", Role: RoleProduct}, {PersonId: "product", Role: RoleLead, StandingInFor: &lead.Id}} {
+		if !WaitsFor(card, product, people, nil) {
+			t.Fatal("does not wait")
+		}
+		decided, err := CheckDecide(card, Seen{}, "", product, people, nil)
+		if err != nil || len(decided.Signatures) != 1 || !reflect.DeepEqual(decided.Signatures[0], want) {
+			t.Fatalf("%+v, %v", decided, err)
+		}
+		card.Signatures = append(card.Signatures, decided.Signatures...)
+	}
+	if WaitsFor(card, product, people, nil) {
+		t.Error("waits though all have signed")
+	}
+	// What the Lead passed on does not wait for their stand-in any more.
+	card = Decision{State: DecisionStateWaiting, Rule: DecisionRuleOneIsEnough, MayDecide: leads, PassedOn: &[]PassedOn{{ById: "lead", ToId: "owner"}}}
+	if people = []Person{owner, helper, away(lead, "helper")}; WaitsFor(card, helper, people, nil) || !WaitsFor(card, owner, people, nil) {
+		t.Error("passed on, and it still waits for the stand-in")
 	}
 }
 
