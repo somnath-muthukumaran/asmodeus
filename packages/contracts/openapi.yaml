@@ -13105,6 +13105,7 @@ components:
             - page_comment
             - usage
             - signed_out
+            - invite_declined
           description: >-
             Agents work on the item now, a ticket is in main since the last 26
             hours, or an idea is done since then. asked: somebody wants to know
@@ -13122,7 +13123,8 @@ components:
             until there is one. page_comment: somebody wrote below a page of the
             reader, since the last 26 hours. usage: a plan of the reader nears
             its limit. signed_out: a sign-in of the reader to a coding tool has
-            run out. The key of the tool is the id of the item of both
+            run out. The key of the tool is the id of the item of both.
+            invite_declined: somebody whom the reader invited said no
         item: { "$ref": "#/components/schemas/InboxItem" }
         appId: { type: string, description: Of agent_asked }
         at:
@@ -13376,6 +13378,7 @@ components:
             description: The name of who sent it. Left out when that is not known,
           }
         role: { "$ref": "#/components/schemas/Role" }
+        at: { type: string, format: date-time, description: When it was sent }
         apps: { type: integer, description: How many apps they would see }
       required: [id, organisation, role, apps]
     InvitationAnswer:

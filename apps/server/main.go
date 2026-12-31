@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/api"
+	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/gateway"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/identity"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/notify"
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
@@ -88,6 +89,29 @@ func run(ctx context.Context, s settings, app byApp, started func(address string
 	return err
 }
 
+// runGateway passes everything on to the server of the team. The app reads each
+// new session from the standard output, and keeps it in the key store.
+func runGateway(ctx context.Context, s settings, app byApp, started func(address string)) error {
+	handler, err := gateway.New(app.Team.Address, app.Secret, app.Origin, app.Team.Session, func(session string) {
+		fmt.Printf("Session %s\n", session)
+	})
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", s.Address)
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	started(listener.Addr().String())
+	stop := context.AfterFunc(ctx, func() { _ = server.Close() })
+	defer stop()
+	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
 func main() {
 	path := flag.String("settings", "", "settings file")
 	fromApp := flag.Bool("app", false, "started by the desktop app, which sends a secret and ends the server with the standard input")
@@ -109,7 +133,11 @@ func main() {
 			stop()
 		}()
 	}
-	if err := run(ctx, s, app, func(address string) { fmt.Printf("Server listening on http://%s\n", address) }); err != nil {
+	serve := run
+	if app.Team != nil {
+		serve = runGateway
+	}
+	if err := serve(ctx, s, app, func(address string) { fmt.Printf("Server listening on http://%s\n", address) }); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -27,21 +27,22 @@ type Notice struct {
 // eventOf says which of the seven events a piece of news is. The others are
 // only read in the Inbox.
 var eventOf = map[contracts.InboxNewsKind]contracts.NotificationKey{
-	contracts.InboxNewsKindAsked:       contracts.NotificationKeyDecision,
-	contracts.InboxNewsKindAgentAsked:  contracts.NotificationKeyDecision,
-	contracts.InboxNewsKindCostsAsked:  contracts.NotificationKeyDecision,
-	contracts.InboxNewsKindPageAsked:   contracts.NotificationKeyDecision,
-	contracts.InboxNewsKindMerged:      contracts.NotificationKeyDone,
-	contracts.InboxNewsKindFinished:    contracts.NotificationKeyDone,
-	contracts.InboxNewsKindDeclined:    contracts.NotificationKeyDone,
-	contracts.InboxNewsKindAppAgreed:   contracts.NotificationKeyDone,
-	contracts.InboxNewsKindAppDeclined: contracts.NotificationKeyDone,
-	contracts.InboxNewsKindWrote:       contracts.NotificationKeyMention,
-	contracts.InboxNewsKindHanded:      contracts.NotificationKeyMention,
-	contracts.InboxNewsKindPageComment: contracts.NotificationKeyMention,
-	contracts.InboxNewsKindUsage:       contracts.NotificationKeyUsage,
-	contracts.InboxNewsKindSignedOut:   contracts.NotificationKeySignin,
-	contracts.InboxNewsKindSignIn:      contracts.NotificationKeySignin,
+	contracts.InboxNewsKindAsked:          contracts.NotificationKeyDecision,
+	contracts.InboxNewsKindAgentAsked:     contracts.NotificationKeyDecision,
+	contracts.InboxNewsKindCostsAsked:     contracts.NotificationKeyDecision,
+	contracts.InboxNewsKindPageAsked:      contracts.NotificationKeyDecision,
+	contracts.InboxNewsKindMerged:         contracts.NotificationKeyDone,
+	contracts.InboxNewsKindFinished:       contracts.NotificationKeyDone,
+	contracts.InboxNewsKindDeclined:       contracts.NotificationKeyDone,
+	contracts.InboxNewsKindAppAgreed:      contracts.NotificationKeyDone,
+	contracts.InboxNewsKindAppDeclined:    contracts.NotificationKeyDone,
+	contracts.InboxNewsKindWrote:          contracts.NotificationKeyMention,
+	contracts.InboxNewsKindInviteDeclined: contracts.NotificationKeyDone,
+	contracts.InboxNewsKindHanded:         contracts.NotificationKeyMention,
+	contracts.InboxNewsKindPageComment:    contracts.NotificationKeyMention,
+	contracts.InboxNewsKindUsage:          contracts.NotificationKeyUsage,
+	contracts.InboxNewsKindSignedOut:      contracts.NotificationKeySignin,
+	contracts.InboxNewsKindSignIn:         contracts.NotificationKeySignin,
 }
 
 // NotificationsOf fills what a person did not choose with the defaults.
@@ -269,6 +270,8 @@ func noticeWords(n contracts.InboxNews) (title, words string) {
 		return "Comment for you", by + " gave you a comment on " + thing + "."
 	case contracts.InboxNewsKindPageComment:
 		return "Comment on your page", by + " wrote below " + thing + "."
+	case contracts.InboxNewsKindInviteDeclined:
+		return "Invitation declined", by + " declined your invitation."
 	case contracts.InboxNewsKindSignIn:
 		return "Sign in", by + " asks you to sign in to " + n.Item.Title + "."
 	case contracts.InboxNewsKindSignedOut:

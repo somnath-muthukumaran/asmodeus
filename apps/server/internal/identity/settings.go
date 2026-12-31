@@ -47,7 +47,7 @@ type Company struct {
 
 // Check says what is wrong with the settings.
 func (s Settings) Check() error {
-	if err := checkURL(s.Address); err != nil {
+	if err := CheckURL(s.Address); err != nil {
 		return fmt.Errorf("team address: %w", err)
 	}
 	if m := s.Mail; m != nil {
@@ -62,7 +62,7 @@ func (s Settings) Check() error {
 		return errors.New("github: the id or the secret is missing")
 	}
 	if c := s.Company; c != nil {
-		if err := checkURL(c.Issuer); err != nil {
+		if err := CheckURL(c.Issuer); err != nil {
 			return fmt.Errorf("company issuer: %w", err)
 		}
 		if c.ID == "" || c.Secret == "" || c.Name == "" || len(c.Domains) == 0 {
@@ -72,8 +72,8 @@ func (s Settings) Check() error {
 	return nil
 }
 
-// checkURL lets only https pass, and http on this computer.
-func checkURL(text string) error {
+// CheckURL lets only https pass, and http on this computer.
+func CheckURL(text string) error {
 	u, err := url.Parse(text)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return errors.New("this is not a web address")

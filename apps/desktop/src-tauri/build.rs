@@ -5,10 +5,17 @@ fn main() {
         "engine",
         "retry",
         "opened_link",
+        "use_team",
+        "use_this_computer",
+        "open_sign_in",
         "notify",
         "choose_folder",
         "save_text",
         "open_address",
+        "keep_test_key",
+        "forget_test_key",
+        "test_keys",
+        "lend_test_keys",
     ];
     let attributes = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-use-team"
+description = "Enables the use_team command without any pre-configured scope."
+commands.allow = ["use_team"]
+
+[[permission]]
+identifier = "deny-use-team"
+description = "Denies the use_team command without any pre-configured scope."
+commands.deny = ["use_team"]

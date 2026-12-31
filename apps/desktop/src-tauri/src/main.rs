@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError, mpsc};
 
 use asmodeus_desktop::programs::{State as Engine, Supervisor, Times, new_secret, programs};
-use asmodeus_desktop::{links, testkeys};
+use asmodeus_desktop::{links, teams, testkeys};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_dialog::DialogExt;
@@ -30,6 +30,35 @@ fn opened_link(waiting: State<'_, Waiting>) -> Option<String> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .take()
+}
+
+/// Uses the team server at this address from now on.
+#[tauri::command(async)]
+fn use_team(
+    app: AppHandle,
+    supervisor: State<'_, Supervisor>,
+    address: String,
+) -> Result<(), String> {
+    let address = teams::address(&address)
+        .ok_or("This is no address of a server. It looks like https://asmodeus.company.com.")?;
+    let data = data_folder(&app).map_err(|error| error.to_string())?;
+    supervisor.use_team(Some(teams::choose(&data, &address)?));
+    Ok(())
+}
+
+/// Leaves the team server. What is on it stays there.
+#[tauri::command(async)]
+fn use_this_computer(app: AppHandle, supervisor: State<'_, Supervisor>) -> Result<(), String> {
+    let data = data_folder(&app).map_err(|error| error.to_string())?;
+    teams::leave(&data)?;
+    supervisor.use_team(None);
+    Ok(())
+}
+
+/// Opens the page of GitHub or of a company account in the browser.
+#[tauri::command]
+fn open_sign_in(page: String) -> Result<(), String> {
+    in_browser(teams::page_to_sign_in(&page).ok_or("This page cannot be opened.")?)
 }
 
 /// Shows a desktop message. A click on it opens the page.
@@ -96,6 +125,10 @@ fn save_text(app: AppHandle, name: String, text: String) -> Result<bool, String>
 fn open_address(address: String) -> Result<(), String> {
     let address =
         links::local_address(&address).ok_or("Only an app on this computer is opened.")?;
+    in_browser(address)
+}
+
+fn in_browser(address: &str) -> Result<(), String> {
     let opener = if cfg!(target_os = "macos") {
         "open"
     } else {
@@ -180,7 +213,9 @@ fn create(folder: &std::path::Path) -> std::io::Result<()> {
 }
 
 fn start_programs(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let (server, runner) = programs(data_folder(app)?)?;
+    let data = data_folder(app)?;
+    let team = teams::chosen(&data);
+    let (server, runner) = programs(data)?;
     let origin = match &app.config().build.dev_url {
         Some(url) if tauri::is_dev() => url.origin().ascii_serialization(),
         _ => "tauri://localhost".to_string(),
@@ -192,9 +227,11 @@ fn start_programs(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         origin,
         new_secret()?,
         Times::default(),
+        team,
         move |state| {
             let _ = handle.emit_to(WINDOW, "engine", state);
         },
+        teams::signed_in,
     ));
     Ok(())
 }
@@ -212,6 +249,9 @@ fn main() {
             engine,
             retry,
             opened_link,
+            use_team,
+            use_this_computer,
+            open_sign_in,
             notify,
             choose_folder,
             save_text,

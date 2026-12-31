@@ -7,7 +7,9 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use asmodeus_desktop::programs::{Phase, Program, State, Supervisor, Times, new_secret, programs};
+use asmodeus_desktop::programs::{
+    Phase, Program, State, Supervisor, Team, Times, new_secret, programs,
+};
 
 /// A folder of one test, removed at its end.
 struct Folder(PathBuf);
@@ -100,7 +102,9 @@ fn a_program_is_started_three_times_again_and_then_it_is_stopped() {
         ORIGIN.into(),
         secret.clone(),
         quick(),
+        None,
         move |state| seen.lock().unwrap().push(state.clone()),
+        |_, _| {},
     );
 
     let state = reach(&supervisor, Phase::Stopped);
@@ -136,7 +140,9 @@ fn the_runner_is_counted_on_its_own_and_ends_the_server_with_it() {
         ORIGIN.into(),
         new_secret().unwrap(),
         quick(),
+        None,
         |_| {},
+        |_, _| {},
     );
     let state = reach(&supervisor, Phase::Stopped);
     assert_eq!(
@@ -158,7 +164,9 @@ fn a_program_that_is_missing_is_named_in_the_details() {
         ORIGIN.into(),
         new_secret().unwrap(),
         quick(),
+        None,
         |_| {},
+        |_, _| {},
     );
     let state = reach(&supervisor, Phase::Stopped);
     assert!(state.details.unwrap().contains("/nowhere/asmodeus-server"));
@@ -175,7 +183,9 @@ fn a_program_that_never_says_where_it_listens_is_given_up() {
             start: Duration::from_millis(50),
             ..quick()
         },
+        None,
         |_| {},
+        |_, _| {},
     );
     reach(&supervisor, Phase::Stopped);
 }
@@ -201,7 +211,9 @@ fn an_ended_server_gives_a_new_runner_the_new_address() {
         ORIGIN.into(),
         secret.clone(),
         quick(),
+        None,
         |_| {},
+        |_, _| {},
     );
     let first = reach(&supervisor, Phase::Ready);
     assert_eq!(first.url.as_deref(), Some("http://127.0.0.1:2001"));
@@ -237,7 +249,9 @@ fn stop_ends_both_and_kills_one_that_stays() {
         ORIGIN.into(),
         new_secret().unwrap(),
         quick(),
+        None,
         |_| {},
+        |_, _| {},
     );
     reach(&supervisor, Phase::Ready);
     let pids = supervisor.pids().map(Option::unwrap);
@@ -283,7 +297,9 @@ fn start_real(data: &Path, secret: &str) -> Supervisor {
         ORIGIN.into(),
         secret.into(),
         Times::default(),
+        None,
         |_| {},
+        |_, _| {},
     )
 }
 
@@ -419,7 +435,9 @@ fn a_line_reaches_the_runner_and_nobody_else() {
         ORIGIN.into(),
         new_secret().unwrap(),
         quick(),
+        None,
         |_| {},
+        |_, _| {},
     );
     reach(&supervisor, Phase::Ready);
     assert!(supervisor.tell_runner("made-up".into()));
@@ -428,4 +446,94 @@ fn a_line_reaches_the_runner_and_nobody_else() {
     assert!(!format!("{:?}", supervisor.state()).contains("made-up"));
     supervisor.stop();
     assert!(!supervisor.tell_runner("late".into()));
+}
+
+#[test]
+fn a_team_server_gets_the_session_that_is_kept_and_the_runner_starts_anew() {
+    let folder = Folder::new("team");
+    let log = folder.0.join("lines");
+    let runners = folder.0.join("runners");
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let hears = kept.clone();
+    let supervisor = Supervisor::start(
+        // Signs in at once when it was started for a team without a session.
+        script(format!(
+            "read -r line; echo \"$line\" >>'{}'
+             echo 'Server listening on http://127.0.0.1:1234'
+             case \"$line\" in *team.invalid*null*|*null*team.invalid*) sleep 0.3; echo 'Session abc-123';; esac
+             cat >/dev/null",
+            log.display()
+        )),
+        Program {
+            envs: vec![("ASMODEUS_DATA", folder.0.clone().into())],
+            ..script(format!(
+                "read -r line; echo \"$ASMODEUS_DATA\" >>'{}'; echo 'Runner listening on http://127.0.0.1:1235'; cat >/dev/null",
+                runners.display()
+            ))
+        },
+        ORIGIN.into(),
+        new_secret().unwrap(),
+        quick(),
+        None,
+        |_| {},
+        move |address, session| {
+            let mut kept = hears.lock().unwrap();
+            kept.push((address.to_string(), session.to_string()));
+        },
+    );
+    assert_eq!(reach(&supervisor, Phase::Ready).team, None);
+    let team = |session: Option<&str>| {
+        Some(Team {
+            address: "https://team.invalid".into(),
+            session: session.map(String::from),
+        })
+    };
+    supervisor.use_team(team(None));
+    until("the second runner of the team", || lines(&runners) == 3);
+    let state = reach(&supervisor, Phase::Ready);
+    assert_eq!(state.team.as_deref(), Some("https://team.invalid"));
+    assert_eq!(
+        *kept.lock().unwrap(),
+        [("https://team.invalid".to_string(), "abc-123".to_string())]
+    );
+    let read = std::fs::read_to_string(&runners).unwrap();
+    let folders: Vec<_> = read.lines().collect();
+    assert!(!folders[0].contains("team-https"), "{folders:?}");
+    assert!(folders[1].ends_with("/team-https---team-invalid"));
+    assert_eq!(folders[1], folders[2]);
+
+    supervisor.use_team(team(Some("kept-before")));
+    until("the third server", || lines(&log) == 3);
+    supervisor.use_team(None);
+    until("this computer alone", || {
+        lines(&log) == 4 && supervisor.state().state == Phase::Ready
+    });
+    assert_eq!(supervisor.state().team, None);
+    let read = std::fs::read_to_string(&log).unwrap();
+    let said: Vec<_> = read.lines().collect();
+    assert!(said[2].contains("kept-before") && !said[3].contains("team.invalid"));
+}
+
+/// The system refuses a command that is not allowed, and only in a real window.
+#[test]
+fn every_command_of_the_app_is_allowed_for_its_window() {
+    let main = include_str!("../src/main.rs");
+    let named = main
+        .split_once("generate_handler![")
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .unwrap()
+        .0;
+    let commands: Vec<_> = named
+        .split(',')
+        .map(str::trim)
+        .filter(|one| !one.is_empty())
+        .collect();
+    assert!(commands.len() > 10, "{commands:?}");
+    for command in commands {
+        let built = include_str!("../build.rs");
+        assert!(built.contains(&format!("\"{command}\"")), "{command}");
+        let allowed = include_str!("../capabilities/main.json");
+        let name = command.replace('_', "-");
+        assert!(allowed.contains(&format!("\"allow-{name}\"")), "{command}");
+    }
 }

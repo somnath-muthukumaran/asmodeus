@@ -3,8 +3,11 @@ import {
   canChooseFolder,
   chooseFolder,
   type EngineState,
+  joinTeamServer,
+  leaveTeamServer,
   notify,
   openAddress,
+  openSignIn,
   retryEngine,
   watchEngine,
   watchLinks,
@@ -137,4 +140,19 @@ test("opens an address of this computer, and no other", async () => {
     ["http://127.0.0.1:3000/", "_blank", "noopener"],
   ]);
   vi.unstubAllGlobals();
+});
+
+test("asks the app for a team server, and says why it is refused", async () => {
+  await joinTeamServer("team.example.com");
+  await leaveTeamServer();
+  await openSignIn("https://github.com/login");
+  expect(app.invoke.mock.calls).toEqual([
+    ["use_team", { address: "team.example.com" }],
+    ["use_this_computer"],
+    ["open_sign_in", { page: "https://github.com/login" }],
+  ]);
+  app.invoke.mockRejectedValueOnce("This is no address of a server.");
+  await expect(joinTeamServer("?")).rejects.toBe(
+    "This is no address of a server.",
+  );
 });

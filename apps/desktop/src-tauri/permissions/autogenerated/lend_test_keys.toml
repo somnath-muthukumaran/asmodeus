@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lend-test-keys"
+description = "Enables the lend_test_keys command without any pre-configured scope."
+commands.allow = ["lend_test_keys"]
+
+[[permission]]
+identifier = "deny-lend-test-keys"
+description = "Denies the lend_test_keys command without any pre-configured scope."
+commands.deny = ["lend_test_keys"]

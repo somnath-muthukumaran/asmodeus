@@ -9573,7 +9573,7 @@ export interface components {
     };
     InboxNews: {
       /**
-       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both
+       * @description Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no
        * @enum {string}
        */
       kind:
@@ -9592,7 +9592,8 @@ export interface components {
         | "page_asked"
         | "page_comment"
         | "usage"
-        | "signed_out";
+        | "signed_out"
+        | "invite_declined";
       item: components["schemas"]["InboxItem"];
       /** @description Of agent_asked */
       appId?: string;
@@ -9751,6 +9752,11 @@ export interface components {
       /** @description The name of who sent it. Left out when that is not known */
       invitedBy?: string;
       role: components["schemas"]["Role"];
+      /**
+       * Format: date-time
+       * @description When it was sent
+       */
+      at?: string;
       /** @description How many apps they would see */
       apps: number;
     };

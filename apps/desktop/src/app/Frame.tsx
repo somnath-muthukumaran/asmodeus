@@ -20,6 +20,7 @@ import { connectionOf, useOnline } from "../lib/connection.ts";
 import { SessionContext, useOwnSession } from "../lib/session.ts";
 import { useVisit } from "../lib/visit.ts";
 import { useInboxMessages } from "../pages/inbox/messages.ts";
+import { Entrance, NoTeamServer } from "../pages/setup/Entrance.tsx";
 import { setupIsOpen } from "../pages/setup/steps.ts";
 import { useAsking } from "../parts/asking.tsx";
 import { PartsContext, useParts } from "../parts/context.ts";
@@ -53,17 +54,23 @@ function Messages() {
 const groups = ["Organisation", "This app", "You"] as const;
 const inSettings = (address: string) => !!pageAt(address)?.page.settings;
 
-export function Frame({ url, secret }: { url: string; secret: string }) {
-  const { me, counts, offline, error, retry, api, listen } = useServer(
-    url,
-    secret,
-  );
+export function Frame({
+  url,
+  secret,
+  team,
+}: {
+  url: string;
+  secret: string;
+  team?: string | undefined;
+}) {
+  const { me, counts, offline, error, gate, enter, retry, api, listen } =
+    useServer(url, secret);
   const online = useOnline();
   const connection = connectionOf({
     online,
     server: !offline,
     // Until the server has said who is here, there is only this computer.
-    alone: me?.alone ?? true,
+    alone: me?.alone ?? !team,
   });
   const main = useRef<HTMLElement>(null);
   const router = useRouter(() => main.current);
@@ -193,7 +200,19 @@ export function Frame({ url, secret }: { url: string; secret: string }) {
       )}
       {!me || !seen || !session ? (
         <main ref={main} id="content" tabIndex={-1} className={styles.main}>
-          <Waiting me={me} error={error} />
+          {gate ? (
+            <Entrance
+              api={api}
+              gate={gate}
+              team={team}
+              enter={enter}
+              ask={asking.ask}
+            />
+          ) : !me && team && (offline || error) ? (
+            <NoTeamServer team={team} ask={asking.ask} />
+          ) : (
+            <Waiting me={me} error={error} />
+          )}
         </main>
       ) : (
         <SessionContext value={session}>

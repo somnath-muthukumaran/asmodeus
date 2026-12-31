@@ -55,17 +55,30 @@ export async function startServer(
   data: string,
   secret: string,
   origin: string,
+  {
+    address = "127.0.0.1:0",
+    team,
+    session,
+  }: {
+    address?: string;
+    /** The address of a team server, to which this one passes everything on. */
+    team?: string;
+    /** Hears of a new session, as the desktop app does. */
+    session?: (session: string) => void;
+  } = {},
 ) {
   const child: ChildProcess = spawn(join(programs, "server"), ["--app"], {
     env: {
       ...process.env,
       ASMODEUS_DATA: data,
-      ASMODEUS_ADDRESS: "127.0.0.1:0",
+      ASMODEUS_ADDRESS: address,
     },
     stdio: ["pipe", "pipe", "inherit"],
   });
   const gone = new Promise<void>((done) => child.once("exit", () => done()));
-  child.stdin?.write(`${JSON.stringify({ secret, origin })}\n`);
+  child.stdin?.write(
+    `${JSON.stringify({ secret, origin, ...(team && { team: { address: team } }) })}\n`,
+  );
   const lines = createInterface({
     input: child.stdout as NodeJS.ReadableStream,
   });
@@ -73,6 +86,8 @@ export async function startServer(
     lines.on("line", (line) => {
       const match = /listening on (\S+)/.exec(line);
       if (match?.[1]) found(match[1]);
+      const signedIn = /^Session (\S+)$/.exec(line)?.[1];
+      if (signedIn) session?.(signedIn);
     });
     void gone.then(() => failed(new Error("The server did not start.")));
   });
@@ -87,7 +102,40 @@ export async function startServer(
   };
 }
 
-const freePort = () =>
+/** A mail server that only listens, and keeps what it got. */
+export async function startMail() {
+  const mails: string[] = [];
+  const server = listener((line) => {
+    let body: string[] | undefined;
+    const say = (text: string) => line.write(`${text}\r\n`);
+    say("220 hello");
+    createInterface({ input: line }).on("line", (text) => {
+      if (body) {
+        if (text !== ".") return void body.push(text);
+        mails.push(body.join("\n"));
+        body = undefined;
+        return void say("250 taken");
+      }
+      if (text === "DATA") {
+        body = [];
+        say("354 go on");
+      } else if (text === "QUIT") {
+        say("221 bye");
+        line.end();
+      } else say("250 fine");
+    });
+    line.on("error", () => {});
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  return {
+    address: `127.0.0.1:${port}`,
+    mails,
+    stop: () => new Promise((done) => server.close(done)),
+  };
+}
+
+export const freePort = () =>
   new Promise<number>((found) => {
     const one = listener().listen(0, "127.0.0.1", () => {
       const { port } = one.address() as { port: number };

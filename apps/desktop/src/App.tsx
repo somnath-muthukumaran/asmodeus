@@ -36,7 +36,14 @@ export function App() {
   const [engine, setEngine] = useState<EngineState>({ state: "starting" });
   useEffect(() => watchEngine(setEngine), []);
   if (engine.state === "ready") {
-    return <Frame url={engine.url} secret={engine.secret} />;
+    return (
+      <Frame
+        key={engine.url}
+        url={engine.url}
+        secret={engine.secret}
+        team={engine.team}
+      />
+    );
   }
   return (
     <main>

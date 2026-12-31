@@ -152,6 +152,12 @@ it("says what an update is and where a thing stands", () => {
   expect(words(news("page_asked", missing, { by: "Dan Ruiz" })).text).toBe(
     "Dan Ruiz asks you to write the page “Fees”. Agents looked for it and found nothing.",
   );
+  const invited = { kind: "person", id: "k9", title: "Invitation" } as const;
+  expect(
+    words(news("invite_declined", invited, { by: "kim@example.com" })).text,
+  ).toBe(
+    "kim@example.com declined your invitation. If that was a mistake, invite them again.",
+  );
   const codex = { kind: "person", id: "codex", title: "Codex" } as const;
   expect(
     words(news("usage", codex, { used: 0.857, why: "Session" })).text,

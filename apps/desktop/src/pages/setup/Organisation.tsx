@@ -6,7 +6,9 @@ import { useDraft } from "../../lib/drafts.ts";
 import { useSession } from "../../lib/session.ts";
 import { ActButton } from "../../parts/ActButton.tsx";
 import { useParts } from "../../parts/context.ts";
+import { inApp } from "../../shell/index.ts";
 import { useRun } from "../home/useRun.ts";
+import { JoinTeam } from "./JoinTeam.tsx";
 import styles from "./Setup.module.css";
 import { type Mostly, mostly } from "./words.ts";
 
@@ -38,58 +40,61 @@ export function Organisation({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form
-      className={styles.group}
-      style={{ gap: "1.25rem" }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-    >
-      <div className={styles.words}>
-        <h1 className={styles.title} tabIndex={-1}>
-          Set up your organisation
-        </h1>
-        <p className={styles.text}>
-          Apps, people and agent settings live in an organisation. You can
-          change all of this later in Settings.
-        </p>
-      </div>
-      <TextField
-        label="Organisation name"
-        placeholder="The name of your company or team"
-        maxLength={80}
-        value={mayName ? name.value : known}
-        readOnly={!mayName}
-        onChange={(event) => name.change(event.target.value)}
-        {...(known && {
-          hint: mayName
-            ? "This is the organisation you have now. Another name here renames it."
-            : `${whoCan(me.access, "settings", "edit")} can change the name.`,
-        })}
-      />
-      <div className={styles.group}>
-        <Choice
-          small
-          label="What do you mostly do?"
-          options={mostly}
-          value={does}
-          onValueChange={(value) => setDoes(value as Mostly)}
+    <>
+      <form
+        className={styles.group}
+        style={{ gap: "1.25rem" }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
+        }}
+      >
+        <div className={styles.words}>
+          <h1 className={styles.title} tabIndex={-1}>
+            Set up your organisation
+          </h1>
+          <p className={styles.text}>
+            Apps, people and agent settings live in an organisation. You can
+            change all of this later in Settings.
+          </p>
+        </div>
+        <TextField
+          label="Organisation name"
+          placeholder="The name of your company or team"
+          maxLength={80}
+          value={mayName ? name.value : known}
+          readOnly={!mayName}
+          onChange={(event) => name.change(event.target.value)}
+          {...(known && {
+            hint: mayName
+              ? "This is the organisation you have now. Another name here renames it."
+              : `${whoCan(me.access, "settings", "edit")} can change the name.`,
+          })}
         />
-        <p className={styles.hint} role="status">
-          {mostly.find((one) => one.value === does)?.hint}
-        </p>
-      </div>
-      {refused && (
-        <p className={styles.error} role="alert">
-          {refused}
-        </p>
-      )}
-      <div className={styles.buttons}>
-        <ActButton type="submit" variant="main" disabled={empty} busy={busy}>
-          Continue
-        </ActButton>
-      </div>
-    </form>
+        <div className={styles.group}>
+          <Choice
+            small
+            label="What do you mostly do?"
+            options={mostly}
+            value={does}
+            onValueChange={(value) => setDoes(value as Mostly)}
+          />
+          <p className={styles.hint} role="status">
+            {mostly.find((one) => one.value === does)?.hint}
+          </p>
+        </div>
+        {refused && (
+          <p className={styles.error} role="alert">
+            {refused}
+          </p>
+        )}
+        <div className={styles.buttons}>
+          <ActButton type="submit" variant="main" disabled={empty} busy={busy}>
+            Continue
+          </ActButton>
+        </div>
+      </form>
+      {me.alone && inApp() && <JoinTeam />}
+    </>
   );
 }

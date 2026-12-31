@@ -311,6 +311,18 @@ func TestAnInvitedPersonOnlyAnswers(t *testing.T) {
 	}
 	refused(t, s.with(token, "POST", path, contracts.InvitationAnswer{Joins: true}), 404, contracts.ErrorCodeNotFound)
 	refused(t, s.with(token, "GET", "/me", nil), 403, contracts.ErrorCodeNotAllowed)
+	// Who invited them hears of it, and nobody else.
+	heard := func(inbox response) (by []string) {
+		for _, n := range want[contracts.Inbox](t, inbox, 200).News {
+			if n.Kind == contracts.InboxNewsKindInviteDeclined {
+				by = append(by, *n.By)
+			}
+		}
+		return by
+	}
+	if got := heard(s.send("GET", "/inbox", nil)); len(got) != 1 || got[0] != "kim@example.com" || len(heard(s.as("owner", "GET", "/inbox", nil))) != 0 {
+		t.Fatalf("%v", got)
+	}
 
 	// Asked again, they join.
 	s.invite("kim@example.com")

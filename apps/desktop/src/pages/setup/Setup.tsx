@@ -13,7 +13,7 @@ import { steps } from "./words.ts";
 
 export function Setup() {
   const { me, go, back } = useParts();
-  const [step, open] = useStep(me);
+  const [step, open, joined] = useStep(me);
   const content = useRef<HTMLDivElement>(null);
 
   const leave = () => {
@@ -38,19 +38,26 @@ export function Setup() {
           <Icon name="chevron" className={styles.on ?? ""} />
         </Button>
       </header>
-      <div className={styles.way}>
-        <Button
-          className={styles.back}
-          onClick={() => (step ? open(step - 1) : (back?.onClick ?? leave)())}
-        >
-          <Icon name="chevron" className={styles.before ?? ""} />
-          Back
-        </Button>
-        <Steps label="Setup steps" steps={steps} current={step} />
-      </div>
+      {!joined && (
+        <div className={styles.way}>
+          <Button
+            className={styles.back}
+            onClick={() => (step ? open(step - 1) : (back?.onClick ?? leave)())}
+          >
+            <Icon name="chevron" className={styles.before ?? ""} />
+            Back
+          </Button>
+          <Steps label="Setup steps" steps={steps} current={step} />
+        </div>
+      )}
       <div ref={content} className={styles.content}>
         {step === 0 && <Organisation onDone={() => open(1)} />}
-        {step === 1 && <Providers onDone={() => open(2)} />}
+        {step === 1 && (
+          <Providers
+            joined={joined}
+            onDone={() => open(joined ? peopleStep + 1 : 2)}
+          />
+        )}
         {(step === 2 || step === 3) && (
           <Start
             step={step}
@@ -67,7 +74,7 @@ export function Setup() {
           />
         )}
         {step === peopleStep && <People onDone={() => open(peopleStep + 1)} />}
-        {step > peopleStep && <Summary onDone={leave} />}
+        {step > peopleStep && <Summary joined={joined} onDone={leave} />}
       </div>
     </div>
   );

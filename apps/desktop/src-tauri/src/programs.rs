@@ -17,6 +17,8 @@ use serde::Serialize;
 const AGAIN: u32 = 3;
 /// How much of what a program wrote about an error is kept.
 const KEPT: usize = 2000;
+/// Tells a program where its data goes.
+const DATA: &str = "ASMODEUS_DATA";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -36,6 +38,9 @@ pub struct State {
     pub url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub secret: Option<String>,
+    /// The address of the team server, when the organisation has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -48,9 +53,32 @@ impl std::fmt::Debug for State {
         f.debug_struct("State")
             .field("state", &self.state)
             .field("url", &self.url)
+            .field("team", &self.team)
             .field("message", &self.message)
             .field("details", &self.details)
             .finish_non_exhaustive()
+    }
+}
+
+/// Gets the address of a team server and the new session on it.
+type SignedIn = dyn Fn(&str, &str) + Send;
+
+/// The server of an organisation, and what an earlier sign-in left. The server
+/// of this computer passes everything on to it, so that no page has the session.
+#[derive(Clone, PartialEq)]
+pub struct Team {
+    pub address: String,
+    pub session: Option<String>,
+}
+
+impl Team {
+    /// A folder of its own for what the runner keeps, so that the work of two
+    /// organisations never mixes.
+    fn folder(&self) -> String {
+        let name = self
+            .address
+            .replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        format!("team-{name}")
     }
 }
 
@@ -110,13 +138,13 @@ pub fn programs(data: PathBuf) -> std::io::Result<(Program, Program)> {
             args: vec!["--app".into()],
             envs: vec![
                 ("ASMODEUS_ADDRESS", "127.0.0.1:0".into()),
-                ("ASMODEUS_DATA", data.clone().into()),
+                (DATA, data.clone().into()),
             ],
         },
         Program {
             command: node,
             args: vec![runner.into(), "--app".into()],
-            envs: vec![("ASMODEUS_DATA", data.into())],
+            envs: vec![(DATA, data.into())],
         },
     ))
 }
@@ -138,6 +166,11 @@ enum Order {
         line: String,
         done: Sender<bool>,
     },
+    Session {
+        start: u64,
+        session: String,
+    },
+    Team(Option<Team>),
     Retry,
     Stop,
 }
@@ -150,14 +183,18 @@ pub struct Supervisor {
 }
 
 impl Supervisor {
-    /// `origin` is the one of the pages. `changed` is called with each new state.
+    /// `origin` is the one of the pages. `changed` is called with each new state,
+    /// and `signed_in` with each new session on a team server.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         server: Program,
         runner: Program,
         origin: String,
         secret: String,
         times: Times,
+        team: Option<Team>,
         changed: impl Fn(&State) + Send + 'static,
+        signed_in: impl Fn(&str, &str) + Send + 'static,
     ) -> Self {
         let (orders, taken) = mpsc::channel();
         let state = Arc::new(Mutex::new(State::default()));
@@ -170,7 +207,9 @@ impl Supervisor {
             orders: orders.clone(),
             state: state.clone(),
             pids: pids.clone(),
+            team,
             changed: Box::new(changed),
+            signed_in: Box::new(signed_in),
             starts: 0,
             stopped: None,
         };
@@ -195,6 +234,11 @@ impl Supervisor {
     /// Starts both again after they stopped, and counts from the beginning.
     pub fn retry(&self) {
         let _ = self.orders.send(Order::Retry);
+    }
+
+    /// Ends both and starts them for a team server, or for this computer alone.
+    pub fn use_team(&self, team: Option<Team>) {
+        let _ = self.orders.send(Order::Team(team));
     }
 
     /// Writes a line to the runner, and waits until it is on its way. It is false
@@ -265,7 +309,9 @@ struct Watcher {
     orders: Sender<Order>,
     state: Arc<Mutex<State>>,
     pids: Arc<Mutex<[Option<u32>; 2]>>,
+    team: Option<Team>,
     changed: Box<dyn Fn(&State) + Send>,
+    signed_in: Box<SignedIn>,
     starts: u64,
     /// The sentence and the details, once a program could not be kept running.
     stopped: Option<(String, String)>,
@@ -282,11 +328,23 @@ impl Watcher {
                         running.url = Some(url);
                     }
                 }
-                Ok(Order::Retry) if self.stopped.is_some() => {
-                    self.stopped = None;
-                    for slot in &mut self.slots {
-                        slot.again = 0;
-                        slot.not_before = Instant::now();
+                Ok(Order::Retry) if self.stopped.is_some() => self.begin_again(),
+                Ok(Order::Team(team)) => {
+                    // The page hears that it changes before anything new is there.
+                    self.end(&[0, 1]);
+                    self.team = team;
+                    self.begin_again();
+                }
+                Ok(Order::Session { start, session }) => {
+                    let here = self.slots[0].running.as_ref().map(|r| r.start);
+                    if let Some(team) = &mut self.team
+                        && here == Some(start)
+                    {
+                        (self.signed_in)(&team.address, &session);
+                        team.session = Some(session);
+                        // It could do nothing before, and looks for work only at
+                        // its start.
+                        self.end(&[1]);
                     }
                 }
                 Ok(Order::Tell { line, done }) => {
@@ -311,6 +369,14 @@ impl Watcher {
             self.tell();
         }
         self.end(&[0, 1]);
+    }
+
+    fn begin_again(&mut self) {
+        self.stopped = None;
+        for slot in &mut self.slots {
+            slot.again = 0;
+            slot.not_before = Instant::now();
+        }
     }
 
     /// Finds programs that ended or never said where they listen.
@@ -367,7 +433,10 @@ impl Watcher {
                 continue;
             }
             let line = if i == 0 {
-                serde_json::json!({ "secret": self.secret, "origin": self.origin })
+                let team = self.team.as_ref().map(
+                    |team| serde_json::json!({ "address": team.address, "session": team.session }),
+                );
+                serde_json::json!({ "secret": self.secret, "origin": self.origin, "team": team })
             } else {
                 let Some(url) = self.slots[0].running.as_ref().and_then(|r| r.url.clone()) else {
                     continue;
@@ -388,9 +457,16 @@ impl Watcher {
 
     fn spawn(&self, i: usize, line: &str) -> std::io::Result<Running> {
         let slot = &self.slots[i];
-        let mut child = Command::new(&slot.program.command)
+        let mut command = Command::new(&slot.program.command);
+        command
             .args(&slot.program.args)
-            .envs(slot.program.envs.iter().map(|(k, v)| (k, v)))
+            .envs(slot.program.envs.iter().map(|(k, v)| (k, v)));
+        if let Some(team) = &self.team
+            && let Some((name, data)) = slot.program.envs.iter().find(|(k, _)| *k == DATA)
+        {
+            command.env(name, PathBuf::from(data).join(team.folder()));
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -411,6 +487,12 @@ impl Watcher {
             // Read to the end, so that the program never waits to write.
             for line in BufReader::new(output).split(b'\n').map_while(Result::ok) {
                 let line = String::from_utf8_lossy(&line);
+                if i == 0
+                    && let Some(session) = line.trim_end().strip_prefix("Session ")
+                {
+                    let session = session.to_string();
+                    let _ = orders.send(Order::Session { start, session });
+                }
                 if let Some(url) = line.trim_end().strip_prefix(&said)
                     && local(url)
                 {
@@ -480,6 +562,7 @@ impl Watcher {
         let state = if let Some((message, details)) = &self.stopped {
             State {
                 state: Phase::Stopped,
+                team: self.team.as_ref().map(|team| team.address.clone()),
                 message: Some(message.clone()),
                 details: Some(details.clone()),
                 ..State::default()
@@ -489,6 +572,7 @@ impl Watcher {
                 state: Phase::Ready,
                 url: Some(url),
                 secret: Some(self.secret.clone()),
+                team: self.team.as_ref().map(|team| team.address.clone()),
                 ..State::default()
             }
         } else {

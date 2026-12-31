@@ -2,12 +2,19 @@
 import type { AppShort, PersonShort, ToolChecks } from "@asmodeus/contracts";
 import { Button, PreviewRows } from "@asmodeus/ui";
 import { usePrefs } from "../../app/prefs.ts";
+import { roleNames } from "../../app/words.ts";
 import { useLoaded } from "../../lib/session.ts";
 import { useParts } from "../../parts/context.ts";
 import { providerName } from "../running/rows.ts";
 import styles from "./Setup.module.css";
 
-export function Summary({ onDone }: { onDone: () => void }) {
+export function Summary({
+  joined = false,
+  onDone,
+}: {
+  joined?: boolean;
+  onDone: () => void;
+}) {
   const { me } = useParts();
   const [prefs] = usePrefs(me.person.id);
   const apps = useLoaded<AppShort[]>("/apps", ["app"]);
@@ -33,10 +40,14 @@ export function Summary({ onDone }: { onDone: () => void }) {
     <>
       <div className={styles.words}>
         <h1 className={styles.title} tabIndex={-1}>
-          {me.organisation?.name ?? "Asmodeus"} is ready
+          {joined
+            ? `You joined ${me.organisation?.name ?? "Asmodeus"}`
+            : `${me.organisation?.name ?? "Asmodeus"} is ready`}
         </h1>
         <p className={styles.text}>
-          On Home you say what to build or change next.
+          {joined
+            ? `Your role is ${me.person.roles.map((one) => roleNames[one]).join(" and ")}. Home shows what waits for you.`
+            : "On Home you say what to build or change next."}
         </p>
       </div>
       <PreviewRows
@@ -48,13 +59,20 @@ export function Summary({ onDone }: { onDone: () => void }) {
             line: line(
               checks.loading,
               tools.map(providerName).join(", ") ||
-                "None yet. Agents can work when one is connected.",
+                (joined
+                  ? "None yet. Connect one in Your settings."
+                  : "None yet. Agents can work when one is connected."),
             ),
           },
           {
             id: "app",
-            label: "App",
-            line: line(apps.loading, app?.name ?? "None yet"),
+            label: joined ? "Apps" : "App",
+            line: line(
+              apps.loading,
+              (joined
+                ? apps.data?.map((one) => one.name).join(", ")
+                : app?.name) || "None yet",
+            ),
           },
           {
             id: "people",

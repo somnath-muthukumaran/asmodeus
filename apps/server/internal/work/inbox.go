@@ -203,6 +203,9 @@ func (s *Service) news(who access.Asker, about objects, since time.Time, inbox *
 	if err := s.aboutTools(who.Person, inbox); err != nil {
 		return err
 	}
+	if err := saidNo(s.Store, who.Person.Id, since, inbox); err != nil {
+		return err
+	}
 	if err := s.askedForApps(who.Person.Id, since, inbox); err != nil {
 		return err
 	}

@@ -53,7 +53,7 @@ export class Socket {
     this.protocols = protocols;
     Socket.all.push(this);
     queueMicrotask(() => {
-      if (server.down) return this.close();
+      if (server.down || server.gate) return this.close();
       this.readyState = 1;
       this.onopen?.();
     });
@@ -72,6 +72,8 @@ export const server = {
   /** What other paths answer, by path and query. Without one it is an empty list. */
   answers: {} as Record<string, unknown>,
   down: false,
+  /** Why nobody may come in yet. */
+  gate: undefined as { status: number; code: string } | undefined,
   /** Every path that was asked for. */
   asked: [] as string[],
   headers: [] as unknown[],
@@ -103,6 +105,7 @@ export function start(at = "/") {
     counts: { decisions: 0, agents: 0, decisionsByApp: {} },
     answers: {},
     down: false,
+    gate: undefined,
     asked: [],
     headers: [],
   });
@@ -119,6 +122,10 @@ export function start(at = "/") {
     server.asked.push(path);
     server.headers.push(init.headers);
     if (server.down) throw new TypeError("no connection");
+    if (path === "/me" && server.gate) {
+      const { status, code } = server.gate;
+      return new Response(JSON.stringify({ code, message: "No." }), { status });
+    }
     const body =
       path === "/me"
         ? server.me

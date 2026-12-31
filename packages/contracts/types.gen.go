@@ -1881,22 +1881,23 @@ func (e IdeaUntil) Valid() bool {
 
 // Defines values for InboxNewsKind.
 const (
-	InboxNewsKindAgentAsked  InboxNewsKind = "agent_asked"
-	InboxNewsKindAppAgreed   InboxNewsKind = "app_agreed"
-	InboxNewsKindAppDeclined InboxNewsKind = "app_declined"
-	InboxNewsKindAsked       InboxNewsKind = "asked"
-	InboxNewsKindCostsAsked  InboxNewsKind = "costs_asked"
-	InboxNewsKindDeclined    InboxNewsKind = "declined"
-	InboxNewsKindFinished    InboxNewsKind = "finished"
-	InboxNewsKindHanded      InboxNewsKind = "handed"
-	InboxNewsKindMerged      InboxNewsKind = "merged"
-	InboxNewsKindPageAsked   InboxNewsKind = "page_asked"
-	InboxNewsKindPageComment InboxNewsKind = "page_comment"
-	InboxNewsKindSignIn      InboxNewsKind = "sign_in"
-	InboxNewsKindSignedOut   InboxNewsKind = "signed_out"
-	InboxNewsKindUsage       InboxNewsKind = "usage"
-	InboxNewsKindWorking     InboxNewsKind = "working"
-	InboxNewsKindWrote       InboxNewsKind = "wrote"
+	InboxNewsKindAgentAsked     InboxNewsKind = "agent_asked"
+	InboxNewsKindAppAgreed      InboxNewsKind = "app_agreed"
+	InboxNewsKindAppDeclined    InboxNewsKind = "app_declined"
+	InboxNewsKindAsked          InboxNewsKind = "asked"
+	InboxNewsKindCostsAsked     InboxNewsKind = "costs_asked"
+	InboxNewsKindDeclined       InboxNewsKind = "declined"
+	InboxNewsKindFinished       InboxNewsKind = "finished"
+	InboxNewsKindHanded         InboxNewsKind = "handed"
+	InboxNewsKindInviteDeclined InboxNewsKind = "invite_declined"
+	InboxNewsKindMerged         InboxNewsKind = "merged"
+	InboxNewsKindPageAsked      InboxNewsKind = "page_asked"
+	InboxNewsKindPageComment    InboxNewsKind = "page_comment"
+	InboxNewsKindSignIn         InboxNewsKind = "sign_in"
+	InboxNewsKindSignedOut      InboxNewsKind = "signed_out"
+	InboxNewsKindUsage          InboxNewsKind = "usage"
+	InboxNewsKindWorking        InboxNewsKind = "working"
+	InboxNewsKindWrote          InboxNewsKind = "wrote"
 )
 
 // Valid indicates whether the value is a known member of the InboxNewsKind enum.
@@ -1917,6 +1918,8 @@ func (e InboxNewsKind) Valid() bool {
 	case InboxNewsKindFinished:
 		return true
 	case InboxNewsKindHanded:
+		return true
+	case InboxNewsKindInviteDeclined:
 		return true
 	case InboxNewsKindMerged:
 		return true
@@ -7371,7 +7374,7 @@ type InboxNews struct {
 	// JobId Of asked, the run
 	JobId *string `json:"jobId,omitempty"`
 
-	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both
+	// Kind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no
 	Kind InboxNewsKind `json:"kind"`
 
 	// Stage Of working
@@ -7384,7 +7387,7 @@ type InboxNews struct {
 	Why *string `json:"why,omitempty"`
 }
 
-// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both
+// InboxNewsKind Agents work on the item now, a ticket is in main since the last 26 hours, or an idea is done since then. asked: somebody wants to know if the reader still works on a run. declined: an idea of the reader is not going ahead, since the last 26 hours. wrote: somebody wrote to the reader about their idea, since the last 26 hours. handed: somebody gave a comment on a screen to the reader, until it is resolved. sign_in: somebody asks the reader to sign in to a coding tool, whose key is the id of the item, until they are connected. app_agreed, app_declined: what became of the app that the reader asked for, since the last 26 hours. agent_asked: somebody made an agent and wants it to be added. costs_asked: somebody asks the reader, who sets the permissions, to show them the costs, for a week. page_asked: somebody asks the reader to write a page in Knowledge, until there is one. page_comment: somebody wrote below a page of the reader, since the last 26 hours. usage: a plan of the reader nears its limit. signed_out: a sign-in of the reader to a coding tool has run out. The key of the tool is the id of the item of both. invite_declined: somebody whom the reader invited said no
 type InboxNewsKind string
 
 // InternetAccess defines model for InternetAccess.
@@ -7393,8 +7396,11 @@ type InternetAccess string
 // Invitation defines model for Invitation.
 type Invitation struct {
 	// Apps How many apps they would see
-	Apps int    `json:"apps"`
-	Id   string `json:"id"`
+	Apps int `json:"apps"`
+
+	// At When it was sent
+	At *time.Time `json:"at,omitempty"`
+	Id string     `json:"id"`
 
 	// InvitedBy The name of who sent it. Left out when that is not known
 	InvitedBy    *string `json:"invitedBy,omitempty"`

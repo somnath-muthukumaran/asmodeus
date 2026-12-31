@@ -29,6 +29,7 @@ const links = vi.hoisted(() => ({
 }));
 vi.mock("../shell/index.ts", () => ({
   inApp: () => false,
+  leaveTeamServer: async () => {},
   watchLinks: (open: (page: string) => void) => {
     links.open = open;
     return () => {};
@@ -617,5 +618,57 @@ describe("the keyboard", () => {
     link("/inbox").focus();
     await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(await title("Inbox"));
+  });
+});
+
+describe("on a team server", () => {
+  const team = "https://team.example.com";
+  const openTeam = () =>
+    render(<Frame url="http://127.0.0.1:5000" secret={secret} team={team} />);
+
+  it("asks to sign in, and opens the app after that", async () => {
+    start();
+    server.gate = { status: 401, code: "not_signed_in" };
+    server.answers["/sign-in"] = { ways: ["email"], days: 30 };
+    openTeam();
+    await title("Sign in to Asmodeus");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByText(/Next try in/)).toBeNull();
+  });
+
+  it("shows nothing of the person any more when the session ends", async () => {
+    start();
+    openTeam();
+    await screen.findByRole("button", { name: /Robin Vale/ });
+    server.gate = { status: 401, code: "not_signed_in" };
+    server.answers["/sign-in"] = { ways: ["email"], days: 30 };
+    act(() => Socket.all.at(-1)?.close());
+    await title("Sign in to Asmodeus");
+    expect(screen.queryByText(/Robin Vale/)).toBeNull();
+  });
+
+  it("offers the invitations to a person who has not joined", async () => {
+    start();
+    server.gate = { status: 403, code: "not_allowed" };
+    server.answers["/computers"] = { email: "a@b.c", days: 30, computers: [] };
+    server.answers["/invitations"] = [
+      { id: "p1", organisation: "Acme Works", role: "qa", apps: 1 },
+    ];
+    openTeam();
+    await title("Choose an organisation");
+    server.gate = undefined;
+    await userEvent.click(button("Join Acme Works"));
+    // Setup opens, with the one step that is left.
+    await title("Connect the AI you already pay for");
+    button("Later. I only read and decide");
+  });
+
+  it("leads back from a server that does not answer", async () => {
+    start();
+    server.down = true;
+    openTeam();
+    await screen.findByText("team.example.com does not answer");
+    await userEvent.click(button("Leave this server"));
+    await screen.findByRole("alertdialog");
   });
 });

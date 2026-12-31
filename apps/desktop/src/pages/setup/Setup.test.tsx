@@ -12,6 +12,16 @@ import { frame, show, wait } from "../../parts/harness.tsx";
 import { howTo } from "../../parts/tools/words.ts";
 import { Setup } from "./Setup.tsx";
 
+const shell = vi.hoisted(() => ({
+  app: true,
+  joinTeamServer: vi.fn(async (_address: string) => {}),
+}));
+vi.mock("../../shell/index.ts", async (original) => ({
+  ...(await original<object>()),
+  inApp: () => shell.app,
+  joinTeamServer: shell.joinTeamServer,
+}));
+
 const fresh = person(["owner"], { organisation: false });
 const owner = person(["owner"]);
 const developer = person(["developer"]);
@@ -353,4 +363,51 @@ describe("how to start", () => {
       screen.queryByRole("button", { name: "We already have software" }),
     ).toBeNull();
   });
+});
+
+describe("a team that uses Asmodeus already", () => {
+  const alone = person(["owner"], { organisation: false, alone: true });
+
+  it("connects to its server, and says what is wrong with an address", async () => {
+    open(alone);
+    await press("My team already uses Asmodeus");
+    const field = screen.getByLabelText("Address of your team server");
+    expect(document.activeElement).toBe(field);
+    expect(button("Connect").disabled).toBe(true);
+    shell.joinTeamServer.mockRejectedValueOnce(
+      "This is no address of a server.",
+    );
+    await userEvent.type(field, "http://team");
+    await press("Connect");
+    screen.getByText("This is no address of a server.");
+    await userEvent.clear(field);
+    await userEvent.type(field, "team.example.com{Enter}");
+    expect(shell.joinTeamServer).toHaveBeenLastCalledWith("team.example.com");
+  });
+
+  it("is not offered in a team, or outside the app", async () => {
+    open(owner).unmount();
+    shell.app = false;
+    open(alone);
+    shell.app = true;
+    expect(screen.queryByRole("button", { name: /already uses/ })).toBeNull();
+  });
+});
+
+it("a person who joined only connects a provider, or does it later", async () => {
+  localStorage.setItem(
+    "asmodeus.prefs.p1",
+    JSON.stringify({ setup: 1, joined: true }),
+  );
+  open(developer);
+  await wait();
+  expect(title()).toBe("Connect the AI you already pay for");
+  expect(screen.queryByRole("list", { name: "Setup steps" })).toBeNull();
+  await press("Later. I only read and decide");
+  await wait();
+  expect(title()).toBe("You joined Acme Works");
+  screen.getByText("Your role is Developer. Home shows what waits for you.");
+  await press("Go to Home");
+  // The next time it is an ordinary Setup again.
+  expect(localStorage.getItem("asmodeus.prefs.p1")).not.toContain("joined");
 });

@@ -15,11 +15,21 @@ export type Server = {
   offline?: { seconds?: number };
   /** The server answered, but with an error. */
   error?: string;
+  /** What comes before the app: signing in to a team server, or joining. */
+  gate?: "sign_in" | "join";
 };
+
+const gates = { not_signed_in: "sign_in", not_allowed: "join" } as const;
+/** Whether an answer about the person says that they have to come in first. */
+const gateOf = (reason: unknown) =>
+  reason instanceof ApiError
+    ? gates[reason.code as keyof typeof gates]
+    : undefined;
 
 export function useServer(url: string, secret: string) {
   const [server, setServer] = useState<Server>({});
   const again = useRef(() => {});
+  const enter = useRef(() => {});
   const api = useMemo(() => createApi(url, secret), [url, secret]);
   const hearers = useRef(new Set<Parameters<Listen>[0]>());
 
@@ -31,6 +41,7 @@ export function useServer(url: string, secret: string) {
     let socket: WebSocket | undefined;
     let next: ReturnType<typeof setTimeout> | undefined;
     let delay = 1;
+    let gated = false;
     const set = (part: Partial<Server>) => {
       if (!ended) setServer((now) => ({ ...now, ...part }));
     };
@@ -98,7 +109,20 @@ export function useServer(url: string, secret: string) {
           countsSoon(ws);
         }
       };
-      ws.onclose = () => {
+      ws.onclose = async () => {
+        if (ended || socket !== ws) return;
+        // A browser does not say why it was refused, but the server does.
+        try {
+          await api.request<Me>("/me");
+        } catch (reason) {
+          const gate = gateOf(reason);
+          if (gate && !ended && socket === ws) {
+            gated = true;
+            // Nothing of the person before stays on the screen.
+            setServer({ gate });
+            return;
+          }
+        }
         if (ended || socket !== ws) return;
         set({ offline: { seconds: delay } });
         next = setTimeout(connect, delay * 1000);
@@ -108,7 +132,13 @@ export function useServer(url: string, secret: string) {
 
     again.current = () => {
       // Not while a try is under way.
-      if (socket?.readyState === WebSocket.CLOSED) connect();
+      if (!gated && socket?.readyState === WebSocket.CLOSED) connect();
+    };
+    enter.current = () => {
+      gated = false;
+      delay = 1;
+      setServer({});
+      connect();
     };
     connect();
     return () => {
@@ -125,6 +155,8 @@ export function useServer(url: string, secret: string) {
       hearers.current.add(hear);
       return () => hearers.current.delete(hear);
     }, []),
+    /** After signing in, joining or signing out. */
+    enter: useCallback(() => enter.current(), []),
     retry: useCallback(() => again.current(), []),
   };
 }

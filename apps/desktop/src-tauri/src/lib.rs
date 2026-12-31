@@ -3,4 +3,5 @@
 pub mod keys;
 pub mod links;
 pub mod programs;
+pub mod teams;
 pub mod testkeys;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keep-test-key"
+description = "Enables the keep_test_key command without any pre-configured scope."
+commands.allow = ["keep_test_key"]
+
+[[permission]]
+identifier = "deny-keep-test-key"
+description = "Denies the keep_test_key command without any pre-configured scope."
+commands.deny = ["keep_test_key"]

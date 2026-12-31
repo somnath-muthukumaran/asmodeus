@@ -6,7 +6,14 @@ import styles from "./Setup.module.css";
 
 const keys = tools.map((one) => one.key);
 
-export function Providers({ onDone }: { onDone: () => void }) {
+export function Providers({
+  joined = false,
+  onDone,
+}: {
+  /** Of a person who joined: they can also only read and decide. */
+  joined?: boolean;
+  onDone: () => void;
+}) {
   // Looked up once by itself. What was found before still counts.
   const { checks, check, checking, error, reload, refused } = useToolChecks(
     keys,
@@ -58,7 +65,12 @@ export function Providers({ onDone }: { onDone: () => void }) {
         <Button variant="main" disabled={!works} onClick={onDone}>
           Continue
         </Button>
-        {!works && (!checking || error) && (
+        {joined && !works && (
+          <Button variant="quiet" onClick={onDone}>
+            Later. I only read and decide
+          </Button>
+        )}
+        {!joined && !works && (!checking || error) && (
           <Button variant="quiet" onClick={onDone}>
             Go on without AI. No agent can work yet
           </Button>

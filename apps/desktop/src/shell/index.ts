@@ -6,7 +6,8 @@ import { listen } from "@tauri-apps/api/event";
 /** The server and the runner. The secret stays in memory, never in storage. */
 export type EngineState =
   | { state: "starting" }
-  | { state: "ready"; url: string; secret: string }
+  /** `team` is the address of the team server, when there is one. */
+  | { state: "ready"; url: string; secret: string; team?: string }
   | { state: "stopped"; message: string; details?: string }
   /** The page is not open in the app. */
   | { state: "outside" };
@@ -46,9 +47,32 @@ export async function retryEngine(): Promise<void> {
   if (isTauri()) await invoke("retry");
 }
 
+/** Uses the team server at this address from now on. The app starts anew. */
+export async function joinTeamServer(address: string): Promise<void> {
+  if (isTauri()) await invoke("use_team", { address });
+}
+
+/** Leaves the team server. */
+export async function leaveTeamServer(): Promise<void> {
+  if (isTauri()) await invoke("use_this_computer");
+}
+
+/** Opens the page of an account elsewhere in the browser of the person. */
+export async function openSignIn(page: string): Promise<void> {
+  if (isTauri()) await invoke("open_sign_in", { page });
+}
+
 /** Calls `open` with the page of each link, also of the one that started the app. */
 export function watchLinks(open: (page: string) => void): () => void {
-  if (!isTauri()) return () => {};
+  if (!isTauri()) {
+    // Tests hand on a link in this way. A release does not listen.
+    if (!import.meta.env.DEV || typeof document === "undefined") {
+      return () => {};
+    }
+    const heard = (event: Event) => open((event as CustomEvent<string>).detail);
+    addEventListener("asmodeus-link", heard);
+    return () => removeEventListener("asmodeus-link", heard);
+  }
   let ended = false;
   // Each link is taken from the app, so that none opens again after a reload.
   const take = async () => {

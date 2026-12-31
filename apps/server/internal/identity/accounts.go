@@ -43,7 +43,7 @@ func (i *Identity) places(ctx context.Context, way string) (places, Client, erro
 		return p, c.Client, errors.New("the account service names another issuer")
 	}
 	for _, one := range []string{p.Authorize, p.Token, p.Person} {
-		if err := checkURL(one); err != nil {
+		if err := CheckURL(one); err != nil {
 			return p, c.Client, fmt.Errorf("the account service names a wrong address: %w", err)
 		}
 	}

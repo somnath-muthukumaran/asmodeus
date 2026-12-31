@@ -192,6 +192,13 @@ export function newsWords({ news, item }: NewsRow): {
       text: `${news.by ?? "Somebody"} agreed to the app you asked for. It is added next.`,
     };
   }
+  if (news.kind === "invite_declined") {
+    return {
+      kind: "Invitation declined",
+      icon: "close",
+      text: `${news.by ?? "Somebody"} declined your invitation. If that was a mistake, invite them again.`,
+    };
+  }
   if (news.kind === "app_declined") {
     return {
       kind: "No new app",

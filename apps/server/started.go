@@ -15,6 +15,15 @@ type byApp struct {
 	Secret string `json:"secret"`
 	// Origin is the one of the pages of the app.
 	Origin string `json:"origin"`
+	// Team is the server of the organisation, when it has one. Nothing is kept
+	// on this computer then.
+	Team *teamOfApp `json:"team"`
+}
+
+type teamOfApp struct {
+	Address string `json:"address"`
+	// Session is what an earlier sign-in left. It is empty before the first.
+	Session string `json:"session"`
 }
 
 // startedByApp reads that line. ended is closed when the input is: the app is

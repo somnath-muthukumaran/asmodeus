@@ -8,10 +8,17 @@
     "allow-engine",
     "allow-retry",
     "allow-opened-link",
+    "allow-use-team",
+    "allow-use-this-computer",
+    "allow-open-sign-in",
     "allow-notify",
     "allow-choose-folder",
     "allow-save-text",
     "core:webview:allow-print",
-    "allow-open-address"
+    "allow-open-address",
+    "allow-keep-test-key",
+    "allow-forget-test-key",
+    "allow-test-keys",
+    "allow-lend-test-keys"
   ]
 }

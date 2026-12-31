@@ -13,6 +13,8 @@ export type Prefs = {
   app?: string | undefined;
   /** The step of Setup that was left open. Unset when none is. */
   setup?: number | undefined;
+  /** Setup is that of a person who joined, and has only one step. */
+  joined?: boolean | undefined;
   /** The person does not want to see their first steps any more. */
   stepsHidden?: boolean;
   /** Knowledge was open once. */

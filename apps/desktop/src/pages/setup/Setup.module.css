@@ -186,3 +186,40 @@
   gap: 0.5rem;
   min-width: 0;
 }
+
+.offers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.offers .offer + .offer {
+  margin-top: 0.5rem;
+}
+
+.about {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.none {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  color: var(--ink2);
+  background: var(--chip);
+  border-radius: 10px;
+}

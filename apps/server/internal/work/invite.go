@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/somnath-muthukumaran/asmodeus/apps/server/internal/store"
 	"github.com/somnath-muthukumaran/asmodeus/packages/contracts"
@@ -87,6 +88,7 @@ func (s *Service) Invitations(person contracts.Person) ([]contracts.Invitation, 
 		one.Organisation = all[0].Name
 	}
 	if person.Invitation != nil {
+		one.At = &person.Invitation.At
 		by, err := store.Get[contracts.Person](s.Store, person.Invitation.PersonId)
 		if err != nil && !notFound(err) {
 			return nil, err
@@ -96,6 +98,25 @@ func (s *Service) Invitations(person contracts.Person) ([]contracts.Invitation, 
 		}
 	}
 	return append(list, one), nil
+}
+
+// saidNo tells who invited somebody that they declined.
+func saidNo(r store.Reader, personID string, since time.Time, inbox *contracts.Inbox) error {
+	people, err := store.List[contracts.Person](r, store.Of{})
+	if err != nil {
+		return err
+	}
+	for _, p := range people {
+		by := p.Invitation
+		if by == nil || by.DeclinedAt == nil || by.PersonId != personID || by.DeclinedAt.Before(since) {
+			continue
+		}
+		inbox.News = append(inbox.News, contracts.InboxNews{
+			Kind: contracts.InboxNewsKindInviteDeclined, At: *by.DeclinedAt, By: optionalText(p.Email),
+			Item: contracts.InboxItem{Kind: contracts.ObjectKindPerson, Id: p.Id, Title: "Invitation", OwnerId: &personID},
+		})
+	}
+	return nil
 }
 
 // AnswerInvitation lets an invited person join, or say no.
