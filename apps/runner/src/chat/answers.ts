@@ -25,12 +25,16 @@ export function createAnswers(options: {
   /** How long to wait when nothing waits. */
   idle?: number;
   longest?: number;
-  limits?: { reading: number; answering: number };
+  limits?: { reading: number; answering: number; drawing: number };
   /** How long `think` may take to end after its time is over. */
   grace?: number;
 }) {
   const { server, tools, think, idle = 1500, longest = 30_000 } = options;
-  const limits = options.limits ?? { reading: 180_000, answering: 600_000 };
+  const limits = options.limits ?? {
+    reading: 180_000,
+    answering: 600_000,
+    drawing: 1_500_000,
+  };
   const grace = options.grace ?? 10_000;
   const log = options.log ?? (() => {});
   const closing = new AbortController();
@@ -54,7 +58,10 @@ export function createAnswers(options: {
   };
 
   const thought = async (work: MessageWork): Promise<MessageAnswer> => {
-    const limit = work.step === "reading" ? limits.reading : limits.answering;
+    const limit =
+      work.step === "reading" || work.step === "drawing"
+        ? limits[work.step]
+        : limits.answering;
     const stop = new AbortController();
     let late = false;
     const timer = setTimeout(() => {

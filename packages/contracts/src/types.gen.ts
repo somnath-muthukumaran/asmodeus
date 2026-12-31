@@ -1861,6 +1861,73 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/commands/ask-designer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks the Designer to draw or change screens of an idea
+     * @description Allowed when: the idea is still being worked on and has a screen map.
+     *     Voids: nothing. What is drawn for it does, as with a file that changed.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["askDesigner"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/change-screen-text": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Changes one text on a drawn screen by hand
+     * @description Allowed when: the file is still the one that was looked at. Who changes a text
+     *     is an author of the screen until somebody has signed it.
+     *     Voids: the yes to the screen, unless this state was drawn after the yes.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["changeScreenText"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/commands/undo-drawing": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes back one change of drawn screens as a whole
+     * @description Allowed when: none of its files changed since, and no yes was given for it.
+     *     Voids: the same as the change itself.
+     *     Sent twice: nothing happens.
+     */
+    post: operations["undoDrawing"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/commands/want": {
     parameters: {
       query?: never;
@@ -2428,6 +2495,45 @@ export interface paths {
      * @description Only ideas that the person may see
      */
     get: operations["getDesigns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/designs/writes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists what has to be written into docs/design
+     * @description For the computer that has the repositories. In the order of writing
+     */
+    get: operations["listDesignWrites"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/ideas/{id}/design-chat": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    /** What was said to the Designer about an idea, and what was drawn */
+    get: operations["getDesignChat"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3271,6 +3377,8 @@ export interface components {
       ticketId?: string;
       /** @description The same for an idea */
       ideaId?: string;
+      /** @description It is with the Designer about the screens of the idea. Whoever sees designs and the idea reads it. Left out otherwise */
+      designs?: boolean;
       /** @description It is in no app, so nobody else reads it */
       private: boolean;
       /** @description It was moved to its app, and everybody who works there can read it. A chat that began in an app stays with the person */
@@ -3308,6 +3416,12 @@ export interface components {
       document?: components["schemas"]["DocumentRef"];
       /** @description How many changes were suggested in that text */
       suggested?: number;
+      /** @description What on a screen the message is about */
+      pointsAt?: components["schemas"]["ScreenPart"][];
+      /** @description The app asked for it in the name of the person, such as for the other states after a yes */
+      byApp?: boolean;
+      /** @description What the Designer drew for the message that this one answers */
+      drawingId?: string;
       /** @description What was understood. Nothing exists before a yes */
       wishes?: components["schemas"]["Wish"][];
     };
@@ -3315,12 +3429,14 @@ export interface components {
      * @description waiting: no agent has it yet.
      *     reading: an agent finds out what kind of work it is.
      *     answering: an agent answers a question.
+     *     drawing: the Designer draws or changes screens.
      * @enum {string}
      */
     MessageStep:
       | "waiting"
       | "reading"
       | "answering"
+      | "drawing"
       | "done"
       | "stopped"
       | "failed";
@@ -3419,6 +3535,8 @@ export interface components {
       repositories: components["schemas"]["Repository"][];
       /** @description With its parts. The answer is what should change in it, not a text */
       document?: components["schemas"]["Document"];
+      /** @description Screens to draw or change. The answer is the files */
+      drawing?: components["schemas"]["DrawingWork"];
     };
     SortedWish: {
       kind: components["schemas"]["WishKind"];
@@ -3435,6 +3553,8 @@ export interface components {
       text?: string;
       /** @description Only for a message about a document */
       changes?: components["schemas"]["ProposedChange"][];
+      /** @description Only for a message to the Designer. The files that are new or changed */
+      drawn?: components["schemas"]["DrawnFile"][];
       /** @description Why there is no answer, in plain words */
       failed?: string;
       usage: components["schemas"]["Usage"][];
@@ -3739,6 +3859,8 @@ export interface components {
       authorId?: string;
       files: components["schemas"]["ScreenFiles"];
       signature?: components["schemas"]["Signature"];
+      /** @description States that were drawn after the yes. The yes and the fingerprint do not cover them */
+      later?: components["schemas"]["ScreenFileState"][];
       asked?: components["schemas"]["ScreenAsked"];
     };
     /** @description One file for each state of the screen */
@@ -3754,6 +3876,8 @@ export interface components {
       fingerprint: string;
       /** @description Where the file is shown to this person, without scripts and without the network. Works for a day. Left out in events */
       address?: string;
+      /** @description Why it cannot be shown, in plain words. Left out when it can */
+      broken?: string;
     };
     /** @description A change that somebody asked for and that is not drawn yet */
     ScreenAsked: {
@@ -3764,6 +3888,99 @@ export interface components {
     };
     /** @enum {string} */
     ScreenFileState: "main" | "empty" | "loading" | "error";
+    /** @description A text on a drawn screen */
+    ScreenPart: {
+      screenId: string;
+      fileState: components["schemas"]["ScreenFileState"];
+      /** @description Its words. Left out for the whole screen */
+      text?: string;
+    };
+    /** @description One state of a screen, as HTML */
+    DrawnFile: {
+      /** @description The name of the screen, as in the screen map */
+      name: string;
+      fileState: components["schemas"]["ScreenFileState"];
+      text: string;
+      /** @description The fingerprint of the file that the work began with. Sent back as it was. Left out for a new file */
+      before?: string;
+    };
+    DrawingWork: {
+      /** @description What the idea is for, with its points */
+      about: string;
+      /** @description The screens that may be drawn */
+      rows: components["schemas"]["MapRow"][];
+      /** @description What is drawn already */
+      files: components["schemas"]["DrawnFile"][];
+    };
+    Drawing: components["schemas"]["Stored"] & {
+      appId: string;
+      ideaId?: string;
+      /** @description Who changed it by hand. Left out for the Designer */
+      personId?: string;
+      /** @description The message to the Designer that asked for it */
+      messageId?: string;
+      /** @description The job that drew it */
+      jobId?: string;
+      files: components["schemas"]["DrawingFile"][];
+      /** @description The drawing that this one takes back */
+      undoes?: string;
+      undoneById?: string;
+    };
+    DrawingFile: {
+      repositoryId: string;
+      screenId: string;
+      name: string;
+      fileState: components["schemas"]["ScreenFileState"];
+      /** @description Its path below docs/design */
+      file: string;
+      /** @description The fingerprint of the file before. Left out for a new one */
+      before?: string;
+      /** @description The fingerprint of the file after. Left out when it goes */
+      after?: string;
+      state: components["schemas"]["DrawingState"];
+    };
+    /**
+     * @description waiting: it does not stand in the repository yet.
+     *     written: the file in the repository is like this, or was.
+     *     dropped: somebody changed the file in the repository first. That holds.
+     * @enum {string}
+     */
+    DrawingState: "waiting" | "written" | "dropped";
+    /** @description What has to stand in a file of docs/design. It is only written when the file still is as it was before */
+    DesignWrite: {
+      repositoryId: string;
+      file: string;
+      before?: string;
+      /** @description Left out when the file has to go */
+      text?: string;
+    };
+    DesignChat: {
+      /** @description What everybody wrote to the Designer about this idea, the oldest first */
+      messages: components["schemas"]["Message"][];
+      /** @description All changes of its screens, the oldest first */
+      drawings: components["schemas"]["Drawing"][];
+    };
+    AskDesignerCommand: {
+      commandId: components["schemas"]["CommandId"];
+      ideaId: string;
+      text: string;
+      pointsAt?: components["schemas"]["ScreenPart"][];
+    };
+    ChangeScreenTextCommand: {
+      commandId: components["schemas"]["CommandId"];
+      screenId: string;
+      fileState: components["schemas"]["ScreenFileState"];
+      /** @description Of the file that was looked at */
+      fingerprint: string;
+      before: string;
+      /** @description Which one it is, when these words stand there more than once */
+      nth: number;
+      after: string;
+    };
+    UndoDrawingCommand: {
+      commandId: components["schemas"]["CommandId"];
+      drawingId: string;
+    };
     ScreenComment: components["schemas"]["Stored"] & {
       screenId: string;
       fileState: components["schemas"]["ScreenFileState"];
@@ -3804,6 +4021,15 @@ export interface components {
       together: string[];
       /** @description A change can be asked for without a card */
       mayAskChange: boolean;
+      /** @description The texts that are new since the last change that was made here. Left out when nothing was, or the file is new */
+      changed?: components["schemas"]["ChangedText"][];
+    };
+    ChangedText: {
+      fileState: components["schemas"]["ScreenFileState"];
+      /** @description With one space between words */
+      text: string;
+      /** @description Which one of those in the file that say the same */
+      nth: number;
     };
     CommentOnScreenCommand: {
       commandId: components["schemas"]["CommandId"];
@@ -4490,6 +4716,8 @@ export interface components {
       menu?: components["schemas"]["MenuScreen"][];
       /** @description Only those that the agent may read */
       attachments?: components["schemas"]["Attachment"][];
+      /** @description The drawn screens of the idea, or those that the ticket builds */
+      drawn?: components["schemas"]["DrawnFile"][];
       merge?: components["schemas"]["MergeWork"];
       /** @description Nothing is written. The tests run again on the start commit of the job, without an agent and without a model */
       testsOnly?: boolean;
@@ -5682,6 +5910,8 @@ export interface components {
       checks: components["schemas"]["CheckResult"][];
       /** @description One for each model, also for the search helper */
       usage: components["schemas"]["Usage"][];
+      /** @description Only for screens. The files that are new or changed */
+      drawn?: components["schemas"]["DrawnFile"][];
       /** @description Only for a split */
       tickets?: components["schemas"]["HandedTicket"][];
       /** @description Only for a ticket plan */
@@ -5870,6 +6100,7 @@ export interface components {
       | "job"
       | "document_comment"
       | "screen_comment"
+      | "drawing"
       | "suggestion";
     /** @enum {string} */
     ActorKind: "person" | "agent" | "engine";
@@ -5926,6 +6157,9 @@ export interface components {
       | "comment_on_screen"
       | "change_screen_comment"
       | "request_screen_change"
+      | "ask_designer"
+      | "change_screen_text"
+      | "undo_drawing"
       | "hand_in"
       | "ask"
       | "blocked"
@@ -5976,6 +6210,9 @@ export interface components {
       | "comment_on_screen"
       | "change_screen_comment"
       | "request_screen_change"
+      | "ask_designer"
+      | "change_screen_text"
+      | "undo_drawing"
       | "hand_in"
       | "ask"
       | "blocked"
@@ -9841,6 +10078,93 @@ export interface operations {
       409: components["responses"]["Refused"];
     };
   };
+  askDesigner: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AskDesignerCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  changeScreenText: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangeScreenTextCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
+  undoDrawing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UndoDrawingCommand"];
+      };
+    };
+    responses: {
+      /** @description The answer, also when it was sent before */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandAnswer"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Refused"];
+    };
+  };
   wantIdea: {
     parameters: {
       query?: never;
@@ -10583,6 +10907,53 @@ export interface operations {
       };
       401: components["responses"]["NotSignedIn"];
       403: components["responses"]["NotAllowed"];
+    };
+  };
+  listDesignWrites: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The files */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignWrite"][];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+    };
+  };
+  getDesignChat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The chat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignChat"];
+        };
+      };
+      401: components["responses"]["NotSignedIn"];
+      403: components["responses"]["NotAllowed"];
+      404: components["responses"]["NotFound"];
     };
   };
   reportDesigns: {

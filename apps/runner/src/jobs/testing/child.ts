@@ -193,6 +193,8 @@ function handed({ job, stageRun: { stage } }: JobDelivery): Result {
     ];
     document.menu = [{ id: "M1", name: "Start" }];
   }
+  if (stage === "screens")
+    result.drawn = [{ name: "Pay", fileState: "main", text: "<h1>Pay</h1>" }];
   if (stage === "slicing")
     result.tickets = [
       {

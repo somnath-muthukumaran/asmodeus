@@ -1,14 +1,24 @@
 // Tells the server which drawn screens stand in the folder docs/design of each
 // repository: from the folder on this computer, or from the main branch of an
-// address. Files are only read. Links are never followed.
+// address. What was drawn in the app is written into the folder on this computer,
+// as long as nobody else has changed the file. Links are never followed.
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { DesignFile, Repository } from "@asmodeus/contracts";
+import type { DesignFile, DesignWrite, Repository } from "@asmodeus/contracts";
 import type { MessageClient } from "../chat/client.ts";
 import { createGit, isAddress, NeedsPerson } from "../jobs/git.ts";
 import { Away, Refused } from "../jobs/server.ts";
@@ -23,7 +33,7 @@ const depth = 6;
 
 type Server = Pick<
   MessageClient,
-  "repositories" | "reportDesigns" | "sendDesign"
+  "repositories" | "reportDesigns" | "sendDesign" | "designWrites"
 >;
 type Texts = Map<string, string>;
 
@@ -67,6 +77,56 @@ export async function inFolder(place: string): Promise<Texts | undefined> {
   };
   await walk("", 1);
   return found;
+}
+
+/** Whether each folder above a file is a real one. Makes those that are missing. */
+async function reach(place: string, folders: string[], make: boolean) {
+  let at = place;
+  for (const name of folders) {
+    at = join(at, name);
+    const there = await lstat(at).catch(() => undefined);
+    if (there ? !there.isDirectory() : !make) return undefined;
+    if (!there) await mkdir(at);
+  }
+  return at;
+}
+
+/** Writes one drawn screen, when the file is still the one it was drawn from. */
+export async function writeDesign(
+  place: string,
+  { file, before, text }: DesignWrite,
+): Promise<void> {
+  const parts = file.split("/");
+  const name = parts.pop() as string;
+  if (
+    !isScreen(file) ||
+    parts.length >= depth ||
+    [...parts, name].some(
+      (one) => !one || one.startsWith(".") || /[\\\p{Cc}]/u.test(one),
+    ) ||
+    (text !== undefined && (text.length > longest || holdsSecret(text)))
+  )
+    return;
+  if (!(await lstat(place).catch(() => undefined))?.isDirectory()) return;
+  const under = await reach(place, [...folder, ...parts], text !== undefined);
+  if (!under) return;
+  const at = join(under, name);
+  const there = await lstat(at).catch(() => undefined);
+  if (there && !there.isFile()) return;
+  const now = there ? await textOf(at) : undefined;
+  if ((now === undefined ? undefined : print(now)) !== before) return;
+  // One that is too large to be read is nobody's draft.
+  if (there && now === undefined) return;
+  if (text === undefined) {
+    await rm(at, { force: true });
+    // Only an empty folder goes.
+    if (parts.length) await rmdir(dirname(at)).catch(() => {});
+    return;
+  }
+  const beside = join(under, `.${name}.new`);
+  await rm(beside, { force: true });
+  await writeFile(beside, text, { flag: "wx" });
+  await rename(beside, at);
 }
 
 /**
@@ -192,10 +252,19 @@ export function createDesignLook(options: {
   /** Looks once. Addresses only when asked, because that needs the network. */
   return async (addresses: boolean, signal?: AbortSignal) => {
     const problems: string[] = [];
+    const writes = await server.designWrites().catch((error) => {
+      // Who may only look at designs has nothing to write.
+      if (error instanceof Refused) return [];
+      throw error;
+    });
     for (const one of await server.repositories()) {
       if (signal?.aborted) break;
       if (far(one.place) && !addresses) continue;
       try {
+        if (!far(one.place))
+          for (const write of writes)
+            if (write.repositoryId === one.id)
+              await writeDesign(one.place, write);
         await tell(one);
       } catch (error) {
         if (error instanceof Away) throw error;

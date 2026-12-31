@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Failure, StageKey } from "@asmodeus/contracts";
 import { describe, expect, it } from "vitest";
 import type { Run, Step } from "../providers/types.ts";
@@ -423,12 +426,40 @@ const given = {
 const good = block({ ...handover, noTest: "A colour" });
 
 describe("reading the answer", () => {
+  it("takes the drawn screens with it, and asks for one that is missing", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "drawn-"));
+    try {
+      const drawing = { rows: ["Pay"], files: [] };
+      const screens = {
+        ...given,
+        stageRun: { ...stageRun, stage: "screens" as const },
+      };
+      const text = block({ ...handover, content: "The screens", facts: [] });
+      const { run, sent } = agent(text, text);
+      const send = run.send;
+      run.send = async (said) => {
+        await mkdir(join(folder, "pay"));
+        await writeFile(join(folder, "pay/default.html"), "<h1>Pay</h1>");
+        await send(said);
+      };
+      expect(
+        await read(screens, run, { folder }, { confirms: { drawing } }),
+      ).toMatchObject({
+        kind: "done",
+        drawn: [{ name: "Pay", fileState: "main", text: "<h1>Pay</h1>" }],
+      });
+      expect(sent[0]).toContain("pay/default.html is missing");
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
   it.each([
     ["no block", "I am done."],
     ["a wrong shape", block({ done: "all" })],
   ])("asks once more in the same chat after %s", async (_, first) => {
     const { run, sent } = agent(first, good);
-    expect(await read(given, run, undefined, {})).toMatchObject({
+    expect(await read(given, run, { folder: "/nowhere" }, {})).toMatchObject({
       kind: "done",
     });
     expect(sent).toHaveLength(1);
@@ -437,7 +468,7 @@ describe("reading the answer", () => {
 
   it("gives up after a second wrong answer", async () => {
     const { run, sent } = agent(block({}), "Still nothing.");
-    await expect(read(given, run, undefined, {})).rejects.toThrow(
+    await expect(read(given, run, { folder: "/nowhere" }, {})).rejects.toThrow(
       "that can be used: There is no block",
     );
     expect(sent).toHaveLength(1);
@@ -446,7 +477,7 @@ describe("reading the answer", () => {
   it("reads the last turn, not an older one", async () => {
     const { run, sent } = agent(good);
     await run.send("A message");
-    await read(given, run, undefined, {}).catch(() => {});
+    await read(given, run, { folder: "/nowhere" }, {}).catch(() => {});
     expect(sent[1]).toContain("There is no block");
   });
 });

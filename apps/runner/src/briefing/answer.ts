@@ -19,7 +19,9 @@ import type {
   RuleChange,
   StageKey,
 } from "@asmodeus/contracts";
+import { collect, type Drawing } from "../design/draw.ts";
 import type { Result } from "../jobs/state.ts";
+import type { Place } from "../jobs/worker.ts";
 import type { Run, Step } from "../providers/types.ts";
 import { coverAll } from "../sandbox/secrets.ts";
 import { joined } from "./draft.ts";
@@ -43,6 +45,8 @@ export interface Wanted {
 
 /** What the builder says, and a reviewer confirms or not. */
 export interface Confirms {
+  /** The screens that the agent draws, as files in its folder. */
+  drawing?: Drawing;
   /** No new test makes sense. */
   noTest?: boolean;
   /** Nothing can be seen. */
@@ -672,6 +676,10 @@ function lastTurn(steps: Step[]) {
     .join("\n");
 }
 
+/** What the agent of a stage draws, when it does. */
+export const drawingFor = ({ stage, second, own, confirms }: Wanted) =>
+  stage === "screens" && !second && !own ? confirms.drawing : undefined;
+
 /** What an agent is told when its answer cannot be used. */
 export const again = (problem: string) =>
   `The app could not take your answer: ${problem}\nSend the block again, whole and corrected. Change nothing else.`;
@@ -683,7 +691,7 @@ export const again = (problem: string) =>
 export async function read(
   given: JobDelivery,
   run: Run,
-  _place: unknown,
+  place: Pick<Place, "folder">,
   brief: { confirms?: Confirms; draft?: string },
 ): Promise<Result> {
   const asked = wanted(
@@ -692,8 +700,18 @@ export async function read(
     brief.confirms,
     brief.draft,
   );
+  const drawing = drawingFor(asked);
+  const take = async (said: string) => {
+    const found = parse(said, asked);
+    if (!drawing || "problem" in found || found.result.kind !== "done")
+      return found;
+    const files = await collect(place.folder, drawing, true);
+    if ("wrong" in files)
+      return { problem: `The files cannot be taken yet. ${files.wrong}` };
+    return { result: { ...found.result, drawn: files.drawn } };
+  };
   let steps = await run.steps();
-  let found = parse(lastTurn(steps), asked);
+  let found = await take(lastTurn(steps));
   if ("problem" in found) {
     const before = steps.length;
     await run.send(again(found.problem));
@@ -701,7 +719,7 @@ export async function read(
     if (ended.outcome !== "done")
       throw new Error(ended.reason ?? "The agent ended without a result.");
     steps = await run.steps();
-    found = parse(lastTurn(steps.slice(before)), asked);
+    found = await take(lastTurn(steps.slice(before)));
     if ("problem" in found)
       throw new Error(
         `The agent did not hand in a result that can be used: ${found.problem}`,

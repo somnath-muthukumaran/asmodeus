@@ -165,3 +165,28 @@ func (s *sampled) onCard(card *contracts.Decision, item string) {
 		}
 	}
 }
+
+// designerChat is what Ishaan wrote to the Designer about the disputes, and what
+// was drawn for it.
+func (s *sampled) designerChat() {
+	who, idea := s.person("ishaan").Id, s.ideas["IDEA-16"]
+	at := minutesAgo(110)
+	chat := &contracts.Chat{PersonId: who, AppId: &idea.AppId, IdeaId: &idea.Id, Designs: new(true), LastAt: at}
+	s.create(chat, at)
+	asked := &contracts.Message{ChatId: chat.Id, PersonId: &who, Text: "Draw the list and one dispute. Show the last day to answer in both.",
+		Asks: new(true), Step: new(contracts.MessageStepDone)}
+	s.create(asked, at)
+	drawing := &contracts.Drawing{AppId: idea.AppId, IdeaId: &idea.Id, MessageId: &asked.Id}
+	for _, screen := range s.drawn {
+		if screen.Flow != "Disputes" {
+			continue
+		}
+		drawing.Files = append(drawing.Files, contracts.DrawingFile{
+			RepositoryId: screen.RepositoryId, ScreenId: screen.Id, Name: screen.Name, FileState: contracts.ScreenFileStateMain,
+			File: screen.Files.Main.File, After: &screen.Files.Main.Fingerprint, State: contracts.DrawingStateWritten,
+		})
+	}
+	s.create(drawing, minutesAgo(104))
+	s.create(&contracts.Message{ChatId: chat.Id, AnswersId: &asked.Id, DrawingId: &drawing.Id,
+		Text: "Both screens are drawn. The list shows the disputes with the nearest last day first."}, minutesAgo(104))
+}

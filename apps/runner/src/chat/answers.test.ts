@@ -116,10 +116,15 @@ test("a failed run is handed in with plain words", async () => {
   });
 });
 
-test.each(["reading", "answering"] as const)(
+test.each(["reading", "answering", "drawing"] as const)(
   "%s that takes too long is ended",
   async (step) => {
-    const limits = { reading: 60_000, answering: 60_000, [step]: 10 };
+    const limits = {
+      reading: 60_000,
+      answering: 60_000,
+      drawing: 60_000,
+      [step]: 10,
+    };
     const { server } = await start(forever, [work({ step })], { limits });
     await vi.waitFor(() => expect(server.answers()).toHaveLength(1), wait);
     expect(server.answers()[0]?.body).toMatchObject({
@@ -131,7 +136,7 @@ test.each(["reading", "answering"] as const)(
 
 test("one that does not end after its time is given up", async () => {
   const { server } = await start(() => new Promise(() => {}), [work()], {
-    limits: { reading: 5, answering: 5 },
+    limits: { reading: 5, answering: 5, drawing: 5 },
     grace: 5,
   });
   await vi.waitFor(() => expect(server.answers()).toHaveLength(1), wait);

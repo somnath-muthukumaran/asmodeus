@@ -308,7 +308,7 @@ func (s *step) writeAbout(it item, said string, toOwner bool, about *contracts.D
 	if err != nil {
 		return "", err
 	}
-	i := slices.IndexFunc(chats, func(c contracts.Chat) bool { return isAbout(c, it.kind, it.id()) })
+	i := slices.IndexFunc(chats, func(c contracts.Chat) bool { return isAbout(c, it.kind, it.id()) && !isTrue(c.Designs) })
 	var in contracts.Chat
 	if i >= 0 {
 		in = chats[i]

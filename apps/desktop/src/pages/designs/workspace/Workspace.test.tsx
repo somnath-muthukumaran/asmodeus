@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import type {
+  DesignChat,
   Designs,
+  Drawing,
   InboxCard,
   Me,
+  Message,
   Screen,
   ScreenComment,
   ScreenDetail,
 } from "@asmodeus/contracts";
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { person, start } from "../../../app/testserver.ts";
 import { SessionContext } from "../../../lib/session.ts";
 import { show, wait } from "../../../parts/harness.tsx";
@@ -78,6 +81,7 @@ const asks = (waits = ["p1"]): InboxCard => {
 let world: ReturnType<typeof made>;
 let detail: ScreenDetail;
 let broken: boolean;
+let chat: DesignChat;
 let rows: Designs["items"][number]["screens"];
 
 afterEach(cleanup);
@@ -85,6 +89,7 @@ beforeEach(() => {
   localStorage.clear();
   world = made();
   broken = false;
+  chat = { messages: [], drawings: [] };
   const one = drawn();
   detail = {
     screen: one,
@@ -108,6 +113,7 @@ beforeEach(() => {
           if (broken) throw new Error("no");
           return detail;
         }
+        if (path.endsWith("/design-chat")) return chat;
         if (path === "/designs")
           return {
             items: [
@@ -125,7 +131,7 @@ beforeEach(() => {
             screens: [detail.screen],
           } satisfies Designs;
         if (/^\/(documents|decisions)\?/.test(path)) return [];
-      } else if (path.startsWith("/commands/")) {
+      } else if (/^\/(commands|messages)\//.test(path)) {
         world.server.sent.push({
           method: "POST",
           path,
@@ -166,7 +172,8 @@ describe("the design workspace", () => {
       screen.getByTitle("Picture of Bed form").getAttribute("src"),
     ).toContain("/shown/default");
     expect(screen.getByRole("radio", { name: "When empty" })).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "While loading" })).toBeNull();
+    // Who may draw can ask for a state that is missing.
+    expect(screen.getByRole("radio", { name: "While loading" })).toBeTruthy();
     await userEvent.click(button(/Bed list/));
     await wait();
     expect(text()).toContain("Bed list has no file yet");
@@ -357,5 +364,232 @@ describe("comments on a screen", () => {
     await open(person(["owner"], { alone: true }));
     none("Hand over");
     expect(button("Ask the agent to fix")).toBeTruthy();
+  });
+});
+
+describe("the talk with the Designer", () => {
+  const message = (id: string, part: Partial<Message>): Message => ({
+    id,
+    revision: 1,
+    ...time,
+    chatId: "c9",
+    text: "Make it calmer",
+    ...part,
+  });
+  const drawing = (id: string, part: Partial<Drawing> = {}): Drawing => ({
+    id,
+    revision: 1,
+    ...time,
+    appId: "a1",
+    ideaId: "i7",
+    files: [
+      {
+        repositoryId: "r1",
+        screenId: "s1",
+        name: "Bed form",
+        fileState: "empty",
+        file: "beds/form/empty.html",
+        after: "empty",
+        state: "written",
+      },
+    ],
+    ...part,
+  });
+  const talk = () =>
+    within(
+      screen.getByRole("complementary", { name: "Talk with the Designer" }),
+    );
+  const write = () => screen.getByRole("textbox", { name: /Message the/ });
+
+  it("sends a message, stops the work on it, and tries again", async () => {
+    await open();
+    await userEvent.type(write(), "Draw the form{Enter}");
+    expect(sent()).toEqual([
+      ["/commands/ask-designer", { ideaId: "i7", text: "Draw the form" }],
+    ]);
+    expect((write() as HTMLTextAreaElement).value).toBe("");
+    cleanup();
+    chat.messages = [message("m1", { personId: "p1", step: "drawing" })];
+    await open();
+    expect(talk().getByText("Working on the screens")).toBeTruthy();
+    await userEvent.click(button("Stop"));
+    expect(sent().at(-1)?.[0]).toBe("/messages/m1/stop");
+    cleanup();
+    chat.messages = [message("m1", { personId: "p1", step: "stopped" })];
+    await open();
+    expect(text()).toContain("Stopped. No screen was changed.");
+    await userEvent.click(button("Try again"));
+    expect(sent().at(-1)?.[0]).toBe("/messages/m1/again");
+    cleanup();
+    chat.messages = [
+      message("m1", { step: "failed", personId: "p1", noAnswerBecause: "No." }),
+    ];
+    await open();
+    expect(talk().getByRole("alert").textContent).toBe("No.");
+  });
+
+  it("shows what was drawn, jumps to it, and undoes it in one step", async () => {
+    chat.messages = [
+      message("m1", { personId: "p2", step: "done" }),
+      message("m2", {
+        createdAt: "2026-03-09T10:01:00Z",
+        text: "It is **calmer** now.",
+        drawingId: "d1",
+      }),
+    ];
+    chat.drawings = [drawing("d1", { messageId: "m1" })];
+    await open();
+    expect(talk().getByText("calmer").tagName).toBe("STRONG");
+    await userEvent.click(button("Bed form: When empty"));
+    expect(location.search).toContain("state=empty");
+    await userEvent.click(button("Undo"));
+    expect(sent()).toEqual([["/commands/undo-drawing", { drawingId: "d1" }]]);
+    cleanup();
+    chat.drawings = [
+      drawing("d1", { undoneById: "p1" }),
+      drawing("d2", { undoes: "d1", createdAt: "2026-03-09T10:02:00Z" }),
+    ];
+    await open();
+    none("Undo");
+    expect(text()).toContain("Taken back by you");
+    expect(text()).toContain("Undone. Bed form: as before.");
+  });
+
+  it("asks for a missing state, and for the repair of a broken file", async () => {
+    await open(design, "idea=IDEA-7&state=error");
+    await userEvent.click(button("Ask the agent to draw it"));
+    expect(sent()[0]).toEqual([
+      "/commands/ask-designer",
+      {
+        ideaId: "i7",
+        text: "Draw how it looks: when it fails.",
+        pointsAt: [{ screenId: "s1", fileState: "error" }],
+      },
+    ]);
+    cleanup();
+    chat.messages = [
+      message("m1", {
+        personId: "p2",
+        step: "waiting",
+        pointsAt: [{ screenId: "s1", fileState: "error" }],
+      }),
+    ];
+    await open(design, "idea=IDEA-7&state=error");
+    none("Ask the agent to draw it");
+    expect(text()).toContain("The Designer is working on it");
+    cleanup();
+    chat.messages = [];
+    detail.screen.files = {
+      main: { ...file("default"), broken: "It shows nothing." },
+    };
+    await open();
+    expect(screen.queryByTitle("Picture of Bed form")).toBeNull();
+    none("Edit");
+    await userEvent.click(button("Ask the agent to fix it"));
+    expect(sent().at(-1)?.[1]).toMatchObject({
+      pointsAt: [{ screenId: "s1", fileState: "main" }],
+    });
+  });
+
+  it("only shows the talk to people who may not draw", async () => {
+    chat.messages = [message("m1", { personId: "p2", step: "drawing" })];
+    chat.drawings = [drawing("d1", { personId: "p2" })];
+    await open(developer, "idea=IDEA-7&state=error");
+    expect(text()).toContain("changed a text on Bed form.");
+    expect(text()).toContain("Editors ask the Designer for changes.");
+    expect(screen.queryByRole("textbox", { name: /Message the/ })).toBeNull();
+    none("Undo");
+    none("Stop");
+    none("Ask the agent to draw it");
+    none("Edit");
+    await userEvent.click(button("Hide chat"));
+    expect(text()).not.toContain("Editors ask");
+    await userEvent.click(button("Show chat"));
+    expect(text()).toContain("Editors ask");
+  });
+
+  describe("with its texts", () => {
+    const box = { x: 100, y: 80, width: 200, height: 40 } as DOMRect;
+    const inFrame = Object.getOwnPropertyDescriptor(
+      HTMLIFrameElement.prototype,
+      "contentDocument",
+    ) as PropertyDescriptor;
+    beforeEach(() => {
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
+        configurable: true,
+        get() {
+          const page: Document | null = inFrame.get?.call(this);
+          const own = page?.defaultView as typeof globalThis | null | undefined;
+          if (own) own.Range.prototype.getBoundingClientRect = () => box;
+          return page;
+        },
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Object.defineProperty(
+        HTMLIFrameElement.prototype,
+        "contentDocument",
+        inFrame,
+      );
+    });
+
+    const edit = async (name = "Edit") => {
+      vi.stubGlobal(
+        "fetch",
+        async () => new Response("<h1>New bed</h1><p>Length</p>"),
+      );
+      await userEvent.click(button(name));
+      await wait();
+    };
+
+    it("points at a part, and changes a text in its place", async () => {
+      await open();
+      await edit();
+      await userEvent.click(button("New bed"));
+      await userEvent.click(button("Ask the Designer about it"));
+      expect(document.activeElement).toBe(write());
+      expect(talk().getByText("“New bed” · Bed form")).toBeTruthy();
+      await userEvent.type(write(), "Shorter{Enter}");
+      expect(sent()[0]?.[1]).toEqual({
+        ideaId: "i7",
+        text: "Shorter",
+        pointsAt: [{ screenId: "s1", fileState: "main", text: "New bed" }],
+      });
+      expect(text()).not.toContain("Pointing at");
+      await userEvent.dblClick(button("Length"));
+      const field = screen.getByRole("textbox", { name: "Edit text: Length" });
+      await userEvent.clear(field);
+      await userEvent.type(field, "Width{Enter}");
+      expect(sent()[1]).toEqual([
+        "/commands/change-screen-text",
+        {
+          screenId: "s1",
+          fileState: "main",
+          fingerprint: "default",
+          before: "Length",
+          nth: 0,
+          after: "Width",
+        },
+      ]);
+    });
+
+    it("asks before a signed screen gets its next version", async () => {
+      detail.screen.state = "signed";
+      await open();
+      await edit();
+      await userEvent.dblClick(button("Length"));
+      await userEvent.keyboard("x{Enter}");
+      expect(sent()).toEqual([]);
+      await userEvent.click(button("Start the next version"));
+      expect(sent()[0]?.[0]).toBe("/commands/change-screen-text");
+    });
+
+    it("marks what is new, also for those who only look", async () => {
+      detail.changed = [{ fileState: "main", text: "Length", nth: 0 }];
+      await open(developer);
+      await edit("What changed");
+      expect(button("Length, Changed")).toHaveProperty("disabled", true);
+    });
   });
 });

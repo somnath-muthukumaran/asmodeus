@@ -283,10 +283,9 @@ describe("addresses", () => {
   });
 
   it("uses the full window without the sidebar", async () => {
-    server.answers["/designs"] = { items: [], screens: [] };
     for (const path of ["/setup", "/new-app", "/designs/workspace"]) {
-      server.answers["/designs"] = { items: [], screens: [] };
       start(path);
+      server.answers["/designs"] = { items: [], screens: [] };
       open();
       await screen.findByRole("heading", { level: 1 });
       expect(screen.queryByRole("navigation")).toBeNull();

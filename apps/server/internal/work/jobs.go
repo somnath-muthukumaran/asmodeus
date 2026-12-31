@@ -629,6 +629,22 @@ func (s *step) takeResult(job *contracts.Job, cmd contracts.HandInCommand) ([]st
 				return nil, err
 			}
 		}
+		if run.Stage == contracts.StageKeyScreens && cmd.Drawn != nil && len(*cmd.Drawn) > 0 {
+			idea, err := store.Get[contracts.Idea](s, run.ItemId)
+			if err != nil {
+				return nil, err
+			}
+			// The engine goes on below, once the whole result is kept.
+			_, changed, _, err := s.draw(idea, *cmd.Drawn, contracts.Drawing{JobId: &job.Id})
+			if err != nil {
+				return nil, err
+			}
+			ids, err := s.voidScreens(changed)
+			if err != nil {
+				return nil, err
+			}
+			voided = append(voided, ids...)
+		}
 		ids, err := s.engine().record(run, *job, cmd)
 		if err != nil {
 			return nil, err

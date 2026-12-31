@@ -4,6 +4,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { JobDelivery, JobMaterial, ToolsHere } from "@asmodeus/contracts";
+import { layOut, rulesOf } from "../design/draw.ts";
 import { type Git, itemBranch } from "../jobs/git.ts";
 import { Away, type ServerClient } from "../jobs/server.ts";
 import { type Brief, folderName, type Place, Waits } from "../jobs/worker.ts";
@@ -16,7 +17,7 @@ import {
 import type { ToolKey } from "../providers/types.ts";
 import { noteFromOutside } from "../sandbox/outside.ts";
 import { cover } from "../sandbox/secrets.ts";
-import { writes } from "./answer.ts";
+import { drawingFor, wanted, writes } from "./answer.ts";
 import { readAttached } from "./attached.ts";
 import { buildBriefing, confirmsOf, type More } from "./build.ts";
 
@@ -129,6 +130,12 @@ const question = {
   file: "May the agent change",
 };
 
+/** The screens that this job draws. Whoever only checks draws nothing. */
+function drawsIn({ job, stageRun }: JobDelivery, material: JobMaterial) {
+  const asked = wanted(job, stageRun.stage, confirmsOf(material));
+  return drawingFor(asked);
+}
+
 export function createBrief(options: MakingBriefs) {
   const { server, git } = options;
   return async (
@@ -211,6 +218,13 @@ export function createBrief(options: MakingBriefs) {
             reach(() => server.file(job.id, token, id)),
           )),
         );
+        const drawing = drawsIn(given, material);
+        const drawn = drawing
+          ? undefined
+          : (await layOut(join(folder, "screens"), material.drawn ?? [])).map(
+              (file) => join(folder, "screens", file),
+            );
+        if (drawing) await layOut(place.folder, drawing.files);
         const built = buildBriefing(material, job, stageRun, {
           rules,
           outside,
@@ -218,6 +232,11 @@ export function createBrief(options: MakingBriefs) {
           places: place.folders ?? {},
           patches: await changeOf(git, given, material, folder),
           writtenFiles: await writtenIn(git, material),
+          ...(drawing
+            ? { drawing: { rules: rulesOf(drawing, place.folder) } }
+            : drawn?.length
+              ? { drawing: { files: drawn } }
+              : {}),
         });
         await mkdir(folder, { recursive: true, mode: 0o700 });
         for (const one of built.rest)

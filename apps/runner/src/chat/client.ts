@@ -4,6 +4,7 @@ import type {
   ConnectionWork,
   DesignFolder,
   DesignsWanted,
+  DesignWrite,
   ErrorCode,
   FiledDocument,
   FiledReport,
@@ -108,6 +109,9 @@ export function createMessageClient(options: {
         undefined,
         "PUT",
       )) ?? { fingerprints: [] },
+    /** The drawn files that have to be written into the repositories. */
+    designWrites: async () =>
+      (await send<DesignWrite[]>("/designs/writes")) ?? [],
     async sendDesign(id: string, text: string) {
       await send(`/repositories/${encodeURIComponent(id)}/designs/texts`, {
         text,

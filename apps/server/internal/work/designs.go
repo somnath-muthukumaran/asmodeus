@@ -94,7 +94,7 @@ func (s *Service) ReportDesigns(ctx context.Context, person contracts.Person, re
 		if err != nil {
 			return err
 		}
-		found, mine := map[string]*contracts.ScreenFiles{}, map[string]bool{}
+		found, by := map[string]*contracts.ScreenFiles{}, map[string]string{}
 		slices.SortFunc(body.Files, func(a, b contracts.DesignFile) int { return strings.Compare(a.File, b.File) })
 		for _, file := range body.Files {
 			folder, state, ok := screenOf(file.File)
@@ -110,7 +110,7 @@ func (s *Service) ReportDesigns(ctx context.Context, person contracts.Person, re
 			}
 			*at = &contracts.ScreenFile{File: file.File, Fingerprint: file.Fingerprint}
 			if isTrue(file.Mine) {
-				mine[file.File+"\x00"+file.Fingerprint] = true
+				by[byWhom(file.File, file.Fingerprint)] = person.Id
 			}
 			kept, err := st.Report(designKey(file.Fingerprint), 1)
 			if err != nil {
@@ -123,18 +123,33 @@ func (s *Service) ReportDesigns(ctx context.Context, person contracts.Person, re
 		if len(wanted.Fingerprints) > 0 {
 			return nil
 		}
-		return st.setDesigns(repository, found, mine)
+		if err := st.withDrawings(repository, found, by); err != nil {
+			return err
+		}
+		changed, err := st.setDesigns(repository, found, by)
+		if err != nil {
+			return err
+		}
+		return st.screensChanged(changed)
 	})
 	return wanted, err
 }
 
-// setDesigns takes over the files of a repository. mine are those that the
-// person of the step changed last, by path and fingerprint.
-func (s *step) setDesigns(repository contracts.Repository, found map[string]*contracts.ScreenFiles, mine map[string]bool) error {
+// byWhom is the key of a file for who changed it last.
+func byWhom(file, print string) string { return file + "\x00" + print }
+
+func (s *step) screensIn(repositoryID string) ([]contracts.Screen, error) {
+	return store.List[contracts.Screen](s, store.Of{Kind: string(contracts.ObjectKindRepository), ID: repositoryID})
+}
+
+// setDesigns takes over the files of a repository, and gives the screens whose
+// yes no longer holds. by says who changed a file last: a person, or nobody for
+// the Designer.
+func (s *step) setDesigns(repository contracts.Repository, found map[string]*contracts.ScreenFiles, by map[string]string) ([]contracts.Screen, error) {
 	var changed []contracts.Screen
-	known, err := store.List[contracts.Screen](s, store.Of{Kind: string(contracts.ObjectKindRepository), ID: repository.Id})
+	known, err := s.screensIn(repository.Id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, screen := range known {
 		files := found[screen.Folder]
@@ -142,8 +157,8 @@ func (s *step) setDesigns(repository contracts.Repository, found map[string]*con
 		if files == nil {
 			files = &contracts.ScreenFiles{}
 		}
-		if other, err := s.redraw(&screen, *files, mine); err != nil {
-			return err
+		if other, err := s.redraw(&screen, *files, by); err != nil {
+			return nil, err
 		} else if other {
 			changed = append(changed, screen)
 		}
@@ -157,31 +172,84 @@ func (s *step) setDesigns(repository contracts.Repository, found map[string]*con
 			AppId: repository.AppId, RepositoryId: repository.Id, Folder: folder, Flow: flow, Name: folderName(path.Base(folder)),
 			Version: 1, State: contracts.ScreenStateDrawing,
 		}
-		if _, err := s.redraw(&screen, *found[folder], mine); err != nil {
-			return err
+		if _, err := s.redraw(&screen, *found[folder], by); err != nil {
+			return nil, err
 		}
 		changed = append(changed, screen)
 	}
-	return s.screensChanged(changed)
+	return changed, nil
+}
+
+// sumOf is the fingerprint of all files that a yes is for.
+func sumOf(files contracts.ScreenFiles, later []contracts.ScreenFileState) *string {
+	var prints strings.Builder
+	for _, state := range screenStates {
+		if one := *fileIn(&files, string(state)); one != nil && !slices.Contains(later, state) {
+			prints.WriteString(one.File + "\x00" + one.Fingerprint + "\x00")
+		}
+	}
+	if prints.Len() == 0 {
+		return nil
+	}
+	return new(fingerprint(prints.String()))
+}
+
+var screenStates = []contracts.ScreenFileState{
+	contracts.ScreenFileStateMain, contracts.ScreenFileStateEmpty, contracts.ScreenFileStateLoading, contracts.ScreenFileStateError,
+}
+
+func laterOf(screen contracts.Screen) []contracts.ScreenFileState {
+	if screen.Later == nil {
+		return nil
+	}
+	return *screen.Later
 }
 
 // redraw gives a screen the files that stand there now, if they are others. What
-// waits for a yes or has one stays as it is, and the next version begins.
-func (s *step) redraw(screen *contracts.Screen, files contracts.ScreenFiles, mine map[string]bool) (bool, error) {
-	var sum *string
-	if all := filesIn(files); len(all) > 0 {
-		var prints strings.Builder
-		for _, one := range all {
-			prints.WriteString(one.File + "\x00" + one.Fingerprint + "\x00")
+// waits for a yes or has one stays as it is, and the next version begins. Only
+// states that follow after the yes leave it as it is.
+func (s *step) redraw(screen *contracts.Screen, files contracts.ScreenFiles, by map[string]string) (bool, error) {
+	var others, later []contracts.ScreenFileState
+	for _, state := range screenStates {
+		before, now := *fileIn(&screen.Files, string(state)), *fileIn(&files, string(state))
+		follows := slices.Contains(laterOf(*screen), state)
+		if before == nil && now == nil || before != nil && now != nil && before.File == now.File && before.Fingerprint == now.Fingerprint {
+			if now != nil {
+				now.Broken = before.Broken
+				if follows {
+					later = append(later, state)
+				}
+			}
+			continue
 		}
-		sum = new(fingerprint(prints.String()))
+		if now != nil {
+			html, _, err := keptAs[string](s, designKey(now.Fingerprint), 1)
+			if err != nil {
+				return false, err
+			}
+			now.Broken = optionalText(brokenWhy(html))
+			drawer, known := by[byWhom(now.File, now.Fingerprint)]
+			if follows = follows || before == nil && known && drawer == ""; follows {
+				later = append(later, state)
+			}
+		}
+		if state == contracts.ScreenFileStateMain || !follows {
+			others = append(others, state)
+		}
 	}
-	if screen.Id != "" && text(sum) == text(screen.Fingerprint) {
+	if screen.Id != "" && text(sumOf(files, nil)) == text(sumOf(screen.Files, nil)) {
 		return false, nil
+	}
+	if screen.State == contracts.ScreenStateSigned && len(others) == 0 {
+		screen.Files, screen.Later = files, nil
+		if len(later) > 0 {
+			screen.Later = &later
+		}
+		return false, s.save(screen)
 	}
 	before := map[string]bool{}
 	for _, one := range filesIn(screen.Files) {
-		before[one.File+"\x00"+one.Fingerprint] = true
+		before[byWhom(one.File, one.Fingerprint)] = true
 	}
 	// Who drew a part by hand stays its author until somebody else has signed it.
 	if screen.State == contracts.ScreenStateSigned {
@@ -192,11 +260,12 @@ func (s *step) redraw(screen *contracts.Screen, files contracts.ScreenFiles, min
 	}
 	screen.Asked = nil
 	for _, one := range filesIn(files) {
-		if key := one.File + "\x00" + one.Fingerprint; mine[key] && !before[key] {
-			screen.AuthorId = &s.person.Id
+		key := byWhom(one.File, one.Fingerprint)
+		if who := by[key]; who != "" && !before[key] {
+			screen.AuthorId = &who
 		}
 	}
-	screen.Files, screen.Fingerprint = files, sum
+	screen.Files, screen.Fingerprint = files, sumOf(files, nil)
 	return true, s.save(screen)
 }
 

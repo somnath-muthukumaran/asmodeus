@@ -2252,6 +2252,79 @@ paths:
         "403": { "$ref": "#/components/responses/NotAllowed" }
         "404": { "$ref": "#/components/responses/NotFound" }
         "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/ask-designer":
+    post:
+      operationId: askDesigner
+      summary: Asks the Designer to draw or change screens of an idea
+      description: |
+        Allowed when: the idea is still being worked on and has a screen map.
+        Voids: nothing. What is drawn for it does, as with a file that changed.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/AskDesignerCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/change-screen-text":
+    post:
+      operationId: changeScreenText
+      summary: Changes one text on a drawn screen by hand
+      description: |
+        Allowed when: the file is still the one that was looked at. Who changes a text
+        is an author of the screen until somebody has signed it.
+        Voids: the yes to the screen, unless this state was drawn after the yes.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/ChangeScreenTextCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
+  "/commands/undo-drawing":
+    post:
+      operationId: undoDrawing
+      summary: Takes back one change of drawn screens as a whole
+      description: |
+        Allowed when: none of its files changed since, and no yes was given for it.
+        Voids: the same as the change itself.
+        Sent twice: nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { "$ref": "#/components/schemas/UndoDrawingCommand" }
+      responses:
+        "200":
+          description: The answer, also when it was sent before
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/CommandAnswer" }
+        "400": { "$ref": "#/components/responses/Invalid" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
+        "409": { "$ref": "#/components/responses/Refused" }
   "/commands/want":
     post:
       operationId: wantIdea
@@ -2894,6 +2967,36 @@ paths:
               schema: { "$ref": "#/components/schemas/Designs" }
         "401": { "$ref": "#/components/responses/NotSignedIn" }
         "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/designs/writes":
+    get:
+      operationId: listDesignWrites
+      summary: Lists what has to be written into docs/design
+      description: For the computer that has the repositories. In the order of writing
+      responses:
+        "200":
+          description: The files
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { "$ref": "#/components/schemas/DesignWrite" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+  "/ideas/{id}/design-chat":
+    parameters:
+      - { "$ref": "#/components/parameters/id" }
+    get:
+      operationId: getDesignChat
+      summary: What was said to the Designer about an idea, and what was drawn
+      responses:
+        "200":
+          description: The chat
+          content:
+            application/json:
+              schema: { "$ref": "#/components/schemas/DesignChat" }
+        "401": { "$ref": "#/components/responses/NotSignedIn" }
+        "403": { "$ref": "#/components/responses/NotAllowed" }
+        "404": { "$ref": "#/components/responses/NotFound" }
   "/repositories/{id}/designs":
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -4016,6 +4119,11 @@ components:
             ideaId:
               type: string
               description: The same for an idea
+            designs:
+              type: boolean
+              description: >-
+                It is with the Designer about the screens of the idea. Whoever
+                sees designs and the idea reads it. Left out otherwise
             private:
               type: boolean
               description: It is in no app, so nobody else reads it
@@ -4076,6 +4184,18 @@ components:
             suggested:
               type: integer
               description: How many changes were suggested in that text
+            pointsAt:
+              type: array
+              items: { "$ref": "#/components/schemas/ScreenPart" }
+              description: What on a screen the message is about
+            byApp:
+              type: boolean
+              description: >-
+                The app asked for it in the name of the person, such as for the
+                other states after a yes
+            drawingId:
+              type: string
+              description: What the Designer drew for the message that this one answers
             wishes:
               type: array
               items: { "$ref": "#/components/schemas/Wish" }
@@ -4083,11 +4203,12 @@ components:
           required: [chatId, text]
     MessageStep:
       type: string
-      enum: [waiting, reading, answering, done, stopped, failed]
+      enum: [waiting, reading, answering, drawing, done, stopped, failed]
       description: |
         waiting: no agent has it yet.
         reading: an agent finds out what kind of work it is.
         answering: an agent answers a question.
+        drawing: the Designer draws or changes screens.
     WishKind:
       type: string
       enum: [question, quick_fix, exact, batch, clear_change, idea]
@@ -4224,6 +4345,9 @@ components:
           allOf: [{ "$ref": "#/components/schemas/Document" }]
           description: >-
             With its parts. The answer is what should change in it, not a text
+        drawing:
+          allOf: [{ "$ref": "#/components/schemas/DrawingWork" }]
+          description: Screens to draw or change. The answer is the files
       required:
         [
           messageId,
@@ -4269,6 +4393,11 @@ components:
           maxItems: 100
           items: { "$ref": "#/components/schemas/ProposedChange" }
           description: Only for a message about a document
+        drawn:
+          type: array
+          maxItems: 100
+          items: { "$ref": "#/components/schemas/DrawnFile" }
+          description: Only for a message to the Designer. The files that are new or changed
         failed:
           type: string
           description: Why there is no answer, in plain words
@@ -4798,6 +4927,12 @@ components:
               description: Who last changed it by hand. Left out when no person did
             files: { "$ref": "#/components/schemas/ScreenFiles" }
             signature: { "$ref": "#/components/schemas/Signature" }
+            later:
+              type: array
+              items: { "$ref": "#/components/schemas/ScreenFileState" }
+              description: >-
+                States that were drawn after the yes. The yes and the fingerprint
+                do not cover them
             asked: { "$ref": "#/components/schemas/ScreenAsked" }
           required:
             [appId, repositoryId, folder, flow, name, version, state, files]
@@ -4819,6 +4954,9 @@ components:
           description: >-
             Where the file is shown to this person, without scripts and without
             the network. Works for a day. Left out in events
+        broken:
+          type: string
+          description: Why it cannot be shown, in plain words. Left out when it can
       required: [file, fingerprint]
     ScreenAsked:
       type: object
@@ -4829,6 +4967,166 @@ components:
         note: { type: string }
       required: [personId, at, note]
     ScreenFileState: { type: string, enum: [main, empty, loading, error] }
+    ScreenPart:
+      type: object
+      description: A text on a drawn screen
+      properties:
+        screenId: { type: string }
+        fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+        text:
+          type: string
+          maxLength: 500
+          description: Its words. Left out for the whole screen
+      required: [screenId, fileState]
+      additionalProperties: false
+    DrawnFile:
+      type: object
+      description: One state of a screen, as HTML
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The name of the screen, as in the screen map
+        fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+        text: { type: string, minLength: 1, maxLength: 200000 }
+        before:
+          type: string
+          description: >-
+            The fingerprint of the file that the work began with. Sent back as it
+            was. Left out for a new file
+      required: [name, fileState, text]
+      additionalProperties: false
+    DrawingWork:
+      type: object
+      properties:
+        about:
+          type: string
+          description: What the idea is for, with its points
+        rows:
+          type: array
+          items: { "$ref": "#/components/schemas/MapRow" }
+          description: The screens that may be drawn
+        files:
+          type: array
+          items: { "$ref": "#/components/schemas/DrawnFile" }
+          description: What is drawn already
+      required: [about, rows, files]
+    Drawing:
+      allOf:
+        - { "$ref": "#/components/schemas/Stored" }
+        - type: object
+          description: >-
+            One change of drawn screens, made here and not on disk. It is shown at
+            once. The computer that has the repository writes it there. It can be
+            undone as a whole
+          properties:
+            appId: { type: string }
+            ideaId: { type: string }
+            personId:
+              type: string
+              description: >-
+                Who changed it by hand. Left out for the Designer
+            messageId:
+              type: string
+              description: The message to the Designer that asked for it
+            jobId: { type: string, description: The job that drew it }
+            files:
+              type: array
+              items: { "$ref": "#/components/schemas/DrawingFile" }
+            undoes:
+              type: string
+              description: The drawing that this one takes back
+            undoneById: { type: string }
+          required: [appId, files]
+    DrawingFile:
+      type: object
+      properties:
+        repositoryId: { type: string }
+        screenId: { type: string }
+        name: { type: string }
+        fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+        file: { type: string, description: Its path below docs/design }
+        before:
+          type: string
+          description: The fingerprint of the file before. Left out for a new one
+        after:
+          type: string
+          description: The fingerprint of the file after. Left out when it goes
+        state: { "$ref": "#/components/schemas/DrawingState" }
+      required: [repositoryId, screenId, name, fileState, file, state]
+    DrawingState:
+      type: string
+      enum: [waiting, written, dropped]
+      description: |
+        waiting: it does not stand in the repository yet.
+        written: the file in the repository is like this, or was.
+        dropped: somebody changed the file in the repository first. That holds.
+    DesignWrite:
+      type: object
+      description: >-
+        What has to stand in a file of docs/design. It is only written when the
+        file still is as it was before
+      properties:
+        repositoryId: { type: string }
+        file: { type: string }
+        before: { type: string }
+        text:
+          type: string
+          description: Left out when the file has to go
+      required: [repositoryId, file]
+    DesignChat:
+      type: object
+      properties:
+        messages:
+          type: array
+          items: { "$ref": "#/components/schemas/Message" }
+          description: What everybody wrote to the Designer about this idea, the oldest first
+        drawings:
+          type: array
+          items: { "$ref": "#/components/schemas/Drawing" }
+          description: All changes of its screens, the oldest first
+      required: [messages, drawings]
+    AskDesignerCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        ideaId: { type: string }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        pointsAt:
+          type: array
+          maxItems: 20
+          items: { "$ref": "#/components/schemas/ScreenPart" }
+      required: [commandId, ideaId, text]
+      additionalProperties: false
+    ChangeScreenTextCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        screenId: { type: string }
+        fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+        fingerprint:
+          type: string
+          description: Of the file that was looked at
+        before: { type: string, minLength: 1, maxLength: 5000 }
+        nth:
+          type: integer
+          minimum: 0
+          description: Which one it is, when these words stand there more than once
+        after: { type: string, minLength: 1, maxLength: 5000 }
+      required:
+        [commandId, screenId, fileState, fingerprint, before, nth, after]
+      additionalProperties: false
+    UndoDrawingCommand:
+      type: object
+      properties:
+        commandId: { "$ref": "#/components/schemas/CommandId" }
+        drawingId: { type: string }
+      required: [commandId, drawingId]
+      additionalProperties: false
     ScreenComment:
       allOf:
         - { "$ref": "#/components/schemas/Stored" }
@@ -4888,7 +5186,23 @@ components:
         mayAskChange:
           type: boolean
           description: A change can be asked for without a card
+        changed:
+          type: array
+          description: >-
+            The texts that are new since the last change that was made here.
+            Left out when nothing was, or the file is new
+          items: { "$ref": "#/components/schemas/ChangedText" }
       required: [screen, versions, comments, together, mayAskChange]
+    ChangedText:
+      type: object
+      properties:
+        fileState: { "$ref": "#/components/schemas/ScreenFileState" }
+        text: { type: string, description: With one space between words }
+        nth:
+          type: integer
+          minimum: 0
+          description: Which one of those in the file that say the same
+      required: [fileState, text, nth]
     CommentOnScreenCommand:
       type: object
       properties:
@@ -6004,6 +6318,11 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Attachment" }
           description: Only those that the agent may read
+        drawn:
+          type: array
+          items: { "$ref": "#/components/schemas/DrawnFile" }
+          description: >-
+            The drawn screens of the idea, or those that the ticket builds
         merge: { "$ref": "#/components/schemas/MergeWork" }
         testsOnly:
           type: boolean
@@ -7843,6 +8162,11 @@ components:
           type: array
           items: { "$ref": "#/components/schemas/Usage" }
           description: One for each model, also for the search helper
+        drawn:
+          type: array
+          maxItems: 100
+          items: { "$ref": "#/components/schemas/DrawnFile" }
+          description: Only for screens. The files that are new or changed
         tickets:
           type: array
           items: { "$ref": "#/components/schemas/HandedTicket" }
@@ -8159,6 +8483,7 @@ components:
         - job
         - document_comment
         - screen_comment
+        - drawing
         - suggestion
     ActorKind: { type: string, enum: [person, agent, engine] }
     Actor:
@@ -8225,6 +8550,9 @@ components:
         - comment_on_screen
         - change_screen_comment
         - request_screen_change
+        - ask_designer
+        - change_screen_text
+        - undo_drawing
         - hand_in
         - ask
         - blocked
@@ -8275,6 +8603,9 @@ components:
         - comment_on_screen
         - change_screen_comment
         - request_screen_change
+        - ask_designer
+        - change_screen_text
+        - undo_drawing
         - hand_in
         - ask
         - blocked

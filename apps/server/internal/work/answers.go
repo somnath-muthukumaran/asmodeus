@@ -28,11 +28,12 @@ const (
 // readTimes are how long an agent may have a message before it counts as lost.
 var readTimes = map[contracts.MessageStep]time.Duration{
 	contracts.MessageStepReading: 5 * time.Minute, contracts.MessageStepAnswering: 12 * time.Minute,
+	contracts.MessageStepDrawing: 32 * time.Minute,
 }
 
 // carefulAnswer is what an answer counts as when its price is not known.
 var carefulAnswer = map[contracts.MessageStep]float64{
-	contracts.MessageStepReading: 0.02, contracts.MessageStepAnswering: 0.3,
+	contracts.MessageStepReading: 0.02, contracts.MessageStepAnswering: 0.3, contracts.MessageStepDrawing: 1,
 }
 
 func stepOf(m contracts.Message) contracts.MessageStep {
@@ -127,6 +128,9 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if m.Document != nil {
 		instructions = s.agents.Suggesting()
 	}
+	if isTrue(in.Designs) {
+		to, instructions = contracts.MessageStepDrawing, s.agents.Drawing()
+	}
 	l, err := s.ledger()
 	if err != nil {
 		return nil, err
@@ -144,7 +148,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 			return nil, err
 		}
 		// An answer reads the code. Until somebody has said yes, no model does.
-		if isTrue(app.AskBeforeWork) && to == contracts.MessageStepAnswering {
+		if isTrue(app.AskBeforeWork) && to != contracts.MessageStepReading {
 			return nil, s.setStep(m, contracts.MessageStepFailed, yesFirstText)
 		}
 	}
@@ -162,7 +166,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	tools, effort := toolsOf(here), contracts.EffortLow
 	var wanted *contracts.ModelChoice
 	// Sorting is always the same small job. What the person chose holds for the answer.
-	if way := m.Way; way != nil && to == contracts.MessageStepAnswering {
+	if way := m.Way; way != nil && to != contracts.MessageStepReading {
 		if way.Effort != nil {
 			effort = *way.Effort
 		}
@@ -185,7 +189,13 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 	if m.Files != nil {
 		work.Files = *m.Files
 	}
-	if in.TicketId != nil || in.IdeaId != nil {
+	if isTrue(in.Designs) {
+		if no, err := s.withScreens(&work, *m, in); err != nil {
+			return nil, err
+		} else if no != "" {
+			return nil, s.setStep(m, contracts.MessageStepFailed, no)
+		}
+	} else if in.TicketId != nil || in.IdeaId != nil {
 		kind, id := contracts.ItemKindTicket, text(in.TicketId)
 		if in.IdeaId != nil {
 			kind, id = contracts.ItemKindIdea, *in.IdeaId
@@ -215,7 +225,7 @@ func (s *step) takeMessage(m *contracts.Message, in contracts.Chat, here []contr
 		}
 	}
 	work.Earlier = work.Earlier[max(0, len(work.Earlier)-earlierMessages):]
-	if to == contracts.MessageStepAnswering && in.AppId != nil && m.Document == nil {
+	if to != contracts.MessageStepReading && in.AppId != nil && m.Document == nil {
 		if work.Repositories, err = s.repositoriesOf(*in.AppId); err != nil {
 			return nil, err
 		}
@@ -300,6 +310,9 @@ func (s *Service) AnswerMessage(ctx context.Context, person contracts.Person, id
 		}
 		if one.Document != nil {
 			return st.takeChanges(&in, &one, body)
+		}
+		if isTrue(in.Designs) {
+			return st.takeDrawing(&in, &one, body)
 		}
 		if at == contracts.MessageStepAnswering {
 			words := ""
@@ -409,7 +422,8 @@ func (s *Service) StopMessage(ctx context.Context, person contracts.Person, id s
 		switch stepOf(one) {
 		case contracts.MessageStepStopped:
 			return nil
-		case contracts.MessageStepWaiting, contracts.MessageStepReading, contracts.MessageStepAnswering:
+		case contracts.MessageStepWaiting, contracts.MessageStepReading, contracts.MessageStepAnswering,
+			contracts.MessageStepDrawing:
 		default:
 			return refuse(contracts.ErrorCodeWrongStep, "No agent works on this message.")
 		}

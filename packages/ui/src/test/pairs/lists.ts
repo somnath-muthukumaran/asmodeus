@@ -58,6 +58,8 @@ export const lists: Record<string, string[]> = {
   "parts/lists/PinnedScreen.module.css .nothing": ["panel"],
   "parts/lists/PinnedScreen.module.css .pin": ["ink"],
   "parts/lists/PinnedScreen.module.css .quiet": ["panel"],
+  "parts/lists/ScreenTexts.module.css .word": ["ink"],
+  "parts/lists/ScreenTexts.module.css .field": ["panel"],
   "parts/lists/ScreenPicture.module.css .nothing": ["panel"],
   "parts/lists/ScreenPicture.module.css .open": ["bg"],
   "parts/lists/ScreenPicture.module.css .name": ["bg"],

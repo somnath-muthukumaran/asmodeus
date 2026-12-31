@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { JobDelivery, JobMaterial } from "@asmodeus/contracts";
+import type { JobDelivery, JobMaterial, StageRun } from "@asmodeus/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createGit } from "../jobs/git.ts";
 import { createPlaces } from "../jobs/places.ts";
@@ -12,6 +12,7 @@ import { createWorker, type Tools, type Worker } from "../jobs/worker.ts";
 import type { Context, Run, StartOptions, Step } from "../providers/types.ts";
 import { createBrief } from "./brief.ts";
 import {
+  document,
   job,
   madeUpServer,
   material,
@@ -49,6 +50,7 @@ async function deliver(
       ) => Partial<JobMaterial>),
   play: (chat: number, turn: number, started: Started) => Played = () => ({}),
   files: Record<string, string | Uint8Array> = {},
+  stage: StageRun["stage"] = stageRun.stage,
 ) {
   const repos = await repositories();
   close.push(() => rm(repos.root, { recursive: true, force: true }));
@@ -60,7 +62,7 @@ async function deliver(
         { repositoryId: "r2", commit: repos.r2.commit },
       ],
     }),
-    stageRun,
+    stageRun: { ...stageRun, stage },
     token: "t",
   };
   const server = await madeUpServer(given, material(has), files);
@@ -183,6 +185,54 @@ async function deliver(
 }
 
 describe("a delivery", () => {
+  const drawn = [
+    { name: "Pay", fileState: "main" as const, text: "<h1>Pay</h1>" },
+  ];
+
+  it("gives whoever draws the files in its own folder", async () => {
+    let there = "";
+    const world = await deliver(
+      {
+        // An idea has no ticket yet.
+        ...({ ticket: undefined } as unknown as Partial<JobMaterial>),
+        drawn,
+        documents: [
+          document("screen_map", "The map", {
+            screens: [{ id: "S1", name: "Pay", change: "new", why: "Asked" }],
+          }),
+        ],
+      },
+      (_chat, _turn, { options }) => ({
+        does: async () => {
+          there = await readFile(
+            join(options.folder, "pay/default.html"),
+            "utf8",
+          );
+        },
+      }),
+      {},
+      "screens",
+    );
+    expect(there).toBe("<h1>Pay</h1>");
+    const told = world.starts[0]?.options.text;
+    expect(told).toContain("- Pay: pay/ (there now: default.html)");
+  });
+
+  it("shows the drawn screens to whoever builds them, only to read", async () => {
+    let there = "";
+    const world = await deliver({ drawn }, (_chat, _turn, { reach }) => ({
+      does: async () => {
+        const folder = reach.readOnly.at(-1) as string;
+        there = await readFile(
+          join(folder, "screens/pay/default.html"),
+          "utf8",
+        );
+      },
+    }));
+    expect(there).toBe("<h1>Pay</h1>");
+    expect(world.starts[0]?.options.text).toContain("screens/pay/default.html");
+  });
+
   it("keeps the briefing before the agent starts, with the rules of both repositories", async () => {
     let kept = 0;
     let folder = "";

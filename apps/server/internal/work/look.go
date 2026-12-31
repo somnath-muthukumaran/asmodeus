@@ -24,6 +24,7 @@ func refOfScreen(screen contracts.Screen) contracts.DocumentRef {
 func nextVersion(screen *contracts.Screen) {
 	screen.Version++
 	screen.State, screen.Signature, screen.Asked = contracts.ScreenStateDrawing, nil, nil
+	screen.Later, screen.Fingerprint = nil, sumOf(screen.Files, nil)
 }
 
 // ideaOfScreen is the newest idea that is going on and adds or changes a screen.
@@ -106,11 +107,16 @@ func (s *step) showScreens(it item, gate contracts.GateKey, card *contracts.Deci
 }
 
 // signScreens signs the screens of a gate. card is empty when it went on by itself.
-func (s *step) signScreens(it item, gate contracts.GateKey, card *contracts.Decision, why string) error {
+func (s *step) signScreens(it item, gate contracts.GateKey, card *contracts.Decision, why string) (err error) {
 	screens, err := s.screensAt(it, gate)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if err == nil && len(screens) > 0 {
+			err = s.askForStates(*it.idea, card)
+		}
+	}()
 	for _, screen := range screens {
 		// Only what stood on the card has the yes.
 		if screen.State == contracts.ScreenStateSigned || card != nil && !slices.Contains(card.Versions, refOfScreen(screen)) {
@@ -167,15 +173,11 @@ func (s *step) askScreens(card contracts.Decision) error {
 // screensChanged voids every yes to the screens as they were, and lets their
 // ideas go on, which asks again.
 func (s *step) screensChanged(changed []contracts.Screen) error {
+	if _, err := s.voidScreens(changed); err != nil {
+		return err
+	}
 	ideas := []string{}
 	for _, screen := range changed {
-		cards, err := store.List[contracts.Decision](s, store.Of{})
-		if err != nil {
-			return err
-		}
-		if _, err := s.void(contracts.VoidedBy(cards, refOfScreen(screen))); err != nil {
-			return err
-		}
 		idea, err := ideaOfScreen(s, screen)
 		if err != nil {
 			return err
@@ -190,6 +192,23 @@ func (s *step) screensChanged(changed []contracts.Screen) error {
 		}
 	}
 	return nil
+}
+
+// voidScreens voids every yes to screens as they were.
+func (s *step) voidScreens(changed []contracts.Screen) ([]string, error) {
+	var all []string
+	for _, screen := range changed {
+		cards, err := store.List[contracts.Decision](s, store.Of{})
+		if err != nil {
+			return nil, err
+		}
+		voided, err := s.void(contracts.VoidedBy(cards, refOfScreen(screen)))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, voided...)
+	}
+	return all, nil
 }
 
 // RequestScreenChange asks for a change of a screen that is through its gate.
@@ -319,6 +338,9 @@ func (s *Service) Screen(who access.Asker, id string) (contracts.ScreenDetail, e
 		return none, err
 	}
 	detail.IdeaId = &idea.Id
+	if detail.Changed, err = s.changedTexts(screen); err != nil {
+		return none, err
+	}
 	st := &step{Tx: onlyReads{s.Store}, Service: s}
 	screens, err := st.screensOf(*idea)
 	if err != nil {

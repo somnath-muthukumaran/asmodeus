@@ -19,6 +19,8 @@ import {
   RowList,
   type RowListGroup,
   ScreenPictures,
+  type ScreenText,
+  ScreenTexts,
   Tree,
   type TreeNode,
 } from "../src/index.ts";
@@ -30,6 +32,30 @@ const long =
 
 const many = <T,>(count: number, make: (index: number) => T) =>
   Array.from({ length: count }, (_, index) => make(index));
+
+const shed =
+  "<style>body { margin: 40px; font: 28px sans-serif } b { color: rgb(200, 0, 0) }</style><h1 style='letter-spacing: 4px'>The shed</h1><p>Open <b>daily</b></p><p>Closed <b>daily</b></p><script>document.body.remove()</script>";
+
+function Texts() {
+  const [html, setHtml] = useState(shed);
+  const [chosen, setChosen] = useState<ScreenText>();
+  const [said, setSaid] = useState("");
+  return (
+    <>
+      <ScreenTexts
+        label="The shed"
+        html={html}
+        height={400}
+        changed={[{ text: "daily", nth: 1 }]}
+        chosen={chosen}
+        onChoose={setChosen}
+        onChange={(one, after) => setHtml(html.replace(one.text, after))}
+        onPoint={(one) => setSaid(`About ${one.text}`)}
+      />
+      <p role="status">{said}</p>
+    </>
+  );
+}
 
 const columns = [
   { header: "State", width: "minmax(0, 9rem)" },
@@ -683,6 +709,7 @@ export function Lists() {
             chosen={current}
             onChoose={setCurrent}
           />
+          <Texts />
           <PinnedScreen label="The roof" height={300} empty="No drawing" />
           <ScreenPictures
             label="Drawings of the shed"

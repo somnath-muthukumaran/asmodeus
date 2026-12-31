@@ -4,15 +4,23 @@ import {
   access,
   mkdir,
   mkdtemp,
+  readdir,
+  readFile,
   rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { DesignFile, Repository } from "@asmodeus/contracts";
+import type { DesignFile, DesignWrite, Repository } from "@asmodeus/contracts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { changedHere, createDesignLook, createDesigns } from "./designs.ts";
+import { Refused } from "../jobs/server.ts";
+import {
+  changedHere,
+  createDesignLook,
+  createDesigns,
+  writeDesign,
+} from "./designs.ts";
 
 let root: string;
 let place: string;
@@ -32,7 +40,9 @@ const print = (text: string) => createHash("sha256").update(text).digest("hex");
 function made(at = place) {
   const kept = new Set<string>();
   const reports: string[][] = [];
+  const writes: DesignWrite[] = [];
   const server = {
+    designWrites: async () => writes,
     repositories: async () => [
       { id: "r1", place: at, mainBranch: "main" } as Repository,
     ],
@@ -48,7 +58,7 @@ function made(at = place) {
     },
   };
   const options = { data: join(root, "data"), server };
-  return { kept, reports, options, look: createDesignLook(options) };
+  return { kept, reports, writes, options, look: createDesignLook(options) };
 }
 
 test("tells what stands in the folder, and again only after a change", async () => {
@@ -154,4 +164,88 @@ test("says which files the person of this computer changed last", async () => {
     new Set(["b.html", "c.html", "d.html"]),
   );
   await expect(access(join(root, "started"))).rejects.toThrow();
+});
+
+const at = (file: string) => join(place, "docs/design", file);
+const read = (file: string) =>
+  readFile(at(file), "utf8").catch(() => undefined);
+const one = (more: Partial<DesignWrite>): DesignWrite => ({
+  repositoryId: "r1",
+  file: "refunds/form/default.html",
+  ...more,
+});
+
+test("what was drawn is written, told, and taken away again", async () => {
+  const { reports, writes, look } = made();
+  writes.push(
+    one({ text: "<p>1</p>" }),
+    one({ text: "<p>2</p>", before: print("<p>1</p>") }),
+  );
+  await look(false);
+  expect(await read("refunds/form/default.html")).toBe("<p>2</p>");
+  expect(await readdir(at("refunds/form"))).toEqual(["default.html"]);
+  expect(reports).toEqual([["refunds/form/default.html"]]);
+  // A second look changes nothing.
+  await look(false);
+  expect(reports).toHaveLength(1);
+  writes.splice(0, 2, one({ before: print("<p>2</p>") }));
+  await look(false);
+  expect(await read("refunds/form/default.html")).toBeUndefined();
+  expect(reports.at(-1)).toEqual([]);
+});
+
+test("a file that somebody changed is never written over or deleted", async () => {
+  await put("docs/design/refunds/form/default.html", "theirs");
+  for (const write of [
+    one({ text: "ours" }),
+    one({ text: "ours", before: print("before") }),
+    one({ before: print("before") }),
+  ])
+    await writeDesign(place, write);
+  expect(await read("refunds/form/default.html")).toBe("theirs");
+});
+
+test("nothing is written outside of the designs, or through a link", async () => {
+  await mkdir(join(root, "outside"));
+  await mkdir(join(place, "docs/design"), { recursive: true });
+  await symlink(join(root, "outside"), at("linked"));
+  for (const file of [
+    "../../x.html",
+    "/x.html",
+    "a/../../x.html",
+    "linked/x.html",
+    "linked/deep/x.html",
+    ".git/x.html",
+    "a\\b.html",
+    "x.js",
+    "a//x.html",
+  ])
+    await writeDesign(place, one({ file, text: "x" }));
+  await writeDesign(place, one({ text: "key = AKIAIOSFODNN7EXAMPLE" }));
+  expect(await readdir(join(root, "outside"))).toEqual([]);
+  expect(await readdir(at(""))).toEqual(["linked"]);
+  expect(await readdir(place)).toEqual(["docs"]);
+  await put("target.html", "theirs", root);
+  await symlink(join(root, "target.html"), at("one.html"));
+  await writeDesign(
+    place,
+    one({ file: "one.html", before: print("theirs"), text: "x" }),
+  );
+  expect(await readFile(join(root, "target.html"), "utf8")).toBe("theirs");
+});
+
+test("who may not change designs writes nothing, and nothing breaks", async () => {
+  const { reports, options } = made();
+  await put("docs/design/start.html", "x");
+  const look = createDesignLook({
+    ...options,
+    server: {
+      ...options.server,
+      designWrites: async () => {
+        throw new Refused("not_allowed", "No.");
+      },
+    },
+  });
+  expect(await look(false)).toEqual([]);
+  expect(reports).toEqual([["start.html"]]);
 });

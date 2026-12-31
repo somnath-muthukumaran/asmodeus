@@ -147,6 +147,9 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		today, _ := withoutAdded(*app.Menu, it.idea.Id, nil)
 		m.Menu = &today
 	}
+	if m.Drawn, err = s.drawnMaterial(it, m.Idea, run); err != nil {
+		return m, err
+	}
 	attached, err := s.forAgent(it)
 	if err != nil {
 		return m, err
@@ -156,6 +159,25 @@ func (s *step) material(job contracts.Job, here contracts.ToolsHere) (contracts.
 		return m, err
 	}
 	return m, s.answered(&m, it)
+}
+
+// drawnMaterial are the drawn screens that a job works on or builds.
+func (s *step) drawnMaterial(it item, idea *contracts.Idea, run contracts.StageRun) (*[]contracts.DrawnFile, error) {
+	if idea == nil || it.ticket == nil && run.Stage != contracts.StageKeyScreens {
+		return nil, nil
+	}
+	rows, err := s.rowsOf(idea.Id)
+	if err != nil {
+		return nil, err
+	}
+	if it.ticket != nil {
+		rows = slices.DeleteFunc(slices.Clone(rows), func(row contracts.MapRow) bool { return !slices.Contains(it.ticket.Covers.ScreenIds, row.Id) })
+	}
+	files, err := s.drawnFor(*idea, rows)
+	if err != nil || len(files) == 0 {
+		return nil, err
+	}
+	return &files, nil
 }
 
 // withWritten are the documents that a run read, with those that it wrote in the

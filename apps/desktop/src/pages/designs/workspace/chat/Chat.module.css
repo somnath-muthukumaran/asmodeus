@@ -1,0 +1,79 @@
+.chat {
+  display: flex;
+  flex: 0 0 min(21rem, 34%);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.8125rem;
+}
+
+.talk {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 0.875rem;
+  min-height: 0;
+  padding: 0.875rem;
+  overflow: auto;
+}
+
+.group {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.chips,
+.points,
+.acts,
+.middle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.chips {
+  justify-content: flex-end;
+}
+
+.middle {
+  justify-content: center;
+}
+
+.write {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--line);
+}

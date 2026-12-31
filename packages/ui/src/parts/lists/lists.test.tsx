@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   Board,
   type BoardColumn,
@@ -19,6 +19,7 @@ import {
   RowList,
   type RowListGroup,
   ScreenPictures,
+  ScreenTexts,
   Tree,
   type TreeNode,
 } from "./index.ts";
@@ -910,5 +911,92 @@ describe("PinnedScreen", () => {
     const { container } = render(<PinnedScreen label="Roof" empty="Nothing" />);
     expect(container.querySelector("iframe")).toBeNull();
     expect(screen.getByText("Nothing")).toBeTruthy();
+  });
+});
+
+describe("ScreenTexts", () => {
+  const box = { x: 128, y: 80, width: 256, height: 40 } as DOMRect;
+  // The frame has classes of its own, and here none that measures.
+  const inFrame = Object.getOwnPropertyDescriptor(
+    HTMLIFrameElement.prototype,
+    "contentDocument",
+  ) as PropertyDescriptor;
+  beforeAll(() => {
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
+      configurable: true,
+      get() {
+        const page: Document | null = inFrame.get?.call(this);
+        const own = page?.defaultView as typeof globalThis | null | undefined;
+        if (own) own.Range.prototype.getBoundingClientRect = () => box;
+        return page;
+      },
+    });
+  });
+  afterAll(() => {
+    Object.defineProperty(
+      HTMLIFrameElement.prototype,
+      "contentDocument",
+      inFrame,
+    );
+  });
+  const html =
+    "<title>Save</title><h1 onclick='run()'>Save</h1><script>run()</script><a href='javascript:run()'>Save</a><img src='https://example.test/x'><p> Fish &amp;\n chips </p>";
+
+  it("runs and fetches nothing, and places a button on each text", () => {
+    const { container } = render(
+      <ScreenTexts
+        label="Door"
+        html={html}
+        changed={[{ text: "Save", nth: 1 }]}
+      />,
+    );
+    const frame = container.querySelector("iframe") as HTMLIFrameElement;
+    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+    const inside = frame.contentDocument?.documentElement.outerHTML ?? "";
+    expect(inside).toContain("chips");
+    expect(inside).not.toMatch(/script|onclick|example|title/);
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((one) => one.getAttribute("aria-label")),
+    ).toEqual(["Save", "Save, Changed", "Fish & chips"]);
+    expect(button("Save").style.left).toBe("10%");
+    expect(button("Save").style.top).toBe("10%");
+  });
+
+  it("changes the chosen text in its place, and Escape leaves it", async () => {
+    const onChange = vi.fn();
+    const onPoint = vi.fn();
+    function Page() {
+      const [chosen, setChosen] = useState<{ text: string; nth: number }>();
+      return (
+        <ScreenTexts
+          label="Door"
+          html={html}
+          chosen={chosen}
+          onChoose={setChosen}
+          onChange={onChange}
+          onPoint={onPoint}
+        />
+      );
+    }
+    render(<Page />);
+    await userEvent.click(button("Fish & chips"));
+    await userEvent.click(button("Ask about this"));
+    expect(onPoint).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Fish & chips", nth: 0 }),
+    );
+    await userEvent.click(button("Edit text"));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(button("Edit text"));
+    await userEvent.clear(screen.getByRole("textbox"));
+    await userEvent.keyboard("Soup{Enter}");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[1]).toBe("Soup");
+    await userEvent.dblClick(
+      screen.getAllByRole("button", { name: "Save" })[1] as Element,
+    );
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Save");
   });
 });

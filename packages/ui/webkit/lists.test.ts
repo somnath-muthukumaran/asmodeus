@@ -145,3 +145,30 @@ for (const theme of ["light", "dark"]) {
     expect(wide).toEqual([]);
   });
 }
+
+it("shows a drawn screen with its styles, runs nothing, and edits a text in it", async () => {
+  const page = await open("page=lists");
+  const shed = page.getByRole("region", { name: "The shed" });
+  const button = shed.getByRole("button", { name: "The shed" });
+  await button.waitFor();
+  const inside = await shed.locator("iframe").evaluate((element) => {
+    const inner = (element as HTMLIFrameElement).contentDocument;
+    const read = (name: string) => {
+      const one = inner?.querySelector(name);
+      return one && inner?.defaultView?.getComputedStyle(one);
+    };
+    return [
+      read("b")?.color,
+      read("h1")?.letterSpacing,
+      inner?.querySelector("script"),
+    ];
+  });
+  expect(inside).toEqual(["rgb(200, 0, 0)", "4px", null]);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await shed.getByRole("button", { name: "Edit text" }).press("Enter");
+  await shed.getByRole("textbox").fill("The barn");
+  await page.keyboard.press("Enter");
+  await shed.getByRole("button", { name: "The barn" }).waitFor();
+  await shed.getByRole("button", { name: "daily, Changed" }).waitFor();
+});

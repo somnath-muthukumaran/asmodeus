@@ -13,6 +13,7 @@ import {
   PinnedScreen,
   type PinnedScreenPlace,
   SidePanel,
+  Spinner,
   Status,
   TextArea,
   ViewSwitch,
@@ -33,6 +34,8 @@ import { whoDecides } from "../../inbox/words.ts";
 import { count } from "../../tickets/words.ts";
 import { draws, stateWords } from "../rows.ts";
 import { Comments, NewComment } from "./Comments.tsx";
+import { EditScreen } from "./chat/EditScreen.tsx";
+import type { Designer } from "./chat/useDesigner.ts";
 import { capital, fileOf, fileStates, namesOf, versionLine } from "./places.ts";
 import styles from "./Workspace.module.css";
 
@@ -49,6 +52,8 @@ type Props = {
   comment: string | undefined;
   people: PersonShort[];
   all: Screen[];
+  /** Left out when no idea is behind it that this person sees. */
+  designer: Designer | undefined;
   onOpen: (changes: Record<string, string | undefined>) => void;
 };
 
@@ -59,6 +64,7 @@ export function Viewer(props: Props) {
     "decision",
     "stage_run",
     "idea",
+    "drawing",
   ]);
   const inbox = useLoaded<{ cards: InboxCard[] }>("/inbox", ["decision"]);
   if (detail.error) {
@@ -90,6 +96,7 @@ function Loaded({
   comment,
   people,
   all,
+  designer,
   onOpen,
   detail,
   card,
@@ -111,6 +118,8 @@ function Loaded({
   const [old, setOld] = useState<number>();
   const [compare, setCompare] = useState(false);
   const [asking, setAsking] = useState<string>();
+  /** Its texts can be pointed at, and what is new in them is marked. */
+  const [texts, setTexts] = useState(false);
 
   const earlier = versions.find((one) => one.version === old);
   const looking = earlier && !compare ? earlier : screen;
@@ -121,6 +130,38 @@ function Loaded({
   const rights = card && rightsOf(card, card.decision, me, []);
   const decides = answered || !!(rights?.may || rights?.standAs);
   const height = whole ? tall : 800;
+  const mayChange = draws(me);
+  const changed = (detail.changed ?? []).filter(
+    (one) => one.fileState === state,
+  );
+  const mayRead = !!here && !here.broken && !earlier;
+  const mode = mayRead && (mayChange || changed.length > 0) ? texts : false;
+  const stateName = (
+    fileStates.find((one) => one.value === state)?.label ?? ""
+  ).toLowerCase();
+  const point = { screenId: screen.id, fileState: state };
+  /** On the empty sheet: nothing there, broken, or being drawn. */
+  const nothing = (why: string, label: string, words: string) =>
+    designer?.drawing(screen.id, state) ? (
+      <span role="status" className={styles.end}>
+        <Spinner />
+        The Designer is working on it
+      </span>
+    ) : (
+      <>
+        <span>{why}</span>
+        {designer && mayChange ? (
+          <Button
+            disabled={!!connection.wait}
+            onClick={() => void designer.ask(words, [point])}
+          >
+            {label}
+          </Button>
+        ) : (
+          designer && <span>An editor can ask the Designer for it.</span>
+        )}
+      </>
+    );
 
   const pins = comments.map((one, index) => ({ one, sign: `${index + 1}` }));
   const seen = pins.filter(
@@ -226,6 +267,7 @@ function Loaded({
             ({ value }) =>
               value === "main" ||
               value === state ||
+              (designer && mayChange) ||
               fileOf(screen, value) ||
               (earlier && fileOf(earlier, value)),
           )}
@@ -251,12 +293,24 @@ function Loaded({
           <Button variant="quiet" onClick={() => setWhole(!whole)}>
             {whole ? "Show the top" : "Show the whole page"}
           </Button>
+          {mayRead && (mayChange || changed.length > 0) && (
+            <Button
+              aria-pressed={mode}
+              onClick={() => {
+                setTexts(!mode);
+                setPlacing(undefined);
+              }}
+            >
+              {mayChange ? "Edit" : "What changed"}
+            </Button>
+          )}
           {here && !earlier && (
             <Button
               aria-pressed={!!placing}
-              onClick={() =>
-                setPlacing(placing ? undefined : { x: 640, y: 200 })
-              }
+              onClick={() => {
+                setTexts(false);
+                setPlacing(placing ? undefined : { x: 640, y: 200 });
+              }}
             >
               Comment
             </Button>
@@ -281,11 +335,36 @@ function Loaded({
           </div>
         ) : earlier ? (
           sheet(earlier, `Version ${earlier.version} of ${screen.name}`)
+        ) : mode && here ? (
+          <EditScreen
+            screen={screen}
+            state={state}
+            file={here}
+            changed={changed}
+            height={height}
+            designer={designer}
+            mayChange={mayChange}
+            say={say}
+          />
         ) : (
           <PinnedScreen
             label={`Picture of ${screen.name}`}
-            address={here?.address && api.at(here.address)}
-            empty="No file for this state yet"
+            address={
+              here?.broken ? undefined : here?.address && api.at(here.address)
+            }
+            empty={
+              here?.broken
+                ? nothing(
+                    here.broken,
+                    "Ask the agent to fix it",
+                    `Repair how it looks: ${stateName}. ${here.broken}`,
+                  )
+                : nothing(
+                    "No file for this state yet",
+                    "Ask the agent to draw it",
+                    `Draw how it looks: ${stateName}.`,
+                  )
+            }
             height={height}
             pins={seen.map(({ one, sign }) => ({
               id: one.id,
@@ -318,7 +397,7 @@ function Loaded({
               chosen={chosen}
               onChoose={choose}
               people={people}
-              mayChange={draws(me)}
+              mayChange={mayChange}
               say={say}
               agent={
                 draws(me) && detail.ideaId

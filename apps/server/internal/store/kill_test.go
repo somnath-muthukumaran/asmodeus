@@ -32,6 +32,7 @@ type input struct {
 	HandIn contracts.HandInCommand
 	Change contracts.ChangeDocumentCommand
 	Broke  contracts.BrokeOffCommand
+	Text   contracts.ChangeScreenTextCommand
 	// At is what the clock shows when the scenario is carried out.
 	At time.Time
 }

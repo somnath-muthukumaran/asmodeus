@@ -523,6 +523,7 @@ const (
 	CommandNameAnswerSuggestion    CommandName = "answer_suggestion"
 	CommandNameArchive             CommandName = "archive"
 	CommandNameAsk                 CommandName = "ask"
+	CommandNameAskDesigner         CommandName = "ask_designer"
 	CommandNameAskOwner            CommandName = "ask_owner"
 	CommandNameBlocked             CommandName = "blocked"
 	CommandNameBringDocument       CommandName = "bring_document"
@@ -531,6 +532,7 @@ const (
 	CommandNameChangeDocument      CommandName = "change_document"
 	CommandNameChangeRules         CommandName = "change_rules"
 	CommandNameChangeScreenComment CommandName = "change_screen_comment"
+	CommandNameChangeScreenText    CommandName = "change_screen_text"
 	CommandNameCheckByHand         CommandName = "check_by_hand"
 	CommandNameComment             CommandName = "comment"
 	CommandNameCommentOnDocument   CommandName = "comment_on_document"
@@ -558,6 +560,7 @@ const (
 	CommandNameTakeBack            CommandName = "take_back"
 	CommandNameTakeOver            CommandName = "take_over"
 	CommandNameTestByHand          CommandName = "test_by_hand"
+	CommandNameUndoDrawing         CommandName = "undo_drawing"
 	CommandNameWant                CommandName = "want"
 )
 
@@ -571,6 +574,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameArchive:
 		return true
 	case CommandNameAsk:
+		return true
+	case CommandNameAskDesigner:
 		return true
 	case CommandNameAskOwner:
 		return true
@@ -587,6 +592,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameChangeRules:
 		return true
 	case CommandNameChangeScreenComment:
+		return true
+	case CommandNameChangeScreenText:
 		return true
 	case CommandNameCheckByHand:
 		return true
@@ -641,6 +648,8 @@ func (e CommandName) Valid() bool {
 	case CommandNameTakeOver:
 		return true
 	case CommandNameTestByHand:
+		return true
+	case CommandNameUndoDrawing:
 		return true
 	case CommandNameWant:
 		return true
@@ -985,6 +994,27 @@ func (e DocumentType) Valid() bool {
 	}
 }
 
+// Defines values for DrawingState.
+const (
+	DrawingStateDropped DrawingState = "dropped"
+	DrawingStateWaiting DrawingState = "waiting"
+	DrawingStateWritten DrawingState = "written"
+)
+
+// Valid indicates whether the value is a known member of the DrawingState enum.
+func (e DrawingState) Valid() bool {
+	switch e {
+	case DrawingStateDropped:
+		return true
+	case DrawingStateWaiting:
+		return true
+	case DrawingStateWritten:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Effect.
 const (
 	EffectDone    Effect = "done"
@@ -1075,6 +1105,7 @@ const (
 	EventCommandAnswerSuggestion    EventCommand = "answer_suggestion"
 	EventCommandArchive             EventCommand = "archive"
 	EventCommandAsk                 EventCommand = "ask"
+	EventCommandAskDesigner         EventCommand = "ask_designer"
 	EventCommandAskOwner            EventCommand = "ask_owner"
 	EventCommandBlocked             EventCommand = "blocked"
 	EventCommandBringDocument       EventCommand = "bring_document"
@@ -1085,6 +1116,7 @@ const (
 	EventCommandChangeDocument      EventCommand = "change_document"
 	EventCommandChangeRules         EventCommand = "change_rules"
 	EventCommandChangeScreenComment EventCommand = "change_screen_comment"
+	EventCommandChangeScreenText    EventCommand = "change_screen_text"
 	EventCommandCheckByHand         EventCommand = "check_by_hand"
 	EventCommandComment             EventCommand = "comment"
 	EventCommandCommentOnDocument   EventCommand = "comment_on_document"
@@ -1115,6 +1147,7 @@ const (
 	EventCommandTakeJob             EventCommand = "take_job"
 	EventCommandTakeOver            EventCommand = "take_over"
 	EventCommandTestByHand          EventCommand = "test_by_hand"
+	EventCommandUndoDrawing         EventCommand = "undo_drawing"
 	EventCommandWant                EventCommand = "want"
 )
 
@@ -1128,6 +1161,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandArchive:
 		return true
 	case EventCommandAsk:
+		return true
+	case EventCommandAskDesigner:
 		return true
 	case EventCommandAskOwner:
 		return true
@@ -1148,6 +1183,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandChangeRules:
 		return true
 	case EventCommandChangeScreenComment:
+		return true
+	case EventCommandChangeScreenText:
 		return true
 	case EventCommandCheckByHand:
 		return true
@@ -1208,6 +1245,8 @@ func (e EventCommand) Valid() bool {
 	case EventCommandTakeOver:
 		return true
 	case EventCommandTestByHand:
+		return true
+	case EventCommandUndoDrawing:
 		return true
 	case EventCommandWant:
 		return true
@@ -1772,6 +1811,7 @@ func (e MapRowChange) Valid() bool {
 const (
 	MessageStepAnswering MessageStep = "answering"
 	MessageStepDone      MessageStep = "done"
+	MessageStepDrawing   MessageStep = "drawing"
 	MessageStepFailed    MessageStep = "failed"
 	MessageStepReading   MessageStep = "reading"
 	MessageStepStopped   MessageStep = "stopped"
@@ -1784,6 +1824,8 @@ func (e MessageStep) Valid() bool {
 	case MessageStepAnswering:
 		return true
 	case MessageStepDone:
+		return true
+	case MessageStepDrawing:
 		return true
 	case MessageStepFailed:
 		return true
@@ -1886,6 +1928,7 @@ const (
 	ObjectKindDecision        ObjectKind = "decision"
 	ObjectKindDocument        ObjectKind = "document"
 	ObjectKindDocumentComment ObjectKind = "document_comment"
+	ObjectKindDrawing         ObjectKind = "drawing"
 	ObjectKindIdea            ObjectKind = "idea"
 	ObjectKindJob             ObjectKind = "job"
 	ObjectKindMessage         ObjectKind = "message"
@@ -1928,6 +1971,8 @@ func (e ObjectKind) Valid() bool {
 	case ObjectKindDocument:
 		return true
 	case ObjectKindDocumentComment:
+		return true
+	case ObjectKindDrawing:
 		return true
 	case ObjectKindIdea:
 		return true
@@ -3738,6 +3783,17 @@ type AskCommand struct {
 	Reason string `json:"reason"`
 }
 
+// AskDesignerCommand defines model for AskDesignerCommand.
+type AskDesignerCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId     `json:"commandId"`
+	IdeaId    string        `json:"ideaId"`
+	PointsAt  *[]ScreenPart `json:"pointsAt,omitempty"`
+	Text      string        `json:"text"`
+}
+
 // AskOwnerCommand defines model for AskOwnerCommand.
 type AskOwnerCommand struct {
 	// CommandId A UUID that the sender makes up, once for each command
@@ -4159,6 +4215,25 @@ type ChangeScreenCommentCommand struct {
 	Text     *string `json:"text,omitempty"`
 }
 
+// ChangeScreenTextCommand defines model for ChangeScreenTextCommand.
+type ChangeScreenTextCommand struct {
+	After  string `json:"after"`
+	Before string `json:"before"`
+
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId       `json:"commandId"`
+	FileState ScreenFileState `json:"fileState"`
+
+	// Fingerprint Of the file that was looked at
+	Fingerprint string `json:"fingerprint"`
+
+	// Nth Which one it is, when these words stand there more than once
+	Nth      int    `json:"nth"`
+	ScreenId string `json:"screenId"`
+}
+
 // ChangedFile defines model for ChangedFile.
 type ChangedFile struct {
 	// Added Lines
@@ -4178,6 +4253,17 @@ type ChangedFile struct {
 
 // ChangedFileHow defines model for ChangedFile.How.
 type ChangedFileHow string
+
+// ChangedText defines model for ChangedText.
+type ChangedText struct {
+	FileState ScreenFileState `json:"fileState"`
+
+	// Nth Which one of those in the file that say the same
+	Nth int `json:"nth"`
+
+	// Text With one space between words
+	Text string `json:"text"`
+}
 
 // ChangesOfJob What one task changed, as of its last checkpoint
 type ChangesOfJob struct {
@@ -4207,6 +4293,9 @@ type ChangesOfJob struct {
 type Chat struct {
 	AppId     *string   `json:"appId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
+
+	// Designs It is with the Designer about the screens of the idea. Whoever sees designs and the idea reads it. Left out otherwise
+	Designs *bool `json:"designs,omitempty"`
 
 	// Hidden Taken off the list
 	Hidden *bool  `json:"hidden,omitempty"`
@@ -4881,6 +4970,15 @@ type DeclineCommand struct {
 	Reason    string    `json:"reason"`
 }
 
+// DesignChat defines model for DesignChat.
+type DesignChat struct {
+	// Drawings All changes of its screens, the oldest first
+	Drawings []Drawing `json:"drawings"`
+
+	// Messages What everybody wrote to the Designer about this idea, the oldest first
+	Messages []Message `json:"messages"`
+}
+
 // DesignFile defines model for DesignFile.
 type DesignFile struct {
 	// File Its path below docs/design
@@ -4899,6 +4997,16 @@ type DesignFolder struct {
 // DesignText defines model for DesignText.
 type DesignText struct {
 	Text string `json:"text"`
+}
+
+// DesignWrite What has to stand in a file of docs/design. It is only written when the file still is as it was before
+type DesignWrite struct {
+	Before       *string `json:"before,omitempty"`
+	File         string  `json:"file"`
+	RepositoryId string  `json:"repositoryId"`
+
+	// Text Left out when the file has to go
+	Text *string `json:"text,omitempty"`
 }
 
 // DesignedItem A ticket that needs screens, or an idea that has no tickets yet
@@ -5051,6 +5159,81 @@ type DocumentState string
 
 // DocumentType defines model for DocumentType.
 type DocumentType string
+
+// Drawing defines model for Drawing.
+type Drawing struct {
+	AppId     string        `json:"appId"`
+	CreatedAt time.Time     `json:"createdAt"`
+	Files     []DrawingFile `json:"files"`
+	Id        string        `json:"id"`
+	IdeaId    *string       `json:"ideaId,omitempty"`
+
+	// JobId The job that drew it
+	JobId *string `json:"jobId,omitempty"`
+
+	// MessageId The message to the Designer that asked for it
+	MessageId *string `json:"messageId,omitempty"`
+
+	// PersonId Who changed it by hand. Left out for the Designer
+	PersonId *string `json:"personId,omitempty"`
+
+	// Revision Goes up by one with each save. Not the version people see
+	Revision int `json:"revision"`
+
+	// Undoes The drawing that this one takes back
+	Undoes     *string   `json:"undoes,omitempty"`
+	UndoneById *string   `json:"undoneById,omitempty"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}
+
+// DrawingFile defines model for DrawingFile.
+type DrawingFile struct {
+	// After The fingerprint of the file after. Left out when it goes
+	After *string `json:"after,omitempty"`
+
+	// Before The fingerprint of the file before. Left out for a new one
+	Before *string `json:"before,omitempty"`
+
+	// File Its path below docs/design
+	File         string          `json:"file"`
+	FileState    ScreenFileState `json:"fileState"`
+	Name         string          `json:"name"`
+	RepositoryId string          `json:"repositoryId"`
+	ScreenId     string          `json:"screenId"`
+
+	// State waiting: it does not stand in the repository yet.
+	// written: the file in the repository is like this, or was.
+	// dropped: somebody changed the file in the repository first. That holds.
+	State DrawingState `json:"state"`
+}
+
+// DrawingState waiting: it does not stand in the repository yet.
+// written: the file in the repository is like this, or was.
+// dropped: somebody changed the file in the repository first. That holds.
+type DrawingState string
+
+// DrawingWork defines model for DrawingWork.
+type DrawingWork struct {
+	// About What the idea is for, with its points
+	About string `json:"about"`
+
+	// Files What is drawn already
+	Files []DrawnFile `json:"files"`
+
+	// Rows The screens that may be drawn
+	Rows []MapRow `json:"rows"`
+}
+
+// DrawnFile One state of a screen, as HTML
+type DrawnFile struct {
+	// Before The fingerprint of the file that the work began with. Sent back as it was. Left out for a new file
+	Before    *string         `json:"before,omitempty"`
+	FileState ScreenFileState `json:"fileState"`
+
+	// Name The name of the screen, as in the screen map
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
 
 // EarlierMessage defines model for EarlierMessage.
 type EarlierMessage struct {
@@ -5390,6 +5573,9 @@ type HandInCommand struct {
 	Contested *[]Contested     `json:"contested,omitempty"`
 	Delivery  int              `json:"delivery"`
 	Documents []HandedDocument `json:"documents"`
+
+	// Drawn Only for screens. The files that are new or changed
+	Drawn *[]DrawnFile `json:"drawn,omitempty"`
 
 	// Findings Only for a review or a second reader
 	Findings *[]Finding `json:"findings,omitempty"`
@@ -5915,9 +6101,12 @@ type JobMaterial struct {
 	Documents []Document `json:"documents"`
 
 	// Draft The sections that were finished when the work was stopped. Only what comes after them is written
-	Draft  *string `json:"draft,omitempty"`
-	Effort Effort  `json:"effort"`
-	Idea   *Idea   `json:"idea,omitempty"`
+	Draft *string `json:"draft,omitempty"`
+
+	// Drawn The drawn screens of the idea, or those that the ticket builds
+	Drawn  *[]DrawnFile `json:"drawn,omitempty"`
+	Effort Effort       `json:"effort"`
+	Idea   *Idea        `json:"idea,omitempty"`
 
 	// Instructions For the coding tool only. It is never shown, logged or kept
 	Instructions string             `json:"instructions"`
@@ -6125,13 +6314,19 @@ type Message struct {
 	AnswersId *string `json:"answersId,omitempty"`
 
 	// Asks It was understood as a question. An agent answers it next
-	Asks      *bool     `json:"asks,omitempty"`
+	Asks *bool `json:"asks,omitempty"`
+
+	// ByApp The app asked for it in the name of the person, such as for the other states after a yes
+	ByApp     *bool     `json:"byApp,omitempty"`
 	ChatId    string    `json:"chatId"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Document The text in which an agent suggests the changes that were asked for
 	Document *DocumentRef `json:"document,omitempty"`
-	EditedAt *time.Time   `json:"editedAt,omitempty"`
+
+	// DrawingId What the Designer drew for the message that this one answers
+	DrawingId *string    `json:"drawingId,omitempty"`
+	EditedAt  *time.Time `json:"editedAt,omitempty"`
 
 	// Files Names of what was attached to it
 	Files           *[]string `json:"files,omitempty"`
@@ -6143,6 +6338,9 @@ type Message struct {
 
 	// PersonId Left out when an agent wrote the message
 	PersonId *string `json:"personId,omitempty"`
+
+	// PointsAt What on a screen the message is about
+	PointsAt *[]ScreenPart `json:"pointsAt,omitempty"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision int `json:"revision"`
@@ -6170,6 +6368,9 @@ type MessageAnswer struct {
 	// Changes Only for a message about a document
 	Changes *[]ProposedChange `json:"changes,omitempty"`
 
+	// Drawn Only for a message to the Designer. The files that are new or changed
+	Drawn *[]DrawnFile `json:"drawn,omitempty"`
+
 	// Failed Why there is no answer, in plain words
 	Failed *string `json:"failed,omitempty"`
 
@@ -6190,6 +6391,7 @@ type MessageChange struct {
 // MessageStep waiting: no agent has it yet.
 // reading: an agent finds out what kind of work it is.
 // answering: an agent answers a question.
+// drawing: the Designer draws or changes screens.
 type MessageStep string
 
 // MessageText defines model for MessageText.
@@ -6219,6 +6421,9 @@ type MessageWork struct {
 	// Document With its parts. The answer is what should change in it, not a text
 	Document *Document `json:"document,omitempty"`
 
+	// Drawing Screens to draw or change. The answer is the files
+	Drawing *DrawingWork `json:"drawing,omitempty"`
+
 	// Earlier The last messages before it, the oldest first
 	Earlier []EarlierMessage `json:"earlier"`
 	Effort  Effort           `json:"effort"`
@@ -6238,6 +6443,7 @@ type MessageWork struct {
 	// Step waiting: no agent has it yet.
 	// reading: an agent finds out what kind of work it is.
 	// answering: an agent answers a question.
+	// drawing: the Designer draws or changes screens.
 	Step  MessageStep `json:"step"`
 	Text  string      `json:"text"`
 	Token string      `json:"token"`
@@ -7451,10 +7657,13 @@ type Screen struct {
 	Flow        string  `json:"flow"`
 
 	// Folder Where its files stand below docs/design, such as refunds/refund-form
-	Folder       string `json:"folder"`
-	Id           string `json:"id"`
-	Name         string `json:"name"`
-	RepositoryId string `json:"repositoryId"`
+	Folder string `json:"folder"`
+	Id     string `json:"id"`
+
+	// Later States that were drawn after the yes. The yes and the fingerprint do not cover them
+	Later        *[]ScreenFileState `json:"later,omitempty"`
+	Name         string             `json:"name"`
+	RepositoryId string             `json:"repositoryId"`
 
 	// Revision Goes up by one with each save. Not the version people see
 	Revision  int         `json:"revision"`
@@ -7511,6 +7720,8 @@ type ScreenComment struct {
 
 // ScreenDetail defines model for ScreenDetail.
 type ScreenDetail struct {
+	// Changed The texts that are new since the last change that was made here. Left out when nothing was, or the file is new
+	Changed  *[]ChangedText  `json:"changed,omitempty"`
 	Comments []ScreenComment `json:"comments"`
 
 	// IdeaId The idea that adds or changes it now. Left out when there is none, or the reader may not see it
@@ -7535,6 +7746,9 @@ type ScreenFile struct {
 	// Address Where the file is shown to this person, without scripts and without the network. Works for a day. Left out in events
 	Address *string `json:"address,omitempty"`
 
+	// Broken Why it cannot be shown, in plain words. Left out when it can
+	Broken *string `json:"broken,omitempty"`
+
 	// File Its path below docs/design
 	File        string `json:"file"`
 	Fingerprint string `json:"fingerprint"`
@@ -7549,6 +7763,15 @@ type ScreenFiles struct {
 	Error   *ScreenFile `json:"error,omitempty"`
 	Loading *ScreenFile `json:"loading,omitempty"`
 	Main    *ScreenFile `json:"main,omitempty"`
+}
+
+// ScreenPart A text on a drawn screen
+type ScreenPart struct {
+	FileState ScreenFileState `json:"fileState"`
+	ScreenId  string          `json:"screenId"`
+
+	// Text Its words. Left out for the whole screen
+	Text *string `json:"text,omitempty"`
 }
 
 // ScreenState defines model for ScreenState.
@@ -8477,6 +8700,15 @@ type Try struct {
 // TryWhy defines model for Try.Why.
 type TryWhy string
 
+// UndoDrawingCommand defines model for UndoDrawingCommand.
+type UndoDrawingCommand struct {
+	// CommandId A UUID that the sender makes up, once for each command
+	//
+	// Example: 5f0c1b9e-3c1d-4b57-9d0e-0a4c8f1f2a6b
+	CommandId CommandId `json:"commandId"`
+	DrawingId string    `json:"drawingId"`
+}
+
 // Usage What one model used in a run
 type Usage struct {
 	// CacheRead Left out when the tool does not say
@@ -8855,6 +9087,9 @@ type ArchiveIdeaJSONRequestBody = ArchiveCommand
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = AskCommand
 
+// AskDesignerJSONRequestBody defines body for AskDesigner for application/json ContentType.
+type AskDesignerJSONRequestBody = AskDesignerCommand
+
 // AskOwnerJSONRequestBody defines body for AskOwner for application/json ContentType.
 type AskOwnerJSONRequestBody = AskOwnerCommand
 
@@ -8878,6 +9113,9 @@ type ChangeRulesJSONRequestBody = ChangeRulesCommand
 
 // ChangeScreenCommentJSONRequestBody defines body for ChangeScreenComment for application/json ContentType.
 type ChangeScreenCommentJSONRequestBody = ChangeScreenCommentCommand
+
+// ChangeScreenTextJSONRequestBody defines body for ChangeScreenText for application/json ContentType.
+type ChangeScreenTextJSONRequestBody = ChangeScreenTextCommand
 
 // CheckByHandJSONRequestBody defines body for CheckByHand for application/json ContentType.
 type CheckByHandJSONRequestBody = CheckByHandCommand
@@ -8959,6 +9197,9 @@ type TakeOverJSONRequestBody = TakeOverCommand
 
 // TestByHandJSONRequestBody defines body for TestByHand for application/json ContentType.
 type TestByHandJSONRequestBody = ByHandCommand
+
+// UndoDrawingJSONRequestBody defines body for UndoDrawing for application/json ContentType.
+type UndoDrawingJSONRequestBody = UndoDrawingCommand
 
 // WantIdeaJSONRequestBody defines body for WantIdea for application/json ContentType.
 type WantIdeaJSONRequestBody = WantCommand

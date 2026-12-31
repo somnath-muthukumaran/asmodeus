@@ -103,6 +103,9 @@ func (s *Service) Write(ctx context.Context, person contracts.Person, chatID str
 		if err != nil {
 			return err
 		}
+		if isTrue(in.Designs) {
+			return refuse(contracts.ErrorCodeWrongStep, "Write to the Designer in the design workspace.")
+		}
 		one, err = st.write(&in, text(body.Text), body.Way, body.AttachmentIds)
 		return err
 	}, func() string { return one.Id })

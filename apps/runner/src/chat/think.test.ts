@@ -1,9 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Document } from "@asmodeus/contracts";
+import type { Document, DrawingWork } from "@asmodeus/contracts";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type { Tools } from "../jobs/worker.ts";
 import type { Ended, Run, StartOptions } from "../providers/types.ts";
@@ -54,7 +61,12 @@ const repository = () => ({
 /** A tool that says these texts, one for each turn. */
 function madeUp(
   said: string[],
-  options: { ends?: Ended; hangs?: boolean } = {},
+  options: {
+    ends?: Ended;
+    hangs?: boolean;
+    /** What it does with its folder, in each turn. */
+    acts?: ((folder: string) => Promise<unknown>)[];
+  } = {},
 ) {
   const seen: {
     start?: StartOptions;
@@ -71,6 +83,7 @@ function madeUp(
       const [first] = reach.readOnly;
       if (first) seen.files = await readFile(join(first, "code.txt"), "utf8");
       let turn = 0;
+      await options.acts?.[0]?.(start.folder);
       let finish = (_: Ended) => {};
       const next = () =>
         new Promise<Ended>((done) => {
@@ -85,6 +98,7 @@ function madeUp(
         async send(text) {
           seen.sent.push(text);
           turn++;
+          await options.acts?.[turn]?.(start.folder);
           finished = next();
         },
         async steps() {
@@ -325,4 +339,93 @@ test("the signal ends the run", async () => {
   });
   expect(seen.closed).toBe(true);
   expect(await left()).toEqual([]);
+});
+
+const drawing = {
+  about: "Refunds without a call",
+  rows: [
+    { id: "S1", name: "Refund form", change: "new", why: "Asked for" },
+    { id: "S2", name: "Refunds list", change: "new", why: "Asked for" },
+  ],
+  files: [
+    {
+      name: "Refund form",
+      fileState: "main",
+      text: "<h1>Refund</h1>",
+      before: "f1",
+    },
+  ],
+} as DrawingWork;
+
+test("the Designer changes files in its folder, and only the changed ones come back", async () => {
+  const { tools, seen } = madeUp(["It is calmer now."], {
+    acts: [
+      async (folder) => {
+        const form = join(folder, "refund-form");
+        expect(await readFile(join(form, "default.html"), "utf8")).toBe(
+          "<h1>Refund</h1>",
+        );
+        await writeFile(join(form, "empty.html"), "<p>Nothing yet</p>");
+        await mkdir(join(folder, "refunds-list"));
+        await writeFile(join(folder, "refunds-list/default.html"), "<p>1</p>");
+        await writeFile(join(folder, "notes.md"), "left out");
+      },
+    ],
+  });
+  const result = await think(tools)(
+    work({ step: "drawing", drawing, repositories: [repository()] }),
+    never(),
+  );
+  expect(result).toMatchObject({
+    text: "It is calmer now.",
+    drawn: [
+      { name: "Refund form", fileState: "empty", text: "<p>Nothing yet</p>" },
+      { name: "Refunds list", fileState: "main", text: "<p>1</p>" },
+    ],
+  });
+  expect(seen.start?.text).toContain(
+    "- Refund form: refund-form/ (there now: default.html)",
+  );
+  // It writes in its folder and nowhere else, and has no network.
+  expect(seen.reach).toMatchObject({ internet: "none" });
+  expect(seen.reach?.writesNothing).toBeUndefined();
+  expect(seen.reach?.readOnly).toHaveLength(1);
+  expect(await allowed(seen.start, "Write")).toBe(true);
+  expect(await allowed(seen.start, "Bash")).toBe(false);
+  expect(await left()).toEqual([]);
+});
+
+test("a file with a script is sent back once, and never taken", async () => {
+  const bad = (folder: string) =>
+    writeFile(
+      join(folder, "refund-form/default.html"),
+      "<h1>Hi</h1><script>run()</script>",
+    );
+  const good = (folder: string) =>
+    writeFile(join(folder, "refund-form/default.html"), "<h1>Hi</h1>");
+  const once = madeUp(["Done.", "Now it is right."], { acts: [bad, good] });
+  expect(
+    await think(once.tools)(work({ step: "drawing", drawing }), never()),
+  ).toMatchObject({
+    text: "Now it is right.",
+    drawn: [{ text: "<h1>Hi</h1>", before: "f1" }],
+  });
+  expect(once.seen.sent[0]).toContain("refund-form/default.html has a script.");
+  const twice = madeUp(["Done.", "Done."], { acts: [bad, bad] });
+  const result = await think(twice.tools)(
+    work({ step: "drawing", drawing }),
+    never(),
+  );
+  expect(result.failed).toContain("No screen was changed");
+  expect(result.drawn).toBeUndefined();
+});
+
+test("a question to the Designer is answered and changes nothing", async () => {
+  const { tools } = madeUp(["Because it is asked for."]);
+  const result = await think(tools)(
+    work({ step: "drawing", drawing }),
+    never(),
+  );
+  expect(result.text).toBe("Because it is asked for.");
+  expect(result.drawn).toBeUndefined();
 });

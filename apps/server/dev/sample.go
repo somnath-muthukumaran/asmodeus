@@ -198,6 +198,7 @@ func (f *filler) sample() {
 	s.screens()
 	s.cards()
 	s.chats()
+	s.designerChat()
 	s.counter("idea", 22)
 	for key, last := range map[string]int{"PAY": 159, "MER": 24, "OPS": 9, "PTN": 7} {
 		s.counter("ticket:"+s.apps[key].Id, last)

@@ -2,6 +2,8 @@ package store_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"testing"
 	"time"
@@ -17,6 +19,8 @@ import (
 func init() {
 	scenarios["decision_takes_effect"] = scenario{prepare: countingDown, do: due, shows: `"state":"signed"`}
 	scenarios["timer"] = scenario{prepare: aCardForADay, do: due, shows: `"remindedAt"`}
+	// The new file, the screen that shows it, and what can be undone.
+	scenarios["drawn_text"] = scenario{prepare: aScreenToChange, do: changeText, shows: `"after":"[0-9a-f]{64}"`}
 	scenarios["split"] = scenario{prepare: splitAboutToCome, do: handIn, shows: `"title":"b"`}
 	scenarios["second_of_three_merges"] = scenario{
 		prepare: secondMergeAboutToCome, do: handIn, shows: `"merged":true[^]]*"merged":true`}
@@ -210,6 +214,30 @@ func countingDown(t *testing.T, s store.Store, service *work.Service, in *input)
 func aCardForADay(t *testing.T, s store.Store, service *work.Service, in *input) {
 	atWhat(t, s, service, in)
 	in.At = time.Now().Add(25 * time.Hour)
+}
+
+func aScreenToChange(t *testing.T, s store.Store, service *work.Service, in *input) {
+	t.Helper()
+	_, repository := testkit.App(t, s, "PAY", "production")
+	text := "<h1>Pay</h1>"
+	sum := sha256.Sum256([]byte(text))
+	print := hex.EncodeToString(sum[:])
+	folder := contracts.DesignFolder{Files: []contracts.DesignFile{{File: "pay/form/default.html", Fingerprint: print}}}
+	if err := service.KeepDesign(context.Background(), in.Person, text); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ReportDesigns(context.Background(), in.Person, repository.Id, folder); err != nil {
+		t.Fatal(err)
+	}
+	in.Text = contracts.ChangeScreenTextCommand{
+		CommandId: commandID, ScreenId: testkit.List[contracts.Screen](t, s)[0].Id, FileState: "main", Fingerprint: print,
+		Before: "Pay", After: "Pay later",
+	}
+}
+
+func changeText(ctx context.Context, service *work.Service, in input) error {
+	_, err := service.ChangeScreenText(ctx, in.Person, in.Text)
+	return err
 }
 
 func splitAboutToCome(t *testing.T, s store.Store, service *work.Service, in *input) {

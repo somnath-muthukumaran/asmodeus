@@ -59,4 +59,9 @@ export {
   type ScreenPicturesPicture,
   type ScreenPicturesProps,
 } from "./ScreenPicture.tsx";
+export {
+  type ScreenText,
+  ScreenTexts,
+  type ScreenTextsProps,
+} from "./ScreenTexts.tsx";
 export { Tree, type TreeNode, type TreeProps } from "./Tree.tsx";

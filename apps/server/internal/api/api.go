@@ -759,6 +759,22 @@ func (a *API) routes() {
 	handle("POST /commands/comment-on-screen", need(designs, view), command(anyBody[contracts.CommentOnScreenCommand], s.CommentOnScreen))
 	handle("POST /commands/change-screen-comment", need(designs, view), command(anyBody[contracts.ChangeScreenCommentCommand], s.ChangeScreenComment))
 	handle("POST /commands/request-screen-change", need(designs, edit), command(anyBody[contracts.RequestScreenChangeCommand], s.RequestScreenChange))
+	handle("POST /commands/ask-designer", need(designs, edit), command(anyBody[contracts.AskDesignerCommand], s.AskDesigner))
+	handle("POST /commands/change-screen-text", need(designs, edit), command(anyBody[contracts.ChangeScreenTextCommand], s.ChangeScreenText))
+	handle("POST /commands/undo-drawing", need(designs, edit), command(anyBody[contracts.UndoDrawingCommand], s.UndoDrawing))
+	handle("GET /designs/writes", need(designs, edit), func(w http.ResponseWriter, _ *http.Request) {
+		found, err := s.DesignWrites()
+		answer(w, http.StatusOK, found, err)
+	})
+	handle("GET /ideas/{id}/design-chat", func(who access.Asker, r *http.Request) error {
+		if err := who.Need(designs, view, false); err != nil {
+			return err
+		}
+		return who.See(contracts.ObjectKindIdea, r.PathValue("id"))
+	}, func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.DesignChat(r.PathValue("id"))
+		answer(w, http.StatusOK, found, err)
+	})
 	handle("GET /screens/{id}", need(designs, view), func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.Screen(asker(r), r.PathValue("id"))
 		answer(w, http.StatusOK, found, err)
